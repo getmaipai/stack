@@ -36,13 +36,13 @@ It stands on its own, with its own admin page, and it also powers [MaiPai Home](
 
 About 10 minutes on a Mac with Apple Silicon. You need [Bun](https://bun.sh) installed.
 
-No release has been published yet, so you build one first. From a checkout of this repo (the build needs sibling checkouts of `getmaipai/commons` and `getmaipai/.github`, see [docs/dev/installer.md](docs/dev/installer.md)):
+Download the installer from the [latest release](https://github.com/getmaipai/stack/releases/latest) and run it. It checks the download against a checksum before it unpacks anything:
 
 ```
-bash scripts/release-stack.sh v0.1.0
+curl -fsSL https://github.com/getmaipai/stack/releases/latest/download/install.sh | bash
 ```
 
-That writes the release files to `release/`. The install steps, and how to install from a published release once there is one, are in [docs/user/install.md](docs/user/install.md). After install, open `http://127.0.0.1:8770/admin/` and enter the one-time setup code that the installer points you to.
+More ways to install, update and go back are in [docs/user/install.md](docs/user/install.md). After install, open `http://127.0.0.1:8770/admin/` and enter the one-time setup code that the installer points you to.
 
 > The Stack listens on your own computer only. The admin page needs a password. Reaching it from another device is off unless you turn on the Tailscale option in Settings.
 

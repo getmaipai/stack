@@ -6,19 +6,19 @@ You install the Stack with one script. It downloads one file, checks it, starts 
 
 - A Mac with Apple Silicon. Linux is built but not tested yet. Windows is not supported.
 - [Bun](https://bun.sh), which the voice engine needs.
-- A release of the Stack. None is published yet, so [make one yourself](#make-a-release-yourself) first.
 
 ## Install
 
 1. Open Terminal.
-2. Go to the Stack folder. Run `cd` and then the path to your checkout of the Stack.
-3. Run this, with the release name in place of `v0.1.0`:
+2. Run this:
 
 ```
-bash scripts/install.sh install --tag v0.1.0
+curl -fsSL https://github.com/getmaipai/stack/releases/latest/download/install.sh | bash
 ```
 
 The script downloads two files from the release: `SHA256SUMS` and the Stack's `.tar.gz`. It checks the checksum before it unpacks anything. If the checksum does not match, nothing is installed.
+
+To install a different release, download its `install.sh` and add `--tag <release name>`.
 
 When it finishes, it prints the admin page address and where the setup code is. The address is `http://127.0.0.1:8770/admin/`.
 
@@ -32,7 +32,7 @@ To use another folder or port, add `--prefix <folder>` or `--port <number>` to t
 
 ## Make a release yourself
 
-A release is two files: the build and its checksum list. This makes them in `release/`. It does not publish anything.
+Most people should use the published release above. To build your own, this makes the two release files, the build and its checksum list, in `release/`. It does not publish anything.
 
 ```
 bash scripts/release-stack.sh v0.1.0

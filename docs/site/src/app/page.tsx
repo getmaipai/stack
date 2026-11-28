@@ -29,8 +29,8 @@ export default async function Page() {
     <Kit product="stack">
       <Nav site={site} stars={stars} />
       <Banner>
-        <b>Pre-1.0:</b> MaiPai Home runs on Stack every day. No Stack release is published yet, so install it with a release you build yourself, or with Home.{' '}
-        <a href={docUrl('user/install.md')}>Read the install guide</a>
+        <b>Pre-1.0:</b> MaiPai Home runs on Stack every day. The first release, v0.1.0, is out for Macs with Apple silicon. Expect rough edges.{' '}
+        <a href={docUrl('user/install.md')}>Install it</a>
       </Banner>
       <div className="herobg">
         <div className="wrap h2c">

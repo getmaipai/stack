@@ -1,6 +1,6 @@
 # The installer and the release flow
 
-Two scripts, both in `scripts/` (ADMIN-10): `release-stack.sh` makes a release, `install.sh` installs, updates, rolls back and removes it. Neither tags, pushes or publishes anything. Publishing the files as a GitHub release is the owner's call, and no release exists yet. Home's own installer is a separate path, described in [integrations.md](../integrations.md#install-and-service-hand-off); this is for a Stack with no Home.
+Two scripts, both in `scripts/` (ADMIN-10): `release-stack.sh` makes a release, `install.sh` installs, updates, rolls back and removes it. Neither tags, pushes or publishes anything. The first release, v0.1.0, was published on GitHub with the tarball, `SHA256SUMS` and `install.sh` attached. Home's own installer is a separate path, described in [integrations.md](../integrations.md#install-and-service-hand-off); this is for a Stack with no Home.
 
 ## Make a release
 
@@ -39,4 +39,4 @@ Environment: `STACK_PREFIX`, `STACK_PORT` (default 8770), `STACK_RELEASE_BASE_UR
 
 ## Tests and what is untried
 
-`backend/tests/standaloneInstall.test.ts` drives the scripts against a fake build and a `file://` release folder. The real macOS run (install, `/admin/` answers 200, update, rollback, a bad tag, a tampered checksum, uninstall) was done in a scratch prefix and port. The Linux systemd path is untried on a Linux machine. `PINNED_TAG` in `install.sh` is empty until the owner picks the first release tag. There is no `stack update` command in the binary: the engine pin-and-rollback code swaps engines, not the Stack's own binary.
+`backend/tests/standaloneInstall.test.ts` drives the scripts against a fake build and a `file://` release folder. The real macOS run (install, `/admin/` answers 200, update, rollback, a bad tag, a tampered checksum, uninstall) was done in a scratch prefix and port. The Linux systemd path is untried on a Linux machine. `PINNED_TAG` in `install.sh` is `v0.1.0`, so the installer attached to a release installs that release with no `--tag`. Raise it in the commit you tag for each new release. There is no `stack update` command in the binary: the engine pin-and-rollback code swaps engines, not the Stack's own binary.
