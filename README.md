@@ -11,7 +11,7 @@
 
 <p align="center">
   <a href="https://getmaipai.github.io/stack/"><b>Website</b></a> ·
-  <a href="https://getmaipai.github.io/stack/docs">Docs</a> ·
+  <a href="docs/user/index.md">Docs</a> ·
   <a href="#install">Install</a> ·
   <a href="https://getmaipai.github.io/home/">MaiPai Home</a>
 </p>
@@ -27,7 +27,7 @@
 - **Hard to break.** A memory guard loads only what fits, and Health gives each problem a one-button fix.
 - **Works with your apps.** It speaks the OpenAI format on one local address.
 
-Nothing leaves your computer unless you turn on an update check or download a model. [Read the full guide.](https://getmaipai.github.io/stack/docs)
+Nothing leaves your computer unless you turn on an update check or download a model. [See every feature](https://getmaipai.github.io/stack/features) or [read the user docs](docs/user/index.md).
 
 ## Install
 
