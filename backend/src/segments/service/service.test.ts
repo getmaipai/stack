@@ -6,7 +6,7 @@ import { dataDir } from "@/lib/paths";
 import { db } from "@/db";
 import { mediaSegments, learnedBumpers } from "@/db/schema";
 import { eq } from "drizzle-orm";
-import { setSegmentDepsForTests, resetSegmentDepsForTests, runSegmentsForTests, runSegmentsSingleFlightForTests, SEGMENTS_PIPELINE_VERSION, SEGMENTS_MAX_FETCH_BYTES, SEGMENTS_STORE_CAP_BYTES, correctSegment, getSegments, fetchSegmentBytesForTests, setSegmentNetworkForTests, pinnedLookup, requestPinnedForTests, validateSegmentPathForTests, segmentStoredFileNameForTests, segmentMediaStoreDirForTests, enforceSegmentStoreCapForTests } from "./service";
+import { setSegmentDepsForTests, resetSegmentDepsForTests, runSegmentsForTests, runSegmentsSingleFlightForTests, SEGMENTS_PIPELINE_VERSION, SEGMENTS_MAX_FETCH_BYTES, SEGMENTS_STORE_CAP_BYTES, correctSegment, getSegments, fetchSegmentBytesForTests, setSegmentNetworkForTests, pinnedLookup, chatReplyText, requestPinnedForTests, validateSegmentPathForTests, segmentStoredFileNameForTests, segmentMediaStoreDirForTests, enforceSegmentStoreCapForTests } from "./service";
 import { setRoots, __resetRootsForTests } from "@/media/paths";
 import type { Job } from "@/lib/jobs";
 import { setMediaDepsForTests, resetMediaDepsForTests } from "@/media/jobs";
@@ -89,6 +89,11 @@ describe("media.segments service wiring",()=>{
     expect(plain).toEqual(["127.0.0.1",4]);expect(all).toEqual([{address:"127.0.0.1",family:4}]);
     const server=Bun.serve({port:0,hostname:"127.0.0.1",fetch:()=>new Response("abc",{headers:{"content-type":"audio/mpeg"}})});
     try{const res=await requestPinnedForTests(new URL(`http://media.example:${server.port}/a.mp3`),"127.0.0.1","t",new AbortController().signal);expect(res.status).toBe(200);expect(await new Response(res.body).text()).toBe("abc");}finally{server.stop(true);}
+  });
+  it("takes the chat reply text, not the whole completion body",()=>{
+    expect(chatReplyText({choices:[{message:{content:'{"ads":[]}'}}]})).toBe('{"ads":[]}');
+    expect(chatReplyText({choices:[{message:{content:[{type:"text",text:"a"},{type:"text",text:"b"}]}}]})).toBe("ab");
+    expect(chatReplyText(null)).toBe("");
   });
 });
 

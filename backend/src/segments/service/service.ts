@@ -123,6 +123,8 @@ let segmentFeatureDecoder: (path: string, signal: AbortSignal) => Promise<unknow
   if (signal.aborted) throw new Error("Cancelled.");
   return featuresFromFile(path);
 };
+/** The model's reply text from an OpenAI-shaped chat body. The detector parses JSON out of this text; passing the whole body made it read the "choices" array as ads and find nothing. */
+export function chatReplyText(body: unknown): string { const content = (body as { choices?: Array<{ message?: { content?: unknown } }> } | null)?.choices?.[0]?.message?.content; if (typeof content === "string") return content; if (Array.isArray(content)) return content.map(p => (p && typeof p === "object" && typeof (p as { text?: unknown }).text === "string") ? (p as { text: string }).text : "").join(""); return typeof body === "string" ? body : ""; }
 export const segmentDeps: SegmentDeps = {
   fetch: ownFetch, probe: probeFile,
   transcribe: async (path, bytes, signal, progress) => {
@@ -134,7 +136,7 @@ export const segmentDeps: SegmentDeps = {
     progress({ status: "transcription complete" }); return transcriptionOutput(settled.id);
   },
   align: alignClean, features: featuresFromSamples, detect: detectFromTranscript as SegmentDeps["detect"], decodeFeatures: (path, signal) => segmentFeatureDecoder(path, signal), decodePcm: (path, signal) => decodePcm16(path, { signal }),
-  chat: async (messages, signal) => { const { requestRole } = await import("@/lib/supervisor"); const result = await requestRole("chat", "/v1/chat/completions", { model: "chat", messages, temperature: 0, max_tokens: 1200 }, signal); return JSON.stringify(result.body); },
+  chat: async (messages, signal) => { const { requestRole } = await import("@/lib/supervisor"); const result = await requestRole("chat", "/v1/chat/completions", { model: "chat", messages, temperature: 0, max_tokens: 1200 }, signal); return chatReplyText(result.body); },
 };
 export function setSegmentDepsForTests(next: Partial<SegmentDeps> & { runner?: SegmentRunner; featureDecoder?: (path: string, signal: AbortSignal) => Promise<unknown> }): void { const { runner, featureDecoder, ...deps } = next; if (runner) segmentRunner = runner; if (featureDecoder) segmentFeatureDecoder = featureDecoder; Object.assign(segmentDeps, deps); }
 export function validateSegmentPathForTests(path:string):string{return resolveReadable(path);}
