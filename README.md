@@ -46,22 +46,15 @@ Then open `http://127.0.0.1:8770/admin/` and enter the one-time setup code the i
 - [Integration contract](docs/integrations.md) for Home and Bot, and [what is pinned today](docs/components.md).
 - Found a bug? Open an issue on this repo.
 
-## Development
+## How it was built
 
-This repo is one Bun daemon (`backend/`) and the admin page (`admin-ui/`). `scripts/check.sh` is the gate and needs sibling checkouts of `getmaipai/.github` and `getmaipai/commons`. `bash scripts/make-admin-screenshots.sh` regenerates the screenshots in `docs/images/admin/`. Standards live in [getmaipai/.github](https://github.com/getmaipai/.github).
+MaiPai Stack was built with the help of AI. All code is scanned and tested for security, function and performance before release.
 
----
+<details>
+<summary>Legal notice</summary>
 
-MaiPai is open-source software for personal, self-hosted, non-commercial
-use by you and your household. It is not affiliated with, endorsed by, or
-sponsored by any platform it can connect to. All product names and
-trademarks belong to their respective owners. You are responsible for
-complying with the terms and laws that apply to you and the services you
-access.
+MaiPai is open-source software for personal, self-hosted, non-commercial use by you and your household. It is not affiliated with, endorsed by, or sponsored by any platform it can connect to. All product names and trademarks belong to their respective owners. You are responsible for complying with the terms and laws that apply to you and the services you access.
 
-The models the Stack downloads are made by third parties and chosen by
-you. What they produce can be wrong, offensive, or harmful, and is not
-medical, legal, or professional advice. You are responsible for how you
-use it.
+</details>
 
 Licensed under [AGPL-3.0](LICENSE).
