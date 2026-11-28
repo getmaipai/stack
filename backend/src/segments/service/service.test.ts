@@ -6,7 +6,7 @@ import { dataDir } from "@/lib/paths";
 import { db } from "@/db";
 import { mediaSegments, learnedBumpers } from "@/db/schema";
 import { eq } from "drizzle-orm";
-import { setSegmentDepsForTests, resetSegmentDepsForTests, runSegmentsForTests, runSegmentsSingleFlightForTests, SEGMENTS_PIPELINE_VERSION, SEGMENTS_MAX_FETCH_BYTES, SEGMENTS_STORE_CAP_BYTES, correctSegment, getSegments, fetchSegmentBytesForTests, setSegmentNetworkForTests, validateSegmentPathForTests, segmentStoredFileNameForTests, segmentMediaStoreDirForTests, enforceSegmentStoreCapForTests } from "./service";
+import { setSegmentDepsForTests, resetSegmentDepsForTests, runSegmentsForTests, runSegmentsSingleFlightForTests, SEGMENTS_PIPELINE_VERSION, SEGMENTS_MAX_FETCH_BYTES, SEGMENTS_STORE_CAP_BYTES, correctSegment, getSegments, fetchSegmentBytesForTests, setSegmentNetworkForTests, pinnedLookup, requestPinnedForTests, validateSegmentPathForTests, segmentStoredFileNameForTests, segmentMediaStoreDirForTests, enforceSegmentStoreCapForTests } from "./service";
 import { setRoots, __resetRootsForTests } from "@/media/paths";
 import type { Job } from "@/lib/jobs";
 import { setMediaDepsForTests, resetMediaDepsForTests } from "@/media/jobs";
@@ -83,5 +83,12 @@ describe("media.segments service wiring",()=>{
     expect(killed).toContain("feature decode");expect(exited).toEqual(killed);rmSync(root,{recursive:true,force:true});
   });
   it("requires local inputs to pass the shared media root and rejects traversal and symlink escape",()=>{const root=mkdtempSync(join(tmpdir(),"segments-path-")),outside=mkdtempSync(join(tmpdir(),"segments-outside-"));const file=join(root,"x.mp3"),escaped=join(root,"escape.mp3");writeFileSync(file,"audio");writeFileSync(join(outside,"secret.mp3"),"secret");symlinkSync(join(outside,"secret.mp3"),escaped);setRoots({read:[root]});expect(validateSegmentPathForTests(file)).toEndWith("/x.mp3");expect(()=>validateSegmentPathForTests(join(root,"..","outside"))).toThrow();expect(()=>validateSegmentPathForTests(escaped)).toThrow();__resetRootsForTests();rmSync(root,{recursive:true,force:true});rmSync(outside,{recursive:true,force:true});});
+  it("pinned lookup answers both the plain and the all:true shape, and a real request through it works",async()=>{
+    let plain:unknown[]=[],all:unknown[]=[];
+    pinnedLookup("127.0.0.1")("x",{},(_e,a,f)=>{plain=[a,f];});pinnedLookup("127.0.0.1")("x",{all:true},(_e,a)=>{all=a as unknown[];});
+    expect(plain).toEqual(["127.0.0.1",4]);expect(all).toEqual([{address:"127.0.0.1",family:4}]);
+    const server=Bun.serve({port:0,hostname:"127.0.0.1",fetch:()=>new Response("abc",{headers:{"content-type":"audio/mpeg"}})});
+    try{const res=await requestPinnedForTests(new URL(`http://media.example:${server.port}/a.mp3`),"127.0.0.1","t",new AbortController().signal);expect(res.status).toBe(200);expect(await new Response(res.body).text()).toBe("abc");}finally{server.stop(true);}
+  });
 });
 

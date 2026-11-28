@@ -64,12 +64,16 @@ async function assertPublicTarget(target: URL, allowPrivate: boolean): Promise<A
   if (!addresses.length || (!allowPrivate && addresses.some(({ address }) => privateAddress(address)))) throw new Error("This media address is not allowed.");
   return addresses;
 }
-let resolveTarget: (host:string)=>Promise<Array<{address:string;family:4|6}>> = async host => isIP(host) ? [{address:host,family:isIP(host) as 4|6}] : [...(await resolve4(host)).map(address=>({address,family:4 as const})),...(await resolve6(host)).map(address=>({address,family:6 as const}))];
+let resolveTarget: (host:string)=>Promise<Array<{address:string;family:4|6}>> = host => resolveHost(host);
 let pinnedRequest: typeof requestPinned = requestPinned;
 let fetchClock=Date.now;
+/** A DNS lookup that always answers with the one pre-checked address. Node and Bun call it with `all: true` when autoSelectFamily is on and then expect an array, so both answer shapes are needed (a plain answer there fails with "Invalid IP address: undefined"). */
+export function pinnedLookup(address:string){return (_hostname:string,options:unknown,cb:(err:Error|null,address:unknown,family?:number)=>void)=>{const family=isIP(address);if(options&&typeof options==="object"&&(options as {all?:boolean}).all)cb(null,[{address,family}]);else cb(null,address,family);};}
+export function requestPinnedForTests(target:URL,address:string,agent:string,signal:AbortSignal){return requestPinned(target,address,agent,signal);}
+async function resolveHost(host:string):Promise<Array<{address:string;family:4|6}>>{if(isIP(host))return [{address:host,family:isIP(host) as 4|6}];const settle=async(f:(h:string)=>Promise<string[]>)=>{try{return await f(host);}catch(e){const code=(e as {code?:string}).code;if(code==="ENODATA"||code==="ENOTFOUND")return [];throw e;}};const [a,b]=await Promise.all([settle(resolve4),settle(resolve6)]);return [...a.map(address=>({address,family:4 as const})),...b.map(address=>({address,family:6 as const}))];}
 function requestPinned(target:URL,address:string,agent:string,signal:AbortSignal):Promise<{status:number;headers:Headers;body:ReadableStream<Uint8Array>|null}> {
   return new Promise((resolve,reject)=>{
-    const secure=target.protocol==="https:", req=(secure?httpsRequest:httpRequest)(target,{headers:{"user-agent":agent,host:target.host},servername:secure?target.hostname:undefined,lookup:((_hostname:string,_options:unknown,cb:(err:Error|null,address:string,family:number)=>void)=>cb(null,address,isIP(address))) as never,signal},res=>{
+    const secure=target.protocol==="https:", req=(secure?httpsRequest:httpRequest)(target,{headers:{"user-agent":agent,host:target.host},servername:secure?target.hostname:undefined,lookup:pinnedLookup(address) as never,signal},res=>{
       const headers=new Headers();for(const [k,v] of Object.entries(res.headers))if(v!==undefined)headers.set(k,Array.isArray(v)?v.join(", "):String(v));
       const body=new ReadableStream<Uint8Array>({start(controller){res.on("data",chunk=>controller.enqueue(new Uint8Array(chunk)));res.on("end",()=>controller.close());res.on("error",e=>controller.error(e));},cancel(){req.destroy();}});
       resolve({status:res.statusCode??0,headers,body});
@@ -98,7 +102,7 @@ export async function fetchSegmentBytesForTests(url: string, agent = "MaiPai-Sta
   return ownFetch(url, agent, signal, allowPrivate);
 }
 export function setSegmentNetworkForTests(next:{resolve?:(host:string)=>Promise<Array<{address:string;family:4|6}>>;request?:typeof requestPinned;now?:()=>number}):void{if(next.resolve)resolveTarget=next.resolve;if(next.request)pinnedRequest=next.request;if(next.now)fetchClock=next.now;}
-export function resetSegmentNetworkForTests():void{resolveTarget=async host=>isIP(host)?[{address:host,family:isIP(host) as 4|6}]:[...(await resolve4(host)).map(address=>({address,family:4 as const})),...(await resolve6(host)).map(address=>({address,family:6 as const}))];pinnedRequest=requestPinned;fetchClock=Date.now;}
+export function resetSegmentNetworkForTests():void{resolveTarget=host=>resolveHost(host);pinnedRequest=requestPinned;fetchClock=Date.now;}
 export interface SegmentDeps {
   fetch: (url: string, agent: string, signal: AbortSignal, allowPrivate?: boolean) => Promise<Uint8Array>;
   probe: typeof probeFile;
