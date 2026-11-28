@@ -8,7 +8,7 @@ export const site: SiteConfig = {
   name: 'MaiPai Stack',
   repo: { user: 'getmaipai', repo: 'stack' },
   logo: { light: '/brand/maipai-stack-logo-light.png', dark: '/brand/maipai-stack-logo-dark.png' },
-  sister: { name: 'Home', href: 'https://github.com/getmaipai/home' },
+  sister: { name: 'Home', href: 'https://getmaipai.github.io/home' },
   extraLinks: [{ text: 'Works with', href: '/works-with' }],
   docsHref: `${DOCS}/user/index.md`,
   featuresHref: '/features',

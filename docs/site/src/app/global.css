@@ -11,3 +11,6 @@ html > body[data-scroll-locked] { margin-right: 0px !important; --removed-body-s
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
 body { background: var(--color-fd-background); }
+
+/* Use more of the screen width on wide displays. */
+:root { --fd-layout-width: 1680px; }

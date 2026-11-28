@@ -63,10 +63,10 @@ export default async function Page() {
           <a href={site.sister.href}>See Home &rarr;</a>
         </div>
         <Stats items={[
-          { value: '1', label: 'local address for every job' },
-          { value: '4', label: 'ready-made setups, 16 to 128 GB and up' },
-          { value: '4', label: 'levels per feature, Reduced to Max' },
-          { value: '1', label: 'fix button per problem' },
+          { value: '1', label: 'address for all your AI' },
+          { value: '4', label: 'ready-made setups, 16 GB to 128 GB' },
+          { value: '0', label: 'subscriptions' },
+          { value: '1', label: 'button to fix each problem' },
         ]} />
       </div>
       <Section alt eyebrow="Why Stack" title="The same Stack, whatever your size." sub="Local AI breaks the same ways for everyone: it runs out of memory, one job stalls another, and nobody can tell why. Stack handles that once, for one person or many, one model or many.">

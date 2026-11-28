@@ -191,11 +191,7 @@ export function Sponsors() {
         <h2>Sponsors</h2>
         <p className="sub" style={{ marginInline: 'auto' }}>MaiPai is free and open source. These people and companies keep it that way.</p>
         <div className="pills">
-          {list.length === 0
-            ? [1, 2, 3].map((n) => (
-                <span className="badge b-plan" style={{ padding: '14px 28px', fontSize: '.9rem' }} key={n}>Your logo here</span>
-              ))
-            : list.map((s) => (
+          {list.map((s) => (
                 <a className="badge b-plan" style={{ padding: '10px 24px', fontSize: '.9rem' }} href={s.href} key={s.name}>
                   {s.logo ? <img src={withBase(s.logo)} alt={s.name} height={28} /> : s.name}
                 </a>
