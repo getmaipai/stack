@@ -251,6 +251,17 @@ export function resumeWatches(): void {
   }
 }
 
+/** An orderly stop (the Stack is shutting down or updating): the running jobs are cancelled and their episodes go back in the queue, so the engines stopping under a job is never recorded as the episode failing. */
+export function releaseTrackedWork(): void {
+  if (mirrorTimer) { clearInterval(mirrorTimer); mirrorTimer = null; }
+  for (const [jobId, entry] of [...tracked.entries()]) {
+    tracked.delete(jobId);
+    watchDeps.cancel(jobId);
+    const watch = watchRow(entry.watchId);
+    if (watch) writeEpisode({ id: watch.id, feedUrl: watch.feedUrl }, entry.guid, { state: "queued", percent: null, reason: null });
+  }
+}
+
 /** Starts the scheduler (the daemon calls this once). Returns the function that stops it. */
 export function startWatchScheduler(): () => void {
   resumeWatches();
@@ -259,7 +270,7 @@ export function startWatchScheduler(): () => void {
   tickTimer = setInterval(run, WATCH_TICK_MS);
   (tickTimer as unknown as { unref?: () => void }).unref?.();
   run();
-  return () => { schedulerStarted = false; if (tickTimer) clearInterval(tickTimer); tickTimer = null; };
+  return () => { schedulerStarted = false; if (tickTimer) clearInterval(tickTimer); tickTimer = null; releaseTrackedWork(); };
 }
 
 // ---------------------------------------------------------------- what the routes use

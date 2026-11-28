@@ -414,7 +414,7 @@ redirects, 30 seconds, 5 MB, text or XML only), reads RSS 2.0 with the iTunes ta
 admission, residency and the 250 MB rule are the ones every media job follows. `stack.watches.max_concurrent` (default 1) is how many the watch
 service hands over at once; the lane itself runs one at a time. The job's percent is mapped to the episode: 0 to 14 `downloading`, 15 to 69
 `transcribing`, 70 and up `detecting`, each as 0 to 100 within its step. A refusal that only means "not now" (the queue is full) leaves the episode queued.
-**Restart.** Watches and episodes are rows in the Stack's database. On start an episode left in a running state goes back to `queued`, a check
+**Restart.** Watches and episodes are rows in the Stack's database. An orderly stop (shutdown or update) cancels the running jobs and puts their episodes back in `queued` first, so the engines stopping under a job is never recorded as a failure. On start an episode left in a running state goes back to `queued`, a check
 that was running is forgotten, and each watch not in backoff is due one interval after its last check.
 **Events.** `watch.episode` `{ watchId, feedUrl, guid, state, percent, fileSha256, reason }` on every state change (a change of percent only
 from 2 points up; episodes recorded as `skipped` are not announced one by one) and `watch.checked` `{ watchId, feedUrl, newEpisodes }`.

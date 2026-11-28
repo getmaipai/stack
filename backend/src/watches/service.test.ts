@@ -8,7 +8,7 @@ import { __resetEventsForTests, eventsAfter } from "@/lib/events";
 import { __resetJobsForTests, getJob, registerJobRunner, type Job, type JobProgress } from "@/lib/jobs";
 import { SEGMENTS_JOB_KIND } from "@/segments/service/service";
 import { __resetSettingsForTests, updateSettings } from "@/settings";
-import { __resetWatchesForTests, __trackedForTests, backoffMs, checkWatchNow, deleteWatch, listWatches, mirrorJobs, registerWatch, resumeWatches, retryEpisode, setWatchDepsForTests, stageOf, updateWatch, watchDetail, watchPollsSettled, watchTick } from "./service";
+import { __resetWatchesForTests, __trackedForTests, backoffMs, checkWatchNow, deleteWatch, listWatches, mirrorJobs, registerWatch, releaseTrackedWork, resumeWatches, retryEpisode, setWatchDepsForTests, stageOf, updateWatch, watchDetail, watchPollsSettled, watchTick } from "./service";
 
 beforeAll(async () => { await import("@/app"); });
 
@@ -315,6 +315,15 @@ describe("stopping work", () => {
     scripts.set("https://cdn.example.com/ep3.mp3", finishAtOnce);
     updateWatch(watch.id, { enabled: true });
     await until(() => episodeOf(watch.id, "ep3").state === "ready", "ready after switching on");
+  });
+  it("an orderly stop cancels the running job and puts its episode back in the queue instead of failing it", async () => {
+    const watch = registerWatch({ feedUrl: FEED });
+    scripts.set("https://cdn.example.com/ep3.mp3", (_job, signal) => new Promise((_resolve, reject) => { signal.addEventListener("abort", () => reject(new Error("The engine stopped."))); }));
+    await watchTick();
+    await until(() => __trackedForTests().length === 1 && getJob(__trackedForTests()[0]!.jobId)?.state === "running", "running");
+    releaseTrackedWork();
+    expect(__trackedForTests()).toEqual([]);
+    expect(episodeOf(watch.id, "ep3")).toMatchObject({ state: "queued", percent: null, reason: null });
   });
   it("the global switch going off cancels running work on the next tick", async () => {
     const watch = registerWatch({ feedUrl: FEED });
