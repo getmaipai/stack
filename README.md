@@ -7,7 +7,7 @@
 
 <h3 align="center">Local AI without the homework.</h3>
 
-<p align="center">One address for all your AI on your own computer. It picks the engine for each job and fits everything in your memory.</p>
+<p align="center">Install, set up and manage your local AI from one place, then let the Stack keep it running.</p>
 
 <p align="center">
   <a href="https://getmaipai.github.io/stack/"><b>Website</b></a> ·
@@ -23,9 +23,9 @@
   </picture>
 </p>
 
-- **Matched to your Mac.** Pick 16, 32, 64 or 128 GB and get a ready-made setup.
-- **Hard to break.** A memory guard loads only what fits, and Health gives each problem a one-button fix.
-- **Works with your apps.** It speaks the OpenAI format on one local address.
+- **One place to install and manage.** A single installer and admin page set up your AI engines and models, sized to your Mac's memory (16 to 128 GB).
+- **We keep it running.** The Stack watches your system and your AI, loads only what fits, and explains any problem in plain words with a one-button fix, so everything stays up and usable.
+- **One address for every app.** Your apps connect to one local address, so you can swap engines and models without changing them.
 
 Nothing leaves your computer unless you turn on an update check or download a model. [See every feature](https://getmaipai.github.io/stack/features) or [read the user docs](docs/user/index.md).
 
