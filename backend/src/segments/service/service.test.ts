@@ -6,7 +6,7 @@ import { dataDir } from "@/lib/paths";
 import { db } from "@/db";
 import { mediaSegments, learnedBumpers } from "@/db/schema";
 import { eq } from "drizzle-orm";
-import { setSegmentDepsForTests, resetSegmentDepsForTests, runSegmentsForTests, runSegmentsSingleFlightForTests, SEGMENTS_PIPELINE_VERSION, SEGMENTS_MAX_FETCH_BYTES, SEGMENTS_STORE_CAP_BYTES, correctSegment, getSegments, fetchSegmentBytesForTests, setSegmentNetworkForTests, pinnedLookup, chatReplyText, requestPinnedForTests, validateSegmentPathForTests, segmentStoredFileNameForTests, segmentMediaStoreDirForTests, enforceSegmentStoreCapForTests } from "./service";
+import { listenPercent, setSegmentDepsForTests, resetSegmentDepsForTests, runSegmentsForTests, runSegmentsSingleFlightForTests, SEGMENTS_PIPELINE_VERSION, SEGMENTS_MAX_FETCH_BYTES, SEGMENTS_STORE_CAP_BYTES, correctSegment, getSegments, fetchSegmentBytesForTests, setSegmentNetworkForTests, pinnedLookup, chatReplyText, requestPinnedForTests, validateSegmentPathForTests, segmentStoredFileNameForTests, segmentMediaStoreDirForTests, enforceSegmentStoreCapForTests } from "./service";
 import { setRoots, __resetRootsForTests } from "@/media/paths";
 import type { Job } from "@/lib/jobs";
 import { setMediaDepsForTests, resetMediaDepsForTests } from "@/media/jobs";
@@ -97,3 +97,12 @@ describe("media.segments service wiring",()=>{
   });
 });
 
+describe("listening progress", () => {
+  it("maps the transcription job's 0 to 100 into the segments job's 15 to 69 band (so a watch shows the step moving)", () => {
+    expect(listenPercent(0)).toBe(15);
+    expect(listenPercent(50)).toBe(42);
+    expect(listenPercent(100)).toBe(69);
+    expect(listenPercent(250)).toBe(69);
+    expect(listenPercent(-5)).toBe(15);
+  });
+});

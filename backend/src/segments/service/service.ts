@@ -16,7 +16,7 @@ import { mediaDeps } from "@/media/jobs";
 import { resolveReadable } from "@/media/paths";
 import { probeFile } from "@/media/probe";
 import { TRANSCRIPTION_JOB_KIND, TRANSCRIPTION_MAX_BYTES, TRANSCRIPTION_MAX_SECONDS, stashTranscription, transcriptionOutput, transcriptionFailure } from "@/speech/transcriptionJobs";
-import { registerJobRunner, submitJob, waitForJob, type Job, type JobProgress } from "@/lib/jobs";
+import { getJob, registerJobRunner, submitJob, waitForJob, type Job, type JobProgress } from "@/lib/jobs";
 import { alignClean } from "../align/align";
 import { featuresFromFile, featuresFromSamples } from "../align/features";
 import { detectFromTranscript } from "../detect/detect";
@@ -150,13 +150,17 @@ let segmentFeatureDecoder: (path: string, signal: AbortSignal) => Promise<unknow
 };
 /** The model's reply text from an OpenAI-shaped chat body. The detector parses JSON out of this text; passing the whole body made it read the "choices" array as ads and find nothing. */
 export function chatReplyText(body: unknown): string { const content = (body as { choices?: Array<{ message?: { content?: unknown } }> } | null)?.choices?.[0]?.message?.content; if (typeof content === "string") return content; if (Array.isArray(content)) return content.map(p => (p && typeof p === "object" && typeof (p as { text?: unknown }).text === "string") ? (p as { text: string }).text : "").join(""); return typeof body === "string" ? body : ""; }
+/** The segments job reports 15 to 69 while listening: the transcription job's own 0 to 100 mapped into that band (a watch shows it as that step's percent). */
+export function listenPercent(subPercent: number): number { return 15 + Math.round(Math.max(0, Math.min(100, subPercent)) * 0.54); }
 export const segmentDeps: SegmentDeps = {
   fetch: ownFetch, probe: probeFile,
   transcribe: async (path, bytes, signal, progress) => {
     const token = crypto.randomUUID(); stashTranscription(token, { source: bytes });
     const submitted = submitJob({ caller: "dev", kind: TRANSCRIPTION_JOB_KIND, role: "stt", input: { token } });
     if ("refused" in submitted) throw new Error(submitted.reason);
-    const settled = await waitForJob(submitted.job.id, 30 * 60_000);
+    // The listening step reports its own percent: relay it so a person (and a watch) sees the step move instead of a bar that never fills.
+    const relay = setInterval(() => { const sub = getJob(submitted.job.id); if (sub && sub.state === "running") progress({ status: "transcribing audio", percent: listenPercent(sub.percent) }); }, 1000);
+    const settled = await waitForJob(submitted.job.id, 30 * 60_000).finally(() => clearInterval(relay));
     if (!settled || settled.state !== "done") throw new Error(transcriptionFailure(submitted.job.id)?.message ?? settled?.reason ?? "STT transcription did not finish.");
     progress({ status: "transcription complete" }); return transcriptionOutput(settled.id);
   },
