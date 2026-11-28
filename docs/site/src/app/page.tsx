@@ -6,7 +6,7 @@ import { docUrl, features, site } from '@/lib/site';
 
 export const metadata = {
   title: 'MaiPai Stack: local AI without the homework',
-  description: 'The foundation for local AI, at any size. Easy to set up, matched to your hardware, simple to keep running.',
+  description: 'Install, set up and manage your local AI in one place, and we keep it running.',
 };
 
 const questions: [string, string, string, string][] = [
@@ -35,10 +35,10 @@ export default async function Page() {
       <div className="herobg">
         <div className="wrap h2c">
           <div className="stack-hero-l">
-            <div className="eyebrow">The foundation for local AI, at any size</div>
+            <div className="eyebrow">Install, set up and manage your local AI</div>
             <h1>Local AI without the <span className="hl">homework</span>.</h1>
             <p className="lead">
-              Easy to set up, matched to your hardware, simple to keep running. One user or many, one model or many, Stack picks the engine for each job, keeps everything inside your memory and tells you in plain words when something needs help.
+              Install, set up and manage your local AI from one place, then let Stack keep it running. It watches your system and your AI, loads only what fits in memory, and explains any problem in plain words with a one-button fix. Your apps connect to one local address.
             </p>
             <p className="small">Open source, AGPL-3.0. Runs on macOS with Apple silicon. Linux is built but not tested yet.</p>
             <div className="cta">
