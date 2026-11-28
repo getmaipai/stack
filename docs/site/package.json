@@ -3,15 +3,18 @@
   "version": "0.0.0",
   "private": true,
   "scripts": {
-    "dev": "bun scripts/sync-shots.ts && NEXT_TELEMETRY_DISABLED=1 next dev -p 3020",
-    "build": "bun scripts/sync-shots.ts && NEXT_TELEMETRY_DISABLED=1 next build",
+    "dev": "bun scripts/sync-docs.ts && bun scripts/sync-shots.ts && NEXT_TELEMETRY_DISABLED=1 next dev -p 3020",
+    "build": "bun scripts/sync-docs.ts && bun scripts/sync-shots.ts && NEXT_TELEMETRY_DISABLED=1 next build",
     "serve": "bunx --bun serve out -l 3021",
     "types:check": "next typegen && tsc --noEmit",
-    "shots": "bun scripts/sync-shots.ts"
+    "shots": "bun scripts/sync-shots.ts",
+    "docs": "bun scripts/sync-docs.ts"
   },
   "dependencies": {
     "fumadocs-core": "16.17.3",
+    "fumadocs-mdx": "15.4.7",
     "fumadocs-ui": "npm:@fumadocs/base-ui@16.17.3",
+    "lucide-react": "^1.83.0",
     "next": "16.3.8",
     "next-themes": "^0.4.6",
     "react": "^19.3.0",
@@ -19,6 +22,7 @@
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4.3.3",
+    "@types/mdx": "^2.0.14",
     "@types/node": "^26.6.4",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",

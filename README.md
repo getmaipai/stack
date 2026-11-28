@@ -11,7 +11,7 @@
 
 <p align="center">
   <a href="https://getmaipai.github.io/stack/"><b>Website</b></a> ·
-  <a href="docs/user/index.md">Docs</a> ·
+  <a href="https://getmaipai.github.io/stack/docs">Docs</a> ·
   <a href="#install">Install</a> ·
   <a href="https://getmaipai.github.io/home/">MaiPai Home</a>
 </p>
@@ -27,7 +27,7 @@
 - **We keep it running.** The Stack watches your system and your AI, loads only what fits, and explains any problem in plain words with a one-button fix, so everything stays up and usable.
 - **One address for every app.** Your apps connect to one local address, so you can swap engines and models without changing them.
 
-Nothing leaves your computer unless you turn on an update check or download a model. [See every feature](https://getmaipai.github.io/stack/features) or [read the user docs](docs/user/index.md).
+Nothing leaves your computer unless you turn on an update check or download a model. [See every feature](https://getmaipai.github.io/stack/features) or [read the docs](https://getmaipai.github.io/stack/docs).
 
 ## Install
 

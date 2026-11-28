@@ -10,11 +10,11 @@ export const site: SiteConfig = {
   logo: { light: '/brand/maipai-stack-logo-light.png', dark: '/brand/maipai-stack-logo-dark.png' },
   sister: { name: 'Home', href: 'https://getmaipai.github.io/home' },
   extraLinks: [{ text: 'Works with', href: '/works-with' }],
-  docsHref: `${DOCS}/user/index.md`,
+  docsHref: '/docs',
   featuresHref: '/features',
-  getStartedHref: `${DOCS}/user/install.md`,
+  getStartedHref: '/docs/user/install',
   sponsorHref: 'https://github.com/sponsors/getmaipai',
-  privacyHref: `${DOCS}/user/privacy.md`,
+  privacyHref: '/docs/user/privacy',
 };
 
 export const docUrl = (doc: string) => `${DOCS}/${doc}`;

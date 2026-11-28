@@ -5,3 +5,6 @@
 next-env.d.ts
 # copied from ../images/admin by scripts/sync-shots.ts at build time
 /public/screens/
+# generated from ../user and ../dev by scripts/sync-docs.ts
+/content/docs/
+/public/docs-img/

@@ -1,4 +1,6 @@
 @import 'tailwindcss';
+@import 'fumadocs-ui/css/neutral.css';
+@import 'fumadocs-ui/css/preset.css';
 @import '../kit/kit.css';
 @import './stack.css';
 
@@ -14,3 +16,29 @@ body { background: var(--color-fd-background); }
 
 /* Use more of the screen width on wide displays. */
 :root { --fd-layout-width: 1680px; }
+
+/* Docs pages: Fumadocs tokens in the Stack palette (orange accent), softened in dark. */
+:root {
+  --color-fd-primary: #e8660c;
+  --color-fd-primary-foreground: #ffffff;
+  --color-fd-ring: #ff9a4d;
+  --color-fd-accent: #fdeee2;
+  --color-fd-accent-foreground: #7a3205;
+  --color-fd-background: #fbfdff;
+  --color-fd-card: #ffffff;
+  --color-fd-muted: #f1f8fc;
+  --color-fd-border: #dcebf3;
+}
+.dark {
+  --color-fd-primary: #e8a066;
+  --color-fd-primary-foreground: #2a1200;
+  --color-fd-ring: #e8a066;
+  --color-fd-accent: #2a2018;
+  --color-fd-accent-foreground: #f2c9a3;
+  --color-fd-background: #0e1417;
+  --color-fd-card: #151d21;
+  --color-fd-muted: #12191d;
+  --color-fd-border: #222d32;
+  --color-fd-foreground: #e8e6df;
+  --color-fd-muted-foreground: #9aa6ab;
+}
