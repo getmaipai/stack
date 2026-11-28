@@ -57,6 +57,13 @@
       "when": 1795881047510,
       "tag": "0007_app_keys",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "6",
+      "when": 1795892802495,
+      "tag": "0008_watches",
+      "breakpoints": true
     }
   ]
 }

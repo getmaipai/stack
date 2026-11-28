@@ -30,6 +30,7 @@ export const SETTING_SECTIONS = [
   { id: "memory", label: "Memory" },
   { id: "roles", label: "Features" },
   { id: "updates", label: "Updates" },
+  { id: "watches", label: "Podcast watches" },
   { id: "runtime", label: "Runtime" },
   { id: "engines.llama_server", label: "llama-server" },
   { id: "engines.chat", label: "Chat engine" },
@@ -96,6 +97,8 @@ export const SETTINGS: SettingDeclaration[] = [
   { ...stack, key: "stack.memory.sustained_polls", selector: "number", range: { min: 1, max: 20 }, default: 2, label: "Pressure confirmation polls", help: "How many low readings confirm memory pressure.", section: { id: "memory", order: 40 }, level: "advanced", needs_restart: false },
   { ...stack, key: "stack.memory.watchdog", selector: "boolean", default: true, label: "Memory watchdog", help: "Watch the whole computer's memory, not only the Stack's own engines. When memory runs short the Stack waits before starting picture and video work, then stops it, and tells you what is using the memory. It never stops programs that are not the Stack's.", section: { id: "memory", order: 50 }, level: "advanced", needs_restart: false },
   { ...stack, key: "stack.memory.reap_orphans", selector: "boolean", default: true, label: "Stop abandoned engines", help: "Stop an engine from this Stack's own engines folder that lost its parent program, has no one connected, and has been running 90 seconds or more. These hold gigabytes for nothing. Only the Stack's own engines are ever matched.", section: { id: "memory", order: 70 }, level: "advanced", needs_restart: false },
+  { ...stack, key: "stack.watches.enabled", selector: "boolean", default: true, label: "Watch podcast feeds", help: "When off, the Stack stops checking the feeds Home asked it to watch and stops downloading and analysing their episodes. Nothing is forgotten: switch it on again and the watches carry on.", section: { id: "watches", order: 10 }, level: "basic", needs_restart: false },
+  { ...stack, key: "stack.watches.max_concurrent", selector: "number", range: { min: 1, max: 4 }, default: 1, label: "Episodes analysed at once", help: "How many watched episodes the Stack hands to its media queue at the same time. The media queue itself runs one job at a time, so more than 1 only keeps it from going idle between episodes.", section: { id: "watches", order: 20 }, level: "advanced", needs_restart: false },
   { ...stack, key: "stack.updates.enabled", selector: "boolean", default: false, label: "Check for updates", help: "Allow the Stack to read the Catalog's signed index when you or Home ask it to check. Nothing is downloaded or installed without an explicit action.", section: { id: "updates", order: 10 }, level: "basic", needs_restart: false },
   { ...stack, key: "stack.updates.model_host", selector: "text", default: "https://huggingface.co", label: "Model host", help: "Where model files are downloaded from: Hugging Face, or a mirror you run.", section: { id: "updates", order: 20 }, level: "advanced", needs_restart: false },
   // Secret like the voice cloning token: encrypted at rest, never returned

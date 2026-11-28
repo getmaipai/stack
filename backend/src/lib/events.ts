@@ -30,6 +30,14 @@ export function emitGovernorWindow(data: { state: "open" | "closed"; owner: stri
   for (const subscriber of subscribers) { try { subscriber(envelope); } catch { /* a failing subscriber never blocks the producer */ } }
 }
 
+/** STACK-WATCH-01: the media watch events (`watch.episode`, `watch.checked`). Like the Max window signal they ride the same transient feed while the spec's event list (pinned) does not yet name them; Home reads them by id. */
+export function emitWatchEvent(id: "watch.episode" | "watch.checked", data: Record<string, unknown>): void {
+  const envelope = { id, data, at: new Date().toISOString(), seq: nextSeq++ } as unknown as EventEnvelope;
+  ring.push(envelope);
+  if (ring.length > RING_SIZE) ring.shift();
+  for (const subscriber of subscribers) { try { subscriber(envelope); } catch { /* a failing subscriber never blocks the producer */ } }
+}
+
 export function eventsAfter(lastSeq: number): EventEnvelope[] {
   return ring.filter((event) => event.seq > lastSeq);
 }

@@ -98,6 +98,31 @@ const ownFetch = async (url: string, agent = "MaiPai-Stack/1", signal: AbortSign
   }
   throw new Error("The media link could not be fetched.");
 };
+export const FEED_MAX_BYTES = 5 * 1024 * 1024;
+/** STACK-WATCH-01: fetches a podcast feed (text) under the same rules as the media fetch: every hop resolves to a public address that is pinned for the connection, no user info, standard ports, at most five redirects, a 30 s limit. The reply must be text or XML and at most 5 MB. */
+export async function fetchFeedText(url: string, agent: string, signal: AbortSignal): Promise<string> {
+  let target = new URL(url);
+  const combined = AbortSignal.any([signal, AbortSignal.timeout(30_000)]);
+  for (let n = 0; n <= 5; n++) {
+    const addresses = await assertPublicTarget(target, false).catch((error: unknown) => { if (error instanceof Error && /not allowed|can be fetched/.test(error.message)) throw new Error("This feed address is not allowed. It must be a public web address on the standard ports (80 or 443). Check the feed address."); throw error; });
+    const response = await pinnedRequest(target, addresses[0]!.address, agent || "MaiPai-Stack/1", combined);
+    if ([301, 302, 303, 307, 308].includes(response.status)) { if (n === 5) throw new Error("The feed address redirected too many times."); const location = response.headers.get("location"); if (!location) throw new Error("The feed address returned an invalid redirect."); target = new URL(location, target); continue; }
+    if (response.status < 200 || response.status >= 300) throw new Error(`The feed host returned HTTP ${response.status}.`);
+    if (Number(response.headers.get("content-length") ?? 0) > FEED_MAX_BYTES) throw new Error("The feed is larger than 5 MB.");
+    const type = (response.headers.get("content-type") ?? "").split(";")[0]!.trim().toLowerCase();
+    if (type && !(type.startsWith("text/") || type.endsWith("xml") || type === "application/octet-stream" || type === "binary/octet-stream")) throw new Error("The feed host returned something that is not a feed. Check the feed address.");
+    const reader = response.body?.getReader(); if (!reader) throw new Error("The feed host returned an empty reply.");
+    const chunks: Uint8Array[] = []; let size = 0;
+    while (true) { const { done, value } = await reader.read(); if (done) break; size += value.length; if (size > FEED_MAX_BYTES) { await reader.cancel(); throw new Error("The feed is larger than 5 MB."); } chunks.push(value); }
+    return new TextDecoder("utf-8").decode(Buffer.concat(chunks));
+  }
+  throw new Error("The feed could not be fetched.");
+}
+/** The stored copy of an analysed file, for streaming back to Home: the path only when the record exists and the file is inside the Stack's own media store. */
+export function storedCopyPath(hash: string): string | null {
+  const stored = sourcePathFor(hash); if (!stored) return null;
+  try { const root = realpathSync(storeDir()), real = realpathSync(stored); return real.startsWith(root + "/") ? real : null; } catch { return null; }
+}
 export async function fetchSegmentBytesForTests(url: string, agent = "MaiPai-Stack/1", signal = new AbortController().signal, allowPrivate = false): Promise<Uint8Array> {
   return ownFetch(url, agent, signal, allowPrivate);
 }

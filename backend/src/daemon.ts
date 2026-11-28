@@ -40,6 +40,7 @@ import { sfxGen } from "@/sound/sfxGen";
 import { stopScoreWorkers } from "@/score/scoreGen";
 import { imageGen } from "@/images/imageEngine";
 import { runSweeps } from "@/lib/sweeps";
+import { startWatchScheduler } from "@/watches/service";
 import { retireModels } from "@/lib/retireModels";
 import { sandboxService, startSandboxSweeper } from "@/lib/sandbox";
 import { beginStopping } from "@/lib/lifecycle";
@@ -158,6 +159,8 @@ async function serve(): Promise<void> {
   const releaseCheck = setInterval(() => { void checkEngineUpdates(); }, 60 * 60_000);
   (releaseCheck as unknown as { unref?: () => void }).unref?.();
   void checkEngineUpdates();
+  // STACK-WATCH-01: the feeds Home registered are checked on their own schedule; an episode left mid-work by a restart goes back in the queue.
+  const stopWatches = startWatchScheduler();
   const idle = setInterval(() => {
     const values = settingValues();
     // The coding engine unloads after its own keep-warm minutes, on battery or not, in place of the runtime-wide limits (CODE-STACK-01 S2).
@@ -177,6 +180,7 @@ async function serve(): Promise<void> {
     clearInterval(sweeps);
     stopSandboxSweeper();
     clearInterval(releaseCheck);
+    stopWatches();
     stopSelfHeal();
     // ISOLATION-01: nothing is left stopped; each worker is continued before it is told to quit.
     heavyGate.resumeEverything("shutdown");

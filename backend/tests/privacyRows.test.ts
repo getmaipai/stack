@@ -45,3 +45,11 @@ test("model-size-check declares only the observed Hugging Face header hosts", ()
   for (const field of ["what", "when", "carries", "receiver"] as const) expect(row![field].length).toBeGreaterThan(10);
   for (const field of ["what", "when", "carries", "receiver"] as const) expect(row![field].length).toBeGreaterThan(10);
 });
+
+test("media-watches declares the feed addresses a watch names, under the watch switch", () => {
+  const row = PRIVACY_ROWS.find((entry) => entry.id === "media-watches");
+  expect(row).toBeDefined();
+  expect(row!.setting).toBe("stack.watches.enabled");
+  expect(row!.hosts).toEqual([]);
+  for (const field of ["what", "when", "carries", "receiver"] as const) expect(row![field].length).toBeGreaterThan(10);
+});

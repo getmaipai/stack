@@ -206,7 +206,8 @@ Each item has one fix action that Home renders as a button.
 | Engines | `GET /stack/v1/engines`; `POST /stack/v1/engines/{name}/install` (no body: this machine's pin; `{ tag, url, sha256, size }`: stage a build beside the current one without activating it); `POST /stack/v1/engines/{name}/{start,stop,restart}`; `PUT /stack/v1/engines/{name}/current` (drain, relink, post-load check, relink back on failure); `DELETE /stack/v1/engines/{name}/builds/{tag}` (never the current one) | pinned builds and their install and version state (`current` / `notCurrent` with the reason, `needsRestart`), and `update: { newest, since } | null` (a newer upstream release than the installed build and the ISO date the Stack first noticed that tag; read from public release data at most every 12 hours while `stack.updates.enabled` is on, never downloaded); the actions behind Home's buttons |
 | Models | `GET /stack/v1/models`; `GET /stack/v1/models/catalog` (the pins this build ships); `POST /stack/v1/models` (pull by pin); `GET /stack/v1/models/{id}/file` (installed wakeword assets only, bytes rechecked against the pin); `POST /stack/v1/models/import`; `DELETE /stack/v1/models/{id}`; `POST /stack/v1/models/{id}/actions` (`load`, `unload`, `pin`, `unpin`) | the model list with provenance, install state, runtime state and measured footprint; install from the Catalog index or import a verified local file; give Home a verified wakeword asset to serve to its paired robots |
 | Jobs | `POST /stack/v1/jobs`; `GET /stack/v1/jobs/{id}`; `DELETE /stack/v1/jobs/{id}`; result by id | Home's picture, video and music packages |
-| Media segments | Submit `media.segments` through `/stack/v1/jobs`; `GET /stack/v1/segments/{sha256}`; `GET /stack/v1/segments/{sha256}/skip`; `POST /stack/v1/segments/{sha256}/render`; `PUT /stack/v1/segments/{sha256}/segments/{id}`; `DELETE /stack/v1/segments/{sha256}` | File-hash keyed segment analysis over a stored audio copy, STT transcript, local chat detection, optional clean-reference alignment, digital-silence bumper slots and learned stinger fingerprints scoped to an opaque optional `showKey`, skip ranges, human corrections and rendered cut copies. Adjacent detected ads share a bumper group's identifier. URL fetches use the Stack's own User-Agent by default and are capped at 250 MB. |
+| Media segments | Submit `media.segments` through `/stack/v1/jobs`; `GET /stack/v1/segments/{sha256}`; `GET /stack/v1/segments/{sha256}/skip`; `GET /stack/v1/segments/{sha256}/source`; `POST /stack/v1/segments/{sha256}/render`; `PUT /stack/v1/segments/{sha256}/segments/{id}`; `DELETE /stack/v1/segments/{sha256}` | File-hash keyed segment analysis over a stored audio copy, STT transcript, local chat detection, optional clean-reference alignment, digital-silence bumper slots and learned stinger fingerprints scoped to an opaque optional `showKey`, skip ranges, human corrections and rendered cut copies. Adjacent detected ads share a bumper group's identifier. URL fetches use the Stack's own User-Agent by default and are capped at 250 MB. `GET /stack/v1/segments/{sha256}/source` streams the stored copy (the exact bytes the record was made for; `Range` requests answer 206, 416 past the end, `ETag` is the hash) so Home can adopt the same copy; 404 when there is no record or the file was removed from the store. |
+| Media watches (STACK-WATCH-01) | `POST /stack/v1/watches`; `GET /stack/v1/watches`; `GET /stack/v1/watches/status?feedUrl=`; `GET`, `PATCH` and `DELETE /stack/v1/watches/{id}`; `POST /stack/v1/watches/{id}/check`; `POST /stack/v1/watches/{id}/episodes/retry` | Anonymous podcast feed watches: the Stack owns the schedule and the downloads, Home owns who follows and who skips. See "Media watches" below. |
 | Health | `GET /stack/v1/health`; `POST /stack/v1/health/{code}/{fix,resolve,ignore}` | Home's Repairs list: the problem list as data, the fix button calls `fix` and shows the result |
 | Readiness | `POST /stack/v1/check`; `GET /stack/v1/check/latest` | the check Home schedules and the "Check now" button; the latest run carries `stale` and `staleReason` once a model, engine or setting changed after it ran |
 | Updates | `GET /stack/v1/updates`; `POST /stack/v1/updates/check`; `POST /stack/v1/updates/engines/{name}/{apply,rollback}` | the Updates page: installed, available, last checked, notes, go back |
@@ -264,6 +265,8 @@ ids and what `data` carries:
 | `update.applied` | `{ kind, name, tag }` | an admin notification |
 | `update.failed` | `{ kind, name?, reason }` | an immediate admin notification plus the `failed-swap` health item (`failed-swap.<name>` for an engine other than llama-server) |
 | `health.changed` | `{ code, severity, title, open }` | a Repairs entry opened or closed |
+| `watch.episode` | `{ watchId, feedUrl, guid, state, percent, fileSha256, reason }` | the episode's progress on a watched show (see "Media watches"); not in the pinned spec's id list, read it by id |
+| `watch.checked` | `{ watchId, feedUrl, newEpisodes }` | a feed check finished; `newEpisodes` is how many new episodes were queued for analysis |
 
 The Stack never notifies a person; Home's notification system (org
 `NOTIFICATIONS.md`) is the only thing that does, and it is the one
@@ -380,6 +383,44 @@ server the person already runs.
 The machine class and every fit answer are sized from this budget, so 50
 percent of 128 GB answers like 64 GB.
 
+## Media watches (STACK-WATCH-01)
+
+Owner-approved 2026-11-28. A watch is one podcast feed address. Home registers the address and holds who follows it and who skips ads;
+the Stack owns the schedule and the downloads and never learns a person. Everything is keyed by the normalised feed address (lowercase
+scheme and host, default port and fragment dropped), so registering the same feed twice is the same watch.
+
+| Route | What it does |
+|---|---|
+| `POST /stack/v1/watches` | Body `{ feedUrl, intervalMin?, backfill?, userAgent? }`. `intervalMin` is 30, 60 (default), 360 or 1440. `backfill` is 0 to 10 (default 1): the newest episodes analysed on the first check; older ones are recorded as `skipped` and never downloaded. Answers 200 `{ watch }`; a repeat updates the interval and returns the same watch. 422 with a plain sentence for an address that is not http or https. |
+| `GET /stack/v1/watches` | `{ watches }`. |
+| `GET /stack/v1/watches/{id}`, `GET /stack/v1/watches/status?feedUrl=` | `{ watch, episodes }`, the newest 50 episodes. By feed address answers 404 when none, so Home needs no ids. |
+| `PATCH /stack/v1/watches/{id}` | `{ intervalMin?, enabled? }`. Switching off stops the poll, cancels the running job and puts that episode back in the queue; nothing downloads while it is off. |
+| `DELETE /stack/v1/watches/{id}` | Stops polling, cancels the running job, forgets the episode rows. Segment records and stored files, which belong to the file hash, stay. |
+| `POST /stack/v1/watches/{id}/check` | Check now. 202 `{ watch }`; while a check is already running that running state is returned and no second check starts. 409 when the watch is paused or watching is switched off. |
+| `POST /stack/v1/watches/{id}/episodes/retry` | `{ guid }`. Puts a failed episode back in the queue (409 when it has not failed). |
+
+`Watch` is `{ id, feedUrl, intervalMin, enabled, lastCheckedAt, nextCheckAt, state: idle | checking | backoff, failCount, lastError, title? }`.
+`WatchEpisode` is `{ guid, enclosureUrl, title, publishedAt, state: queued | downloading | transcribing | detecting | ready | failed | skipped,
+percent (0 to 100 within the current step, null when the step reports none), fileSha256, reason, fix: { label, action } | null, updatedAt }`.
+`ready` means a media-segments record exists for `fileSha256`: `GET /stack/v1/segments/{sha256}` works, and
+`GET /stack/v1/segments/{sha256}/source` streams the stored copy. A failed episode carries a plain `reason` and `fix` `{ label: "Try again", action: "retry" }`.
+
+**Schedule.** One tick loop every 30 seconds. A watch is due when it is enabled, the global switch is on and its `nextCheckAt` has passed.
+A check fetches the feed with the same address rules as the media fetch (public addresses only, pinned per hop, standard ports, five
+redirects, 30 seconds, 5 MB, text or XML only), reads RSS 2.0 with the iTunes tags, and queues each new guid. After the first check at most
+10 new episodes are queued per check; the rest are `skipped`. A failure sets `failCount`, `state` `backoff`, a plain `lastError` and a wait of
+5 minutes doubling to a 6 hour cap; a good check clears it and schedules the next one `intervalMin` later. A watch never has two checks at once.
+**Episodes.** Each queued episode becomes a `media.segments` job (`{ url, showKey: <watch id>, fetch.userAgent? }`, caller `dev`) on the existing idle lane, so
+admission, residency and the 250 MB rule are the ones every media job follows. `stack.watches.max_concurrent` (default 1) is how many the watch
+service hands over at once; the lane itself runs one at a time. The job's percent is mapped to the episode: 0 to 14 `downloading`, 15 to 69
+`transcribing`, 70 and up `detecting`, each as 0 to 100 within its step. A refusal that only means "not now" (the queue is full) leaves the episode queued.
+**Restart.** Watches and episodes are rows in the Stack's database. On start an episode left in a running state goes back to `queued`, a check
+that was running is forgotten, and each watch not in backoff is due one interval after its last check.
+**Events.** `watch.episode` `{ watchId, feedUrl, guid, state, percent, fileSha256, reason }` on every state change (a change of percent only
+from 2 points up; episodes recorded as `skipped` are not announced one by one) and `watch.checked` `{ watchId, feedUrl, newEpisodes }`.
+**Settings.** `stack.watches.enabled` (default on; off stops all checks and downloads and cancels running ones, nothing is forgotten) and
+`stack.watches.max_concurrent` (1 to 4). **Privacy.** Row `media-watches`: the only outbound requests are to the feed and episode addresses a watch names.
+
 ## The privacy rows
 
 `GET /stack/v1/privacy` returns the Stack's outbound endpoints as data
@@ -399,6 +440,7 @@ own. The rows the Stack declares:
 | Building the offline score transcription environment | Only when Home installs Score transcription or its first request builds it | The pinned Python package names and hashes; the audio stays on this computer and the worker has no network access | The Python Package Index, straight from this computer | none: an explicit action |
 | Building a Python engine's environment (the packages the voice engines, Pocket TTS and the MLX voice, ComfyUI and the oMLX chat engine run on) | Only when Home installs the voice or image engine, in the background at start on a Mac whose chat engine setting is `omlx` and has no environment yet (ENGINE-MLX-01), and again when the Stack updates it | The names of the pinned packages and their hashes; uv, the tool that fetches them, comes from GitHub and sends nothing else | The Python Package Index, straight from this computer, and GitHub for the uv build and the oMLX release wheel | none: an explicit action |
 | Fetching a video or audio file from a link a person pasted, or from a source a person follows (`media.fetch`, yt-dlp) | Only when Home submits a `media.fetch` job: when a person pastes a link, then each time a followed source is polled (its own interval, a few items per check, a pause between requests). A site that answers with too many requests or a sign-in wall four times is left alone for 30 minutes; only a person's own request goes through while it rests | A request to the site the person named, as a browser's tool would make it: the link, one ordinary client identity, and cookies only when the owner added a cookies file in Home. Nothing about the household or any person | The site named by the link, straight from this computer; the Stack has no list of sites and never contacts one by itself | none: per source in Home |
+| Checking podcast feeds Home registered and fetching their new episodes (`media-watches`) | Only while a watch exists and `stack.watches.enabled` is on: one feed request at each watch's interval (30 minutes to a day, slower after a failure) and one audio fetch per new episode | The feed or episode address and `User-Agent: MaiPai-Stack/1` (or the one Home registered); nothing about the household or any person | The host the address names, straight from this computer | `stack.watches.enabled` |
 | Downloading the pinned ffmpeg and ffprobe builds | Only the first time a media job needs them, or when the Stack's release pins a new build (there is no version check) | The name of the pinned archive; nothing about the household | GitHub releases of jellyfin-ffmpeg, straight from this computer | none |
 | The voice engine asking Hugging Face for its weights and voices | Each time the voice engine starts (it asks for the voice-cloning weights, and reads the pinned copy on this computer when the ask is refused without a token), and when a person picks a voice the computer does not hold yet | The file's name, and the Hugging Face token from settings when one is set, so the cloning weights can be read | Hugging Face, straight from this computer | `stack.engines.tts.hf_token` |
 | Classifying a sound-event audio window | Only when a caller posts at most four seconds to `POST /v1/audio/events` | Raw mono PCM16 is classified locally; audio and results remain in request memory and are discarded | The local Stack speech worker; nothing leaves this computer | none |

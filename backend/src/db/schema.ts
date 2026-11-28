@@ -5,7 +5,7 @@
 // never the token itself). Nothing else is stored (the governor's
 // ledger and the event ring are in memory; history a person reads is
 // Home's to keep).
-import { integer, sqliteTable, text } from "drizzle-orm/sqlite-core";
+import { index, integer, primaryKey, sqliteTable, text } from "drizzle-orm/sqlite-core";
 
 export const admin = sqliteTable("admin", {
   id: integer("id").primaryKey(),
@@ -102,3 +102,20 @@ export const learnedBumpers = sqliteTable("learned_bumpers", {
   fingerprintsJson: text("fingerprints_json").notNull(),
   updatedAt: text("updated_at").notNull(),
 });
+
+// STACK-WATCH-01 (Owner-approved 2026-11-28): anonymous feed watches. A watch is keyed by the normalised feed address alone; no person, no
+// per-person setting. The Stack polls the feed on a schedule, downloads and analyses new episodes through the media.segments job, and
+// forgets the episode rows when the watch is deleted (the segment records by file hash stay).
+export const mediaWatches = sqliteTable("media_watches", {
+  id: text("id").primaryKey(), feedUrl: text("feed_url").notNull().unique(), intervalMin: integer("interval_min").notNull().default(60),
+  enabled: integer("enabled").notNull().default(1), backfill: integer("backfill").notNull().default(1), userAgent: text("user_agent"),
+  initialised: integer("initialised").notNull().default(0), title: text("title"), state: text("state").notNull().default("idle"),
+  failCount: integer("fail_count").notNull().default(0), lastError: text("last_error"), lastCheckedAt: text("last_checked_at"),
+  nextCheckAt: text("next_check_at").notNull(), createdAt: text("created_at").notNull(), updatedAt: text("updated_at").notNull(),
+});
+
+export const mediaWatchEpisodes = sqliteTable("media_watch_episodes", {
+  watchId: text("watch_id").notNull(), guid: text("guid").notNull(), enclosureUrl: text("enclosure_url").notNull(), title: text("title").notNull(),
+  publishedAt: text("published_at"), feedOrder: integer("feed_order").notNull().default(0), state: text("state").notNull(), percent: integer("percent"),
+  fileSha256: text("file_sha256"), reason: text("reason"), createdAt: text("created_at").notNull(), updatedAt: text("updated_at").notNull(),
+}, (table) => [primaryKey({ columns: [table.watchId, table.guid] }), index("media_watch_episodes_watch_idx").on(table.watchId)]);

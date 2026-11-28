@@ -178,6 +178,15 @@ export const PRIVACY_ROWS: PrivacyRow[] = [
     hosts: [],
   },
   {
+    id: "media-watches",
+    what: "Checking podcast feeds that Home registered, and fetching their new episodes for ad detection",
+    when: "Only while a watch exists and stack.watches.enabled is on: one feed request at each watch's own interval (30 minutes to a day, slower after a failure), and one audio fetch per new episode",
+    carries: "The feed or episode address the watch names and User-Agent: MaiPai-Stack/1 (or the one Home registered with the watch). Nothing about the household or any person; audio stays on this computer",
+    receiver: "The host named by each feed or episode address, straight from this computer. Which feeds are watched is Home's choice; the Stack has no list of its own",
+    setting: "stack.watches.enabled",
+    hosts: [],
+  },
+  {
     id: "media-tools",
     what: "Downloading the pinned ffmpeg and ffprobe builds the media jobs run (probe, transcode, preview)",
     when: "Only the first time a media job needs them, or when the Stack's release pins a new build; the web fetch tool itself arrives through the Python environment row above",

@@ -31,6 +31,136 @@
           "error"
         ]
       },
+      "MediaWatch": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "feedUrl": {
+            "type": "string"
+          },
+          "intervalMin": {
+            "type": "number"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "lastCheckedAt": {
+            "type": "string",
+            "nullable": true
+          },
+          "nextCheckAt": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "idle",
+              "checking",
+              "backoff"
+            ]
+          },
+          "failCount": {
+            "type": "integer"
+          },
+          "lastError": {
+            "type": "string",
+            "nullable": true
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "feedUrl",
+          "intervalMin",
+          "enabled",
+          "lastCheckedAt",
+          "nextCheckAt",
+          "state",
+          "failCount",
+          "lastError"
+        ]
+      },
+      "MediaWatchEpisode": {
+        "type": "object",
+        "properties": {
+          "guid": {
+            "type": "string"
+          },
+          "enclosureUrl": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "publishedAt": {
+            "type": "string",
+            "nullable": true
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "queued",
+              "downloading",
+              "transcribing",
+              "detecting",
+              "ready",
+              "failed",
+              "skipped"
+            ]
+          },
+          "percent": {
+            "type": "integer",
+            "nullable": true,
+            "minimum": 0,
+            "maximum": 100,
+            "description": "Progress within the current step; null when the step reports none."
+          },
+          "fileSha256": {
+            "type": "string",
+            "nullable": true,
+            "description": "Set when the state is ready: GET /stack/v1/segments/{sha256} then works."
+          },
+          "reason": {
+            "type": "string",
+            "nullable": true
+          },
+          "fix": {
+            "type": "object",
+            "nullable": true,
+            "properties": {
+              "label": {
+                "type": "string"
+              },
+              "action": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "label",
+              "action"
+            ]
+          },
+          "updatedAt": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "guid",
+          "enclosureUrl",
+          "title",
+          "publishedAt",
+          "state",
+          "percent",
+          "fileSha256",
+          "reason",
+          "fix",
+          "updatedAt"
+        ]
+      },
       "AppKey": {
         "type": "object",
         "properties": {
@@ -24154,6 +24284,645 @@
           },
           "404": {
             "description": "Rendered file not found."
+          }
+        }
+      }
+    },
+    "/stack/v1/segments/{sha256}/source": {
+      "get": {
+        "tags": [
+          "Media segments"
+        ],
+        "summary": "Stream the stored copy of an analysed file",
+        "description": "The exact bytes the segment record was made for, so Home can adopt the same copy. Range requests are answered with 206.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            },
+            "required": true,
+            "name": "sha256",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The stored media bytes."
+          },
+          "206": {
+            "description": "The requested byte range."
+          },
+          "404": {
+            "description": "No record or no stored copy.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "416": {
+            "description": "The range lies outside the file."
+          }
+        }
+      }
+    },
+    "/stack/v1/watches": {
+      "post": {
+        "tags": [
+          "Media watches"
+        ],
+        "summary": "Watch a podcast feed (idempotent by feed address)",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "feedUrl": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "intervalMin": {
+                    "anyOf": [
+                      {
+                        "type": "number",
+                        "enum": [
+                          30
+                        ]
+                      },
+                      {
+                        "type": "number",
+                        "enum": [
+                          60
+                        ]
+                      },
+                      {
+                        "type": "number",
+                        "enum": [
+                          360
+                        ]
+                      },
+                      {
+                        "type": "number",
+                        "enum": [
+                          1440
+                        ]
+                      }
+                    ],
+                    "description": "Minutes between checks: 30, 60, 360, 1440."
+                  },
+                  "backfill": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 10,
+                    "description": "Newest episodes analysed on the first check (default 1). Older ones are recorded as skipped."
+                  },
+                  "userAgent": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 256
+                  }
+                },
+                "required": [
+                  "feedUrl"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The watch, new or already registered.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "watch": {
+                      "$ref": "#/components/schemas/MediaWatch"
+                    }
+                  },
+                  "required": [
+                    "watch"
+                  ]
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The feed address cannot be watched.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "Media watches"
+        ],
+        "summary": "List the watches",
+        "responses": {
+          "200": {
+            "description": "Every watch.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "watches": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/MediaWatch"
+                      }
+                    }
+                  },
+                  "required": [
+                    "watches"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/stack/v1/watches/status": {
+      "get": {
+        "tags": [
+          "Media watches"
+        ],
+        "summary": "A watch and its newest episodes, by feed address",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "feedUrl",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The watch and its newest 50 episodes.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "watch": {
+                      "$ref": "#/components/schemas/MediaWatch"
+                    },
+                    "episodes": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/MediaWatchEpisode"
+                      }
+                    }
+                  },
+                  "required": [
+                    "watch",
+                    "episodes"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No watch for that feed address.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/stack/v1/watches/{id}": {
+      "get": {
+        "tags": [
+          "Media watches"
+        ],
+        "summary": "A watch and its newest episodes",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The watch and its newest 50 episodes.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "watch": {
+                      "$ref": "#/components/schemas/MediaWatch"
+                    },
+                    "episodes": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/MediaWatchEpisode"
+                      }
+                    }
+                  },
+                  "required": [
+                    "watch",
+                    "episodes"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such watch.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "Media watches"
+        ],
+        "summary": "Change a watch's interval or switch it on or off",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "intervalMin": {
+                    "anyOf": [
+                      {
+                        "type": "number",
+                        "enum": [
+                          30
+                        ]
+                      },
+                      {
+                        "type": "number",
+                        "enum": [
+                          60
+                        ]
+                      },
+                      {
+                        "type": "number",
+                        "enum": [
+                          360
+                        ]
+                      },
+                      {
+                        "type": "number",
+                        "enum": [
+                          1440
+                        ]
+                      }
+                    ],
+                    "description": "Minutes between checks: 30, 60, 360, 1440."
+                  },
+                  "enabled": {
+                    "type": "boolean"
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The updated watch.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "watch": {
+                      "$ref": "#/components/schemas/MediaWatch"
+                    }
+                  },
+                  "required": [
+                    "watch"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such watch.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Media watches"
+        ],
+        "summary": "Stop watching a feed",
+        "description": "Stops polling, cancels the running job and forgets the episode rows. Segment records by file hash stay.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Deleted.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "deleted": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    }
+                  },
+                  "required": [
+                    "deleted"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such watch.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/stack/v1/watches/{id}/check": {
+      "post": {
+        "tags": [
+          "Media watches"
+        ],
+        "summary": "Check the feed now",
+        "description": "Starts a check in the background. While a check is already running the running state is returned instead of starting a second one.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "The check started or is already running.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "watch": {
+                      "$ref": "#/components/schemas/MediaWatch"
+                    }
+                  },
+                  "required": [
+                    "watch"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such watch.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The watch is paused or watching is switched off.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/stack/v1/watches/{id}/episodes/retry": {
+      "post": {
+        "tags": [
+          "Media watches"
+        ],
+        "summary": "Try a failed episode again",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "guid": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "required": [
+                  "guid"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The episode is back in the queue.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "episode": {
+                      "$ref": "#/components/schemas/MediaWatchEpisode"
+                    }
+                  },
+                  "required": [
+                    "episode"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such watch or episode.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The episode has not failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
           }
         }
       }

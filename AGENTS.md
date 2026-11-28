@@ -98,9 +98,18 @@ The Stack gets one more engine-layer service, `segments`: given a media file or 
 fetches the audio itself (probing for a clean copy), transcribes through the `stt` role, runs
 detection (alignment against a clean copy, fingerprints, rules, the `chat` role), keeps the
 result by file hash in its own database, and serves the segment list and, on request, a cut
-copy. It is anonymous like every Stack role: no feeds, no people, no per-person settings; Home
+copy. It is anonymous like every Stack role: no feeds of its own (the watch service below adds those), no people, no per-person settings; Home
 holds subscriptions, who skips what, and every screen. Plan:
 [docs/plans/ad-skip-2026-11-27.md](docs/plans/ad-skip-2026-11-27.md).
+
+## Media watch service (Owner-approved: 2026-11-28)
+
+Ad skipping needs the audio on the hub before anyone presses play, so the Stack also owns the downloads and the schedule for
+anonymous feed watches. Home registers a feed address (`POST /stack/v1/watches`) and holds everything about people: who follows
+the show, who skips ads, every screen and notification. The Stack polls the feed on its own interval, downloads new episodes
+through the `segments` service, keeps the copy by file hash and reports state and progress by feed address and on the event
+feed. A watch has no person, no per-person setting and no key but the feed address. Plan: the contract in
+[docs/integrations.md](docs/integrations.md), "Media watches".
 
 ## Limits (what the Stack is not, and never grows into)
 
