@@ -6,7 +6,9 @@ export interface Detection { startSec: number; endSec: number; kind: string; con
 export async function detectFromTranscript(segments: TranscriptSegment[], opts: { llm?: LlmClient; heuristics?: HeuristicOptions } = {}): Promise<Detection[]> {
   const rules = findHeuristicCandidates(segments, opts.heuristics).map((c) => ({ startSec: c.startSec, endSec: c.endSec, kind: "ad", confidence: c.score, source: "text-pattern" as const }));
   if (!opts.llm) return rules;
-  const model = await detectWithLlm(segments, opts.llm);
+  // A chat model that is down, slow or answers badly must not lose the rule-based candidates: they stay (held for review).
+  let model: Awaited<ReturnType<typeof detectWithLlm>> = [];
+  try { model = await detectWithLlm(segments, opts.llm); } catch (error) { if ((error as { name?: string })?.name === "AbortError" || /cancel/i.test(String((error as Error)?.message))) throw error; }
   const out: Detection[] = rules.map((r) => ({ ...r }));
   for (const ad of model) {
     const match = out.find((r) => Math.min(r.endSec, ad.endSec) > Math.max(r.startSec, ad.startSec) && (Math.min(r.endSec, ad.endSec) - Math.max(r.startSec, ad.startSec)) / Math.min(r.endSec - r.startSec, ad.endSec - ad.startSec) >= 0.25);

@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, it, test } from "bun:test";
 import fixture from "./fixtures/episode-excerpts.json";
 import { blocksFromSegments, findHeuristicCandidates, findRepeats, jaccard, shingles } from "./heuristics";
 import type { TranscriptSegment } from "./transcript";
@@ -72,5 +72,15 @@ describe("repeat detector", () => {
   test("unrelated text does not match", () => {
     expect(jaccard(shingles("the quick brown fox jumps over the dog"), shingles("completely different words appear in here now"))).toBe(0);
     expect(blocksFromSegments([]).length).toBe(0);
+  });
+});
+
+import { detectFromTranscript } from "./detect";
+describe("detectFromTranscript with a failing chat model", () => {
+  it("keeps the rule-based candidates instead of failing the whole job", async () => {
+    const segs = [{ startSec: 0, endSec: 5, text: "Welcome back to the show." }, { startSec: 5, endSec: 40, text: "This episode is brought to you by Acme. Use promo code SHOW for 20 percent off at acme dot com slash show." }, { startSec: 40, endSec: 50, text: "Anyway, back to the story." }];
+    const out = await detectFromTranscript(segs, { llm: async () => { throw new Error("No installed llama-server build is available for this machine."); } });
+    expect(Array.isArray(out)).toBe(true);
+    await expect(detectFromTranscript(segs, { llm: async () => { throw new Error("Cancelled."); } })).rejects.toThrow(/Cancelled/);
   });
 });
