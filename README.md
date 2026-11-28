@@ -1,54 +1,43 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/getmaipai/.github/main/brand/maipai-stack-logo-dark.png">
-    <img src="https://raw.githubusercontent.com/getmaipai/.github/main/brand/maipai-stack-logo-light.png" alt="MaiPai Stack" width="360">
+    <img src="https://raw.githubusercontent.com/getmaipai/.github/main/brand/maipai-stack-logo-light.png" alt="MaiPai Stack" width="320">
   </picture>
 </p>
 
-**The foundation for local AI, at any size.**
+<h3 align="center">Local AI without the homework.</h3>
 
-# Local AI without the homework
+<p align="center">One address for all your AI on your own computer. It picks the engine for each job and fits everything in your memory.</p>
 
-[User docs](docs/user/index.md) · [Install](docs/user/install.md) · [Developer docs](docs/dev.md) · [Connect your apps](docs/integrations.md)
+<p align="center">
+  <a href="https://getmaipai.github.io/stack/"><b>Website</b></a> ·
+  <a href="https://getmaipai.github.io/stack/docs">Docs</a> ·
+  <a href="#install">Install</a> ·
+  <a href="https://getmaipai.github.io/home/">MaiPai Home</a>
+</p>
 
-MaiPai Stack is easy to set up, matched to your computer's memory and simple to keep running. One person or many, one model or many: the Stack picks the engine for each job, keeps everything inside your memory, and tells you in plain words when something needs help. Whatever you run on top just works.
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/admin/overview-desktop-dark.webp">
+    <img src="docs/images/admin/overview-desktop-light.webp" alt="The admin page Overview: status, version, memory, and one card per feature showing which model answers." width="640">
+  </picture>
+</p>
 
-It stands on its own, with its own admin page, and it also powers [MaiPai Home](https://github.com/getmaipai/home), the family AI hub. Everything runs on your computer. Nothing is sent anywhere unless you switch on an update check or download a model.
+- **Matched to your Mac.** Pick 16, 32, 64 or 128 GB and get a ready-made setup.
+- **Hard to break.** A memory guard loads only what fits, and Health gives each problem a one-button fix.
+- **Works with your apps.** It speaks the OpenAI format on one local address.
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/images/admin/overview-desktop-dark.webp">
-  <img src="docs/images/admin/overview-desktop-light.webp" alt="The admin page Overview: status, version, memory, and one card per feature showing which model answers." width="720">
-</picture>
+Nothing leaves your computer unless you turn on an update check or download a model. [Read the full guide.](https://getmaipai.github.io/stack/docs)
 
-## The questions every newcomer hits
+## Install
 
-- **Which models should I use?** Pick your computer's memory size (16, 32, 64 or 128 GB and up). The Stack suggests a setup that fits. Models are a setting you can change, with the size shown before you download.
-- **How do I install and run them?** One installer and one admin page. Engines and models are pinned and checked against checksums.
-- **How do I tune them?** The ready-made setup for your memory size applies sensible settings from the first minute. Keep your own choices if you prefer.
-- **How do I stop them crashing my computer?** A memory guard only loads what fits. You set a priority order, and the work you need most stays loaded.
-- **How do I run one job without slowing another?** Chat, voice and the wake word stay loaded. A picture, video or music job waits in a queue, or is refused with a reason, when memory is short.
-- **Where are the logs, and why did it break?** Health lists each problem in plain words with one fix button, and recent engine log lines sit on the Engines screen.
-- **Can I just ask?** A built-in Helper answers questions about your setup. It shows a card and asks before it changes anything.
-- **How do I connect my other apps?** The Stack speaks the OpenAI format on one local address, so a client built for that API works unchanged. See [docs/integrations.md](docs/integrations.md).
-- **How do I update safely?** Update an engine and go back if the new one misbehaves. The Stack itself rolls back too.
+On a Mac with Apple silicon, open Terminal and run:
 
-## Getting started
-
-About 10 minutes on a Mac with Apple Silicon. You need [Bun](https://bun.sh) installed.
-
-Download the installer from the [latest release](https://github.com/getmaipai/stack/releases/latest) and run it. It checks the download against a checksum before it unpacks anything:
-
-```
+```bash
 curl -fsSL https://github.com/getmaipai/stack/releases/latest/download/install.sh | bash
 ```
 
-More ways to install, update and go back are in [docs/user/install.md](docs/user/install.md). After install, open `http://127.0.0.1:8770/admin/` and enter the one-time setup code that the installer points you to.
-
-> The Stack listens on your own computer only. The admin page needs a password. Reaching it from another device is off unless you turn on the Tailscale option in Settings.
-
-## Status
-
-MaiPai Stack is pre-1.0. Home runs on it every day, so the engines work. The standalone install and the admin page are new: macOS on Apple Silicon is tested, Linux is not, Windows is not supported. Tell us what you find.
+Then open `http://127.0.0.1:8770/admin/` and enter the one-time setup code the installer shows. Steps: [docs/user/install.md](docs/user/install.md). Early release (v0.1.0): macOS on Apple silicon is tested, Linux is not, Windows is not supported.
 
 ## Documentation
 
