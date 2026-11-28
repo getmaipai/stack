@@ -13,6 +13,8 @@ export type CheckInput = z.infer<typeof CheckInput>;
 
 export const FetchInput = z.object({
   url: z.string().url().max(4096).refine((value) => /^https?:\/\//i.test(value), "Only http and https links can be fetched."),
+  egress: z.string().min(1).max(100).optional(),
+  purpose: z.enum(["media.fetch", "podcast.episode"]).default("media.fetch"),
   kind: z.enum(["video", "audio"]).default("video"),
   /** The highest picture height to download; best means no ceiling. Ignored for audio. Defaults to 1080, the household's
    * saved-video ceiling (owner ruling 2026-10-17); Home passes a higher one only when an admin raised it. */

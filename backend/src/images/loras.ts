@@ -11,6 +11,7 @@ import { type Job } from "@/lib/jobs";
 import { createLoraLibrary, LoraError, MAX_LORA_BYTES, type SafetensorsInfo, type LoraRecord } from "@/lib/media/loraLibrary";
 import { loraStoreFor } from "@/lib/media/loraStore";
 import { LORA_INSTALL_SITES, parseInstallUrl, startInstall, sweepParts, type InstallSource } from "@/lib/media/loraInstallCore";
+import { routedFetch } from "@/egress/bound";
 
 export const IMAGE_LORA_BASES = ["flux2-klein-4b", "z-image-turbo", "ernie-image-turbo"] as const;
 export type ImageLoraBase = typeof IMAGE_LORA_BASES[number];
@@ -83,7 +84,7 @@ export function parseHfLoraUrl(value: string): HfLoraSource {
 
 export interface HfCard { licence: string | null; tags: string[]; }
 /** The repository's licence and tags from the Hub API (public metadata; one request). */
-export async function fetchHfCard(repo: string, fetchImpl: typeof fetch = fetch): Promise<HfCard> {
+export async function fetchHfCard(repo: string, fetchImpl: typeof fetch = routedFetch("lora.install")): Promise<HfCard> {
   try {
     const response = await fetchImpl(`https://huggingface.co/api/models/${repo}`, { headers: { accept: "application/json" } });
     if (!response.ok) return { licence: null, tags: [] };

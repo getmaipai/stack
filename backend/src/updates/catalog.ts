@@ -15,6 +15,7 @@ import { listModels, type CatalogModelLike } from "@/lib/modelStore";
 import { proposeProfile } from "@/profiles";
 import { settingValues } from "@/settings";
 import { currentEngine } from "@/updates/engines";
+import { routedFetch } from "@/egress/bound";
 import { PROFILE_IDS } from "@/lib/profileIds";
 
 export const MODEL_INDEX_URL = "https://github.com/getmaipai/catalog/releases/latest/download/model-index.json";
@@ -152,7 +153,7 @@ export function updatesState(): UpdatesState {
 
 /** Home's "check now": one conditional GET per index, an
  * `update.available` event only for something genuinely new. */
-export async function checkCatalog(fetcher: UpdateFetcher = fetch): Promise<UpdatesState> {
+export async function checkCatalog(fetcher: UpdateFetcher = routedFetch("update.check")): Promise<UpdatesState> {
   if (!updatesEnabled()) return updatesState();
   write(NVIDIA_KEY, String((await detectHardware()).cudaDevices.length > 0));
   const before = updatesState();

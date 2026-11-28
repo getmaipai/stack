@@ -4,9 +4,9 @@
 // idle lane (lib/jobs.ts `lane`): first in first out, one at a time, at idle
 // priority, a cap on the waiting queue, a deadline per kind, and a lane that
 // a cancelled or crashed job cannot hold. Contract: docs/integrations.md.
-import { closeSync, copyFileSync, createReadStream, createWriteStream, existsSync, openSync, readSync, readdirSync, renameSync, rmSync, statSync, writeFileSync, writeSync } from "node:fs";
+import { closeSync, copyFileSync, createReadStream, createWriteStream, existsSync, openSync, readSync, readdirSync, renameSync, rmSync, statSync, writeFileSync, writeSync, statfsSync } from "node:fs";
 import { basename, dirname, extname, join } from "node:path";
-import { JobFailure, registerJobRunner, type Job, type JobLane, type JobProgress, type JobRefusal } from "@/lib/jobs";
+import { finishJob, getJob, JobFailure, registerJobRunner, type Job, type JobLane, type JobProgress, type JobRefusal } from "@/lib/jobs";
 import { CheckInput, clipArgs, CompanionClipInput, FetchInput, fetchArgs, inputProblem, parseFetchProgress, parseFetchedItem, parseProgressSeconds, PreviewInput, ProbeInput, SetupInput, storyboardArgs, thumbnailArgs, TranscodeInput, transcodePlan, type FetchedItem } from "./commands";
 import { classifyFetchFailure, hostKey, hostLimiter, type HostLimiter } from "./hosts";
 import { archivesDir, jobDir, MediaPathError, resolveReadable, resolveWritableDir, safeName } from "./paths";
@@ -30,13 +30,106 @@ import { COMPANION_MAKER_DEADLINES_MS, COMPANION_MAKER_KINDS, companionMakerPrec
 import { RECORDED_SPEECH_PEAK_BYTES } from "@/recordedSpeech/recordedSpeech";
 import { seriesFromFrames } from "./clipCheck";
 import { registerSegmentsJob } from "@/segments/service/service";
+import { createHash } from "node:crypto";
+import { egressFetch } from "@/egress/door";
+import { EGRESS_PURPOSES, EgressError } from "@/egress/types";
+import { z } from "zod";
+import { resolveEgress } from "@/egress/resolve";
+import { loadForResolve } from "@/egress/store";
+import { startRelay, issueRelayToken } from "@/egress/relay";
 
+export const FILE_DOWNLOAD_KIND = "file.download";
 export const MEDIA_KINDS = ["media.probe", "media.check", "media.fetch", "media.transcode", "media.preview", "media.companion_clip", "media.edit", "media.tts", "media.mix", "media.verify", "media.rough_cut", "media.setup", ...COMPANION_MAKER_KINDS] as const;
 export type MediaKind = typeof MEDIA_KINDS[number];
 export const MEDIA_LANE = "idle";
 export const MEDIA_QUEUE_CAP = 64;
+export const FILE_DOWNLOAD_DEFAULT_MAX_BYTES = 20 * 1024 * 1024 * 1024;
+export const FILE_DOWNLOAD_MAX_BYTES = FILE_DOWNLOAD_DEFAULT_MAX_BYTES;
 const MINUTE = 60_000;
-export const MEDIA_DEADLINES_MS: Record<MediaKind, number> = { "media.probe": 3 * MINUTE, "media.check": 5 * MINUTE, "media.preview": 20 * MINUTE, "media.fetch": 3 * 60 * MINUTE, "media.transcode": 12 * 60 * MINUTE, "media.companion_clip": 20 * MINUTE, "media.edit": 30 * MINUTE, "media.tts": 30 * MINUTE, "media.mix": 30 * MINUTE, "media.verify": 20 * MINUTE, "media.rough_cut": 20 * MINUTE, "media.setup": 30 * MINUTE, ...COMPANION_MAKER_DEADLINES_MS };
+export const MEDIA_DEADLINES_MS: Record<MediaKind, number> & { "file.download": number } = { "media.probe": 3 * MINUTE, "media.check": 5 * MINUTE, "media.preview": 20 * MINUTE, "media.fetch": 3 * 60 * MINUTE, [FILE_DOWNLOAD_KIND]: 3 * 60 * MINUTE, "media.transcode": 12 * 60 * MINUTE, "media.companion_clip": 20 * MINUTE, "media.edit": 30 * MINUTE, "media.tts": 30 * MINUTE, "media.mix": 30 * MINUTE, "media.verify": 20 * MINUTE, "media.rough_cut": 20 * MINUTE, "media.setup": 30 * MINUTE, ...COMPANION_MAKER_DEADLINES_MS };
+const FileDownloadInput = z.object({
+  url: z.string().url().max(4096).refine((value) => { try { const parsed = new URL(value); return ["http:", "https:"].includes(parsed.protocol) && !parsed.username && !parsed.password; } catch { return false; } }, "must be an http or https address without a login"),
+  folder: z.string().min(1).max(4096),
+  file_name: z.string().max(200).refine((value) => value.length > 0 && !/[\\/\x00-\x1f\x7f]/.test(value) && !value.startsWith("."), "must be a plain file name without hidden names or control characters").optional(),
+  max_bytes: z.number().int().min(1).max(FILE_DOWNLOAD_MAX_BYTES).default(FILE_DOWNLOAD_DEFAULT_MAX_BYTES),
+  purpose: z.string().default("file.download").refine((value) => EGRESS_PURPOSES.some((purpose) => purpose.id === value && purpose.routable), "must be a routable purpose"),
+  egress: z.string().min(1).max(100).optional(),
+}).strict();
+let fileDownloadAllowPrivateForTests = false;
+export function setFileDownloadAllowPrivateForTests(value: boolean): void { fileDownloadAllowPrivateForTests = value; }
+
+function fileDownloadPrecheck(raw: Record<string, unknown>): JobRefusal | null {
+  try {
+    const input = FileDownloadInput.parse(raw);
+    resolveWritableDir(input.folder);
+    if (input.file_name !== undefined) safeName(input.file_name, "");
+    return null;
+  } catch (error) {
+    if (error instanceof MediaPathError) return { reason: error.message, code: error.code, status: 422 };
+    if (error && typeof error === "object" && "issues" in error) return { reason: inputProblem(error as never), code: "bad_input", status: 422 };
+    throw error;
+  }
+}
+
+async function runFileDownload(job: Job, signal: AbortSignal, progress: JobProgress): Promise<{ path: string; bytes: number; sha256: string; route: string }> {
+  const input = FileDownloadInput.parse(job.input ?? {});
+  const host = hostKey(input.url);
+  if (!host) throw fail({ code: "bad_input", message: "The address is not a web address the Stack can read. Use an http or https address." });
+  const admission = mediaDeps.limiter.admission(host, true);
+  if (!admission.ok) throw fail({ code: "media_quiet_mode", message: `${host} asked the Stack to slow down. Try again later.` });
+  if (admission.waitMs > 0) { progress({ status: "waiting to keep a gentle pace with the site" }); await mediaDeps.sleep(admission.waitMs, signal); cancelled(signal); }
+  const folder = resolveWritableDir(input.folder);
+  const name = safeName(input.file_name ?? (basename(new URL(input.url).pathname) || "download"), "download");
+  const target = join(folder, name);
+  const temp = join(folder, `.${crypto.randomUUID()}.part`);
+  const fs = statfsSync(folder);
+  const available = fs.bavail * fs.bsize;
+  if (available < 1) throw new EgressError("no_space");
+  let handle: number | null = null;
+  try {
+    const response = await egressFetch(input.purpose, input.url, { ...(input.egress === undefined ? {} : { egress: input.egress }), signal, ...(fileDownloadAllowPrivateForTests ? { allowPrivate: true } : {}) });
+    if (!response.ok || !response.body) {
+      await response.body?.cancel().catch(() => undefined);
+      throw new JobFailure("The site did not return a file. Check the address and try again.");
+    }
+    const reportedLength = Number(response.headers.get("content-length"));
+    const total = Number.isFinite(reportedLength) && reportedLength > 0 ? reportedLength : 0;
+    if (total > input.max_bytes) throw new EgressError("download_too_large", { limit: `${input.max_bytes} byte` });
+    if (total > available) { await response.body.cancel().catch(() => undefined); throw new EgressError("no_space"); }
+    const route = response.headers.get("x-maipai-egress") ?? "direct";
+    handle = openSync(temp, "wx", 0o600);
+    const hash = createHash("sha256");
+    let bytes = 0;
+    const reader = response.body.getReader();
+    while (true) {
+      const next = await reader.read();
+      if (next.done) break;
+      if (signal.aborted) { await reader.cancel().catch(() => undefined); finishJob(job.id, { ok: false, reason: "Cancelled by Home.", status: "cancelled" }); return { path: "", bytes: 0, sha256: "", route }; }
+      const chunk = next.value;
+      bytes += chunk.byteLength;
+      if (bytes > input.max_bytes) { await reader.cancel().catch(() => undefined); throw new EgressError("download_too_large", { limit: `${input.max_bytes} byte` }); }
+      let offset = 0;
+      while (offset < chunk.length) offset += writeSync(handle, chunk, offset, chunk.length - offset);
+      hash.update(chunk);
+      progress({ completedBytes: bytes, totalBytes: Math.max(total, bytes), status: "downloading" });
+    }
+    closeSync(handle); handle = null;
+    if (signal.aborted) { finishJob(job.id, { ok: false, reason: "Cancelled by Home.", status: "cancelled" }); return { path: "", bytes: 0, sha256: "", route }; }
+    if (existsSync(target)) throw new JobFailure("A file with that name is already in the folder. Choose another file name.");
+    renameSync(temp, target);
+    mediaDeps.limiter.started(host);
+    mediaDeps.limiter.record(host, "success");
+    return { path: target, bytes, sha256: hash.digest("hex"), route };
+  } catch (error) {
+    if (signal.aborted) return { path: "", bytes: 0, sha256: "", route: "direct" };
+    if (error instanceof EgressError) throw new JobFailure(error.message, { failure: { code: error.code } });
+    throw error;
+  } finally {
+    if (handle !== null) closeSync(handle);
+    rmSync(temp, { force: true });
+    if (signal.aborted && getJob(job.id)?.state !== "cancelled") finishJob(job.id, { ok: false, reason: "Cancelled by Home.", status: "cancelled" });
+  }
+}
 
 type RawInputRunner = (argv: string[], inputPath: string, signal: AbortSignal) => Promise<RunResult>;
 async function spawnRawInputRunner(argv: string[], inputPath: string, signal: AbortSignal): Promise<RunResult> {
@@ -196,11 +289,13 @@ function sidecars(item: FetchedItem): { subtitle_paths: string[]; thumbnail_path
   return { subtitle_paths: names.filter((name) => own(name) && name.endsWith(".vtt")).map((name) => join(dir, name)).sort(), thumbnail_path: thumbnail ? join(dir, thumbnail) : null };
 }
 
-async function runFetch(job: Job, signal: AbortSignal, progress: JobProgress): Promise<FetchResult> {
+async function runFetch(job: Job, signal: AbortSignal, progress: JobProgress): Promise<FetchResult & { route: string }> {
   const started = mediaDeps.now();
   const input = FetchInput.parse(job.input ?? {});
   const host = hostKey(input.url);
   if (!host) throw fail({ code: "bad_input", message: "The link is not a web address the Stack can read." });
+  const resolved = resolveEgress({ call: input.egress, purpose: input.purpose, host, ...loadForResolve() });
+  const route = resolved.route === "direct" ? "direct" : resolved.route.name;
   const admission = mediaDeps.limiter.admission(host, input.person_initiated);
   if (!admission.ok) throw fail({ code: "media_quiet_mode", host, quiet: true, quiet_until: new Date(admission.quietUntil).toISOString(), message: `${host} asked the Stack to slow down. Background checks for it rest until ${new Date(admission.quietUntil).toISOString()}.` });
   if (admission.waitMs > 0) { progress({ status: "waiting to keep a gentle pace with the site" }); await mediaDeps.sleep(admission.waitMs, signal); cancelled(signal); }
@@ -215,7 +310,15 @@ async function runFetch(job: Job, signal: AbortSignal, progress: JobProgress): P
   const items: FetchedItem[] = [];
   mediaDeps.limiter.started(host);
   progress({ status: "contacting the site" });
-  const result = await mediaDeps.run(fetchArgs(input, { ytDlp: tools["yt-dlp"]!, ffmpegDir: dirname(tools.ffmpeg!), outputDir, archiveFile, cookiesFile: cookies }), {
+  let relayToken: ReturnType<typeof issueRelayToken> | null = null;
+  let args = fetchArgs(input, { ytDlp: tools["yt-dlp"]!, ffmpegDir: dirname(tools.ffmpeg!), outputDir, archiveFile, cookiesFile: cookies });
+  if (route !== "direct") {
+    await startRelay();
+    relayToken = issueRelayToken({ purpose: input.purpose, egress: route });
+    args = [...args.slice(0, -2), "--proxy", relayToken.proxyUrl, ...args.slice(-2)];
+  }
+  let result: RunResult;
+  try { result = await mediaDeps.run(args, {
     signal,
     onStdoutLine: (line) => {
       const download = parseFetchProgress(line);
@@ -223,7 +326,7 @@ async function runFetch(job: Job, signal: AbortSignal, progress: JobProgress): P
       const item = parseFetchedItem(line);
       if (item) { items.push(item); progress({ status: `finished ${items.length} item${items.length === 1 ? "" : "s"}` }); }
     },
-  });
+  }); } finally { relayToken?.revoke(); }
   if (result.aborted || signal.aborted) throw new Error("Cancelled.");
   const warnings = result.stderr.split("\n").filter((line) => /^(WARNING|ERROR)/.test(line.trim())).slice(-5).map((line) => line.trim().slice(0, 300));
   // 101 is yt-dlp saying max_items was reached, which is how a subscription stops.
@@ -237,7 +340,7 @@ async function runFetch(job: Job, signal: AbortSignal, progress: JobProgress): P
     }
     warnings.push(`Some items did not download: ${failure.message}`);
   } else mediaDeps.limiter.record(host, "success");
-  return { host, output_dir: outputDir, count: items.length, items: items.map((item) => ({ ...item, size_bytes: sizeOf(item.path), ...sidecars(item) })), warnings, elapsed_ms: mediaDeps.now() - started };
+  return { host, route, output_dir: outputDir, count: items.length, items: items.map((item) => ({ ...item, size_bytes: sizeOf(item.path), ...sidecars(item) })), warnings, elapsed_ms: mediaDeps.now() - started };
 }
 
 // ---- media.transcode ----
@@ -990,6 +1093,7 @@ async function runSetup(_job: Job, signal: AbortSignal, progress: JobProgress): 
 
 export function registerMediaJobs(): void {
   registerSegmentsJob();
+  registerJobRunner(FILE_DOWNLOAD_KIND, runFileDownload, { lane: { name: MEDIA_LANE, cap: MEDIA_QUEUE_CAP, deadlineMs: () => 3 * 60 * MINUTE, precheck: fileDownloadPrecheck } });
   registerJobRunner("media.probe", runProbe, { lane: laneFor("media.probe") });
   registerJobRunner("media.check", runCheck, { lane: laneFor("media.check") });
   registerJobRunner("media.fetch", runFetch, { lane: laneFor("media.fetch") });

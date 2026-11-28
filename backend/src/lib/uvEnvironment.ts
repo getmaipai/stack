@@ -14,6 +14,9 @@ import { hfHubRoot } from "@/lib/store/layout";
 import { readEngineManifest, writeEngineManifest } from "@/lib/store/manifests";
 import { bumpStackGeneration } from "@/lib/stackGeneration";
 import { registerOwned } from "@/lib/ownedProcesses";
+import { resolveEgress } from "@/egress/resolve";
+import { loadForResolve } from "@/egress/store";
+import { issueRelayToken, startRelay } from "@/egress/relay";
 
 export const MANAGED_PYTHON = "3.12";
 /** The environment's own ready marker, distinct from an engine
@@ -126,14 +129,24 @@ async function buildUvEnvironment(spec: UvEnvironmentSpec, onProgress: (phase: s
   const venv = uvVenvPath(spec.root);
   rmSync(venv, { recursive: true, force: true });
   mkdirSync(spec.root, { recursive: true });
-  const env = managedEnv();
+  const resolved = resolveEgress({ purpose: "engine.environment", ...loadForResolve() });
+  let relayToken: ReturnType<typeof issueRelayToken> | null = null;
+  let env: Record<string, string>;
+  if (resolved.route === "direct") env = managedEnv();
+  else {
+    await startRelay();
+    relayToken = issueRelayToken({ purpose: "engine.environment", egress: resolved.route.name });
+    env = managedEnv({ HTTP_PROXY: relayToken.proxyUrl, HTTPS_PROXY: relayToken.proxyUrl });
+  }
   onProgress("python");
+  try {
   await run([uv, "venv", venv, "--python", MANAGED_PYTHON], env, options.signal);
   onProgress("packages");
   // In the compiled daemon the requirements file lives in Bun's virtual
   // filesystem (/$bunfs/...), which uv cannot open: write it to disk first.
   const requirements = await materializeRequirements(spec.root, spec.requirements);
   await run([uv, "pip", ...(spec.noDeps ? ["install", "--no-deps", "-r"] : ["sync"]), requirements, "--python", uvVenvPython(spec.root), "--require-hashes"], env, options.signal);
+  } finally { relayToken?.revoke(); }
   if (!existsSync(spec.proof)) throw new Error(`The ${spec.name} environment built but ${spec.proof.split("/").pop()} is not in it.`);
   writeFileSync(join(spec.root, ENV_READY_MARKER), new Date().toISOString());
   // An engine whose archive wrote the manifest keeps it; an environment

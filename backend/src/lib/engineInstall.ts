@@ -52,6 +52,7 @@ async function downloadArchive(pin: EngineBinaryPin, archive: EngineArchive, onP
     expectedBytes: archive.approxBytes,
     onProgress: (progress) => onProgress({ ...progress, completedBytes: completedBefore + progress.completedBytes, totalBytes, itemId: archive.label, itemLabel: archive.label, itemCompletedBytes: progress.completedBytes, itemTotalBytes: archive.approxBytes }),
     signal,
+    purpose: "engine.download",
   });
   if (archive.rawFileName) renameSync(destination, join(engineDir(pin), archive.rawFileName));
   else await extractArchive(destination, engineDir(pin));

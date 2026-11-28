@@ -122,6 +122,7 @@ other tools (Ollama, LM Studio, Msty are never governed, updated or
 adopted; their files may be imported by verified copy after an explicit
 choice). The moment something needs to know who is asking, it belongs
 to Home.
+The Stack may send its own outbound traffic through a proxy the person runs, a named route set in the admin page or by API and never by environment variable, and may run a loopback relay so that programs it starts reach the web through the same rules. It never runs, starts, stops or controls the VPN itself, and a route that is down fails closed: nothing falls back to a direct connection. Details: [docs/plans/egress-routes-2026-11-28.md](docs/plans/egress-routes-2026-11-28.md). (Owner-approved: 2026-11-28, Jesse in chat: build it all out.)
 
 ## Ownership of fundamentals (one definition, one place)
 

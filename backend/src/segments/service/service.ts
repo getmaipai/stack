@@ -26,11 +26,14 @@ import { MediaSegmentsSchema, type MediaSegment as MediaSegmentT, type MediaSegm
 import type { SegmentKindT } from "../core/types";
 import { bumperCandidates, findDigitalSilences, type LearnedBumper } from "../bumper";
 import { decodePcm16 } from "../bumper/decode";
+import { egressFetch } from "@/egress/door";
+import { loadForResolve } from "@/egress/store";
+import { resolveEgress } from "@/egress/resolve";
 
 export const SEGMENTS_JOB_KIND = "media.segments";
 export const SEGMENTS_PIPELINE_VERSION = "1";
 export const SEGMENTS_MAX_FETCH_BYTES = TRANSCRIPTION_MAX_BYTES;
-const SegmentRecord = MediaSegmentsSchema.extend({ cleanCopy: z.union([z.boolean(), z.literal("unknown")]).optional() });
+const SegmentRecord = MediaSegmentsSchema.extend({ cleanCopy: z.union([z.boolean(), z.literal("unknown")]).optional(), route: z.string().optional() });
 const segmentsClock = createHlcClock("stacksegments");
 let segmentsClockSeeded = false;
 function nextSegmentsHlc(): string {
@@ -46,7 +49,7 @@ function readSegmentRecord(recordJson: string, rowCreatedAt: string): MediaSegme
   const value = JSON.parse(recordJson) as Record<string, unknown>;
   return SegmentRecord.parse({ ...value, created_at: value.created_at ?? rowCreatedAt, hlc: value.hlc ?? nextSegmentsHlc(), provenance: value.provenance ?? "stack:media.segments" });
 }
-const Input = z.object({ url: z.string().url().optional(), path: z.string().min(1).optional(), referenceUrl: z.string().url().optional(), referencePath: z.string().min(1).optional(), showKey: z.string().min(1).max(256).optional(), kinds: z.array(z.enum(["ad", "sponsor", "selfpromo", "intro", "outro", "recap", "filler", "bumper"])).optional(), fetch: z.object({ userAgent: z.string().min(1).max(256).optional() }).default({}), allowPrivate: z.boolean().default(false), keepCopy: z.boolean().default(true), expectedDurationSec: z.number().positive().optional() }).strict().refine(v => Boolean(v.url || v.path), "url or path is required").refine(v => !(v.url && v.path), "send url or path, not both").refine(v => !(v.referenceUrl && v.referencePath), "send referenceUrl or referencePath, not both");
+const Input = z.object({ url: z.string().url().optional(), path: z.string().min(1).optional(), referenceUrl: z.string().url().optional(), referencePath: z.string().min(1).optional(), showKey: z.string().min(1).max(256).optional(), kinds: z.array(z.enum(["ad", "sponsor", "selfpromo", "intro", "outro", "recap", "filler", "bumper"])).optional(), fetch: z.object({ userAgent: z.string().min(1).max(256).optional() }).default({}), egress: z.string().optional(), purpose: z.string().default("media.segments"), allowPrivate: z.boolean().default(false), keepCopy: z.boolean().default(true), expectedDurationSec: z.number().positive().optional() }).strict().refine(v => Boolean(v.url || v.path), "url or path is required").refine(v => !(v.url && v.path), "send url or path, not both").refine(v => !(v.referenceUrl && v.referencePath), "send referenceUrl or referencePath, not both");
 export type SegmentsInput = z.infer<typeof Input>;
 const PRIVATE_V4 = [/^0\./, /^10\./, /^127\./, /^169\.254\./, /^172\.(1[6-9]|2\d|3[01])\./, /^192\.168\./, /^100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\./, /^198\.18\./, /^198\.19\./, /^224\./, /^23[5-9]\./, /^24\d\./, /^25[0-5]\./];
 function privateAddress(address: string): boolean {
@@ -80,14 +83,13 @@ function requestPinned(target:URL,address:string,agent:string,signal:AbortSignal
     });req.on("error",reject);req.end();
   });
 }
-const ownFetch = async (url: string, agent = "MaiPai-Stack/1", signal: AbortSignal, allowPrivate = false): Promise<Uint8Array> => {
+const ownFetch = async (url: string, agent = "MaiPai-Stack/1", signal: AbortSignal, allowPrivate = false, route: { egress?: string; purpose?: string } = {}): Promise<Uint8Array> => {
   let target = new URL(url);
   const timeout = AbortSignal.timeout(30_000);
   const combined = AbortSignal.any([signal, timeout]);
-  for (let n = 0; n <= 5; n++) {
-    const addresses=await assertPublicTarget(target,allowPrivate);
-    const response = await pinnedRequest(target,addresses[0]!.address,agent||"MaiPai-Stack/1",combined);
-    if ([301,302,303,307,308].includes(response.status)) { if (n === 5) throw new Error("The media link redirected too many times."); const location = response.headers.get("location"); if (!location) throw new Error("The media link returned an invalid redirect."); target = new URL(location, target); continue; }
+  const purpose = route.purpose ?? "media.segments";
+  const resolved = resolveEgress({ call: route.egress, purpose, host: target.hostname, ...loadForResolve() });
+  const readBody = async (response: { status: number; headers: Headers; body: ReadableStream<Uint8Array> | null }): Promise<Uint8Array> => {
     if (response.status<200||response.status>=300) throw new Error(`The media host returned HTTP ${response.status}.`);
     const len = Number(response.headers.get("content-length") ?? 0); if (len > SEGMENTS_MAX_FETCH_BYTES) throw new Error("The media file exceeds the 250 MB limit.");
     const type = (response.headers.get("content-type") ?? "").split(";")[0]!.toLowerCase(); if (type && !["audio/mpeg","audio/mp4","audio/aac","audio/wav","audio/x-wav","audio/flac","audio/ogg","audio/webm","application/octet-stream","video/mp4","video/webm","video/x-matroska"].includes(type)) throw new Error("The media host returned an unsupported content type. Use an audio or media file URL.");
@@ -95,6 +97,16 @@ const ownFetch = async (url: string, agent = "MaiPai-Stack/1", signal: AbortSign
     const chunks: Uint8Array[] = []; let size = 0; const deadline = fetchClock() + 30_000;
     while (true) { if (fetchClock() > deadline) { await reader.cancel(); throw new Error("The media download took too long. Try a smaller or faster source."); } const {done,value} = await reader.read(); if (done) break; size += value.length; if (size > SEGMENTS_MAX_FETCH_BYTES) { await reader.cancel(); throw new Error("The media file exceeds the 250 MB limit."); } chunks.push(value); }
     const out = new Uint8Array(size); let offset = 0; for (const chunk of chunks) { out.set(chunk, offset); offset += chunk.length; } return out;
+  };
+  if (resolved.route !== "direct") {
+    const response = await egressFetch(purpose, url, { ...(route.egress === undefined ? {} : { egress: route.egress }), signal: combined, headers: { "user-agent": agent || "MaiPai-Stack/1" } });
+    return readBody(response);
+  }
+  for (let n = 0; n <= 5; n++) {
+    const addresses=await assertPublicTarget(target,allowPrivate);
+    const response = await pinnedRequest(target,addresses[0]!.address,agent||"MaiPai-Stack/1",combined);
+    if ([301,302,303,307,308].includes(response.status)) { if (n === 5) throw new Error("The media link redirected too many times."); const location = response.headers.get("location"); if (!location) throw new Error("The media link returned an invalid redirect."); target = new URL(location, target); continue; }
+    return readBody(response);
   }
   throw new Error("The media link could not be fetched.");
 };
@@ -123,13 +135,13 @@ export function storedCopyPath(hash: string): string | null {
   const stored = sourcePathFor(hash); if (!stored) return null;
   try { const root = realpathSync(storeDir()), real = realpathSync(stored); return real.startsWith(root + "/") ? real : null; } catch { return null; }
 }
-export async function fetchSegmentBytesForTests(url: string, agent = "MaiPai-Stack/1", signal = new AbortController().signal, allowPrivate = false): Promise<Uint8Array> {
-  return ownFetch(url, agent, signal, allowPrivate);
+export async function fetchSegmentBytesForTests(url: string, agent = "MaiPai-Stack/1", signal = new AbortController().signal, allowPrivate = false, route?: { egress?: string; purpose?: string }): Promise<Uint8Array> {
+  return ownFetch(url, agent, signal, allowPrivate, route);
 }
 export function setSegmentNetworkForTests(next:{resolve?:(host:string)=>Promise<Array<{address:string;family:4|6}>>;request?:typeof requestPinned;now?:()=>number}):void{if(next.resolve)resolveTarget=next.resolve;if(next.request)pinnedRequest=next.request;if(next.now)fetchClock=next.now;}
 export function resetSegmentNetworkForTests():void{resolveTarget=host=>resolveHost(host);pinnedRequest=requestPinned;fetchClock=Date.now;}
 export interface SegmentDeps {
-  fetch: (url: string, agent: string, signal: AbortSignal, allowPrivate?: boolean) => Promise<Uint8Array>;
+  fetch: (url: string, agent: string, signal: AbortSignal, allowPrivate?: boolean, route?: { egress?: string; purpose?: string }) => Promise<Uint8Array>;
   probe: typeof probeFile;
   transcribe: (path: string, bytes: Uint8Array, signal: AbortSignal, progress: JobProgress) => Promise<Awaited<ReturnType<typeof transcriptionOutput>>>;
   align: typeof alignClean;
@@ -187,7 +199,7 @@ export function deleteSegments(hash: string): boolean { const result = db.delete
 export function correctSegment(hash: string, id: string, status: "confirmed" | "rejected"): MediaSegmentsRecordT | null { const record = getSegments(hash); if (!record) return null; const index = record.segments.findIndex(s => s.id === id); if (index < 0) return null; record.segments[index] = { ...record.segments[index]!, status, source: "person", sources: [...new Set<MediaSegmentT["source"]>([...(record.segments[index]!.sources ?? []), "person"])] }; record.hlc = nextSegmentsHlc(); db.update(mediaSegments).set({ recordJson: JSON.stringify(record), updatedAt: new Date().toISOString() }).where(eq(mediaSegments.fileSha256, hash.toLowerCase())).run(); return record; }
 async function bytesFromInput(input: SegmentsInput, signal: AbortSignal): Promise<{ bytes: Uint8Array; path: string; fileSha256: string }> {
   if (input.path) { const path = resolveReadable(input.path); const bytes = new Uint8Array(await Bun.file(path).arrayBuffer()); if (bytes.length > SEGMENTS_MAX_FETCH_BYTES) throw new Error("The media file exceeds the 250 MB limit."); return { bytes, path, fileSha256: await sha256OfFile(path) }; }
-  if(signal.aborted)throw new Error("Cancelled.");const bytes = await segmentDeps.fetch(input.url!, input.fetch.userAgent ?? "MaiPai-Stack/1", signal, input.allowPrivate);if(signal.aborted)throw new Error("Cancelled."); const fileSha256 = createHash("sha256").update(bytes).digest("hex"); const path = join(storeDir(), `${fileSha256}.audio`); if (!existsSync(path)) { enforceStoreCap(bytes.length);const partial=join(storeDir(),`.${fileSha256}.${crypto.randomUUID()}.partial`);try{writeFileSync(partial,bytes,{mode:0o600,flag:"wx"});if(signal.aborted)throw new Error("Cancelled.");try{renameSync(partial,path);}catch(e){if((e as NodeJS.ErrnoException).code!=="EEXIST"&&!existsSync(path))throw e;}}finally{try{unlinkSync(partial);}catch{}} } return { bytes, path, fileSha256 };
+  if(signal.aborted)throw new Error("Cancelled.");const bytes = await segmentDeps.fetch(input.url!, input.fetch.userAgent ?? "MaiPai-Stack/1", signal, input.allowPrivate, { egress: input.egress, purpose: input.purpose });if(signal.aborted)throw new Error("Cancelled."); const fileSha256 = createHash("sha256").update(bytes).digest("hex"); const path = join(storeDir(), `${fileSha256}.audio`); if (!existsSync(path)) { enforceStoreCap(bytes.length);const partial=join(storeDir(),`.${fileSha256}.${crypto.randomUUID()}.partial`);try{writeFileSync(partial,bytes,{mode:0o600,flag:"wx"});if(signal.aborted)throw new Error("Cancelled.");try{renameSync(partial,path);}catch(e){if((e as NodeJS.ErrnoException).code!=="EEXIST"&&!existsSync(path))throw e;}}finally{try{unlinkSync(partial);}catch{}} } return { bytes, path, fileSha256 };
 }
 export async function runSegmentsForTests(job: Job, signal: AbortSignal, progress: JobProgress): Promise<MediaSegmentsRecordT> {
   const input = Input.parse(job.input ?? {}); if(signal.aborted)throw new Error("Cancelled."); progress({status:"fetching audio", percent:2}); const source = await bytesFromInput(input, signal);
@@ -198,7 +210,7 @@ export async function runSegmentsForTests(job: Job, signal: AbortSignal, progres
   const cleanCopy = input.expectedDurationSec === undefined ? "unknown" : Math.abs(probe.duration_s-input.expectedDurationSec) <= 2 ? true : false;
   let alignment: MediaSegmentT[] = [];
   if (input.referencePath || input.referenceUrl) {
-    const refBytes = input.referencePath ? new Uint8Array(await Bun.file(resolveReadable(input.referencePath)).arrayBuffer()) : await segmentDeps.fetch(input.referenceUrl!, input.fetch.userAgent ?? "MaiPai-Stack/1", signal, input.allowPrivate);
+    const refBytes = input.referencePath ? new Uint8Array(await Bun.file(resolveReadable(input.referencePath)).arrayBuffer()) : await segmentDeps.fetch(input.referenceUrl!, input.fetch.userAgent ?? "MaiPai-Stack/1", signal, input.allowPrivate, { egress: input.egress, purpose: input.purpose });
     const refPath = join(storeDir(), `${createHash("sha256").update(refBytes).digest("hex")}.reference`); if (!existsSync(refPath)) writeFileSync(refPath,refBytes,{mode:0o600});
     const [ref, stitched] = await Promise.all([segmentDeps.decodeFeatures(refPath,signal),segmentDeps.decodeFeatures(mediaPath,signal)]);
     alignment = (segmentDeps.align(ref as never, stitched as never).inserted as Array<{startSec:number;endSec:number;confidence?:number}>).map((span,i)=>({id:`align-${i}`,kind:"ad",startSec:span.startSec,endSec:span.endSec,confidence:span.confidence ?? 0.9,source:"alignment",sources:["alignment"],status:"auto"}));
@@ -229,7 +241,9 @@ export async function runSegmentsForTests(job: Job, signal: AbortSignal, progres
   }
   const segments = applyDecisions(normalizeSegments(all,probe.duration_s),probe.duration_s);
   const now = new Date().toISOString();
-  const record = SegmentRecord.parse({fileSha256:source.fileSha256,durationSec:probe.duration_s,segments,producedBy:{transcriptRevision:"stt-current",modelId:"chat-current",pipelineVersion:SEGMENTS_PIPELINE_VERSION,createdAt:now},created_at:now,hlc:nextSegmentsHlc(),provenance:"stack:media.segments",cleanCopy});
+  const selected = input.path ? null : resolveEgress({ call: input.egress, purpose: input.purpose, host: new URL(input.url!).hostname, ...loadForResolve() }).route;
+  const routeName = selected === null || selected === "direct" ? "direct" : selected.name;
+  const record = SegmentRecord.parse({fileSha256:source.fileSha256,durationSec:probe.duration_s,segments,producedBy:{transcriptRevision:"stt-current",modelId:"chat-current",pipelineVersion:SEGMENTS_PIPELINE_VERSION,createdAt:now},created_at:now,hlc:nextSegmentsHlc(),provenance:"stack:media.segments",cleanCopy,route:routeName});
   const previous=getSegments(source.fileSha256); if(previous){for(const old of previous.segments){if(old.source==="person"||old.status==="confirmed"||old.status==="rejected"){const overlapping=record.segments.findIndex(s=>s.startSec<old.endSec&&s.endSec>old.startSec);if(overlapping>=0)record.segments.splice(overlapping,1);record.segments.push(old);}}record.segments.sort((a,b)=>a.startSec-b.startSec);}
   db.insert(mediaSegments).values({fileSha256:source.fileSha256,pipelineVersion:SEGMENTS_PIPELINE_VERSION,recordJson:JSON.stringify(record),sourcePath:mediaPath,createdAt:now,updatedAt:now}).onConflictDoUpdate({target:mediaSegments.fileSha256,set:{pipelineVersion:SEGMENTS_PIPELINE_VERSION,recordJson:JSON.stringify(record),sourcePath:mediaPath,updatedAt:now}}).run(); progress({status:"segments ready",percent:100}); return record;
 }

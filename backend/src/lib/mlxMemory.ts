@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { routedFetch } from "@/egress/bound";
 
 export const MLX_PREFIX_CACHE_BYTES = 1024 ** 3;
 export const MLX_PREFIX_CACHE_FLAG = "1024MB";
@@ -79,7 +80,7 @@ export function isValidMlxRevision(revision: string): boolean {
 
 export async function fetchMlxRepoLookup(input: { repo: string; revision: string; fetchImpl?: typeof fetch }): Promise<MlxRepoLookup> {
   if (!isValidMlxRepo(input.repo) || !isValidMlxRevision(input.revision)) return { facts: null, exists: "unknown", ggufFiles: [] };
-  const fetchImpl = input.fetchImpl ?? fetch;
+  const fetchImpl = input.fetchImpl ?? routedFetch("model.download");
   const readBounded = async (response: Response, limit: number): Promise<string | null> => {
     if (!response.ok) return null;
     const text = await response.text();

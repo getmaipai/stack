@@ -235,6 +235,10 @@ own. Every route is Zod-typed and the generated `docs/api/openapi.json`
 is the reference; a row above whose path is not yet in that document is
 not built, and BACKLOG.md carries its item.
 
+## Network routes
+
+The Stack can store HTTP proxy routes and rules, test a route and resolve the route for a request. See the [network routes developer guide](dev/egress.md) for the current API and implementation limits.
+
 ## The search service (STACK-DDGS-01)
 
 `GET /stack/v1/search` returns `{ ddgs: { state, url, phase, reason, restarts, library } }`. The Stack builds a managed Python 3.12

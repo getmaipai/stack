@@ -36021,6 +36021,1789 @@
         }
       }
     },
+    "/stack/v1/egress/routes": {
+      "get": {
+        "tags": [
+          "Egress"
+        ],
+        "summary": "Every proxy route, oldest first",
+        "responses": {
+          "200": {
+            "description": "No login, no status key, no ciphertext.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "routes": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "description": "`route_` plus lowercase letters and digits; rules point at this, so a rename breaks nothing."
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "kind": {
+                            "type": "string",
+                            "enum": [
+                              "http"
+                            ]
+                          },
+                          "url": {
+                            "type": "string",
+                            "description": "The proxy address as stored, with no login in it."
+                          },
+                          "has_login": {
+                            "type": "boolean",
+                            "description": "True when a proxy login is stored. The login itself is write-only."
+                          },
+                          "exit_hint": {
+                            "type": "string"
+                          },
+                          "paused": {
+                            "type": "boolean"
+                          },
+                          "status_url": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "has_status_key": {
+                            "type": "boolean"
+                          },
+                          "state": {
+                            "type": "string",
+                            "description": "The honest state the route test last saw; `unknown` until a route has been tested."
+                          },
+                          "state_since": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "created_at": {
+                            "type": "string"
+                          },
+                          "provenance": {
+                            "type": "string"
+                          },
+                          "hlc": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "name",
+                          "kind",
+                          "url",
+                          "has_login",
+                          "exit_hint",
+                          "paused",
+                          "status_url",
+                          "has_status_key",
+                          "state",
+                          "state_since",
+                          "created_at",
+                          "provenance",
+                          "hlc"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "routes"
+                  ]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The change was refused: the route is in use, paused or locked.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "What was sent does not work, said in plain words.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The route could not be changed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Egress"
+        ],
+        "summary": "Add a proxy route (the Stack never starts or stops it)",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "url": {
+                    "type": "string"
+                  },
+                  "exit_hint": {
+                    "type": "string"
+                  },
+                  "login": {
+                    "type": "object",
+                    "nullable": true,
+                    "properties": {
+                      "username": {
+                        "type": "string"
+                      },
+                      "password": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "username",
+                      "password"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "status_url": {
+                    "type": "string",
+                    "nullable": true
+                  },
+                  "status_key": {
+                    "type": "string",
+                    "nullable": true
+                  }
+                },
+                "required": [
+                  "name",
+                  "url"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The new route.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "description": "`route_` plus lowercase letters and digits; rules point at this, so a rename breaks nothing."
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "http"
+                      ]
+                    },
+                    "url": {
+                      "type": "string",
+                      "description": "The proxy address as stored, with no login in it."
+                    },
+                    "has_login": {
+                      "type": "boolean",
+                      "description": "True when a proxy login is stored. The login itself is write-only."
+                    },
+                    "exit_hint": {
+                      "type": "string"
+                    },
+                    "paused": {
+                      "type": "boolean"
+                    },
+                    "status_url": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "has_status_key": {
+                      "type": "boolean"
+                    },
+                    "state": {
+                      "type": "string",
+                      "description": "The honest state the route test last saw; `unknown` until a route has been tested."
+                    },
+                    "state_since": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "created_at": {
+                      "type": "string"
+                    },
+                    "provenance": {
+                      "type": "string"
+                    },
+                    "hlc": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name",
+                    "kind",
+                    "url",
+                    "has_login",
+                    "exit_hint",
+                    "paused",
+                    "status_url",
+                    "has_status_key",
+                    "state",
+                    "state_since",
+                    "created_at",
+                    "provenance",
+                    "hlc"
+                  ]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The change was refused: the route is in use, paused or locked.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "What was sent does not work, said in plain words.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The route could not be changed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/stack/v1/egress/rules": {
+      "get": {
+        "tags": [
+          "Egress"
+        ],
+        "summary": "Every rule, default first, then hosts, then purposes",
+        "responses": {
+          "200": {
+            "description": "A rule's route is a route id or `direct`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "rules": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "match": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "kind": {
+                                    "type": "string",
+                                    "enum": [
+                                      "default"
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "kind"
+                                ]
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "kind": {
+                                    "type": "string",
+                                    "enum": [
+                                      "purpose"
+                                    ]
+                                  },
+                                  "purpose": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "kind",
+                                  "purpose"
+                                ]
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "kind": {
+                                    "type": "string",
+                                    "enum": [
+                                      "host"
+                                    ]
+                                  },
+                                  "pattern": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "kind",
+                                  "pattern"
+                                ]
+                              }
+                            ]
+                          },
+                          "route": {
+                            "type": "string"
+                          },
+                          "strict": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "match",
+                          "route",
+                          "strict"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "rules"
+                  ]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The change was refused: the route is in use, paused or locked.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "What was sent does not work, said in plain words.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The route could not be changed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Egress"
+        ],
+        "summary": "Store one rule; a second write for the same match replaces the first",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "match": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "type": "string",
+                            "enum": [
+                              "default"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "kind"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "type": "string",
+                            "enum": [
+                              "purpose"
+                            ]
+                          },
+                          "purpose": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "purpose"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "type": "string",
+                            "enum": [
+                              "host"
+                            ]
+                          },
+                          "pattern": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "pattern"
+                        ],
+                        "additionalProperties": false
+                      }
+                    ]
+                  },
+                  "route": {
+                    "type": "string",
+                    "description": "A route name, a route id, or `direct`."
+                  },
+                  "strict": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "match",
+                  "route"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The rule as stored, with the route kept as an id.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "rule": {
+                      "type": "object",
+                      "properties": {
+                        "match": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "kind": {
+                                  "type": "string",
+                                  "enum": [
+                                    "default"
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "kind"
+                              ]
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "kind": {
+                                  "type": "string",
+                                  "enum": [
+                                    "purpose"
+                                  ]
+                                },
+                                "purpose": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "kind",
+                                "purpose"
+                              ]
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "kind": {
+                                  "type": "string",
+                                  "enum": [
+                                    "host"
+                                  ]
+                                },
+                                "pattern": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "kind",
+                                "pattern"
+                              ]
+                            }
+                          ]
+                        },
+                        "route": {
+                          "type": "string"
+                        },
+                        "strict": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "match",
+                        "route",
+                        "strict"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "rule"
+                  ]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The change was refused: the route is in use, paused or locked.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "What was sent does not work, said in plain words.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The route could not be changed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Egress"
+        ],
+        "summary": "Remove one rule by its match, given as a query (`default`, `purpose:<id>` or `host:<pattern>`); the default rule cannot be removed",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "example": "purpose:search"
+            },
+            "required": false,
+            "name": "match",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The rules that are left.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "rules": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "match": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "kind": {
+                                    "type": "string",
+                                    "enum": [
+                                      "default"
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "kind"
+                                ]
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "kind": {
+                                    "type": "string",
+                                    "enum": [
+                                      "purpose"
+                                    ]
+                                  },
+                                  "purpose": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "kind",
+                                  "purpose"
+                                ]
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "kind": {
+                                    "type": "string",
+                                    "enum": [
+                                      "host"
+                                    ]
+                                  },
+                                  "pattern": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "kind",
+                                  "pattern"
+                                ]
+                              }
+                            ]
+                          },
+                          "route": {
+                            "type": "string"
+                          },
+                          "strict": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "match",
+                          "route",
+                          "strict"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "rules"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "No match was given.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The change was refused: the route is in use, paused or locked.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "What was sent does not work, said in plain words.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The route could not be changed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/stack/v1/egress/purposes": {
+      "get": {
+        "tags": [
+          "Egress"
+        ],
+        "summary": "The purpose registry, for a rule picker",
+        "responses": {
+          "200": {
+            "description": "Every purpose a rule may name.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "purposes": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "label": {
+                            "type": "string"
+                          },
+                          "routable": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "label",
+                          "routable"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "purposes"
+                  ]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The change was refused: the route is in use, paused or locked.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "What was sent does not work, said in plain words.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The route could not be changed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/stack/v1/egress/usage": {
+      "get": {
+        "tags": [
+          "Egress"
+        ],
+        "summary": "Daily egress counts by route and purpose; resets when the Stack restarts",
+        "responses": {
+          "200": {
+            "description": "The last 14 local calendar days of counts. No destination names are recorded.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "days": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "object",
+                        "additionalProperties": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "object",
+                            "properties": {
+                              "requests": {
+                                "type": "number"
+                              },
+                              "bytesIn": {
+                                "type": "number"
+                              },
+                              "bytesOut": {
+                                "type": "number"
+                              },
+                              "failures": {
+                                "type": "number"
+                              },
+                              "last_used": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "requests",
+                              "bytesIn",
+                              "bytesOut",
+                              "failures",
+                              "last_used"
+                            ]
+                          }
+                        }
+                      }
+                    }
+                  },
+                  "required": [
+                    "days"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/stack/v1/egress/resolve": {
+      "get": {
+        "tags": [
+          "Egress"
+        ],
+        "summary": "Dry run: which route would carry this call, with no address and no login",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "example": "search"
+            },
+            "required": true,
+            "name": "purpose",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "example": "vpn-1"
+            },
+            "required": false,
+            "name": "egress",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "example": "example.com"
+            },
+            "required": false,
+            "name": "host",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The route name, the rule that chose it and the route's state.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "route": {
+                      "type": "string",
+                      "description": "The route name that would carry the call, or `direct`."
+                    },
+                    "rule": {
+                      "type": "string",
+                      "enum": [
+                        "call",
+                        "host",
+                        "purpose",
+                        "default"
+                      ],
+                      "description": "Which rule chose it: the call's own egress, a host rule, a purpose rule or the default."
+                    },
+                    "state": {
+                      "type": "string",
+                      "description": "The route's honest state; `direct` when the call goes out directly."
+                    }
+                  },
+                  "required": [
+                    "route",
+                    "rule",
+                    "state"
+                  ]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The change was refused: the route is in use, paused or locked.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "What was sent does not work, said in plain words.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The route could not be changed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/stack/v1/egress/routes/{id}": {
+      "get": {
+        "tags": [
+          "Egress"
+        ],
+        "summary": "One route, by id or by name",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The route as stored.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "description": "`route_` plus lowercase letters and digits; rules point at this, so a rename breaks nothing."
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "http"
+                      ]
+                    },
+                    "url": {
+                      "type": "string",
+                      "description": "The proxy address as stored, with no login in it."
+                    },
+                    "has_login": {
+                      "type": "boolean",
+                      "description": "True when a proxy login is stored. The login itself is write-only."
+                    },
+                    "exit_hint": {
+                      "type": "string"
+                    },
+                    "paused": {
+                      "type": "boolean"
+                    },
+                    "status_url": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "has_status_key": {
+                      "type": "boolean"
+                    },
+                    "state": {
+                      "type": "string",
+                      "description": "The honest state the route test last saw; `unknown` until a route has been tested."
+                    },
+                    "state_since": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "created_at": {
+                      "type": "string"
+                    },
+                    "provenance": {
+                      "type": "string"
+                    },
+                    "hlc": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name",
+                    "kind",
+                    "url",
+                    "has_login",
+                    "exit_hint",
+                    "paused",
+                    "status_url",
+                    "has_status_key",
+                    "state",
+                    "state_since",
+                    "created_at",
+                    "provenance",
+                    "hlc"
+                  ]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The change was refused: the route is in use, paused or locked.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "What was sent does not work, said in plain words.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The route could not be changed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "Egress"
+        ],
+        "summary": "Change a route; a login of null clears it",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "url": {
+                    "type": "string"
+                  },
+                  "exit_hint": {
+                    "type": "string"
+                  },
+                  "login": {
+                    "type": "object",
+                    "nullable": true,
+                    "properties": {
+                      "username": {
+                        "type": "string"
+                      },
+                      "password": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "username",
+                      "password"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "status_url": {
+                    "type": "string",
+                    "nullable": true
+                  },
+                  "status_key": {
+                    "type": "string",
+                    "nullable": true
+                  },
+                  "paused": {
+                    "type": "boolean"
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The route after the change.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "description": "`route_` plus lowercase letters and digits; rules point at this, so a rename breaks nothing."
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "http"
+                      ]
+                    },
+                    "url": {
+                      "type": "string",
+                      "description": "The proxy address as stored, with no login in it."
+                    },
+                    "has_login": {
+                      "type": "boolean",
+                      "description": "True when a proxy login is stored. The login itself is write-only."
+                    },
+                    "exit_hint": {
+                      "type": "string"
+                    },
+                    "paused": {
+                      "type": "boolean"
+                    },
+                    "status_url": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "has_status_key": {
+                      "type": "boolean"
+                    },
+                    "state": {
+                      "type": "string",
+                      "description": "The honest state the route test last saw; `unknown` until a route has been tested."
+                    },
+                    "state_since": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "created_at": {
+                      "type": "string"
+                    },
+                    "provenance": {
+                      "type": "string"
+                    },
+                    "hlc": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name",
+                    "kind",
+                    "url",
+                    "has_login",
+                    "exit_hint",
+                    "paused",
+                    "status_url",
+                    "has_status_key",
+                    "state",
+                    "state_since",
+                    "created_at",
+                    "provenance",
+                    "hlc"
+                  ]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The change was refused: the route is in use, paused or locked.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "What was sent does not work, said in plain words.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The route could not be changed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Egress"
+        ],
+        "summary": "Remove a route; a rule that names it blocks the removal",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Route removed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    }
+                  },
+                  "required": [
+                    "ok"
+                  ]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The change was refused: the route is in use, paused or locked.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "What was sent does not work, said in plain words.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The route could not be changed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/stack/v1/egress/routes/{id}/pause": {
+      "post": {
+        "tags": [
+          "Egress"
+        ],
+        "summary": "Pause a route (a paused route refuses every request)",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The paused route.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "description": "`route_` plus lowercase letters and digits; rules point at this, so a rename breaks nothing."
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "http"
+                      ]
+                    },
+                    "url": {
+                      "type": "string",
+                      "description": "The proxy address as stored, with no login in it."
+                    },
+                    "has_login": {
+                      "type": "boolean",
+                      "description": "True when a proxy login is stored. The login itself is write-only."
+                    },
+                    "exit_hint": {
+                      "type": "string"
+                    },
+                    "paused": {
+                      "type": "boolean"
+                    },
+                    "status_url": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "has_status_key": {
+                      "type": "boolean"
+                    },
+                    "state": {
+                      "type": "string",
+                      "description": "The honest state the route test last saw; `unknown` until a route has been tested."
+                    },
+                    "state_since": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "created_at": {
+                      "type": "string"
+                    },
+                    "provenance": {
+                      "type": "string"
+                    },
+                    "hlc": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name",
+                    "kind",
+                    "url",
+                    "has_login",
+                    "exit_hint",
+                    "paused",
+                    "status_url",
+                    "has_status_key",
+                    "state",
+                    "state_since",
+                    "created_at",
+                    "provenance",
+                    "hlc"
+                  ]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The change was refused: the route is in use, paused or locked.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "What was sent does not work, said in plain words.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The route could not be changed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/stack/v1/egress/routes/{id}/resume": {
+      "post": {
+        "tags": [
+          "Egress"
+        ],
+        "summary": "Resume a paused route",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The resumed route.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "description": "`route_` plus lowercase letters and digits; rules point at this, so a rename breaks nothing."
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "http"
+                      ]
+                    },
+                    "url": {
+                      "type": "string",
+                      "description": "The proxy address as stored, with no login in it."
+                    },
+                    "has_login": {
+                      "type": "boolean",
+                      "description": "True when a proxy login is stored. The login itself is write-only."
+                    },
+                    "exit_hint": {
+                      "type": "string"
+                    },
+                    "paused": {
+                      "type": "boolean"
+                    },
+                    "status_url": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "has_status_key": {
+                      "type": "boolean"
+                    },
+                    "state": {
+                      "type": "string",
+                      "description": "The honest state the route test last saw; `unknown` until a route has been tested."
+                    },
+                    "state_since": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "created_at": {
+                      "type": "string"
+                    },
+                    "provenance": {
+                      "type": "string"
+                    },
+                    "hlc": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name",
+                    "kind",
+                    "url",
+                    "has_login",
+                    "exit_hint",
+                    "paused",
+                    "status_url",
+                    "has_status_key",
+                    "state",
+                    "state_since",
+                    "created_at",
+                    "provenance",
+                    "hlc"
+                  ]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The change was refused: the route is in use, paused or locked.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "What was sent does not work, said in plain words.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The route could not be changed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/stack/v1/egress/routes/{id}/test": {
+      "post": {
+        "tags": [
+          "Egress"
+        ],
+        "summary": "Run the four route checks and record the state they saw",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "test_url": {
+                    "type": "string",
+                    "description": "Where to fetch instead of the default site; a home-network address is refused."
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Four checks in plain words; a warning means the check passed but found something to fix.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "route": {
+                      "type": "string"
+                    },
+                    "checks": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "enum": [
+                              "answers",
+                              "loads",
+                              "needs_login",
+                              "home_network"
+                            ]
+                          },
+                          "label": {
+                            "type": "string"
+                          },
+                          "ok": {
+                            "type": "boolean"
+                          },
+                          "warning": {
+                            "type": "string",
+                            "description": "Set when the check passed but found something the admin should fix."
+                          },
+                          "message": {
+                            "type": "string"
+                          },
+                          "ms": {
+                            "type": "number"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "label",
+                          "ok",
+                          "message"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "route",
+                    "checks"
+                  ]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The change was refused: the route is in use, paused or locked.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "What was sent does not work, said in plain words.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The route could not be changed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The proxy did not answer.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/stack/v1/sandboxes": {
       "post": {
         "tags": [

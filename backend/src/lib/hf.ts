@@ -1,5 +1,6 @@
 import { settingValues } from "@/settings";
 import { PRIMARY_ROLE } from "@/roles";
+import { routedFetch } from "@/egress/bound";
 import { listFiles, modelInfo } from "@huggingface/hub";
 import { groupShards, parseGgufFilename } from "./ggufFilename";
 
@@ -48,7 +49,7 @@ export function ggufVariants(files: HfFile[], _repoId: string): HfVariant[] {
 
 type HfFetch = (input: string | URL | Request, init?: RequestInit) => Promise<Response>;
 let fetchForTests: HfFetch | null = null;
-function hubFetch(): HfFetch { return fetchForTests ?? fetch; }
+function hubFetch(): HfFetch { return fetchForTests ?? routedFetch("model.download"); }
 function valueAt(value: unknown, key: string): unknown { return typeof value === "object" && value !== null ? (value as Record<string, unknown>)[key] : undefined; }
 function licenceFrom(value: unknown): string | null {
   const cardLicence = valueAt(value, "license");

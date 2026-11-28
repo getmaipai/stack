@@ -119,3 +119,20 @@ export const mediaWatchEpisodes = sqliteTable("media_watch_episodes", {
   publishedAt: text("published_at"), feedOrder: integer("feed_order").notNull().default(0), state: text("state").notNull(), percent: integer("percent"),
   fileSha256: text("file_sha256"), reason: text("reason"), createdAt: text("created_at").notNull(), updatedAt: text("updated_at").notNull(),
 }, (table) => [primaryKey({ columns: [table.watchId, table.guid] }), index("media_watch_episodes_watch_idx").on(table.watchId)]);
+// EGRESS-01: a proxy route out of the home network. `login_cipher` and `status_key_cipher` hold
+// ciphertext from lib/secrets, never a plain value; `state` / `state_since` are the honest state
+// the route test writes, and `paused` is the only switch a person sets here.
+export const egressRoutes = sqliteTable("egress_routes", {
+  id: text("id").primaryKey(), name: text("name").notNull().unique(), kind: text("kind").notNull(),
+  url: text("url").notNull(), loginCipher: text("login_cipher"), exitHint: text("exit_hint").notNull().default(""),
+  statusUrl: text("status_url"), statusKeyCipher: text("status_key_cipher"), paused: integer("paused").notNull().default(0),
+  state: text("state").notNull().default("unknown"), stateSince: text("state_since"),
+  createdAt: text("created_at").notNull(), provenance: text("provenance").notNull(), hlc: text("hlc").notNull(),
+});
+
+// One rule per match (`default`, `purpose:<id>` or `host:<pattern>`); `route` is a route id or `direct`.
+export const egressRules = sqliteTable("egress_rules", {
+  key: text("key").primaryKey(), matchKind: text("match_kind").notNull(), matchValue: text("match_value").notNull().default(""),
+  route: text("route").notNull(), strict: integer("strict").notNull().default(0),
+  updatedAt: text("updated_at").notNull(), hlc: text("hlc").notNull(),
+});

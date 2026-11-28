@@ -11,6 +11,7 @@ import { db } from "@/db";
 import { meta } from "@/db/schema";
 import { conditionalHeaders, updatesEnabled, type UpdateFetcher } from "@/updates/catalog";
 import { currentEngine } from "@/updates/engines";
+import { routedFetch } from "@/egress/bound";
 
 /** One place for every program with a known upstream, keyed by engine id. `tagPattern` picks the builds the Stack's pins use, so a release named any other way is ignored. */
 export const ENGINE_UPSTREAMS: Record<string, { latestReleaseUrl: string; tagPattern: RegExp }> = {
@@ -79,7 +80,7 @@ export async function checkEngineUpdates(options: EngineUpdateCheckOptions = {})
   const last = Date.parse(readKey(CHECKED_KEY) ?? "");
   if (!options.force && Number.isFinite(last) && now.getTime() - last < ENGINE_UPDATE_CHECK_INTERVAL_MS && now.getTime() >= last) return;
   writeKey(CHECKED_KEY, now.toISOString());
-  const fetcher = options.fetcher ?? fetch;
+  const fetcher = options.fetcher ?? routedFetch("update.check");
   for (const engine of Object.keys(ENGINE_UPSTREAMS)) {
     try {
       const tag = await newestTag(engine, fetcher);

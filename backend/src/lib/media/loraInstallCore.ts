@@ -5,6 +5,7 @@ import { sha256OfFile } from "@/lib/fileHash";
 import { createJob, finishJob, jobSignal, updateJob, type Job } from "@/lib/jobs";
 import { LoraError, type LoraClass } from "@/video/loras";
 import { parseHfLoraUrl } from "@/images/loras";
+import { routedFetch } from "@/egress/bound";
 
 export const LORA_INSTALL_SITES = ["huggingface", "civitai"] as const;
 export type LoraInstallSite = typeof LORA_INSTALL_SITES[number];
@@ -128,7 +129,7 @@ export async function siteAdultCheck(site: LoraInstallSite, url: URL, token: str
 }
 
 export function startInstall<T>(input: InstallSource, adapter: InstallAdapter<T>, isBusy: () => boolean, setBusy: (id: string | null) => void, deps: { fetch?: typeof fetch } = {}): Job {
-  const fetchImpl = deps.fetch ?? fetch;
+  const fetchImpl = deps.fetch ?? routedFetch("lora.install");
   if (!LORA_INSTALL_SITES.includes(input.site)) throw new LoraError("bad_source", "The source is huggingface or civitai.", 422);
   if (input.classification !== undefined && !["all-ages", "adult-only"].includes(input.classification)) throw new LoraError("bad_classification", "The classification is all-ages or adult-only.", 422);
   const url = adapter.parseUrl(input.site, input.url);

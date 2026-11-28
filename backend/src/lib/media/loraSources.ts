@@ -16,6 +16,7 @@ import { LORA_INSTALL_SITES, type LoraInstallSite } from "@/lib/media/loraInstal
 import { loraFileOn, readAllLoras, writeAllLoras } from "@/lib/media/loraStore";
 import { startLoraInstall } from "@/images/loras";
 import { startVideoLoraInstall } from "@/video/loraInstall";
+import { routedFetch } from "@/egress/bound";
 
 // ---- keys (the Stack's source connections for LoRAs) ----
 const keysFile = (): string => join(dataDir, "lora-source-keys.json");
@@ -51,7 +52,7 @@ export async function browseSource(site: LoraInstallSite, query: string, deps: {
   const q = query.trim().slice(0, 100);
   if (!q) throw new LoraError("bad_query", "Type a word to search for.", 422);
   allowRequest(deps.now);
-  const fetchImpl = deps.fetch ?? fetch; const token = sourceKey(site);
+  const fetchImpl = deps.fetch ?? routedFetch("lora.browse"); const token = sourceKey(site);
   const headers: Record<string, string> = { accept: "application/json", "user-agent": "MaiPai-Stack", ...(token ? { authorization: `Bearer ${token}` } : {}) };
   if (site === "huggingface") {
     const response = await fetchImpl(`https://huggingface.co/api/models?search=${encodeURIComponent(q)}&filter=lora&limit=20&full=true`, { headers });

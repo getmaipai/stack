@@ -9,6 +9,8 @@ export interface RangedDownloadOptions {
   parts?: number;
   onProgress?: (progress: DownloadProgress & { partCount: number }) => void;
   signal?: AbortSignal;
+  /** The egress purpose for the door; left out means the downloader's default. */
+  purpose?: string;
 }
 
 interface PartState { start: number; end: number; offset: number; }
@@ -28,8 +30,8 @@ function report(options: RangedDownloadOptions, bytes: number, total: number, pa
   options.onProgress?.({ completedBytes: bytes, totalBytes: total, status, partCount: parts });
 }
 
-async function rangeSupported(url: string, signal?: AbortSignal): Promise<boolean> {
-  const response = await fetchModelFile(url, { Range: "bytes=0-0" }, signal);
+async function rangeSupported(url: string, signal?: AbortSignal, purpose?: string): Promise<boolean> {
+  const response = await fetchModelFile(url, { Range: "bytes=0-0" }, signal, purpose);
   await response.arrayBuffer();
   return response.status === 206 && Boolean(response.headers.get("content-range"));
 }
@@ -40,7 +42,7 @@ async function downloadPart(url: string, index: number, state: PartState, dest: 
   state.offset = Math.min(state.start + current, state.end + 1);
   if (state.offset > state.start) writeFileSync(sidecar(path), JSON.stringify(state));
   if (state.offset > state.end) return;
-  const response = await fetchModelFile(url, { Range: `bytes=${state.offset}-${state.end}` }, options.signal);
+  const response = await fetchModelFile(url, { Range: `bytes=${state.offset}-${state.end}` }, options.signal, options.purpose);
   if (response.status !== 206) throw new Error("Range response was not partial");
   const bytes = Buffer.from(await response.arrayBuffer());
   if (bytes.length > state.end - state.offset + 1) throw new Error("Range response exceeded requested part");
@@ -66,8 +68,8 @@ function assemble(dest: string, parts: number): void {
 export async function rangedDownload(url: string, destination: string, options: RangedDownloadOptions): Promise<void> {
   mkdirSync(dirname(destination), { recursive: true, mode: 0o700 });
   if (existsSync(destination)) return;
-  if (!(await rangeSupported(url, options.signal))) {
-    await downloadUrl(url, destination, { expectedSha256: options.expectedSha256, expectedBytes: options.expectedBytes, signal: options.signal, onProgress: (p) => report(options, p.completedBytes, p.totalBytes, 1, p.status) });
+  if (!(await rangeSupported(url, options.signal, options.purpose))) {
+    await downloadUrl(url, destination, { expectedSha256: options.expectedSha256, expectedBytes: options.expectedBytes, signal: options.signal, purpose: options.purpose, onProgress: (p) => report(options, p.completedBytes, p.totalBytes, 1, p.status) });
     return;
   }
   const parts = Math.max(1, options.parts ?? 8);
