@@ -17,7 +17,7 @@
 .kit .ic .sun{display:none}.dark .kit .ic .sun{display:block}.dark .kit .ic .moon{display:none}
 .kit h1{font-size:clamp(2.3rem,5.4vw,4rem);line-height:1.12;letter-spacing:-.02em;margin:0 0 18px;font-weight:700;text-align:left;max-width:14ch}
 .kit h2{font-size:clamp(1.6rem,3vw,2.3rem);letter-spacing:-.015em;margin:0 0 10px;line-height:1.2;font-weight:700}
-.kit .lead{color:var(--mut);font-size:1.18rem;max-width:56ch;margin:0 0 14px}.kit .sub{color:var(--mut);margin:0 0 30px;max-width:60ch}
+.kit .lead{color:var(--mut);font-size:1.18rem;max-width:56ch;margin:0 0 14px}.kit .sub{color:var(--mut);margin:0 0 30px;max-width:78ch;text-wrap:pretty}.kit h2{text-wrap:balance}.kit p{text-wrap:pretty}
 .kit section{padding:56px 0}
 .kit .banner{background:var(--soft);text-align:center;font-size:.9rem;padding:9px 16px;border-bottom:1px solid var(--bd)}.kit .banner a{color:var(--p);font-weight:700;text-decoration:underline}
 .kit .herobg{background:radial-gradient(900px 420px at 85% -5%,var(--soft),transparent)}
