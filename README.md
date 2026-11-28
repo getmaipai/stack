@@ -48,7 +48,7 @@ Then open `http://127.0.0.1:8770/admin/` and enter the one-time setup code the i
 
 ## How it was built
 
-MaiPai Stack was built with the help of AI. All code is scanned and tested for security, function and performance before release.
+MaiPai Stack was built with the help of AI. All code is tested and scanned before release.
 
 <details>
 <summary>Legal notice</summary>
