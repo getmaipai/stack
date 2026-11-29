@@ -219,7 +219,7 @@ export function buildDiskPlan(tier: ProfileTier, installedIds: Iterable<string> 
   // pictures, AIMODELS-VISION-01; the judge; the coding model, which rides the recommended setup but an admin can leave
   // out or remove it later, CODE-STACK-01; the memory helper; speech-to-text) come from rows/diskRoleRows.json.
   for (const entry of DISK_ROLE_ROWS) {
-    // An optional companion with its own row (SponsorSieve) never sits inside the speech row: its size and state are its own.
+    // An optional companion with its own row (the ad finder) never sits inside the speech row: its size and state are its own.
     const pins = plannedWhere((pin) => pin.role === entry.role && pin.id !== STACK_SPONSORSIEVE_MODEL_ID);
     if (pins.length) rows.push(modelRow({ id: entry.id, label: partLabel(entry.part), note: entry.note ?? partDef(entry.part)!.description, need: entry.need, engines: entry.engines }, pins));
   }
@@ -272,7 +272,7 @@ export function buildDiskPlan(tier: ProfileTier, installedIds: Iterable<string> 
   const ffmpeg = table.engines.ffmpeg!;
   rows.push({ id: "ffmpeg", label: partLabel("ffmpeg"), note: partDef("ffmpeg")!.description, kind: "model", need: "required", selectable: false, download_bytes: ffmpeg.download_bytes, installed_bytes: ffmpeg.installed_bytes, peak_temp_bytes: ffmpeg.peak_temp_bytes, model_ids: [], engines: [], installed: false, basis: ffmpeg.basis });
   rows.push({ id: "shazam-signature", label: partLabel("shazam-signature"), note: partDef("shazam-signature")!.description, kind: "model", need: "optional", selectable: true, download_bytes: 1_700_000, installed_bytes: 1_700_000, peak_temp_bytes: 0, model_ids: [], engines: [], installed: false, basis: "pins" });
-  // SponsorSieve installs by default beside the speech models but is its own row, so a missing one never changes the speech row.
+  // The ad finder installs by default beside the speech models but is its own row, so a missing one never changes the speech row.
   const sieve = plannedWhere((pin) => pin.id === STACK_SPONSORSIEVE_MODEL_ID);
   if (sieve.length) rows.push(modelRow({ id: "sponsorsieve", label: partLabel(STACK_SPONSORSIEVE_MODEL_ID), note: partDef(STACK_SPONSORSIEVE_MODEL_ID)!.description, need: "recommended", engines: [] }, sieve));
   const search = table.engines["search-helper"]!;
