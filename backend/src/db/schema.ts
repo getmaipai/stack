@@ -136,3 +136,9 @@ export const egressRules = sqliteTable("egress_rules", {
   route: text("route").notNull(), strict: integer("strict").notNull().default(0),
   updatedAt: text("updated_at").notNull(), hlc: text("hlc").notNull(),
 });
+
+// BROWSER-07: a saved sign-in state of a hosted browser session. `cipher` is lib/secrets ciphertext of the state JSON, never plain.
+export const browserProfiles = sqliteTable("browser_profiles", {
+  name: text("name").primaryKey(), cipher: text("cipher").notNull(), bytes: integer("bytes").notNull(),
+  createdAt: text("created_at").notNull(), updatedAt: text("updated_at").notNull(),
+});

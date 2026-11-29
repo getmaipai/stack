@@ -3,9 +3,10 @@
 // named `untrusted_content`; the rest of every reply is the Stack's own words.
 import { hostMatches } from "@/egress/relay";
 import { buildSnapshot, type AxNode } from "@/lib/browserSnapshot";
+import { isDownloadId, type DownloadRecord, type Quarantine } from "@/lib/browserDownloads";
 
 export type BrowserErrorCode =
-  | "bad_address" | "host_resting" | "person_in_control" | "stale_ref" | "needs_approval" | "session_closed" | "bad_request" | "no_room" | "not_found" | "navigation_failed";
+  | "bad_address" | "host_resting" | "person_in_control" | "stale_ref" | "needs_approval" | "session_closed" | "bad_request" | "no_room" | "not_found" | "navigation_failed" | "profile_in_use";
 
 export class BrowserError extends Error {
   constructor(readonly code: BrowserErrorCode, message: string, readonly status: number) { super(message); }
@@ -58,7 +59,14 @@ export interface SessionView {
   address: string;
   /** The one action waiting for a person (confirm all-actions), as plain words; never page text. */
   held: { action: string; ref: string | null } | null;
+  /** Whether this session may keep downloads (in a quarantine inside its machine). */
+  downloads: boolean;
+  /** The saved profile this session started from and saves to at close, or null. */
+  profile: string | null;
 }
+
+/** What a session with downloads on holds: the counting rules, and a reader for one file that does not interpret it. */
+export interface DownloadAccess { quarantine: Quarantine; read(id: string): ReadableStream<Uint8Array> }
 
 export interface ActRequest {
   action: "click" | "type" | "press" | "select" | "scroll" | "wait";
@@ -86,6 +94,8 @@ interface Live {
   held: Held | null;
   reason: string | null;
   closed: boolean;
+  downloads: DownloadAccess | null;
+  profile: string | null;
 }
 
 export const MIN_GOTO_GAP_MS = 2000;
@@ -99,8 +109,8 @@ export class BrowserSessions {
   private readonly live = new Map<string, Live>();
   constructor(private readonly now: () => number = Date.now, private readonly sleep: (ms: number) => Promise<void> = (ms) => Bun.sleep(ms)) {}
 
-  add(id: string, page: PageLike, opts: { confirm?: "none" | "all-actions"; egress?: string | null } = {}): void {
-    this.live.set(id, { page, controller: "agent", confirm: opts.confirm ?? "none", egress: opts.egress ?? null, refs: new Map(), snapshotId: 0, resting: new Set(), lastGotoAt: new Map(), held: null, reason: null, closed: false });
+  add(id: string, page: PageLike, opts: { confirm?: "none" | "all-actions"; egress?: string | null; downloads?: DownloadAccess | null; profile?: string | null } = {}): void {
+    this.live.set(id, { page, controller: "agent", confirm: opts.confirm ?? "none", egress: opts.egress ?? null, refs: new Map(), snapshotId: 0, resting: new Set(), lastGotoAt: new Map(), held: null, reason: null, closed: false, downloads: opts.downloads ?? null, profile: opts.profile ?? null });
   }
 
   private need(id: string): Live {
@@ -125,7 +135,7 @@ export class BrowserSessions {
 
   view(id: string): SessionView {
     const s = this.need(id);
-    return { id, state: s.controller === "person" ? "waiting_for_you" : "ready", controller: s.controller, confirm: s.confirm, egress: s.egress, resting_hosts: [...s.resting], address: s.page.url(), held: s.held === null ? null : { action: s.held.request.action, ref: s.held.request.ref ?? null } };
+    return { id, state: s.controller === "person" ? "waiting_for_you" : "ready", controller: s.controller, confirm: s.confirm, egress: s.egress, resting_hosts: [...s.resting], address: s.page.url(), held: s.held === null ? null : { action: s.held.request.action, ref: s.held.request.ref ?? null }, downloads: s.downloads !== null, profile: s.profile };
   }
 
   async goto(id: string, address: string): Promise<{ address: string; status: number }> {
@@ -208,6 +218,29 @@ export class BrowserSessions {
     s.reason = null;
     s.refs = new Map(); // whatever the person did changed the page: the agent must look again
     return this.view(id);
+  }
+
+  /** Metadata of the files in this session's quarantine. A file name comes from a page, so it travels only inside `untrusted_content`. Not a read of any file. */
+  downloads(id: string): { cap_bytes: number; files: Array<Omit<DownloadRecord, "name"> & { untrusted_content: { name: string } }> } {
+    const s = this.need(id);
+    this.onActivity?.(id);
+    if (s.downloads === null) throw new BrowserError("bad_request", "This session was started without downloads. Start a new session with downloads on to keep files.", 409);
+    return { cap_bytes: s.downloads.quarantine.cap, files: s.downloads.quarantine.list().map(({ name, ...rest }) => ({ ...rest, untrusted_content: { name } })) };
+  }
+
+  /**
+   * Copies one quarantined file out, as bytes to save. Only while a person holds control: an agent's turn can list files but never
+   * read one, so a file a page handed over is never opened by the agent. The Stack itself never parses or runs it.
+   */
+  downloadFile(id: string, downloadId: string): { name: string; bytes: number; stream: ReadableStream<Uint8Array> } {
+    const s = this.need(id);
+    this.onActivity?.(id);
+    if (s.downloads === null) throw new BrowserError("bad_request", "This session was started without downloads. Start a new session with downloads on to keep files.", 409);
+    if (s.controller !== "person") throw new BrowserError("person_in_control", "Only a person may copy a quarantined file out. Take over the session first; an agent may not read downloaded files.", 409);
+    const record = isDownloadId(downloadId) ? s.downloads.quarantine.get(downloadId) : undefined;
+    if (!record) throw new BrowserError("not_found", "This session has no download with that id. List the downloads and use one of those ids.", 404);
+    if (record.state !== "ready") throw new BrowserError("bad_request", record.reason ?? "That download is not finished yet.", 409);
+    return { name: record.name, bytes: record.bytes, stream: s.downloads.read(record.id) };
   }
 
   /** The viewer's side: who holds control right now, and the page for pictures and a person's input. Input is refused while the agent drives. */

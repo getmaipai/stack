@@ -19,7 +19,7 @@ export const PRIVACY_ROWS: PrivacyRow[] = [
     id: "hosted-browser",
     what: "Loading web pages in the hosted browser",
     when: "Only when the hosted browser switch is on and a person or an agent opens a session; every request goes through the Stack's relay and your network route rules",
-    carries: "The page addresses the session visits and the page content it asks for; the browser keeps no profile after the session ends. Words typed in the address bar that are not a site address are sent to DuckDuckGo as a search",
+    carries: "The page addresses the session visits and the page content it asks for; the browser keeps no profile folder; only when a session names a profile, its cookies and site storage are kept encrypted on this computer, and only when downloads are on, files wait in the session's machine until it closes. Words typed in the address bar that are not a site address are sent to DuckDuckGo as a search",
     receiver: "The websites the session visits, through your network route when one applies; DuckDuckGo for an address-bar search",
     setting: "stack.browser.enabled",
     hosts: ["duckduckgo.com"],

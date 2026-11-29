@@ -10,6 +10,9 @@ import { browserService } from "@/lib/browserService";
 import { openBrowser, openPage } from "@/lib/browserDriver";
 import { BrowserError, BrowserSessions, type PageLike } from "@/lib/browserSessions";
 import type { AxNode } from "@/lib/browserSnapshot";
+import { MB } from "@/lib/browserDownloads";
+import { PROFILE_NAME_MESSAGE, isProfileName, loadProfile, saveProfile } from "@/lib/browserProfiles";
+import { profileIO, wireDownloads, type ProfileIO } from "@/lib/browserWiring";
 
 const NAV_TIMEOUT_MS = 30_000;
 
@@ -111,6 +114,10 @@ export interface CreateSession {
   allow_hosts?: string[];
   deny_hosts?: string[];
   confirm?: "none" | "all-actions";
+  /** Keep downloads in a quarantine inside the session (off by default). */
+  downloads?: boolean;
+  /** A saved sign-in state to start from and save to at close (BROWSER-07). */
+  profile?: string;
 }
 
 const opened = new Map<string, { close(): Promise<void>; browser: Browser }>();
@@ -154,8 +161,22 @@ function preflight(): void {
   if (browserService(dataDir).list().length >= max) throw new BrowserError("bad_request", `${max === 1 ? "One browser session is" : `${max} browser sessions are`} already open and the limit is ${max}. Close one or raise the limit in Settings.`, 409);
 }
 
+/** Open sessions' profiles: one open session per profile. */
+const profileOwners = new Map<string, string>();
+const profileIOs = new Map<string, ProfileIO>();
+
 export async function createBrowserSession(req: CreateSession): Promise<{ id: string }> {
   preflight();
+  if (req.profile !== undefined) {
+    if (!isProfileName(req.profile)) throw new BrowserError("bad_request", PROFILE_NAME_MESSAGE, 422);
+    if (req.driver === "agent" && (req.allow_hosts ?? []).length === 0) throw new BrowserError("bad_request", "An agent session with a profile must list the sites it may open (allow_hosts), so a page cannot send a signed-in agent somewhere else.", 422);
+    if (profileOwners.has(req.profile)) throw new BrowserError("profile_in_use", "Another session has this profile open. Close it first.", 409);
+    profileOwners.set(req.profile, req.id);
+  }
+  try { return await startBrowserSession(req); } catch (error) { if (req.profile !== undefined && profileOwners.get(req.profile) === req.id) profileOwners.delete(req.profile); throw error; }
+}
+
+async function startBrowserSession(req: CreateSession): Promise<{ id: string }> {
   const values = settingValues();
   const service = browserService(dataDir);
   await startRelay();
@@ -171,19 +192,45 @@ export async function createBrowserSession(req: CreateSession): Promise<{ id: st
     const session = await openBrowser(service.get(req.id).machine, `${proxy.host}:${proxy.port}`);
     const page = await openPage(session.browser, proxy.password);
     opened.set(req.id, session);
-    browserSessions.add(req.id, pageAdapter(page), { confirm: req.confirm ?? "none", egress: req.egress ?? null });
+    const downloads = await wireDownloads(session.browser, service.get(req.id).machine, req.downloads === true, Number(values["stack.browser.download_mb"] ?? 200) * MB);
+    if (req.profile !== undefined) {
+      const state = loadProfile(req.profile);
+      const io = await profileIO(session.browser, page, state);
+      if (state !== null) await io.importState(state);
+      profileIOs.set(req.id, io);
+    }
+    browserSessions.add(req.id, pageAdapter(page), { confirm: req.confirm ?? "none", egress: req.egress ?? null, downloads, profile: req.profile ?? null });
     lastUsed.set(req.id, Date.now()); ensureReaper();
   } catch (error) {
+    await opened.get(req.id)?.close().catch(() => undefined);
+    opened.delete(req.id); profileIOs.delete(req.id);
     await service.stop(req.id).catch(() => undefined);
     throw error;
   }
   return { id: req.id };
 }
 
+/** Writes a session's sign-in state to its profile row. Best effort: a dead browser keeps the last saved state. */
+export async function saveBrowserProfile(id: string): Promise<{ saved: boolean; droppedLocal: boolean } | null> {
+  const io = profileIOs.get(id);
+  const profile = profileOf(id);
+  if (!io || profile === null) return null;
+  try { return saveProfile(profile, await io.exportState()); } catch { return null; }
+}
+const profileOf = (id: string): string | null => { for (const [name, owner] of profileOwners) if (owner === id) return name; return null; };
+/** Profiles with a session open right now. */
+export const openProfiles = (): string[] => [...profileOwners.keys()];
+
 export async function closeBrowserSession(id: string): Promise<void> {
+  await saveBrowserProfile(id);
+  for (const [name, owner] of profileOwners) if (owner === id) profileOwners.delete(name);
+  profileIOs.delete(id);
   lastUsed.delete(id);
   await browserSessions.close(id);
   await opened.get(id)?.close().catch(() => undefined);
   opened.delete(id);
   await browserService(dataDir).stop(id).catch(() => undefined);
 }
+
+/** Tests only: the Chromium of an open session, so a real-machine test can plant and read state the agent API cannot. */
+export const openedBrowserForTests = (id: string): Browser | undefined => opened.get(id)?.browser;

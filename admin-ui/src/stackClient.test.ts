@@ -140,3 +140,19 @@ test("the connections methods are the /stack/v1/connections calls", async () => 
   ]);
   expect(sent[1]!.body).toEqual({ name: "files", endpoint: { type: "command", command: "files-server" } });
 });
+
+test("saved sign-ins and downloads go to the browser routes; a file arrives as bytes with the Stack's name for it, and a refusal keeps the Stack's sentence", async () => {
+  const client = createStackClient();
+  await client.browser!.profiles!();
+  await client.browser!.deleteProfile!("home accounts");
+  await client.browser!.downloads!("s-1");
+  expect(sent.map((s) => `${s.method} ${s.path}`)).toEqual(["GET /stack/v1/browser/sessions/profiles", "DELETE /stack/v1/browser/sessions/profiles/home%20accounts", "GET /stack/v1/browser/sessions/s-1/downloads"]);
+  const real = globalThis.fetch;
+  globalThis.fetch = (async () => new Response("bytes", { status: 200, headers: { "content-disposition": "attachment; filename=\"a b.pdf\"; filename*=UTF-8''a%20b.pdf" } })) as unknown as typeof fetch;
+  const saved = await client.browser!.saveDownload!("s-1", "d-1");
+  expect(saved.name).toBe("a b.pdf");
+  expect(await saved.blob.text()).toBe("bytes");
+  globalThis.fetch = (async () => new Response(JSON.stringify({ error: "Only a person may copy a quarantined file out. Take over the session first." }), { status: 409 })) as unknown as typeof fetch;
+  await expect(client.browser!.saveDownload!("s-1", "d-1")).rejects.toThrow("Only a person may copy");
+  globalThis.fetch = real;
+});

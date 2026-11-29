@@ -5,9 +5,10 @@ import { apiRouter, errorResponses, idParamSchema } from "@maipai/core/src/opena
 import type { AppEnv } from "@/types";
 import { BrowserError } from "@/lib/browserSessions";
 import { SandboxError } from "@/lib/sandbox";
-import { browserSessions, closeBrowserSession, createBrowserSession } from "@/lib/browserHub";
+import { browserSessions, closeBrowserSession, createBrowserSession, openProfiles, saveBrowserProfile } from "@/lib/browserHub";
+import { deleteProfile, listProfiles } from "@/lib/browserProfiles";
 
-const View = z.object({ id: z.string(), state: z.enum(["ready", "waiting_for_you", "closed"]), controller: z.enum(["agent", "person"]), confirm: z.enum(["none", "all-actions"]), egress: z.string().nullable(), resting_hosts: z.array(z.string()), address: z.string(), held: z.object({ action: z.string(), ref: z.string().nullable() }).nullable() }).openapi("BrowserSession");
+const View = z.object({ id: z.string(), state: z.enum(["ready", "waiting_for_you", "closed"]), controller: z.enum(["agent", "person"]), confirm: z.enum(["none", "all-actions"]), egress: z.string().nullable(), resting_hosts: z.array(z.string()), address: z.string(), held: z.object({ action: z.string(), ref: z.string().nullable() }).nullable(), downloads: z.boolean(), profile: z.string().nullable() }).openapi("BrowserSession");
 const CreateBody = z.object({
   id: z.string().describe("6 to 40 lowercase letters, digits or dashes; names the machine."),
   driver: z.enum(["agent", "person"]),
@@ -15,6 +16,8 @@ const CreateBody = z.object({
   allow_hosts: z.array(z.string().max(253)).max(100).optional().describe("When not empty, the only sites (and their subdomains) the session may open."),
   deny_hosts: z.array(z.string().max(253)).max(100).optional(),
   confirm: z.enum(["none", "all-actions"]).optional(),
+  downloads: z.boolean().optional().describe("Keep downloads in a quarantine inside the session. Off by default; files are never opened and go when the session closes."),
+  profile: z.string().max(40).optional().describe("A saved sign-in state to start from and save to at close. One open session per profile; an agent session with a profile needs allow_hosts."),
 });
 const GotoBody = z.object({ address: z.string().max(2048) });
 const ActBody = z.object({
@@ -40,6 +43,12 @@ const handoffR = createRoute({ method: "post", path: "/{id}/handoff", tags: ["Br
 const resumeR = createRoute({ method: "post", path: "/{id}/resume", tags: ["Browser"], summary: "A person gives control back", request: idParams, responses: { 200: json(View, "The agent holds control again; refs from before are stale."), ...fails } });
 const approveR = createRoute({ method: "post", path: "/{id}/approve", tags: ["Browser"], summary: "A person approves the held action", request: idParams, responses: { 200: json(ok, "The action ran."), ...fails } });
 const refuseR = createRoute({ method: "post", path: "/{id}/refuse", tags: ["Browser"], summary: "A person refuses the held action", request: idParams, responses: { 200: json(ok, "The action was dropped."), ...fails } });
+const DownloadFile = z.object({ id: z.string(), state: z.enum(["downloading", "ready", "refused", "failed"]), bytes: z.number(), sha256: z.string().nullable(), reason: z.string().nullable(), untrusted_content: z.object({ name: z.string() }) });
+const downloadsR = createRoute({ method: "get", path: "/{id}/downloads", tags: ["Browser"], summary: "The files in the session's download quarantine (metadata only)", request: idParams, responses: { 200: json(z.object({ cap_bytes: z.number(), files: z.array(DownloadFile) }), "Files are never opened by the Stack; a file name is page-controlled and sits in untrusted_content."), ...fails } });
+const downloadFileR = createRoute({ method: "get", path: "/{id}/downloads/{download}", tags: ["Browser"], summary: "Copy one quarantined file out (a person only)", request: { params: z.object({ id: z.string(), download: z.string() }) }, responses: { 200: { content: { "application/octet-stream": { schema: z.string().openapi({ format: "binary" }) } }, description: "The file as an attachment. Refused while an agent holds control." }, ...fails } });
+const ProfileRow = z.object({ name: z.string(), bytes: z.number(), created_at: z.string(), updated_at: z.string(), in_use: z.boolean() });
+const profilesR = createRoute({ method: "get", path: "/profiles", tags: ["Browser"], summary: "Saved browser profiles (names and sizes only)", responses: { 200: json(z.object({ profiles: z.array(ProfileRow) }), "The sign-in state itself is never returned.") } });
+const profileDeleteR = createRoute({ method: "delete", path: "/profiles/{id}", tags: ["Browser"], summary: "Delete a saved profile", request: idParams, responses: { 200: json(ok, "The saved sign-in state is gone."), ...fails } });
 const deleteR = createRoute({ method: "delete", path: "/{id}", tags: ["Browser"], summary: "Close a browser session", request: idParams, responses: { 200: json(ok, "The machine is removed."), ...fails } });
 
 type Status = 400 | 404 | 409 | 410 | 422 | 502 | 503;
@@ -54,10 +63,17 @@ export const browserRoutes = apiRouter<AppEnv>();
 // Each handler keeps its own try so the typed status reaches the wire.
 browserRoutes.openapi(createR, async (c) => {
   const body = c.req.valid("json");
-  try { await createBrowserSession({ id: body.id, driver: body.driver, ...(body.egress === undefined ? {} : { egress: body.egress }), ...(body.allow_hosts === undefined ? {} : { allow_hosts: body.allow_hosts }), ...(body.deny_hosts === undefined ? {} : { deny_hosts: body.deny_hosts }), ...(body.confirm === undefined ? {} : { confirm: body.confirm }) }); return c.json(browserSessions.view(body.id), 201); }
+  try { await createBrowserSession({ id: body.id, driver: body.driver, ...(body.egress === undefined ? {} : { egress: body.egress }), ...(body.allow_hosts === undefined ? {} : { allow_hosts: body.allow_hosts }), ...(body.deny_hosts === undefined ? {} : { deny_hosts: body.deny_hosts }), ...(body.confirm === undefined ? {} : { confirm: body.confirm }), ...(body.downloads === undefined ? {} : { downloads: body.downloads }), ...(body.profile === undefined ? {} : { profile: body.profile }) }); return c.json(browserSessions.view(body.id), 201); }
   catch (error) { const f = failure(error); return c.json({ error: f.error }, f.status); }
 });
 browserRoutes.openapi(listR, (c) => c.json({ sessions: browserSessions.list() }, 200));
+// Fixed paths first: `/profiles` must not be taken for a session id.
+browserRoutes.openapi(profilesR, (c) => { const inUse = new Set(openProfiles()); return c.json({ profiles: listProfiles().map((p) => ({ ...p, in_use: inUse.has(p.name) })) }, 200); });
+browserRoutes.openapi(profileDeleteR, (c) => {
+  const name = c.req.valid("param").id;
+  if (openProfiles().includes(name)) return c.json({ error: "Another session has this profile open. Close it first." }, 409);
+  return deleteProfile(name) ? c.json({ ok: true as const }, 200) : c.json({ error: "No saved profile has this name. List the profiles and use one of those names." }, 404);
+});
 browserRoutes.openapi(getR, (c) => { try { return c.json(browserSessions.view(c.req.valid("param").id), 200); } catch (error) { const f = failure(error); return c.json({ error: f.error }, f.status); } });
 browserRoutes.openapi(gotoR, async (c) => { try { return c.json(await browserSessions.goto(c.req.valid("param").id, c.req.valid("json").address), 200); } catch (error) { const f = failure(error); return c.json({ error: f.error }, f.status); } });
 browserRoutes.openapi(snapshotR, async (c) => { try { const { subtree } = c.req.valid("query"); return c.json(await browserSessions.snapshot(c.req.valid("param").id, subtree === undefined ? {} : { subtree }), 200); } catch (error) { const f = failure(error); return c.json({ error: f.error }, f.status); } });
@@ -68,7 +84,16 @@ browserRoutes.openapi(actR, async (c) => {
   catch (error) { const f = failure(error); return c.json({ error: f.error }, f.status); }
 });
 browserRoutes.openapi(handoffR, (c) => { try { return c.json(browserSessions.handoff(c.req.valid("param").id, c.req.valid("json").reason), 200); } catch (error) { const f = failure(error); return c.json({ error: f.error }, f.status); } });
-browserRoutes.openapi(resumeR, (c) => { try { return c.json(browserSessions.resume(c.req.valid("param").id), 200); } catch (error) { const f = failure(error); return c.json({ error: f.error }, f.status); } });
+browserRoutes.openapi(resumeR, async (c) => { try { const id = c.req.valid("param").id; const view = browserSessions.resume(id); await saveBrowserProfile(id); return c.json(view, 200); } catch (error) { const f = failure(error); return c.json({ error: f.error }, f.status); } });
 browserRoutes.openapi(approveR, async (c) => { try { await browserSessions.approve(c.req.valid("param").id); return c.json({ ok: true as const }, 200); } catch (error) { const f = failure(error); return c.json({ error: f.error }, f.status); } });
 browserRoutes.openapi(refuseR, (c) => { try { browserSessions.refuse(c.req.valid("param").id); return c.json({ ok: true as const }, 200); } catch (error) { const f = failure(error); return c.json({ error: f.error }, f.status); } });
 browserRoutes.openapi(deleteR, async (c) => { try { await closeBrowserSession(c.req.valid("param").id); return c.json({ ok: true as const }, 200); } catch (error) { const f = failure(error); return c.json({ error: f.error }, f.status); } });
+browserRoutes.openapi(downloadsR, (c) => { try { return c.json(browserSessions.downloads(c.req.valid("param").id), 200); } catch (error) { const f = failure(error); return c.json({ error: f.error }, f.status); } });
+browserRoutes.openapi(downloadFileR, (c) => {
+  try {
+    const { id, download } = c.req.valid("param");
+    const file = browserSessions.downloadFile(id, download);
+    // Served as an opaque attachment: no sniffing, no inline display, and a sandboxing policy in case a browser opens it anyway.
+    return c.body(file.stream as unknown as ReadableStream, 200, { "content-type": "application/octet-stream", "content-disposition": `attachment; filename="${file.name.replaceAll('"', "")}"; filename*=UTF-8''${encodeURIComponent(file.name)}`, "x-content-type-options": "nosniff", "content-security-policy": "sandbox", "cache-control": "no-store" });
+  } catch (error) { const f = failure(error); return c.json({ error: f.error }, f.status); }
+});

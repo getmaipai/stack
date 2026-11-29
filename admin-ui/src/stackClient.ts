@@ -7,7 +7,7 @@ import { StackClientError } from "@maipai/ui/src/stack/StackClient";
 import type {
   StackAddModelBody, StackAddModelResult, StackCategoryId, StackClient, StackInstallStarted, StackLevel, StackOrderBody, StackOrderResult, StackPickBody, StackPickResult,
   StackRecommendedResult, StackRemoveBody, StackRemoveResult, StackRemoved, StackUnused, StackChoicesView, StackLicences,
-  StackBrowserSession, StackBrowserStreamEvent, StackConnectionRecord, StackEgressCheck, StackEgressPurpose, StackEgressRoute, StackEgressRule, StackLora, StackLoraHit, StackLoraInstallBody, StackLoraJob, StackLoraLocked, StackLoraPatch, StackLoraSite, StackLoraSource,
+  StackBrowserDownload, StackBrowserProfile, StackBrowserSession, StackBrowserStreamEvent, StackConnectionRecord, StackEgressCheck, StackEgressPurpose, StackEgressRoute, StackEgressRule, StackLora, StackLoraHit, StackLoraInstallBody, StackLoraJob, StackLoraLocked, StackLoraPatch, StackLoraSite, StackLoraSource,
 } from "@maipai/ui/src/stack/StackClient";
 
 const enc = encodeURIComponent;
@@ -75,6 +75,16 @@ export function createStackClient(onWrite?: () => void): AdminStackClient {
       resume: (id) => run(async () => wrote(await call<StackBrowserSession>("POST", `/stack/v1/browser/sessions/${enc(id)}/resume`, {}))),
       answerHeld: (id, approve) => run(async () => { await call("POST", `/stack/v1/browser/sessions/${enc(id)}/${approve ? "approve" : "refuse"}`, {}); wrote(null); }),
       close: (id) => run(async () => { await call("DELETE", `/stack/v1/browser/sessions/${enc(id)}`); wrote(null); }),
+      profiles: () => run(() => call<{ profiles: StackBrowserProfile[] }>("GET", "/stack/v1/browser/sessions/profiles")),
+      deleteProfile: (name) => run(async () => { await call("DELETE", `/stack/v1/browser/sessions/profiles/${enc(name)}`); wrote(null); }),
+      downloads: (id) => run(() => call<{ cap_bytes: number; files: StackBrowserDownload[] }>("GET", `/stack/v1/browser/sessions/${enc(id)}/downloads`)),
+      // The file is bytes, not JSON, so it does not go through `call`; a refusal is still the Stack's sentence.
+      saveDownload: (id, downloadId) => run(async () => {
+        const response = await fetch(`/stack/v1/browser/sessions/${enc(id)}/downloads/${enc(downloadId)}`, { credentials: "same-origin" });
+        if (!response.ok) { let fail: { error?: string; code?: string } = {}; try { fail = await response.json(); } catch { /* not JSON */ } throw new ApiError(fail.error ?? `The Stack answered ${response.status}. Try again.`, response.status, fail.code ?? "http_error"); }
+        const named = /filename\*=UTF-8''([^;]+)/.exec(response.headers.get("content-disposition") ?? "");
+        return { name: named ? decodeURIComponent(named[1]!) : "download", blob: await response.blob() };
+      }),
       openStream(id, onEvent, onClose) {
         const socket = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/stack/v1/browser/sessions/${enc(id)}/stream`);
         socket.binaryType = "blob";

@@ -197,7 +197,12 @@ the reply's own fields.
   New tabs count against the page limit.
 - **Downloads are off unless asked for.** With `downloads: true`, files land in a per-session
   quarantine folder under a size cap. They are never opened or run, and they go when the
-  session closes unless the caller copies them out.
+  session closes unless the caller copies them out. Built 2026-11-29 (BROWSER-05): Chromium writes each file into `/tmp/quarantine`
+  inside the session's own machine, named by an opaque id; the Stack counts bytes, cuts a file off at
+  `stack.browser.download_mb` (default 200) or at 20 files, hashes the finished file (`sha256sum`, as the unprivileged user) and lists
+  it. `GET /{id}/downloads` returns metadata only, with the site's file name inside `untrusted_content`. `GET /{id}/downloads/{id}`
+  copies one file out as an opaque attachment (`nosniff`, `sandbox` CSP) and is refused while the agent holds control, so an agent can
+  list a file but never read it. With downloads off, Chromium's own `deny` applies. Nothing in the Stack opens, parses or runs a file.
 - **Limits per session:** idle time, total time, page count and bytes each way, with a Close
   all button on the admin page.
 - **No stealth.** Real Chromium, its normal user agent, no fingerprint spoofing, no CAPTCHA
@@ -208,7 +213,7 @@ the reply's own fields.
 - **Receipts are counts** (purpose `browser.session`, route, bytes, time), the same as other
   egress. No site name and no page content is stored by the Stack.
 
-## Profiles (BROWSER-07, later)
+## Profiles (BROWSER-07, built 2026-11-29)
 
 - A session starts empty by default and leaves nothing behind.
 - A named profile keeps sign-ins. At close the Stack reads the session's cookies and local
@@ -287,9 +292,9 @@ One new screen, **Browser**.
 | BROWSER-02 | M | Sandbox kind `browser`: own pinned image, no workspace, the start sweep, memory admission, per-session relay and control ports, the `stack.browser.enabled` switch, the privacy rows. Builds what check 5 of Home's `CODE-SANDBOX-02` needs. | Tests 1, 2, 3, 4 and 9 pass on the real computer. |
 | BROWSER-03 | M | Session API and agent calls, limits, pacing, resting sites, the `untrusted_content` shape. | Tests 5 and 7 pass; each refusal in the table is produced by a test. |
 | BROWSER-04 | M | The viewer component, the stream, handoff and resume, confirm-all-actions, the admin Browser screen, the spec event. | Tests 6 and 8 pass; a person watches, takes over and hands back in the admin page, checked in a real browser at phone and desktop width. |
-| BROWSER-05 | S | Site lists at the relay, the download quarantine, counters, health items. | A denied site gets no connection past the relay; a download over the cap is cut off; a quarantined file is never opened. |
+| BROWSER-05 | S | Site lists at the relay (built in 03), the download quarantine (built 2026-11-29), counters, health items. | A denied site gets no connection past the relay; a download over the cap is cut off; a quarantined file is never opened. |
 | BROWSER-06 | S, blocked | A local MCP command over the same calls, for a standalone agent. Needs client keys (owner decision 6). | An MCP client lists the tools and completes test 5's task; with no key it is refused. |
-| BROWSER-07 | M, later | Named profiles. | Test 10 passes. |
+| BROWSER-07 | M | Named profiles (built 2026-11-29). | Test 10 passes. |
 | BROWSER-08 | L, later, Home repo | The viewer in Home through Home's relay, who may open a session, agent tool wiring, confirm rules, a person's own record of visited sites. | Own plan in Home. |
 
 Order: 01 can start now. 02 needs EGRESS-04. 03 and 04 follow 02 and can run side by side.
@@ -428,5 +433,11 @@ Checked on the real computer (Apple `container` 1.7.1, image `maipai-browser:loc
 
 | Google sign-in page | Loads in the hosted browser (2026-11-29): the email form shows, with no "browser not secure" wall. What Google does after an email and password are typed was NOT tested, because the Stack and Claude never type a person's password; it is the first thing a person should try with Take over. |
 | Approve and refuse | The held action shows in the session view and the page shows Approve and Refuse (ui 0.5.790). |
+
+| BROWSER-05, real run (2026-11-29, `browserReal.test.ts`) | A download started by a page lands in the quarantine and is listed with its size and a SHA-256 that matches the bytes copied out. The agent's copy-out is refused (409), a person's succeeds. A 10 MB file against a 1 MB limit is cut off and listed as refused with no hash. A session started without downloads has no quarantine. |
+| BROWSER-07, real run (2026-11-29) | A cookie set in a session with profile `real-signin` is present after close and reopen with nothing typed; the `browser_profiles` row holds neither the cookie value nor the site name (AES-256-GCM through `lib/secrets`); a second session on the same profile gets `profile_in_use` (409); `DELETE /profiles/{name}` empties it and the next session starts with no cookie. |
+| BROWSER-05 and 07 in the admin page | Checked in a real browser (desktop and 375 px): the start frame shows the saved sign-in field and the Keep downloads box; a real download appears in the list under the page with a Save button; a closed session leaves its sign-in chip to reuse or forget (ui 0.5.813). |
+
+**Profile details.** Cookies are read with `Storage.getCookies` (session cookies included) and localStorage of each http(s) origin the page loaded with the DOMStorage domain (taken at load and kept current by its events). Restore is `Storage.setCookies` plus one fixed script that fills only missing localStorage keys when a page of that origin starts. Saved at close (also at idle close and at Resume). Over 5 MB, localStorage is dropped first; cookies alone over 5 MB are not saved. A profile name is 2 to 40 lowercase letters, digits or dashes. An agent session with a profile and no `allow_hosts` is refused (422). `GET /profiles` lists names, sizes and `in_use`, never state. Not kept: site databases (IndexedDB), service workers, cache, sessionStorage.
 
 Still open: a person's real Google sign-in through Take over, Home mounting the page (BROWSER-08).

@@ -17,7 +17,7 @@ export function preciousState(): PreciousState {
   return PreciousState.parse({
     data_dir: dataDir,
     paths: [
-      { path: stackDbPath, mode: "include" as const, what: "The Stack's state", why: "Settings values, model provenance, measured peaks and open health items live here and nowhere else." },
+      { path: stackDbPath, mode: "include" as const, what: "The Stack's state", why: "Settings values, model provenance, measured peaks and open health items live here and nowhere else. It also holds saved browser sign-ins (encrypted with a key in the keys folder), so keep a backup of it encrypted too." },
       { path: keysDir, mode: "include" as const, what: "Keys", why: "Small and not recoverable from anywhere else." },
       { path: modelsRoot, mode: "exclude" as const, what: "Model files", why: "Rebuilt from their pins: every file is downloaded again and verified by checksum." },
       { path: engineRoot, mode: "exclude" as const, what: "Engine builds", why: "Rebuilt from their pins on the next install." },
