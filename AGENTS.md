@@ -187,6 +187,18 @@ data on `GET /stack/v1/privacy` and listed in
 renders them. Adding or changing an outbound endpoint updates the route,
 that table and its guarding test in the same commit.
 
+## Adding anything a person manages (owner rule, 2026-11-28)
+
+Read this before planning any feature, setting, list or screen for the Stack. The Stack owns the data and the management
+screen; Home only shows the Stack's screen.
+
+1. The screen is a kit page in `commons/ui` `src/stack/` that takes a `StackClient` (copy `StackModelsPage`). Stack admin and Home
+   mount the same component. Never an admin-only screen in `admin-ui` (the Network routes screen was one: a mistake).
+2. Add the page to `commons/spec/stack/screens.json`, the one menu Home draws. No page yet means an "Open in Stack admin" button, a stopgap only.
+3. Home gets no screen, no record, no forwarder per feature and no list of kinds. Per-person access is the only thing Home may add.
+4. Before writing a plan, read how Models does it (`home/docs/plans/stack-owns-model-choices-2026-11-21.md`, `stack-menu-in-home-2026-11-27.md`)
+   and say in the plan which existing kit page the new screen copies. Do not invent a new UI mechanism.
+
 ## Landing and archiving
 
 Work is not done until it is landed on main (`bash scripts/wt.sh land`). Never tell the owner a session can be archived, or that
