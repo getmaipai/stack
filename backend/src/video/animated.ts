@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, renameSync, rmSync, statSync } from "node:fs";
+import { existsSync, mkdirSync, renameSync, rmSync, statSync } from "@/lib/fs";
 import { join } from "node:path";
 import { ffmpegPath } from "@/video/messages";
 

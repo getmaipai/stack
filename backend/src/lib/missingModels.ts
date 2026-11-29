@@ -1,4 +1,4 @@
-import { existsSync } from "node:fs";
+import { existsSync } from "@/lib/fs";
 import { join } from "node:path";
 import { selectedModel } from "@/lib/supervisor";
 import { ROLE_IDS } from "@/roles";
@@ -15,7 +15,7 @@ export function missingModelFiles(): MissingModelFiles[] {
     const model = selectedModel(role);
     if (!model) continue;
     const drive = diskStatus(model.diskId);
-    if (!drive.connected) { result.push({ role, model: model.id, part_id: model.id, override: false, missing_paths: [], reason: "drive_not_connected", fix: `Plug in ${drive.label} to use ${role}`, drive_label: drive.label }); continue; }
+    if (!drive.connected) { result.push({ role, model: model.id, part_id: model.id, override: false, missing_paths: [], reason: "drive_not_connected", fix: drive.state === "missing" || !drive.message ? `Plug in ${drive.label} to use ${role}` : drive.message, drive_label: drive.label }); continue; }
     let required: string[];
     let override = false;
     if (role === "video" && process.env.MAIPAI_H3_VIDEO_HOME && model.id === STACK_VIDEO_H3_MODEL_ID) {

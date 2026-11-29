@@ -12,7 +12,7 @@ import { beginUpdate } from "@/updates/engines";
 import { getProcess, loadedModelId, restartRole } from "@/lib/supervisor";
 import type { RoleId } from "@/roles";
 import { catalogModelForId } from "@/updates/catalog";
-import { existsSync, rmSync } from "node:fs";
+import { existsSync, rmSync } from "@/lib/fs";
 
 export const MODEL_UPDATE_JOB_KIND = "part.update";
 export const modelUpdateCode = (id: string) => `update-failed.${id}`;

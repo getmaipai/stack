@@ -12,7 +12,7 @@ import { MEMORY_CANCELLED_CODE, PAUSED_LOW_MEMORY, STOPPED_FOR_MEMORY_MAX } from
 import { adultInput, fullViewAllowed, isAdultJobId } from "@/lib/adultView";
 import { createRoute, z } from "@hono/zod-openapi";
 import type { Context } from "hono";
-import { existsSync, mkdirSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, rmSync, statSync, writeFileSync } from "@/lib/fs";
 import { join } from "node:path";
 import { dataDir } from "@/lib/paths";
 import { MessagesError, makeMessagesCopy } from "@/video/messages";

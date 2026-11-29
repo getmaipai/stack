@@ -1,4 +1,4 @@
-import { existsSync, lstatSync, readdirSync, realpathSync, rmSync, statSync, unlinkSync } from "node:fs";
+import { existsSync, lstatSync, readdirSync, realpathSync, rmSync, statSync, unlinkSync } from "@/lib/fs";
 import { homedir } from "node:os";
 import { join, relative, resolve, sep } from "node:path";
 import { dataDir, modelsDir } from "@/lib/paths";

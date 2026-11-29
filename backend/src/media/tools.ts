@@ -5,7 +5,7 @@
 // tools). Both happen the first time a job needs them, inside the job, with
 // the phase shown as the job's status. STACK_MEDIA_FFMPEG, STACK_MEDIA_FFPROBE
 // and STACK_MEDIA_YTDLP point at binaries the operator or a test already has.
-import { existsSync } from "node:fs";
+import { existsSync } from "@/lib/fs";
 import { join } from "node:path";
 import { ENGINE_READY_MARKER } from "@/lib/engineCatalog";
 import { engineDir, engineToolPath, ensureEngine } from "@/lib/engineInstall";

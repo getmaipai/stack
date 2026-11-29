@@ -3,7 +3,7 @@
 // Moonshine recognizer as a Transcriber and Silero as a VoiceDetector.
 // Loaded only inside the speech worker process, never by the daemon,
 // so a native fault stays in the role's process.
-import { existsSync } from "node:fs";
+import { existsSync } from "@/lib/fs";
 import { join } from "node:path";
 import { TARGET_SAMPLE_RATE } from "@/speech/audio";
 import { VoiceDetectorMissingError, type Transcriber, type VoiceDetector } from "@/speech/session";

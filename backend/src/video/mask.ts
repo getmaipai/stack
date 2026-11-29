@@ -1,5 +1,5 @@
 // VIDEO-MASK-01: optional SAM 2.1 video subject tracking component.
-import { existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, writeFileSync } from "@/lib/fs";
 import { join } from "node:path";
 import { ensureEngine } from "@/lib/engineInstall";
 import { installedEnginePin, MANAGED_RUNTIMES, selectEngineBinary } from "@/lib/engineCatalog";

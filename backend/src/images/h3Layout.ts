@@ -2,7 +2,7 @@
 // repositories at two revisions, and the runner wants one tree:
 //   diffusion_models/<dit>.safetensors  text_encoders/<encoder>.safetensors  vae/<vae>.safetensors  vae/config.json  tokenizer.json
 // so the folder is a set of symbolic links to the verified files, rebuilt before each run (cheap, and never a second copy of 49 GB).
-import { existsSync, mkdirSync, rmSync, symlinkSync } from "node:fs";
+import { existsSync, mkdirSync, rmSync, symlinkSync } from "@/lib/fs";
 import { dirname, join } from "node:path";
 import { H3_IMAGE_FILES, H3_IMAGE_PRIMARY } from "@/images/pins";
 import { STACK_IMAGE_H3_ID } from "@/lib/modelCatalog";

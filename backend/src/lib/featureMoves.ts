@@ -1,4 +1,4 @@
-import { existsSync } from "node:fs";
+import { existsSync } from "@/lib/fs";
 import diskRowFeatures from "@/rows/diskRowFeatures.json";
 import { CATEGORY_DEFS, defOf } from "@/lib/choiceCategories";
 import { DISK_ROW } from "@/lib/components";

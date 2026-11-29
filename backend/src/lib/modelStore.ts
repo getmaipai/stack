@@ -5,7 +5,7 @@ import { downloadUrl, DownloadVerificationError, sha256OfFile, type DownloadOpti
 import { dataDir, modelsDir } from "@/lib/paths";
 import { hfUrl } from "@/lib/hf";
 import type { RoleId } from "@/roles";
-import { existsSync, mkdirSync, readdirSync, realpathSync, renameSync, rmSync, statSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, realpathSync, renameSync, rmSync, statSync } from "@/lib/fs";
 import { tmpdir } from "node:os";
 import { basename, dirname, join, resolve, sep } from "node:path";
 import { extractArchive } from "@maipai/core/src/archive";

@@ -4,7 +4,7 @@
 // more people in a frame centre the dialog (no motion tie-break); nobody found (a cartoon, an empty room) is a plain "unchanged stereo".
 // Retention (Robot vision R1, look once and drop): the frames and the audio live in a private folder that is emptied as it is read and deleted
 // when the track is done, on every path. No box, label or position is logged; callers log counts and milliseconds.
-import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync } from "@/lib/fs";
 import { join } from "node:path";
 import { decodeWave, toRecognizerRate } from "@/speech/audio";
 import type { Runner } from "./run";

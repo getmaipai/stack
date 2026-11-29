@@ -7,7 +7,7 @@
 // test can run a whole session life in a few lines, and none of them
 // prints or returns a password, a hash, or the setup code it checks.
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
-import { chmodSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, readFileSync, rmSync, writeFileSync } from "@/lib/fs";
 import { join } from "node:path";
 import { eq, ne } from "drizzle-orm";
 import { db } from "@/db";

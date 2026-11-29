@@ -1,7 +1,7 @@
 // SPATIAL-03: the `spatial_sound` edit op end to end. Finds the speaker's position over time (SPATIAL-02), renders the stereo result and, when
 // asked, a 5.1 E-AC-3 sibling, both with the picture copied. A clip nobody can be placed in (no person, no speech, several people, a speaker
 // in the middle) comes back as unchanged stereo with a plain line, not as a failure.
-import { rmSync, writeFileSync } from "node:fs";
+import { rmSync, writeFileSync } from "@/lib/fs";
 import { join } from "node:path";
 import { LookError } from "@/look/look";
 import { parseMeanVolume, SPATIAL_INLINE_GRAPH_LIMIT, spatialArgs, spatialSideLevelArgs, spatialUnchangedArgs } from "./editOps";

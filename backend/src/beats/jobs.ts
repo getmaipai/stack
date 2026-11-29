@@ -1,4 +1,4 @@
-import { mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, rmSync, writeFileSync } from "@/lib/fs";
 import { join } from "node:path";
 import { registerJobRunner, type Job, type JobProgress } from "@/lib/jobs";
 import { GenTracker, recordRun } from "@/lib/genProgress";

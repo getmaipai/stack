@@ -1,4 +1,4 @@
-import { existsSync } from "node:fs";
+import { existsSync } from "@/lib/fs";
 import { join } from "node:path";
 import { withTimeout } from "@maipai/core/src/withTimeout";
 import { selectEngineBinary } from "@/lib/engineCatalog";

@@ -5,7 +5,7 @@
 // of which weights the engine loaded. The engine's wire (spec/voice's
 // /tts form and streaming WAV) is spoken by the supervisor's client;
 // nothing here parses audio.
-import { chmodSync, existsSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, readdirSync, writeFileSync } from "@/lib/fs";
 import { join } from "node:path";
 import { MANAGED_RUNTIMES } from "@/lib/engineCatalog";
 import { engineTagRoot, hfHubRoot, hfRepoName } from "@/lib/store/layout";

@@ -5,7 +5,7 @@
 // title. Every new clip gets it as its stored file (video/videoGen.ts); the stateless route converts a clip
 // made before this. One definition: both callers use makeMessagesCopy. ffmpeg is the one bundled with the video
 // environment (imageio-ffmpeg) or the one VIDEO_FFMPEG names.
-import { existsSync, readdirSync, renameSync, rmSync, statSync } from "node:fs";
+import { existsSync, readdirSync, renameSync, rmSync, statSync } from "@/lib/fs";
 import { join } from "node:path";
 import { uvVenvPath } from "@/lib/uvEnvironment";
 

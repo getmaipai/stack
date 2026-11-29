@@ -6,7 +6,7 @@
 //   hr-<day>.ndjson    1 hour means (plus maxima), kept 30 d
 // Older raw and minute segments are folded into the next tier by mean, then
 // deleted. The whole directory is capped (50 MB by default), oldest first.
-import { appendFileSync, closeSync, existsSync, mkdirSync, openSync, readFileSync, readSync, readdirSync, rmSync, statSync, fstatSync } from "node:fs";
+import { appendFileSync, closeSync, existsSync, mkdirSync, openSync, readFileSync, readSync, readdirSync, rmSync, statSync, fstatSync } from "@/lib/fs";
 import { cpus } from "node:os";
 import { join } from "node:path";
 import { dataDir, modelsDir } from "@/lib/paths";

@@ -10,7 +10,7 @@ import { fileResponse } from "@/routes/videoGenerations";
 import { mediaDeps } from "@/media/jobs";
 import { dataDir } from "@/lib/paths";
 import { join, resolve } from "node:path";
-import { closeSync, mkdirSync, openSync, readSync, realpathSync } from "node:fs";
+import { closeSync, mkdirSync, openSync, readSync, realpathSync } from "@/lib/fs";
 
 const Hash = z.string().regex(/^[a-f0-9]{64}$/);
 const SegmentKind = z.enum(SEGMENT_KINDS);

@@ -2,7 +2,7 @@
 // the install strip in Home): the pull route and the repair of a missing
 // declared part (VISION-03g) both start it. A projector that finishes
 // installing restarts a chat process that started without it.
-import { existsSync } from "node:fs";
+import { existsSync } from "@/lib/fs";
 import { basename, join } from "node:path";
 import { createJob, finishJob, getJob, jobSignal, updateJob } from "@/lib/jobs";
 import { raise, resolve as resolveHealth } from "@/lib/health";

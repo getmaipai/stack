@@ -1,6 +1,6 @@
 // Pure sound-tagging helpers: keeping model discovery and audio shaping
 // separate from sherpa lets the daemon and tests avoid loading the addon.
-import { existsSync } from "node:fs";
+import { existsSync } from "@/lib/fs";
 import { join } from "node:path";
 import { resampleLinear, rms } from "@/speech/audio";
 

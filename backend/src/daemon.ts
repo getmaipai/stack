@@ -47,8 +47,8 @@ import { browserService, startBrowserSweeper } from "@/lib/browserService";
 import { beginStopping } from "@/lib/lifecycle";
 import { startMemoryWatchdog } from "@/lib/memoryWatchdog";
 import { startResourceHistory } from "@/lib/resourceHistory";
-import { execFileSync } from "node:child_process";
-import { existsSync } from "node:fs";
+import { execFile } from "node:child_process";
+import { existsSync } from "@/lib/fs";
 import { join } from "node:path";
 import { db } from "@/db";
 import { admin } from "@/db/schema";
@@ -58,6 +58,8 @@ import { wireMaxWindowReduced } from "@/lib/maxWindowReduced";
 import { resetReducedChatOnBoot } from "@/lib/reducedChatLease";
 import { setupHomeModeRuntime } from "@/lib/homeModeRuntime";
 import { checkEngineUpdates } from "@/lib/engineUpdates";
+import { registerDiskVolumes } from "@/lib/disks";
+import { primeVolumes, startVolumeWatch } from "@/lib/volumeGuard";
 
 /** Bun's default request body limit is 128 MB; a LoRA upload (VIDEO-GEN-03) may be up to 2 GB, so the limit leaves room for it. Every route checks its own size. */
 export const MAX_REQUEST_BODY_BYTES = 2 * 1024 * 1024 * 1024 + 64 * 1024 * 1024;
@@ -75,13 +77,20 @@ export function tailscaleServeOptions(base: ReturnType<typeof serveOptions>, add
 
 function hasAdmin(): boolean { return db.select().from(admin).get() !== undefined; }
 
-function onBattery(): boolean {
-  if (process.platform !== "darwin") return false;
-  try { return /Now drawing from ['"]Battery Power/.test(execFileSync("pmset", ["-g", "batt"], { encoding: "utf8", timeout: 1_000 })); } catch { return false; }
+/** Whether a laptop runs on battery; asked without blocking the event loop (a synchronous child process would hold every request while it runs). */
+function onBattery(): Promise<boolean> {
+  if (process.platform !== "darwin") return Promise.resolve(false);
+  return new Promise((done) => { execFile("pmset", ["-g", "batt"], { encoding: "utf8", timeout: 1_000 }, (error, stdout) => done(!error && /Now drawing from ['"]Battery Power/.test(String(stdout)))); });
 }
 
 async function serve(): Promise<void> {
   logger.installConsoleMirror();
+  // VOLUME-STALL-01: every added drive is asked once, off the main thread, before any start-up step reads a model on it. A drive that is asleep or held by a macOS
+  // "access files on a removable volume" prompt does not answer within the limit and reads as not responding (like an unplugged drive) until it does, so start-up and
+  // /healthz never wait on it. The watch asks again every 15 seconds.
+  registerDiskVolumes();
+  for (const volume of await primeVolumes()) if (volume.state !== "ready") console.log(`Drive ${volume.root}: ${volume.message}`);
+  const stopVolumeWatch = startVolumeWatch();
   for (const moved of migrateLegacyEngineTags()) console.log(`Renamed engine ${moved.name} ${moved.from} to ${moved.to}.`);
   // A half-finished engine swap (a link moved, a build staged and never finished) is finished or undone before anything launches.
   for (const settled of sweepEngineSwaps()) console.log(`Engine swap sweep: ${settled.name}: ${settled.action}.`);
@@ -167,7 +176,7 @@ async function serve(): Promise<void> {
   const idle = setInterval(() => {
     const values = settingValues();
     // The coding engine unloads after its own keep-warm minutes, on battery or not, in place of the runtime-wide limits (CODE-STACK-01 S2).
-    void unloadIdleRoles({ onBattery: onBattery(), idleMinutes: Number(values["stack.runtime.idle_unload_minutes"] ?? 30), batteryIdleMinutes: Number(values["stack.runtime.idle_unload_on_battery_minutes"] ?? 10), keep: keepWarmEnabled() ? warmedRoles() : [], roleIdleMinutes: { coding: Number(values["stack.engines.coding.keep_warm_minutes"] ?? 15) } }).catch(() => {});
+    void onBattery().then((battery) => unloadIdleRoles({ onBattery: battery, idleMinutes: Number(values["stack.runtime.idle_unload_minutes"] ?? 30), batteryIdleMinutes: Number(values["stack.runtime.idle_unload_on_battery_minutes"] ?? 10), keep: keepWarmEnabled() ? warmedRoles() : [], roleIdleMinutes: { coding: Number(values["stack.engines.coding.keep_warm_minutes"] ?? 15) } })).catch(() => {});
   }, 60_000);
   (idle as unknown as { unref?: () => void }).unref?.();
   let stopping = false;
@@ -179,6 +188,7 @@ async function serve(): Promise<void> {
     beginStopping();
     stopMemoryWatchdog();
     stopResourceHistory();
+    stopVolumeWatch();
     clearInterval(idle);
     clearInterval(sweeps);
     stopSandboxSweeper();
@@ -228,7 +238,7 @@ export async function runDaemonCommand(command: string): Promise<void> {
   if (command === "uninstall-service") {
     service.uninstall();
     if (process.argv.includes("--remove-data")) {
-      const { rmSync } = await import("node:fs"); const { resolve } = await import("node:path");
+      const { rmSync } = await import("@/lib/fs"); const { resolve } = await import("node:path");
       const data = process.env.STACK_DATA_DIR ? resolve(process.env.STACK_DATA_DIR) : "";
       if (data) rmSync(data, { recursive: true, force: true });
       console.log("Service and data removed.");

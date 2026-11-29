@@ -5,7 +5,7 @@
 // default). A speaker flagged `minor`, or any speaker when the audience is `minor`, may only use a starter voice this Stack ships; an address that
 // needs cloning is refused (Home also sends none for such a speaker: two layers). With no lines it is the silent animatic.
 // Logs carry counts and timings only, never line text, names or file names (rule 6a).
-import { existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, writeFileSync } from "@/lib/fs";
 import { join } from "node:path";
 import { z } from "zod";
 import { StackRoughCutRequest, type StackRoughCutResult } from "@maipai/spec/stack/ts/stack-rough-cut.js";

@@ -10,7 +10,7 @@
 // - A key never carries Home's privileges: no live priority, no full view of adult jobs (those need Home's token, which a key cannot send).
 // - The key is never logged, returned again, or put in a health item.
 import { createHmac, randomBytes } from "node:crypto";
-import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "@/lib/fs";
 import { join } from "node:path";
 import { and, eq, isNull } from "drizzle-orm";
 import { db } from "@/db";

@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync } from "node:fs";
+import { existsSync, mkdirSync } from "@/lib/fs";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 import { dataDir } from "@/lib/paths";

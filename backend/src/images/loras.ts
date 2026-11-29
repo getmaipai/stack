@@ -4,7 +4,7 @@
 // one base model, read from its tensors: the Stack never asks the person which.
 // Add by file, by path, or by Hugging Face URL through an install job that
 // downloads, hashes and records the file.
-import { mkdirSync, rmSync, statSync } from "node:fs";
+import { mkdirSync, rmSync, statSync } from "@/lib/fs";
 import { join } from "node:path";
 import { dataDir } from "@/lib/paths";
 import { type Job } from "@/lib/jobs";

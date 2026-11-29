@@ -2,7 +2,7 @@
 // engine's worker (mflux 0.23.0, the version image-gen already pins), from two pinned weight files in one hub-cache folder, offline, in mflux's low-RAM
 // mode. It is not a picture family: it makes no picture from words and takes no LoRA. It is generative (it redraws fine detail, and on a face it can shift
 // small features), which is why Home guards faces and locks it like any engine edit; the Stack only restores.
-import { existsSync } from "node:fs";
+import { existsSync } from "@/lib/fs";
 import { getModel } from "@/lib/modelStore";
 import { STACK_IMAGE_RESTORE_ID, STACK_IMAGE_RESTORE_MODELS } from "@/lib/modelCatalog";
 import { partLabel } from "@/lib/partDefs";

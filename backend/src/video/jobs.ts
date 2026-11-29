@@ -6,7 +6,7 @@
 // (lib/jobs.ts) gives the clip its place in line and the governor's admission
 // of 44 GB before this runner is called. The kind is not a role id on
 // purpose: `/v1/images/generations` with model "video" must never reach it.
-import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "@/lib/fs";
 import { join } from "node:path";
 import { registerJobRunner } from "@/lib/jobs";
 import { heavyGate } from "@/lib/heavyGate";

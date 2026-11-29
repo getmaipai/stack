@@ -1,4 +1,4 @@
-import { appendFileSync, existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "@/lib/fs";
 import { createHash } from "node:crypto";
 import { dirname, join } from "node:path";
 import { downloadUrl, fetchModelFile, type DownloadProgress } from "@/lib/download";

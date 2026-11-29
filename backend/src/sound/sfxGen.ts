@@ -19,7 +19,7 @@
 // Safety posture: the model has no filter and the Stack makes no decision about
 // who is asking; age and surface gates and the minor line on every description
 // live in Home, where the person is known.
-import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, rmSync, writeFileSync } from "@/lib/fs";
 import { join } from "node:path";
 import { engineIdleMs } from "@/lib/engineIdle";
 import { lowMemoryRefusal } from "@/lib/memoryState";

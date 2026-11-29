@@ -1,4 +1,4 @@
-import { existsSync, lstatSync, mkdirSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { existsSync, lstatSync, mkdirSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "@/lib/fs";
 import { dirname, join } from "node:path";
 import { engineTagRoot } from "@/lib/store/layout";
 import { dataDir } from "@/lib/paths";

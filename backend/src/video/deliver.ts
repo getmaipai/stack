@@ -2,7 +2,7 @@
 // a finish (H3's sharpening and enlarging) works on a copy of it and its result becomes the delivered `video.mp4` that Home downloads today;
 // a failed finish leaves the native file as the delivered one. Both files are probed, and the poster is cut again from the delivered file when
 // the finish changed its size. Pulled out of the job runner so it can be tested without a model.
-import { copyFileSync, existsSync, renameSync, rmSync } from "node:fs";
+import { copyFileSync, existsSync, renameSync, rmSync } from "@/lib/fs";
 import { join } from "node:path";
 import { probeReceiptFile, reportedFile, type ReceiptFile } from "./receipt";
 import { RecipeFinishFailure, type AppliedFinish } from "./recipeFinish";

@@ -2,7 +2,7 @@
 // Civitai key are held here (encrypted with the Stack's secrets key, never returned by any route);
 // browsing reads each site's public search API; an install is gated on the one global licence accept
 // and may name a drive; a move copies a file to another drive, checks it, then switches the record.
-import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync, copyFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync, copyFileSync } from "@/lib/fs";
 import { dirname, join } from "node:path";
 import { dataDir } from "@/lib/paths";
 import { decryptSecret, encryptSecret } from "@/lib/secrets";

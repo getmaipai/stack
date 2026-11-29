@@ -7,7 +7,7 @@
 // it was asked to remove). Measured family peaks are the MLX allocations on
 // the Studio (M5 Max, 128 GB), plus ten percent. FLUX 3 Klein's 34 GB
 // diffusers peak has not been measured with mflux; its governor value is unverified.
-import { existsSync } from "node:fs";
+import { existsSync } from "@/lib/fs";
 import { join } from "node:path";
 import { getGovernorStatus } from "@/lib/governor";
 import { getModel } from "@/lib/modelStore";

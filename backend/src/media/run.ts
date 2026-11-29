@@ -4,7 +4,7 @@
 // (SIGTERM, then SIGKILL two seconds later) and keeps only the tail of its
 // error output. Tests inject a fake Runner; the unit tests never need a
 // real binary.
-import { existsSync } from "node:fs";
+import { existsSync } from "@/lib/fs";
 import { registerOwned } from "@/lib/ownedProcesses";
 import { TreeSnapshot } from "@/lib/processTree";
 

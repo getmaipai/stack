@@ -34420,6 +34420,21 @@
                           },
                           "removable": {
                             "type": "boolean"
+                          },
+                          "status": {
+                            "type": "string",
+                            "enum": [
+                              "connected",
+                              "checking",
+                              "not_responding",
+                              "missing",
+                              "no_permission"
+                            ],
+                            "description": "Why a drive is not connected: unplugged (missing), not answering (asleep or waiting on a permission prompt), not allowed, or still being checked."
+                          },
+                          "status_message": {
+                            "type": "string",
+                            "nullable": true
                           }
                         },
                         "required": [
@@ -34501,6 +34516,21 @@
                     },
                     "removable": {
                       "type": "boolean"
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "connected",
+                        "checking",
+                        "not_responding",
+                        "missing",
+                        "no_permission"
+                      ],
+                      "description": "Why a drive is not connected: unplugged (missing), not answering (asleep or waiting on a permission prompt), not allowed, or still being checked."
+                    },
+                    "status_message": {
+                      "type": "string",
+                      "nullable": true
                     }
                   },
                   "required": [

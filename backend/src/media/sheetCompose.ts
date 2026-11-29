@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "@/lib/fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { mediaDeps } from "./jobs";

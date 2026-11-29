@@ -13,10 +13,10 @@ import { tierRoomBytes } from "@/lib/governor";
 import { resolveReadable } from "@/media/paths";
 import { videoPath, readResult, readTake } from "@/video/results";
 import { packFor, referenceClipRules } from "@/packs/loader";
-import { existsSync } from "node:fs";
+import { existsSync } from "@/lib/fs";
 import { getLora, loraPath, LORA_BASE_LTX25 } from "@/video/loras";
 import { isLoraId } from "@/video/loras";
-import { statSync } from "node:fs";
+import { statSync } from "@/lib/fs";
 import { sha256OfFile } from "@/lib/fileHash";
 import { composeSheet, SheetComposeError } from "@/media/sheetCompose";
 

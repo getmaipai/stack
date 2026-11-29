@@ -3,7 +3,7 @@
 // for its own licence) the install waits until Home sends the id of the notice the admin read and accepted. The record is one
 // small file beside the models, written once, and read on every later install so the question is asked once. `by` is an opaque
 // label Home sends (never a name the Stack interprets); the Stack has no people of its own.
-import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "@/lib/fs";
 import { dirname, join } from "node:path";
 import { dataDir } from "@/lib/paths";
 

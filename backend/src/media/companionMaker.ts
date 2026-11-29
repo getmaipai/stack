@@ -2,7 +2,7 @@
 // (inputs only inside the declared read folders or the job folders, outputs only inside a declared write folder or the job's own
 // folder), delegates the work to the image-tools worker (its venv, its memory governor, one op at a time) and writes a report.json
 // with `ok` and `reasons` next to its files. Contract: docs/integrations.md.
-import { existsSync, mkdirSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, rmSync, statSync, writeFileSync } from "@/lib/fs";
 import { extname, join } from "node:path";
 import { z } from "zod";
 import { JobFailure, type Job, type JobProgress, type JobRefusal } from "@/lib/jobs";

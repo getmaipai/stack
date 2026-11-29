@@ -7,7 +7,7 @@
 // What the Stack allows is what was measured (M5 Max, 128 GB, OS footprint, runtime 0.18.0, bf16 pack, seed 7, 10 s source = 241 frames, new
 // 12 latent frames or the second half retaken), never an extrapolation: a source is refused with a plain 422 outside the table. This file
 // holds the pure rules (the table, the second-to-latent mapping, the source plan, the fit command) so a test reads them without a binary.
-import { existsSync } from "node:fs";
+import { existsSync } from "@/lib/fs";
 import { join } from "node:path";
 import { spawnRunner, type Runner } from "@/media/run";
 import { defaultToolbox, type MediaToolbox } from "@/media/tools";

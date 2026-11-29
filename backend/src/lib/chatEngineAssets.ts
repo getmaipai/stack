@@ -8,7 +8,7 @@
 // answering on llama-server. Never throws: a missing engine never stops chat
 // (a Repairs item says what is missing).
 import { PRIMARY_ROLE } from "@/roles";
-import { existsSync } from "node:fs";
+import { existsSync } from "@/lib/fs";
 import { ensureOmlxEnvironment, omlxInstalled, omlxSupportedHere } from "@/chat/omlx";
 import { CHAT_ENGINE_SETTING, requestedChatEngine } from "@/lib/chatEngines";
 import { detectHardware } from "@/lib/hardware";

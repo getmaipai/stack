@@ -19,7 +19,7 @@
 // here). Age and surface gates live in Home, which decides who may call
 // the route at all. Every output is a fresh PNG with no EXIF, GPS or colour
 // profile.
-import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "@/lib/fs";
 import { join } from "node:path";
 import { admit, release, type GovernorHandle } from "@/lib/governor";
 import { heavyGate, PausableProcess, type Lease, type PausableWorker } from "@/lib/heavyGate";

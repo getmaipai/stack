@@ -3,7 +3,7 @@ import { apiRouter } from "@maipai/core/src/openapi";
 import type { AppEnv } from "@/types";
 import { getModel } from "@/lib/modelStore";
 import { STACK_DEREVERB_MODEL_ID } from "@/lib/modelCatalog";
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "@/lib/fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { heavyGate } from "@/lib/heavyGate";

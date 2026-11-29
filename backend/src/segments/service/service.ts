@@ -3,7 +3,7 @@ import { resolve4, resolve6 } from "node:dns/promises";
 import { request as httpRequest } from "node:http";
 import { request as httpsRequest } from "node:https";
 import { isIP } from "node:net";
-import { mkdirSync, writeFileSync, existsSync, realpathSync, unlinkSync, renameSync } from "node:fs";
+import { mkdirSync, writeFileSync, existsSync, realpathSync, unlinkSync, renameSync } from "@/lib/fs";
 import { join, extname, basename } from "node:path";
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
@@ -186,9 +186,9 @@ function storeDir() { const dir = join(dataDir, "segments", "media"); mkdirSync(
 export const SEGMENTS_STORE_CAP_BYTES = 2 * SEGMENTS_MAX_FETCH_BYTES;
 function enforceStoreCap(incoming: number, exclude?: string): void {
   const dir = storeDir(); let entries: Array<{path:string,size:number,mtime:number}> = [];
-  try { entries = require("node:fs").readdirSync(dir).map((n:string)=>{const p=join(dir,n),s=require("node:fs").statSync(p);return {path:p,size:s.size,mtime:s.mtimeMs};}).filter((e:any)=>e.path!==exclude); } catch {}
+  try { entries = require("@/lib/fs").readdirSync(dir).map((n:string)=>{const p=join(dir,n),s=require("@/lib/fs").statSync(p);return {path:p,size:s.size,mtime:s.mtimeMs};}).filter((e:any)=>e.path!==exclude); } catch {}
   let total=entries.reduce((n,e)=>n+e.size,0); entries.sort((a,b)=>a.mtime-b.mtime);
-  while(total+incoming>SEGMENTS_STORE_CAP_BYTES && entries.length){const e=entries.shift()!;require("node:fs").unlinkSync(e.path);total-=e.size;}
+  while(total+incoming>SEGMENTS_STORE_CAP_BYTES && entries.length){const e=entries.shift()!;require("@/lib/fs").unlinkSync(e.path);total-=e.size;}
   if(total+incoming>SEGMENTS_STORE_CAP_BYTES) throw new Error("The media cache is full. Remove old segment files and try again.");
 }
 export function getSegments(hash: string): MediaSegmentsRecordT | null { const row = db.select().from(mediaSegments).where(eq(mediaSegments.fileSha256, hash.toLowerCase())).get(); if (!row) return null; return readSegmentRecord(row.recordJson, row.createdAt); }

@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readFileSync } from "@/lib/fs";
 import os from "node:os";
 import { raise } from "@/lib/health";
 import type { MemoryReader, MemoryPressure, MemorySnapshot } from "@/lib/memory/types";

@@ -1,7 +1,7 @@
 import { admissionCaller } from "@/lib/admissionCaller";
 import { createRoute, z } from "@hono/zod-openapi";
 import { apiRouter } from "@maipai/core/src/openapi";
-import { readFileSync, rmSync, statSync } from "node:fs";
+import { readFileSync, rmSync, statSync } from "@/lib/fs";
 import { join } from "node:path";
 import type { AppEnv } from "@/types";
 import { wasMadeHere, sha256Hex } from "@/music/provenance";

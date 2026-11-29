@@ -2,7 +2,7 @@
 // ships the VoxCPM2 model; the Chatterbox environment stays on 0.5.9), assembled from the pinned uv and a hashed requirements file
 // by the same builder as mlx-audio, and launched with the same server script, `mlx_tts_server.py --engine voxcpm2`, which speaks
 // the Chatterbox wire (same form, chunked 24 kHz WAV). The supervisor launches it only when the setting `stack.voice.engine` names `voxcpm2` (bf16) or `voxcpm2-reduced` (4-bit); never by default (step 2).
-import { chmodSync, writeFileSync } from "node:fs";
+import { chmodSync, writeFileSync } from "@/lib/fs";
 import { join } from "node:path";
 import { MANAGED_RUNTIMES } from "@/lib/engineCatalog";
 import { engineTagRoot } from "@/lib/store/layout";

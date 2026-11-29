@@ -1,7 +1,7 @@
 // MEDIA-STACK-01: ffprobe's JSON turned into the one shape Home stores
 // (duration, codecs with the hvc1/hev1 tag, size, chapters, tags, the date and
 // source URL a fetch embedded). Pure functions; the runner is injected.
-import { statSync } from "node:fs";
+import { statSync } from "@/lib/fs";
 import type { Runner } from "./run";
 
 export interface ProbeStream { index: number; type: "video" | "audio" | "subtitle" | "attachment" | "data"; codec: string; codec_tag: string | null; profile: string | null; width: number | null; height: number | null; pix_fmt: string | null; fps: number | null; channels: number | null; sample_rate: number | null; bit_rate: number | null; language: string | null; default: boolean; cover_art: boolean; /** This stream's own length in seconds, when ffprobe gave one. */ duration_s?: number | null; }

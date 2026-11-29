@@ -10,7 +10,7 @@
 // Music, a source nobody can see, a moving camera (impact only: a pan moves every source) and doubt (several of one class, no clear region) stay centred.
 // Retention (Robot vision R1): frames are read and deleted, the audio and the grey frames live in a private folder removed before this returns. No
 // box, label or position is logged. No model is added; CPU only.
-import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync } from "@/lib/fs";
 import { join } from "node:path";
 import type { Runner } from "./run";
 import { boxPosition, framePosition, sampleFramesArgs, SPATIAL_BATCH, SPATIAL_FPS, smoothPositions, type TrackDetection } from "./spatialTrack";

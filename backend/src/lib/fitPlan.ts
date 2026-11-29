@@ -2,7 +2,7 @@ import { withTimeout } from "@maipai/core/src/withTimeout";
 import { StackFitPlan, type StackFitPlan as StackFitPlanType } from "@maipai/spec/gen/ts/stack-fit-plan.js";
 import { currentEngineBinaryPath } from "@/lib/engineInstall";
 import type { KvCacheType } from "@/lib/engineArgs";
-import { existsSync } from "node:fs";
+import { existsSync } from "@/lib/fs";
 import { MLX_IDLE_FACTOR, MLX_KV_PEAK_FACTOR, MLX_KV_PEAK_FACTOR_LOW, MLX_PREFIX_CACHE_BYTES, parseMlxKvBytesPerToken } from "@/lib/mlxMemory";
 import { GovernorRules } from "@/lib/governor";
 

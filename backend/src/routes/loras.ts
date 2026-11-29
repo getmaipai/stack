@@ -5,7 +5,7 @@ import { createRoute, z } from "@hono/zod-openapi";
 import { apiRouter } from "@maipai/core/src/openapi";
 import type { AppEnv } from "@/types";
 import { LoraError } from "@/lib/media/loraLibrary";
-import { existsSync } from "node:fs";
+import { existsSync } from "@/lib/fs";
 import { basename, extname, join } from "node:path";
 import { getCatalog, importCatalog, listCatalog, previewDir, patchCatalog, purgeCatalog, restoreCatalog, trashCatalog, TRASH_DAYS } from "@/lib/media/loraCatalog";
 import { browseSource, setSourceKey, sourceStatus, startCatalogInstall, startLoraMove } from "@/lib/media/loraSources";

@@ -26,7 +26,7 @@ export const liveLinks = (): Link[] => buildLinks(liveFacts());
 export function liveImpact(id: string, action: Action): Impact { const facts = liveFacts(); return impactOf(facts, id, action, buildLinks(facts)); }
 
 // ---- The data-folder impact report (GET /stack/v1/choices/unused) ----
-import { lstatSync, readdirSync } from "node:fs";
+import { lstatSync, readdirSync } from "@/lib/fs";
 import { join } from "node:path";
 import { dataDir } from "@/lib/paths";
 import { ownerOfFolder, type Owner } from "@/lib/relationships";

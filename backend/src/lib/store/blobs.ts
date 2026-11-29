@@ -1,4 +1,4 @@
-import { appendFileSync, copyFileSync, existsSync, linkSync, mkdirSync, readFileSync, readdirSync, statSync, symlinkSync, unlinkSync } from "node:fs";
+import { appendFileSync, copyFileSync, existsSync, linkSync, mkdirSync, readFileSync, readdirSync, statSync, symlinkSync, unlinkSync } from "@/lib/fs";
 import { dirname, join } from "node:path";
 import { sha256OfFile } from "@/lib/fileHash";
 import { ensureStoreLayout, modelManifestRoot, storeRoot } from "@/lib/store/layout";

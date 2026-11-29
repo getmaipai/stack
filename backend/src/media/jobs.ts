@@ -4,7 +4,7 @@
 // idle lane (lib/jobs.ts `lane`): first in first out, one at a time, at idle
 // priority, a cap on the waiting queue, a deadline per kind, and a lane that
 // a cancelled or crashed job cannot hold. Contract: docs/integrations.md.
-import { closeSync, copyFileSync, createReadStream, createWriteStream, existsSync, openSync, readSync, readdirSync, renameSync, rmSync, statSync, writeFileSync, writeSync, statfsSync } from "node:fs";
+import { closeSync, copyFileSync, createReadStream, createWriteStream, existsSync, openSync, readSync, readdirSync, renameSync, rmSync, statSync, writeFileSync, writeSync, statfsSync } from "@/lib/fs";
 import { basename, dirname, extname, join } from "node:path";
 import { finishJob, getJob, JobFailure, registerJobRunner, type Job, type JobLane, type JobProgress, type JobRefusal } from "@/lib/jobs";
 import { CheckInput, clipArgs, CompanionClipInput, FetchInput, fetchArgs, inputProblem, parseFetchProgress, parseFetchedItem, parseProgressSeconds, PreviewInput, ProbeInput, SetupInput, storyboardArgs, thumbnailArgs, TranscodeInput, transcodePlan, type FetchedItem } from "./commands";
@@ -13,7 +13,7 @@ import { archivesDir, jobDir, MediaPathError, resolveReadable, resolveWritableDi
 import { probeFile, type ProbeResult } from "./probe";
 import { idleArgv, spawnRunner, type Runner, type RunResult } from "./run";
 import { defaultToolbox, MediaToolError, type MediaToolbox } from "./tools";
-import { mkdirSync } from "node:fs";
+import { mkdirSync } from "@/lib/fs";
 import { concatCompatible, concatCopyArgs, concatEncodeArgs, concatListLine, crossfadeArgs, transitionArgs, crossfadeMinLength, concatMembers, EditInput, editInputProblem, fadeArgs, frameArgs, gainArgs, hasKeyframeAt, keyframeArgs, MAX_EDIT_SECONDS, muteArgs, overlayArgs, trimArgs, reframeArgs, gradeArgs, filmLookArgs, letterboxArgs, speedArgs, speedRampArgs, reverseArgs, reverseDurationProblem, freezeArgs, loopArgs, kenBurnsArgs, fpsBoostArgs, flipArgs, rotateArgs, sharpenArgs, denoiseArgs, rippleArgs, pipArgs, captionsArgs, titleCardArgs, creditsArgs, creditsLayout, intermediateArgs, audioMatchesVideo, loopPassSeconds, type Clip } from "./editOps";
 import { SPATIAL_LINES } from "./spatialRender";
 import { spatialFailure, spatialSoundClip, type SpatialOutcome } from "./spatialSound";

@@ -1,7 +1,7 @@
 import { currentJobCaller } from "@/lib/jobs";
 // Still-picture SAM 2.1 masks. Uses the video component and worker, while
 // keeping the single-picture request and temporary files separate from cutout.
-import { mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "@/lib/fs";
 import { join } from "node:path";
 import { randomUUID } from "node:crypto";
 import { admit, release, withdraw, type GovernorHandle } from "@/lib/governor";

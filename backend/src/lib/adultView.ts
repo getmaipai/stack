@@ -14,7 +14,7 @@
 // learns whether a job is adult by trying. No header means the redacted view.
 // Nothing here changes how a job runs, and the job's `classification` second
 // lock (lora_not_allowed and the audience checks) is untouched.
-import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "@/lib/fs";
 import { timingSafeEqual } from "node:crypto";
 import { join } from "node:path";
 import { keysDir } from "@/lib/paths";

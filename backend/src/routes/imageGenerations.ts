@@ -12,7 +12,7 @@ import { admissionCaller } from "@/lib/admissionCaller";
 import { PAUSED_LOW_MEMORY } from "@/lib/memoryState";
 import { createRoute, z } from "@hono/zod-openapi";
 import type { Context } from "hono";
-import { existsSync, readFileSync, statSync } from "node:fs";
+import { existsSync, readFileSync, statSync } from "@/lib/fs";
 import { apiRouter } from "@maipai/core/src/openapi";
 import type { AppEnv } from "@/types";
 import { identityHeaders } from "@/lib/identity";

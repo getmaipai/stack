@@ -1,5 +1,5 @@
 import { createRoute, z } from "@hono/zod-openapi";
-import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "@/lib/fs";
 import { join } from "node:path";
 import { apiRouter } from "@maipai/core/src/openapi";
 import type { AppEnv } from "@/types";

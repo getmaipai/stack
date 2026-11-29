@@ -6,7 +6,7 @@
 // governor admission while it lives, is paused by the heavy gate while chat works, and is stopped after
 // LOOK_IDLE_MS without a request. No log line carries a label, tag, colour or box: counts and milliseconds only.
 // There is no way to fetch a look by id (Robot vision R1): the caller gets the answer to its own request.
-import { writeFileSync } from "node:fs";
+import { writeFileSync } from "@/lib/fs";
 import { join } from "node:path";
 import { admit, release, type GovernorHandle } from "@/lib/governor";
 import { heavyGate, PausableProcess, type Lease, type PausableWorker } from "@/lib/heavyGate";

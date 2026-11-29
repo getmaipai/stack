@@ -7,7 +7,7 @@
 // writes in the job's own work folder; this module only remembers which version
 // is the latest. Nothing here is a new status surface: the routes that already
 // answer for the job carry the fields.
-import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "@/lib/fs";
 import { join } from "node:path";
 import { dataDir } from "@/lib/paths";
 

@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, unlinkSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, unlinkSync, writeFileSync } from "@/lib/fs";
 import { dirname, join } from "node:path";
 import { engineManifestPath, ensureStoreLayout, modelManifestPath, storeRoot } from "@/lib/store/layout";
 import { manifestReferenceCount, removeBlobIfUnreferenced } from "@/lib/store/blobs";

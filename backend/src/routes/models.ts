@@ -4,7 +4,7 @@
 // revision (goal 4).
 import { createRoute, z } from "@hono/zod-openapi";
 import { createHash } from "node:crypto";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "@/lib/fs";
 import { basename, join, resolve, sep } from "node:path";
 import { apiRouter, ErrorSchema, idParamSchema } from "@maipai/core/src/openapi";
 import type { AppEnv } from "@/types";

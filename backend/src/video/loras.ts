@@ -21,7 +21,7 @@
 // one edit, and a file with no metadata is `adult-only` unless the importer
 // says otherwise (uncertain means adult-only).
 import { createHash } from "node:crypto";
-import { closeSync, copyFileSync, existsSync, fstatSync, mkdirSync, openSync, readFileSync, readSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { closeSync, copyFileSync, existsSync, fstatSync, mkdirSync, openSync, readFileSync, readSync, renameSync, rmSync, statSync, writeFileSync } from "@/lib/fs";
 import { dirname, join } from "node:path";
 import { dataDir } from "@/lib/paths";
 import { sha256OfFile } from "@/lib/fileHash";

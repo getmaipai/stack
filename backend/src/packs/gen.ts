@@ -1,7 +1,7 @@
 // MODELPACK-STACK-01: writes `index.generated.ts` from the pack folders, so a compiled binary embeds every pack
 // (a static import is the only thing `bun build --compile` embeds). Run: `bun run src/packs/gen.ts` after adding a pack folder.
 // `loader.test.ts` fails when the generated file is out of date.
-import { readdirSync, writeFileSync, existsSync } from "node:fs";
+import { readdirSync, writeFileSync, existsSync } from "@/lib/fs";
 import { join } from "node:path";
 
 export function renderManifest(root: string): string {

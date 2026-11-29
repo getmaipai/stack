@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readFileSync } from "@/lib/fs";
 import { StackMakeRequest, StackMakeResult } from "@maipai/spec/stack/ts/stack-make.js";
 import { StackVideoReceipt, type StackVideoReceipt as Receipt } from "@maipai/spec/stack/ts/stack-video-receipt.js";
 

@@ -9,7 +9,7 @@ import { admissionCaller } from "@/lib/admissionCaller";
 // the description); the Stack applies the hard limits it can check.
 import { createRoute, z } from "@hono/zod-openapi";
 import type { Context } from "hono";
-import { existsSync } from "node:fs";
+import { existsSync } from "@/lib/fs";
 import { apiRouter } from "@maipai/core/src/openapi";
 import type { AppEnv } from "@/types";
 import { identityHeaders } from "@/lib/identity";

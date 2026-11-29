@@ -3,7 +3,7 @@
 // This file stages a request, picks the shape admission can run, and runs the job: erase captions, crop one face per reference, cut the clip at real scene
 // changes, draw and check a donor per segment, composite, check the result, join the segments and lay the original sound back under them.
 // It names no model: the pack's `adapter`, recipe, limits and peaks supply everything. The pure decisions are in swapChecks.ts.
-import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, rmSync, writeFileSync } from "@/lib/fs";
 import { join } from "node:path";
 import type { StackMakeRequest, StackMakeResult } from "@maipai/spec/stack/ts/stack-make.js";
 import type { MakePlan } from "@/lib/makePlan";

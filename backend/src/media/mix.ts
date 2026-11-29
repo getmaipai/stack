@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { readFileSync, renameSync, rmSync, writeFileSync } from "@/lib/fs";
 import { basename, join } from "node:path";
 import { z } from "zod";
 import type { Job, JobProgress } from "@/lib/jobs";

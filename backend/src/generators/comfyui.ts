@@ -6,7 +6,7 @@
 // `/history/{id}`, `/view`, `/interrupt`), the image back as base64.
 // The checkpoint is a store pin the launch links into ComfyUI's model
 // folder, so the store's provenance and checksum hold for it.
-import { existsSync, mkdirSync, symlinkSync, unlinkSync } from "node:fs";
+import { existsSync, mkdirSync, symlinkSync, unlinkSync } from "@/lib/fs";
 import { basename, join } from "node:path";
 import { MANAGED_RUNTIMES } from "@/lib/engineCatalog";
 import { engineTagRoot } from "@/lib/store/layout";

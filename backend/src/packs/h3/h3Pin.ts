@@ -1,4 +1,4 @@
-import { createReadStream, existsSync, statSync } from "node:fs";
+import { createReadStream, existsSync, statSync } from "@/lib/fs";
 import { createHash } from "node:crypto";
 import { join } from "node:path";
 import { engineTagRoot } from "@/lib/store/layout";

@@ -4,7 +4,7 @@
 // here is written to a log, a status answer, an event or an admin view. The facts of the two files (native and delivered) are probed from
 // the files themselves, never taken from what the generator reported.
 import { createHash } from "node:crypto";
-import { readFileSync, statSync } from "node:fs";
+import { readFileSync, statSync } from "@/lib/fs";
 import { StackVideoReceipt, type StackVideoReceipt as Receipt } from "@maipai/spec/stack/ts/stack-video-receipt.js";
 import { defaultToolbox } from "@/media/tools";
 import { probeFile } from "@/media/probe";

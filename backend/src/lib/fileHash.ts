@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { createReadStream } from "node:fs";
+import { createReadStream } from "@/lib/fs";
 
 /** Hash a file with bounded memory: each chunk is at most 16 MiB. */
 export async function sha256OfFile(path: string): Promise<string> {

@@ -7,7 +7,7 @@
 // the whole sound. The finished file goes to the music result store: it is
 // held, served and swept like a song, and it is recorded as made here, so
 // Home can trim, fade or set the loudness of it later through the music edit.
-import { mkdirSync, readFileSync, rmSync } from "node:fs";
+import { mkdirSync, readFileSync, rmSync } from "@/lib/fs";
 import { join } from "node:path";
 import { registerJobRunner, type Job, type JobProgress } from "@/lib/jobs";
 import { heavyGate } from "@/lib/heavyGate";

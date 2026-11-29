@@ -17,7 +17,7 @@
 // decision about who is in them (no identity, face-matching, age or
 // sexual-content feature exists here). Age and surface gates live in Home,
 // which decides who may call the route and screens every picture.
-import { chmodSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "@/lib/fs";
 import { join } from "node:path";
 import { admit, release, type GovernorHandle } from "@/lib/governor";
 import { heavyGate, type Lease } from "@/lib/heavyGate";

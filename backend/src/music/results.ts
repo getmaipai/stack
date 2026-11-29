@@ -5,7 +5,7 @@
 // ever written here (rule 6a): a record of what a person asked for is Home's,
 // not the Stack's. Songs are held about ten minutes and the six newest; Home
 // stores the file as an attachment and deletes the result the moment it has it.
-import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "@/lib/fs";
 import { join } from "node:path";
 import { dataDir } from "@/lib/paths";
 

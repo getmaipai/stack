@@ -6,7 +6,7 @@
 // and a success clears the host. Background requests to one host are also
 // spaced so a subscription never bursts. The state is saved so a restart
 // does not forget a host that asked us to stop.
-import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "@/lib/fs";
 import { join } from "node:path";
 import { mediaDir } from "./paths";
 

@@ -3,7 +3,7 @@
 // sampling temperature and an optional pitch offset. Three things live here: the ranges both are checked against
 // (the same ones as the HouseholdVoice record), what becomes of a request's voice on this engine, and the one-time fetch
 // of the clip tokenizer.
-import { existsSync, statSync } from "node:fs";
+import { existsSync, statSync } from "@/lib/fs";
 import { join } from "node:path";
 import { downloadUrl } from "@/lib/download";
 import { STACK_TTS_CHATTERBOX_CLONER, CHATTERBOX_CLONER_REPO, CHATTERBOX_CLONER_REVISION } from "@/lib/modelCatalog";

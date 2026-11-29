@@ -8,7 +8,7 @@
 // every file in the hub cache and the engine asks Hugging Face for
 // nothing. The environment is the same builder as Pocket TTS and
 // ComfyUI (`uvEnvironment.ts`).
-import { chmodSync, writeFileSync } from "node:fs";
+import { chmodSync, writeFileSync } from "@/lib/fs";
 import { join } from "node:path";
 import { dataDir } from "@/lib/paths";
 import { MANAGED_RUNTIMES } from "@/lib/engineCatalog";

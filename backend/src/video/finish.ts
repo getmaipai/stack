@@ -2,7 +2,7 @@
 // engine writes a clip. The engine's file is never changed: the finished copy is written beside it, and a bad result is deleted so the clip stays as the engine
 // made it. This module only validates the steps, plans them and runs ffmpeg. `model_upscale` is the caller's (the media upscale op); `lanczos_scale` and
 // `loudness` are not run here and are reported as skipped.
-import { existsSync, rmSync } from "node:fs";
+import { existsSync, rmSync } from "@/lib/fs";
 import type { StackFinishStep as StackFinishStepSchema } from "@maipai/spec/stack/ts/stack-model-pack.js";
 import { probeFile } from "@/media/probe";
 import type { Runner } from "@/media/run";

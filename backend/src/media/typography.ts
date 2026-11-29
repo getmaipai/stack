@@ -1,4 +1,4 @@
-import { existsSync, readdirSync, writeFileSync } from "node:fs";
+import { existsSync, readdirSync, writeFileSync } from "@/lib/fs";
 import { join } from "node:path";
 import { execFileSync } from "node:child_process";
 

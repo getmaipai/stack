@@ -8,7 +8,9 @@
 // component was last used (`meta`); state is derived from the disk, the
 // model records and the job list, so it cannot drift.
 import { liveImpact } from "@/lib/relationshipsLive";
-import { existsSync, lstatSync, readdirSync, rmSync, statSync, unlinkSync } from "node:fs";
+import { existsSync, rmSync, unlinkSync } from "@/lib/fs";
+import { lstat, readdir, stat } from "node:fs/promises";
+import { volumeReadyFor } from "@/lib/volumeGuard";
 import { basename, join } from "node:path";
 import { lastUsedOf } from "@/lib/componentUse";
 import roleUnitRows from "@/rows/roleUnits.json";
@@ -421,22 +423,49 @@ export function componentDefs(): UnitDef[] {
 
 // ---- disk -----------------------------------------------------------------
 
+// VOLUME-STALL-01 (2026-11-29): a part's size used to be a synchronous walk of its folder on the request path, every 30 seconds. The Python
+// environments under data/engines hold about 500,000 files on the Studio; walking them froze every route, /healthz included, for 2 to 11
+// seconds each minute Home asked for the parts list. Sizes are now measured by an async walk (off the main thread, one folder at a time,
+// never on a drive that has not answered its probe) and kept; a listing waits for a fresh measurement at most SIZE_WAIT_MS and otherwise
+// shows the last known size while the walk finishes in the background.
+const SIZE_FRESH_MS = 10 * 60_000;
+const SIZE_WAIT_MS = 250;
 const sizeCache = new Map<string, { at: number; bytes: number }>();
-function treeBytes(path: string): number {
+const measuring = new Map<string, Promise<number>>();
+async function treeBytesAsync(path: string): Promise<number> {
+  if (!volumeReadyFor(path)) return 0;
   let info;
-  try { info = lstatSync(path); } catch { return 0; }
-  if (info.isSymbolicLink()) { try { return statSync(path).size; } catch { return 0; } }
+  try { info = await lstat(path); } catch { return 0; }
+  if (info.isSymbolicLink()) { try { return (await stat(path)).size; } catch { return 0; } }
   if (!info.isDirectory()) return info.size;
+  let names: string[];
+  try { names = await readdir(path); } catch { return 0; }
   let total = 0;
-  for (const entry of readdirSync(path)) total += treeBytes(join(path, entry));
+  // A bounded fan-out keeps the thread pool free for other file work while a large environment is measured.
+  for (let index = 0; index < names.length; index += 32) total += (await Promise.all(names.slice(index, index + 32).map((name) => treeBytesAsync(join(path, name))))).reduce((sum, bytes) => sum + bytes, 0);
   return total;
 }
+function measure(path: string): Promise<number> {
+  const running = measuring.get(path);
+  if (running) return running;
+  const started = treeBytesAsync(path).then((bytes) => { sizeCache.set(path, { at: Date.now(), bytes }); return bytes; }).finally(() => { measuring.delete(path); });
+  measuring.set(path, started);
+  return started;
+}
+/** The last measured size of a folder, never touching the disk; a stale or missing entry starts a background measurement. */
 function cachedBytes(path: string): number {
   const hit = sizeCache.get(path);
-  if (hit && Date.now() - hit.at < 30_000) return hit.bytes;
-  const bytes = treeBytes(path);
-  sizeCache.set(path, { at: Date.now(), bytes });
-  return bytes;
+  if (!hit || Date.now() - hit.at >= SIZE_FRESH_MS) void measure(path);
+  return hit?.bytes ?? 0;
+}
+/** Measures the folders a listing needs, waiting at most `waitMs` (async, so every other route keeps answering meanwhile). */
+async function measureSizes(paths: string[], waitMs = SIZE_WAIT_MS): Promise<void> {
+  const due = [...new Set(paths)].filter((path) => { const hit = sizeCache.get(path); return !hit || Date.now() - hit.at >= SIZE_FRESH_MS; });
+  if (!due.length) return;
+  await Promise.race([Promise.all(due.map(measure)), new Promise<void>((done) => { const timer = setTimeout(done, waitMs); (timer as unknown as { unref?: () => void }).unref?.(); })]);
+}
+function sizePathsOf(units: UnitDef[]): string[] {
+  return units.flatMap((unit) => [...unit.pins.flatMap((pin) => { const record = getModel(pin.id); return record?.modelPath && record.sizeBytes == null ? [record.modelPath] : []; }), ...unit.envs.map((env) => env.root())]);
 }
 export function forgetSizes(): void { sizeCache.clear(); }
 
@@ -565,6 +594,7 @@ export async function listComponents(hw?: HardwareInfo): Promise<ComponentList> 
   const disk: DiskPlan | null = tier ? diskPlanForTier(tier) : null;
   const free = hardware.freeDiskBytes ?? null;
   const defs = componentDefs();
+  await measureSizes(sizePathsOf(defs));
   const views: ComponentView[] = defs.map((unit) => {
     const installed = unitInstalled(unit);
     const job = jobFor(unit.id);
@@ -717,6 +747,7 @@ export async function uninstallComponent(id: string, hw?: HardwareInfo): Promise
   // The relationship map: refuse while something installed and in use depends on a file this removes (its own pieces go with it, so they do not count).
   { const own = new Set(unit.pins.map((pin) => pin.id)); const blocked = unit.pins.flatMap((pin) => liveImpact(pin.id, "delete").blocking).filter((note) => !own.has(note.id));
     if (blocked.length) throw new ComponentError("in_use", `${blocked.map((note) => note.why).join(" ")} Remove those first.`, 409); }
+  await measureSizes(sizePathsOf(defs), 5_000);
   const before = unitDiskBytes(unit, defs);
   let freed = 0;
   // A file another installed component also lists (the voxcpm2 clip speech-to-text) stays while that component is installed.

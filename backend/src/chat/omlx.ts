@@ -13,7 +13,7 @@
 //    data and is emptied at every launch, so a conversation's cached
 //    state never outlives the engine process (llama-server's lives in RAM
 //    and dies with it; this is the same promise).
-import { chmodSync, mkdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, rmSync, symlinkSync, writeFileSync } from "@/lib/fs";
 import { randomBytes } from "node:crypto";
 import { basename, dirname, join } from "node:path";
 import { MANAGED_RUNTIMES } from "@/lib/engineCatalog";

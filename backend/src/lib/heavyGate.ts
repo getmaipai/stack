@@ -35,7 +35,7 @@
 // Only a PausableProcess made with `{ engine: true }` may be an engine; the
 // protected-pid list still shields every other engine.
 import { HEAVY_ROLE, PICTURE_READER_ROLE, PRIMARY_ROLE } from "@/roles";
-import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "@/lib/fs";
 import { join } from "node:path";
 import { logger } from "@/lib/log";
 import { dataDir } from "@/lib/paths";

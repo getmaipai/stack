@@ -35,7 +35,7 @@ import { forgetLoadedItem, setIdleTtlSeconds, setWarmWorkerUnload } from "@/lib/
 import { lowMemoryRefusal } from "@/lib/memoryState";
 import { lowDiskRefusal } from "@/lib/diskState";
 import { diskAdmission } from "@/lib/diskState";
-import { copyFileSync, existsSync, mkdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, renameSync, rmSync, writeFileSync } from "@/lib/fs";
 import { join } from "node:path";
 import { installedEnginePin, MANAGED_RUNTIMES } from "@/lib/engineCatalog";
 import { ensureEngine } from "@/lib/engineInstall";

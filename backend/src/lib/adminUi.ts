@@ -10,7 +10,7 @@
 // (scripts/build-binary.sh copies it, for the same reason migrations are a
 // sibling folder: a compiled binary cannot serve from its own virtual
 // filesystem with plain node:fs). STACK_ADMIN_UI_DIR overrides both (tests).
-import { existsSync, statSync } from "node:fs";
+import { existsSync, statSync } from "@/lib/fs";
 import { dirname, join, normalize, resolve, sep } from "node:path";
 import { isCompiledBinary } from "@/lib/paths";
 

@@ -5,10 +5,10 @@
 //   STACK_DATA_DIR=/path/to/scratch bun backend/src/bench/helperEvalSeed.ts /path/to/Qwen3-4B-Q4_K_M.gguf
 //
 // It refuses a data directory that is not under a temporary folder, so it can never touch a live hub.
-import { mkdirSync, symlinkSync, writeFileSync, existsSync } from "node:fs";
+import { mkdirSync, symlinkSync, writeFileSync, existsSync } from "@/lib/fs";
 import { join } from "node:path";
 import { dataDir } from "@/lib/paths";
-import { realpathSync } from "node:fs";
+import { realpathSync } from "@/lib/fs";
 import { tmpdir } from "node:os";
 import { registerCatalogModel, upsertModel } from "@/lib/modelStore";
 import { STACK_CODING_MODEL, STACK_JUDGE_MODEL } from "@/lib/modelCatalog";

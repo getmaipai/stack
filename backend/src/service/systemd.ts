@@ -2,7 +2,7 @@
 // org SERVICES.md table names (Restart=on-failure, WatchdogSec=30,
 // StartLimitBurst=5), logs under the data directory, the same commands
 // as launchd.ts. The daemon answers the watchdog itself (notify.ts).
-import { existsSync, mkdirSync, unlinkSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, unlinkSync, writeFileSync } from "@/lib/fs";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 import { spawnSync } from "node:child_process";

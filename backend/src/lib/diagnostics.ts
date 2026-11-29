@@ -2,7 +2,7 @@
 // (core's writer) of the redacted log tail, the health list, the
 // hardware facts without the computer name, the settings and versions.
 // Nothing here is sent anywhere; Home hands the bytes to the person.
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "@/lib/fs";
 import { join } from "node:path";
 import { createZipArchive } from "@maipai/core/src/zip";
 import packageJson from "../../package.json";

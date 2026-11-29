@@ -8,7 +8,7 @@
 // before a runner is called; one generator job runs at a time across pictures
 // and video. The kinds are not role ids on purpose: a request for another role
 // must never reach this runner.
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from "@/lib/fs";
 import { join } from "node:path";
 import { registerJobRunner, type Job } from "@/lib/jobs";
 import { heavyGate } from "@/lib/heavyGate";

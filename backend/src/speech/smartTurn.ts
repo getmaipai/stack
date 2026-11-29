@@ -6,7 +6,7 @@
 // @ts-ignore - no resolvable .d.ts for the ort-web ESM bundle under Bun
 import * as ort from "onnxruntime-web";
 import type { InferenceSession } from "onnxruntime-web";
-import { readFileSync } from "node:fs";
+import { readFileSync } from "@/lib/fs";
 import { dirname, join } from "node:path";
 import { isCompiledBinary } from "@/lib/paths";
 

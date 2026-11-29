@@ -1,9 +1,10 @@
-import { existsSync, statSync } from "node:fs";
+import { existsSync, statSync } from "@/lib/fs";
 import { join, resolve } from "node:path";
 import { diskLevel, diskLines } from "@maipai/spec/stack/ts/disk-levels.js";
 import { modelsDir, dataDir } from "@/lib/paths";
 import { engineRoot } from "@/lib/store/layout";
 import { detectHardware } from "@maipai/core/src/hardware";
+import { volumeReadyFor } from "@/lib/volumeGuard";
 
 export type DiskLevel = "normal" | "warn" | "critical";
 export interface DiskVolume { path: string; free_bytes: number; total_bytes: number; level: DiskLevel; warn_bytes: number; critical_bytes: number; }
@@ -35,8 +36,10 @@ async function doSample(force = false): Promise<void> {
   sampledAt = Date.now();
   const seen = new Set<number>(); const next: DiskVolume[] = [];
   for (const path of await paths()) {
+    // VOLUME-STALL-01: a drive that has not answered its probe is skipped, never read (statfs on a sleeping or prompt-held drive would freeze the Stack).
+    if (!volumeReadyFor(path)) continue;
     try {
-      let probe = path; while (true) { try { statSync(probe); break; } catch { probe = resolve(probe, ".."); } }
+      let probe = path; while (true) { try { statSync(probe); break; } catch { const up = resolve(probe, ".."); if (up === probe) break; probe = up; } }
       const stats = await reader(probe); if (stats.device !== undefined && seen.has(stats.device)) continue;
       if (stats.device !== undefined) seen.add(stats.device);
       const previous = levels.get(resolve(path)) ?? "normal";

@@ -21,11 +21,12 @@
 // and that a source track is one this Stack made (music/provenance.ts). Age and
 // surface gates, the minor line on every description, lyric and title, and the
 // no-real-voice line live in Home, where the person is known.
+import { volumeReadyFor } from "@/lib/volumeGuard";
 import { engineIdleMs } from "@/lib/engineIdle";
 import { lowMemoryRefusal } from "@/lib/memoryState";
 import { lowDiskRefusal } from "@/lib/diskState";
 import { diskAdmission } from "@/lib/diskState";
-import { existsSync, mkdirSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "@/lib/fs";
 import { join } from "node:path";
 import { heavyGate, PausableProcess, type Lease, type PausableWorker } from "@/lib/heavyGate";
 import { TreeSnapshot } from "@/lib/processTree";
@@ -276,7 +277,7 @@ export const defaultMusicGenDeps: MusicGenDeps = {
     if (!ffmpeg) throw new MusicError("failed", "The music tools are not installed on this computer, so the song cannot be saved as a sound file. Install music from Home's Engines page.", 503);
     const whisper = getModel(STACK_MUSIC_WHISPER_ID);
     let whisperDir: string | undefined;
-    try { if (whisper?.verifiedAt && whisper.modelPath && Bun.file(join(whisper.modelPath, "weights.npz")).size > 0 && Bun.file(join(whisper.modelPath, "config.json")).size > 0) whisperDir = whisper.modelPath; } catch { /* missing model */ }
+    try { if (whisper?.verifiedAt && whisper.modelPath && volumeReadyFor(whisper.modelPath) && Bun.file(join(whisper.modelPath, "weights.npz")).size > 0 && Bun.file(join(whisper.modelPath, "config.json")).size > 0) whisperDir = whisper.modelPath; } catch { /* missing model */ }
     return { ckptDir: checkpointDirPath(), ffmpeg, whisperDir };
   },
   spawn: async () => {

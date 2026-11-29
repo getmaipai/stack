@@ -5,7 +5,7 @@
 // and no file is copied or moved: files stay where they were, `disk_id` null). The old manifests
 // are left untouched as a backup. Both libraries (images/loras.ts, video/loras.ts) and the
 // unified catalog (loraCatalog.ts) read and write through here.
-import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "@/lib/fs";
 import { dirname, join } from "node:path";
 import { dataDir } from "@/lib/paths";
 import { diskStatus, loraRootPath } from "@/lib/disks";

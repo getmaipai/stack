@@ -7,7 +7,7 @@
 // What the Stack allows is exactly what was measured (M5 Max, 128 GB, OS footprint by /usr/bin/time -l, generation only, 2026-11-02),
 // never an extrapolation. A size and a length outside this table are refused with a plain sentence (the worker checks the same
 // table), and 1024x576 is not listed because it measured 68.6 to 69.2 GB and so fails the owner's 64 GB per-clip cap.
-import { existsSync } from "node:fs";
+import { existsSync } from "@/lib/fs";
 import { join } from "node:path";
 import { installedEnginePin, MANAGED_RUNTIMES } from "@/lib/engineCatalog";
 import { ensureEngine } from "@/lib/engineInstall";

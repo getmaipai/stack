@@ -8,7 +8,7 @@ import { AsyncLocalStorage } from "node:async_hooks";
 // exit watch, the drain) are the same here, keyed by role.
 import { roleDisabledReason } from "@/lib/roleSwitches";
 import { noteComponentUse } from "@/lib/componentUse";
-import { existsSync } from "node:fs";
+import { existsSync } from "@/lib/fs";
 import { CODING_GENERATION_PATHS, clampThinking, defaultThinkingOff, dropClientSampling } from "@/lib/codingWire";
 import { createServer } from "node:net";
 import { dirname, join } from "node:path";
@@ -21,7 +21,7 @@ import { currentEngineBinary, currentEngineTag, engineBinaryPath, engineDir } fr
 import { detectAppleChip, detectHardware, primaryBudgetBytes, knownAppleChip } from "@/lib/hardware";
 import { identityHeaders, modelFileName, readEngineIdentity, type EngineIdentity } from "@/lib/identity";
 import { getModel, isComponent, isModelSelectable, listModels, recordMeasuredFootprint, type ModelRecord } from "@/lib/modelStore";
-import { readFileSync } from "node:fs";
+import { readFileSync } from "@/lib/fs";
 // Imported as a file, so a compiled binary embeds the clip and the probe
 // reads it there too, not only from a checkout.
 import bundledClipFile from "../speech/fixtures/clover-two-seconds.wav" with { type: "file" };

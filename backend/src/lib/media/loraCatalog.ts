@@ -10,7 +10,7 @@
 // means nsfw. The Stack does not know users. The tag comes from the download site's check at install
 // or from an admin (a Stack admin, or Home calling with its token after Home's own rules said yes).
 // Changing it needs no ticket here; who may lower it is Home's rule (owner decision 2026-11-26).
-import { mkdirSync, readdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, readdirSync, renameSync, rmSync, writeFileSync } from "@/lib/fs";
 import { join } from "node:path";
 import { Lora as SpecLora } from "@maipai/spec/gen/ts/lora.js";
 import { dataDir } from "@/lib/paths";

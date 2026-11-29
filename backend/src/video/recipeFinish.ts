@@ -2,7 +2,7 @@
 // receipt. Consecutive steps this Stack runs with ffmpeg (crop, unsharp, audio_lead_in) are one pass in finish.ts; `model_upscale` is the existing media
 // upscale op, passed in. A step that cannot run is reported, never dropped: `lanczos_scale` and `loudness` are not built yet, and a crop that does not fit
 // the clip's size is not applicable. The caller keeps the native file; this only rewrites the delivered copy it is handed.
-import { copyFileSync, rmSync } from "node:fs";
+import { copyFileSync, rmSync } from "@/lib/fs";
 import { join } from "node:path";
 import { probeFile } from "@/media/probe";
 import type { Runner } from "@/media/run";

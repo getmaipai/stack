@@ -2,7 +2,7 @@
 // render, with its metadata declared, never guessed. Presets come from
 // the engine's preset table; community and cloned voices come from a
 // manifest the Stack has fetched, if one exists.
-import { existsSync } from "node:fs";
+import { existsSync } from "@/lib/fs";
 import { join } from "node:path";
 import { hfBlobsRoot } from "@/lib/store/layout";
 import { POCKET_TTS_PRESET_VOICES, POCKET_TTS_VOICES_REVISION, presetVoiceModel, voiceLicence } from "@/speech/voices";

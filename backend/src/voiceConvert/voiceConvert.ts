@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from "@/lib/fs";
 import { dirname, join } from "node:path";
 import { engineTagRoot } from "@/lib/store/layout";
 import { dataDir } from "@/lib/paths";

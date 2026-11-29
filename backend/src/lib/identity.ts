@@ -1,4 +1,4 @@
-import { existsSync } from "node:fs";
+import { existsSync } from "@/lib/fs";
 import { join, resolve } from "node:path";
 import { ENGINE_BINARIES, ENGINE_READY_MARKER } from "@/lib/engineCatalog";
 import { engineTagRoot } from "@/lib/store/layout";

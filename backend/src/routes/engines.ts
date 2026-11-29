@@ -3,7 +3,7 @@
 // and the newest pin for this machine, never stored.
 import { liveImpact } from "@/lib/relationshipsLive";
 import { createRoute, z } from "@hono/zod-openapi";
-import { existsSync } from "node:fs";
+import { existsSync } from "@/lib/fs";
 import { join } from "node:path";
 import { apiRouter, ErrorSchema } from "@maipai/core/src/openapi";
 import type { AppEnv } from "@/types";

@@ -5,7 +5,7 @@
 // is ever written here: a record of what a person asked for is Home's, not the
 // Stack's (rule 6a). Clips are kept for a day and the newest few; Home stores
 // the file as an attachment and may delete the result the moment it has it.
-import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from "@/lib/fs";
 import { join } from "node:path";
 import { dataDir } from "@/lib/paths";
 

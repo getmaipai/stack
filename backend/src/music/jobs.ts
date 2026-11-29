@@ -7,7 +7,7 @@
 // queue and holds the governor's admission for the whole song; `music_edit`
 // (trim, fade, loudness: CPU only, under a second) takes no admission. Both go
 // through the one service chain, so the worker is never shared concurrently.
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "@/lib/fs";
 import { join } from "node:path";
 import { registerJobRunner, type Job, type JobProgress } from "@/lib/jobs";
 import { heavyGate } from "@/lib/heavyGate";

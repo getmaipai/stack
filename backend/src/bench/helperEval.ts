@@ -6,7 +6,7 @@
 // FILE holds the value of the scratch Stack's `stack_admin` cookie after you set up and sign in as its admin.
 // Never point this at a live hub: it clears the Helper chat before every case and may park proposals (it never
 // confirms one). Results are recorded in docs/helper-bench.md. Not part of the gate.
-import { readFileSync, writeFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "@/lib/fs";
 import { EVAL_SET, HELD_OUT, type EvalCase, type Truth } from "@/bench/helperEvalSet";
 
 const arg = (name: string): string | undefined => { const i = process.argv.indexOf(`--${name}`); return i >= 0 ? process.argv[i + 1] : undefined; };

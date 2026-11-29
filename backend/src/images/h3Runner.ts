@@ -9,7 +9,7 @@
 //
 // Failures are the picture services' plain shapes (what went wrong, what to do). The child's own words are never kept or shown:
 // a traceback can carry a prompt (rule 6a), so they are read only to pick the code.
-import { mkdirSync, readFileSync, rmSync } from "node:fs";
+import { mkdirSync, readFileSync, rmSync } from "@/lib/fs";
 import { join } from "node:path";
 import { heavyGate, PausableProcess } from "@/lib/heavyGate";
 import { getGovernorStatus, type GovernorStatus } from "@/lib/governor";

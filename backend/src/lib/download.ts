@@ -1,7 +1,7 @@
-import { createWriteStream, existsSync, statSync, unlinkSync } from "node:fs";
-import { mkdirSync, renameSync } from "node:fs";
+import { createWriteStream, existsSync, statSync, unlinkSync } from "@/lib/fs";
+import { mkdirSync, renameSync } from "@/lib/fs";
 import { basename, dirname } from "node:path";
-import { readdirSync } from "node:fs";
+import { readdirSync } from "@/lib/fs";
 import { modelsDir } from "@/lib/paths";
 import { connectedModelRoots } from "@/lib/disks";
 import { sha256OfFile } from "@/lib/fileHash";

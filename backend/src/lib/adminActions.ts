@@ -4,7 +4,7 @@
 // the log with its time and source (`admin` for a signed-in session,
 // `home` for Home's token) and the remote address, never a secret.
 import { spawn, spawnSync } from "node:child_process";
-import { closeSync, existsSync, fstatSync, openSync, readSync } from "node:fs";
+import { closeSync, existsSync, fstatSync, openSync, readSync } from "@/lib/fs";
 import { join } from "node:path";
 import type { Context } from "hono";
 import { adminCookie } from "@/lib/adminGuard";

@@ -8,7 +8,7 @@
 // that cannot work or must not be added.
 import { engineIdleMs } from "@/lib/engineIdle";
 import { createRoute, z } from "@hono/zod-openapi";
-import { existsSync, mkdirSync, rmSync, statSync } from "node:fs";
+import { existsSync, mkdirSync, rmSync, statSync } from "@/lib/fs";
 import { join } from "node:path";
 import { apiRouter } from "@maipai/core/src/openapi";
 import type { AppEnv } from "@/types";

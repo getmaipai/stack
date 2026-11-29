@@ -1,7 +1,7 @@
 // COMPOSITE-SWAP-01: the composite step of a head swap. A guided swap model redraws the whole frame, so its clip is only a donor; this worker keeps every
 // original pixel outside a head mask and puts colour-matched donor pixels inside it (docs: Home repo, docs/design/swap-composite-lessons-2026-11-17.md).
 // Model independent: a model pack's swap adapter calls compositeSwap() and supplies its own donor clips. No network.
-import { existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, writeFileSync } from "@/lib/fs";
 import { join } from "node:path";
 import { ensureUvEnvironment, managedEnv, uvEnvironmentReady, uvVenvPath, type UvEnvironmentSpec } from "@/lib/uvEnvironment";
 import { engineTagRoot } from "@/lib/store/layout";

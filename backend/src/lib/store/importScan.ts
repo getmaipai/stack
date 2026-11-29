@@ -1,4 +1,4 @@
-import { existsSync, readdirSync, statSync } from "node:fs";
+import { existsSync, readdirSync, statSync } from "@/lib/fs";
 import { basename, dirname, join, relative } from "node:path";
 import { sha256OfPath, linkOrCopy } from "@/lib/store/blobs";
 import { externalImportRoots, modelManifestPath } from "@/lib/store/layout";

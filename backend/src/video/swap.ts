@@ -1,6 +1,6 @@
 // H3-SWAP-STACK-01: private, segmented head replacement through the patched
 // mere.run H3 guide-video interface. Nothing is downloaded here.
-import { existsSync, mkdirSync, rmSync, statSync, writeFileSync, unlinkSync } from "node:fs";
+import { existsSync, mkdirSync, rmSync, statSync, writeFileSync, unlinkSync } from "@/lib/fs";
 import { join } from "node:path";
 import { dataDir } from "@/lib/paths";
 import { registerJobRunner, type Job } from "@/lib/jobs";

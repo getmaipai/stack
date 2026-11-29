@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readFileSync } from "@/lib/fs";
 import { join } from "node:path";
 import { routedFetch } from "@/egress/bound";
 

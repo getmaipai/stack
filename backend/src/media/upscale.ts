@@ -1,4 +1,4 @@
-import { mkdirSync, readdirSync, rmSync } from "node:fs";
+import { mkdirSync, readdirSync, rmSync } from "@/lib/fs";
 import { join } from "node:path";
 import { ImageToolError, imageTools } from "@/imagetools/imageTools";
 import type { JobProgress } from "@/lib/jobs";

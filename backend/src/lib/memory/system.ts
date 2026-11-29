@@ -5,7 +5,7 @@
 // calls (no spawn); the process table is one `ps` spawn, read only
 // every few samples or when memory is tight.
 import os from "node:os";
-import { readFileSync } from "node:fs";
+import { readFileSync } from "@/lib/fs";
 import { getMemoryReader, type MemoryPressure } from "@/lib/memory";
 import { pressureLevel, readSwapUsage, readVmDetail } from "@/lib/memory/darwin";
 

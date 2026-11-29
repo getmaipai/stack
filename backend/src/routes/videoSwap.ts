@@ -3,12 +3,12 @@ import { apiRouter } from "@maipai/core/src/openapi";
 import type { AppEnv } from "@/types";
 import { admissionCaller } from "@/lib/admissionCaller";
 import { dataDir } from "@/lib/paths";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, writeFileSync } from "@/lib/fs";
 import { join } from "node:path";
 import { cancelJob, getJob, hasJobRunner, submitJob, waitForJob } from "@/lib/jobs";
 import { h3SwapReady, H3_SWAP_JOB_KIND, H3_SWAP_MAX_SECONDS, stashH3Swap, unstashH3Swap, type SwapInput } from "@/video/swap";
 import { deleteResult, isJobId, posterPath, readResult, videoPath } from "@/video/results";
-import { existsSync } from "node:fs";
+import { existsSync } from "@/lib/fs";
 import { fileResponse } from "@/routes/videoGenerations";
 import { discardStagedSwap, SWAP_MAKE_JOB_KIND } from "@/lib/makeDispatchSwap";
 

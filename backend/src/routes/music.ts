@@ -4,6 +4,7 @@
 // POST /stack/v1/engines/music-gen/install, the pinned models through
 // POST /stack/v1/models), and offers the quality choices it lists. Shaped like
 // GET /stack/v1/video.
+import { volumeReadyFor } from "@/lib/volumeGuard";
 import { engineIdleMs } from "@/lib/engineIdle";
 import { join } from "node:path";
 import { createRoute, z } from "@hono/zod-openapi";
@@ -57,7 +58,7 @@ musicRoutes.openapi(statusRoute, async (c) => {
     state: status.state, available: availability.available, code: availability.code, reason: availability.reason, tier: availability.tier,
     memory: { fits: verdict.ok, reason: verdict.ok ? null : verdict.reason, peak_gb: Math.round(MUSIC_PEAK_BYTES / 1e8) / 10 },
     model: { id: STACK_MUSIC_MODEL_ID, installed: models.every((model) => model.installed) },
-    transcribe: { available: !!(() => { const model = getModel(STACK_MUSIC_WHISPER_ID); if (!model?.verifiedAt || !model.modelPath || !musicWhisperRuntimeAvailable()) return false; try { return Bun.file(join(model.modelPath, "weights.npz")).size > 0 && Bun.file(join(model.modelPath, "config.json")).size > 0; } catch { return false; } })() },
+    transcribe: { available: !!(() => { const model = getModel(STACK_MUSIC_WHISPER_ID); if (!model?.verifiedAt || !model.modelPath || !musicWhisperRuntimeAvailable() || !volumeReadyFor(model.modelPath)) return false; try { return Bun.file(join(model.modelPath, "weights.npz")).size > 0 && Bun.file(join(model.modelPath, "config.json")).size > 0; } catch { return false; } })() },
     limits: {
       min_seconds: MUSIC_MIN_SECONDS, max_seconds: tierLimit?.max_seconds ?? 0, default_seconds: Math.min(MUSIC_DEFAULT_SECONDS, tierLimit?.max_seconds ?? 0), min_bpm: MUSIC_MIN_BPM, max_bpm: MUSIC_MAX_BPM,
       min_extend_seconds: MUSIC_MIN_EXTEND_SECONDS, max_extend_seconds: MUSIC_MAX_EXTEND_SECONDS, max_text_chars: MUSIC_MAX_TEXT_CHARS, max_source_mb: MUSIC_MAX_SOURCE_BYTES / 1024 / 1024, queue_max: MUSIC_QUEUE_MAX,

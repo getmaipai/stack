@@ -2,7 +2,7 @@
 // mode switch, a problem. Fed by the existing event feed (no second source), kept in
 // one small newline-JSON file beside the resource history, 30 days and at most 3000
 // lines. Plain sentences only: the admin page prints them as written.
-import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "@/lib/fs";
 import { dirname, join } from "node:path";
 import { dataDir } from "@/lib/paths";
 import { subscribe } from "@/lib/events";

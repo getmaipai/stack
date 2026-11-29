@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, readdirSync, rmSync, symlinkSync, unlinkSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, rmSync, symlinkSync, unlinkSync } from "@/lib/fs";
 import { PRIMARY_ROLE } from "@/roles";
 import { eq } from "drizzle-orm";
 import { db } from "@/db";

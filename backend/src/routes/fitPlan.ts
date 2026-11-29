@@ -1,5 +1,5 @@
 import { createRoute, z } from "@hono/zod-openapi";
-import { existsSync, realpathSync, statSync } from "node:fs";
+import { existsSync, realpathSync, statSync } from "@/lib/fs";
 import { basename, isAbsolute, relative, resolve } from "node:path";
 import { apiRouter, ErrorSchema } from "@maipai/core/src/openapi";
 import { StackFitPlan, type StackFitPlan as StackFitPlanType } from "@maipai/spec/gen/ts/stack-fit-plan.js";

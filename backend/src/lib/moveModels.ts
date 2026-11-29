@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { createReadStream, createWriteStream, existsSync, mkdirSync, readdirSync, renameSync, rmSync, statSync } from "node:fs";
+import { createReadStream, createWriteStream, existsSync, mkdirSync, readdirSync, renameSync, rmSync, statSync } from "@/lib/fs";
 import { join, relative, dirname, sep } from "node:path";
 import { eq, inArray } from "drizzle-orm";
 import { db, sqlite } from "@/db";

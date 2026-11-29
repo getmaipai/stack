@@ -3,7 +3,7 @@
 // the speech worker (sherpa.ts loadDiarizer); here we only say where they
 // live, whether they are all there, and how turns map onto transcript
 // segments. Everything stays on this computer.
-import { existsSync } from "node:fs";
+import { existsSync } from "@/lib/fs";
 import { join } from "node:path";
 import { modelsDir } from "@/lib/paths";
 

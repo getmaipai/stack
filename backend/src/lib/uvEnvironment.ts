@@ -5,7 +5,7 @@
 // (STACK-13b) both build this way; a platform with no requirements
 // file yet cannot build and says so. Every cache and HOME the tools
 // touch lives under data/, and the daemon's own secrets never travel.
-import { existsSync, mkdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, renameSync, rmSync, writeFileSync } from "@/lib/fs";
 import { join } from "node:path";
 import { ENGINE_READY_MARKER, installedEnginePin } from "@/lib/engineCatalog";
 import { engineBinaryPath, ensureEngine } from "@/lib/engineInstall";

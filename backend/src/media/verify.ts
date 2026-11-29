@@ -7,7 +7,7 @@
 // blackLuma 12, blackSeconds 0.3, frozenDiff 0.35, frozenSeconds 1. They are copied here as VERIFY_RULES only because the Stack
 // cannot import Home; Home passes its own table in `rules` so there is still one source of truth, and these defaults are only
 // what a caller that sends nothing gets. Never change a number here without changing Home's table.
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, rmSync } from "@/lib/fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { z } from "zod";

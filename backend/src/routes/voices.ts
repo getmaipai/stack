@@ -1,7 +1,7 @@
 // The voice list (STACK-101a) and the voice preview (STACK-101c):
 // every voice the tts role can render, with its metadata, and one fixed
 // sentence rendered per voice so a person can hear it before committing.
-import { promises as fs, existsSync } from "node:fs";
+import { promises as fs, existsSync } from "@/lib/fs";
 import { join } from "node:path";
 import { createRoute, z } from "@hono/zod-openapi";
 import { apiRouter, errorResponses } from "@maipai/core/src/openapi";

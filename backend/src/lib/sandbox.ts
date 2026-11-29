@@ -7,7 +7,7 @@
 // TODO (CODE-SANDBOX-01b, later slices): governor memory admission, disk and process limits.
 import { HEAVY_ROLE } from "@/roles";
 import { spawn } from "node:child_process";
-import { existsSync, mkdirSync, readdirSync, realpathSync, rmSync, statSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, realpathSync, rmSync, statSync } from "@/lib/fs";
 import { isAbsolute, join, posix, sep } from "node:path";
 import { randomBytes } from "node:crypto";
 

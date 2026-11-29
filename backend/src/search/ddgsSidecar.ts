@@ -12,7 +12,7 @@
 // the failure into a health item that says what went wrong and what to
 // do, and tries again later. The words a person searches never reach this
 // file: the Stack does not proxy searches, and the sidecar logs none.
-import { chmodSync, writeFileSync } from "node:fs";
+import { chmodSync, writeFileSync } from "@/lib/fs";
 import { createServer } from "node:net";
 import { join } from "node:path";
 import { raise, resolve as resolveHealth } from "@/lib/health";

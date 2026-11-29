@@ -4,7 +4,7 @@ import type { AppEnv } from "@/types";
 import { memoryWatchdog } from "@/lib/memoryWatchdog";
 import { heavyGate } from "@/lib/heavyGate";
 import { listReclaimable, runReclaim } from "@/lib/reclaim";
-import { readFileSync, readdirSync, statSync } from "node:fs";
+import { readFileSync, readdirSync, statSync } from "@/lib/fs";
 import { join } from "node:path";
 import { dataDir } from "@/lib/paths";
 import { isReducedChat } from "@/lib/reducedChatLease";

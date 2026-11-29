@@ -5,7 +5,7 @@
 // declared root. The Stack's own data directory is never a root (it holds
 // the database and the secrets key) except the job folders under it, which
 // the service owns and which are always readable.
-import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from "@/lib/fs";
 import { basename, dirname, isAbsolute, join, normalize, sep } from "node:path";
 import { dataDir } from "@/lib/paths";
 

@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { join } from "node:path";
-import { renameSync, rmSync, writeFileSync } from "node:fs";
+import { renameSync, rmSync, writeFileSync } from "@/lib/fs";
 import { z } from "zod";
 import { speakRole, speechForm } from "@/lib/supervisor";
 import type { Job, JobProgress } from "@/lib/jobs";

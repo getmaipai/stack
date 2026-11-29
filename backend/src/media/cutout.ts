@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, readdirSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, rmSync } from "@/lib/fs";
 import { join } from "node:path";
 import { randomUUID } from "node:crypto";
 import { admit, release, withdraw, type GovernorHandle } from "@/lib/governor";

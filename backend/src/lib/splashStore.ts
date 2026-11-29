@@ -19,7 +19,7 @@
 // If the data directory cannot hold a hardlink (two volumes) a symlink is used, which
 // works but makes Splash hash the file once when it assembles.
 import { PRIMARY_ROLE } from "@/roles";
-import { existsSync, linkSync, lstatSync, mkdirSync, readFileSync, readdirSync, readlinkSync, rmSync, statSync, symlinkSync, unlinkSync, writeFileSync } from "node:fs";
+import { existsSync, linkSync, lstatSync, mkdirSync, readFileSync, readdirSync, readlinkSync, rmSync, statSync, symlinkSync, unlinkSync, writeFileSync } from "@/lib/fs";
 import { chosenToRun } from "@/lib/choiceResolver";
 import { basename, dirname, join, relative } from "node:path";
 import { dataDir } from "@/lib/paths";

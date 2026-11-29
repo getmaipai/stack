@@ -7,7 +7,7 @@
 // sha256 and a time per picture, never the picture, the prompt or a name, for
 // thirty days and the newest two thousand. It lives beside the video results.
 import { createHash } from "node:crypto";
-import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, renameSync, writeFileSync } from "@/lib/fs";
 import { join } from "node:path";
 import { dataDir } from "@/lib/paths";
 

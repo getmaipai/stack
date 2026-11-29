@@ -6,7 +6,7 @@
 // Home's, not the Stack's (rule 6a). Results are kept for a day and the newest
 // few jobs; Home stores the files as attachments and may delete a result the
 // moment it has them.
-import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "@/lib/fs";
 import { join } from "node:path";
 import { dataDir } from "@/lib/paths";
 
