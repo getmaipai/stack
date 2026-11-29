@@ -1,33 +1,44 @@
-# Connections managed in the Stack, drawn by Home (plan, 2026-11-28)
+# Connections and network routes: one Stack screen, shown in Home (plan, 2026-11-28)
 
-Status: plan only, nothing built. Owner direction 2026-11-28 (Jesse, in chat): the Stack holds
-all connection management, and Home has no screens of its own for it. Home shows whatever UI the
-Stack declares, the way it shows models.
+Status: plan only, nothing built. Owner direction 2026-11-28 (Jesse, in chat): the Stack manages
+its infrastructure and owns the management pages. Home reuses the Stack's pages to view and change
+Stack data, exactly as it does for models. Home gets no screen of its own for this.
+First draft of this note invented a "declared UI" layer; Jesse corrected it, and it is replaced by
+the pattern that already exists.
 
-## Bottom line
+## The pattern that exists (read from the code and Home's STACK-MENU-SYNC-01 note)
 
-1. **One connections list in the Stack.** Paired Homes, custom MCP servers and egress routes
-   (proxies, including one on the owner's tailnet) are kinds of one list. Each entry has a kind,
-   a name, a state, a last-used time and a test, pause, resume and remove action.
-2. **The Stack declares the screen as data.** Each kind publishes its fields (type, label, help,
-   secret or not), its actions and its state wording, once, in the Stack. A new kind adds a
-   declaration and no Home code.
-3. **Home renders the declaration.** Home's generic renderer (the one it uses for Stack settings
-   and models) draws the list and the add and edit forms. Home keeps no connection record, no
-   per-kind screen and no list of kinds. The standalone admin page draws the same declaration.
-4. **Tailscale is an address, not a controller.** A route may point at a proxy on the owner's
-   tailnet. The Stack never starts, stops or configures Tailscale and never picks an exit node.
-   The viewer stream to a person is a separate hop (Stack to Home to the person) and already uses
-   the tailnet when an admin enables it.
+- A Stack screen is a kit page in `commons/ui` `src/stack/` that takes a `StackClient` (today:
+  `StackModelsPage`, `StackDrives`, `StackLicences`, `StackLorasPage`).
+- The Stack's admin page (`stack/admin-ui`) mounts the page over its own client. Home mounts the
+  same component over Home's pass-through to `/stack/v1/*`. No Home copy of the screen, no Home
+  record, no `className` wrapper.
+- The menu is data: `commons/spec/stack/screens.json` lists each screen (id, label, group, `kit`
+  page name). Home's Stack section draws one tab per entry. A screen with `kit: null` shows only
+  an "Open in Stack admin" button.
 
-## Slices
+## Where egress stands against it
 
-| Slice | Size | What |
-|---|---|---|
-| CONN-UI-01 | M | Spec first (`commons/spec`): a connection-kind declaration (fields, actions, state wording). Then `GET /stack/v1/connections/kinds`. |
-| CONN-UI-02 | M | Fold egress routes into the connections list as kind `proxy_route`; keep `/stack/v1/egress/*` as aliases so nothing breaks. Rules stay a Stack setting declared the same way. |
-| CONN-UI-03 | S | Admin page draws the list from the declarations and the Network routes screen becomes that renderer. |
-| CONN-UI-04 | M, Home repo | Home's generic renderer shows the kinds declaration; no Home route record. This replaces EGRESS-08's separate Home screens. |
+`admin-ui/src/NetworkRoutesScreen.tsx` is admin-only, so Home can show only a link for it. The
+connections list (paired Homes, MCP servers) is in the same state ("Connections" has no kit page).
 
-Shared record changes go spec first, then Stack, then Home (org rule). Open: whether the rules
-editor fits the generic field vocabulary or needs one new field type (a table of rows).
+## Plan
+
+1. **CONN-UI-01:** move the Network routes screen into the kit (`StackNetworkRoutes`, a
+   `StackClient` method set for routes, rules, purposes, test and usage). Admin-ui mounts it.
+2. **CONN-UI-02:** one Connections kit page for both lists: paired Homes and MCP servers (the
+   existing records) and proxy routes, as sections of one screen. Add `connections` to
+   `screens.json` with that `kit` name.
+3. **CONN-UI-03 (Home repo):** Home's Stack section mounts the page from `screens.json` over its
+   pass-through; the forwarder gains the egress routes. No Home screen, no route record in Home.
+   This replaces the separate Home screens EGRESS-08 assumed.
+
+Order: kit page first (commons), then Stack admin, then Home. No new rule: it is the pattern
+already approved for Models, Drives, Licences and Styles.
+
+## Tailscale
+
+A route may point at a proxy on the owner's tailnet (its address is just the proxy URL). The Stack
+never starts, stops or configures Tailscale and never selects an exit node. The viewer stream to a
+person is a separate hop (Stack to Home to the person); it uses the tailnet when an admin enables
+that listener.
