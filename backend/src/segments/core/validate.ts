@@ -8,7 +8,10 @@ export function normalizeSegments(segments: readonly MediaSegmentT[], durationSe
     const startSec = Math.max(0, s.startSec), endSec = Math.min(durationSec, s.endSec);
     return endSec > startSec ? [{ ...s, startSec, endSec, sources: [...(s.sources ?? [s.source])] }] : [];
   });
-  return [...normalizeSpecSegments(segments.filter(s => s.kind !== "bumper"), durationSec), ...bumpers]
+  // Alignment against a clean copy is exact: a held rule or model remainder next to a cut must not merge into it and widen it,
+  // so alignment spans merge only with each other and everything else merges among itself.
+  const plain = segments.filter(s => s.kind !== "bumper");
+  return [...normalizeSpecSegments(plain.filter(s => s.source === "alignment"), durationSec), ...normalizeSpecSegments(plain.filter(s => s.source !== "alignment"), durationSec), ...bumpers]
     .sort((a, b) => a.startSec - b.startSec || a.endSec - b.endSec);
 }
 

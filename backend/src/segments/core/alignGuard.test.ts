@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import type { MediaSegment as MediaSegmentT } from "@maipai/spec/media/ts/segments";
 import { guardSegments } from "./alignGuard";
+import { applyDecisions } from "./validate";
 
 let n = 0;
 const seg = (startSec: number, endSec: number, over: Partial<MediaSegmentT> = {}): MediaSegmentT => ({ id: `g${n++}`, kind: "ad", startSec, endSec, confidence: 0.9, source: "llm", sources: ["llm"], status: "auto", ...over });
@@ -27,5 +28,10 @@ describe("guardSegments", () => {
   test("spans away from alignment pass through untouched", () => {
     const out = guardSegments([aligned(0, 154), seg(1000, 1060, { source: "text-pattern", sources: ["text-pattern"], confidence: 0.7 })]);
     expect(out.length).toBe(2); expect(out[1]!.endSec).toBe(1060);
+  });
+  test("through normalisation a held remainder beside an alignment cut does not merge into it", () => {
+    const out = applyDecisions(guardSegments([aligned(120, 240), seg(100, 260, { source: "text-pattern", sources: ["text-pattern"], confidence: 0.7 })]), 600);
+    expect(out.find((s) => s.source === "alignment")).toMatchObject({ startSec: 120, endSec: 240, status: "auto" });
+    expect(out.filter((s) => s.source !== "alignment").map((s) => [s.startSec, s.endSec, s.status])).toEqual([[100, 120, "held"], [240, 260, "held"]]);
   });
 });
