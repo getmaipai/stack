@@ -424,4 +424,6 @@ Checked on the real computer (Apple `container` 1.7.1, image `maipai-browser:loc
 | Memory admission | A session starts only when its whole memory limit plus the watchdog's reserve is available now, else `no_room` with the plain sentence. Unit-tested; not forced with a real shortage. |
 | The viewer in Stack admin | Start, take over, type an address, load a page, give back, close, checked in a real browser at desktop and phone width. A phone wrap defect was found and fixed (ui 0.5.789). |
 
-Still open: the image digest pin, the licence list, the Google sign-in handoff test, approve and refuse buttons in the page, Home mounting the page (BROWSER-08).
+| Image pins | Base `alpine:3.22` by index digest, Chromium by exact version `142.0.7444.59-r0`; rebuilt and the real-machine test passed. Alpine declares BSD-3-Clause for the package; bundled third-party parts are listed on the browser's own credits page. |
+
+Still open: the Google sign-in handoff test, approve and refuse buttons in the page, Home mounting the page (BROWSER-08).

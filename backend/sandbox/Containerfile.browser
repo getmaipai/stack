@@ -1,11 +1,13 @@
 # The hosted browser image (BROWSER-02). One machine per browser session, same network lock as the Code sandbox.
 # Built with: container build -t maipai-browser:local -f backend/sandbox/Containerfile.browser backend/sandbox
-# TODO-PIN: replace the tag with the base image's sha256 digest, and pin the chromium package version, before release.
-# Licences: read the pinned chromium package's licence list at pin time (BROWSER-01 left this open).
-FROM alpine:3.22
+# Pinned 2026-11-29: the base by its multi-platform index digest (alpine 3.22), Chromium by exact package version. When Alpine drops this
+# Chromium build the image build fails loudly; bump both pins together, re-run the real-machine test, and record the new numbers.
+# Licence: Alpine's package metadata declares BSD-3-Clause for chromium 142.0.7444.59-r0 (read 2026-11-29); Chromium bundles third-party
+# components under their own licences, listed in the browser's own about:credits page.
+FROM alpine:3.22@sha256:49340b346798875b5592e5d420241f2f9cfba5f47e62ebb1446a1b34734e898f
 # nftables, libcap-utils and bash are what sandbox-entry needs for the lock. chromium is Alpine's own build (142 in the spike).
 # font-noto keeps text readable; no setuid bit is left anywhere, so Chromium runs its own sandbox as the unprivileged user.
-RUN apk add --no-cache nftables libcap libcap-utils bash chromium font-noto \
+RUN apk add --no-cache nftables libcap libcap-utils bash chromium=142.0.7444.59-r0 font-noto \
  && adduser -D -u 1000 agent \
  && find / -xdev -perm /6000 -type f -exec chmod a-s {} + 2>/dev/null || true
 COPY sandbox-entry.sh /usr/local/sbin/sandbox-entry
