@@ -192,7 +192,7 @@ export class SandboxService {
   }
 
   /** Creates the host-only network once; returns its gateway address. */
-  private async ensureNetwork(): Promise<string> {
+  async ensureNetwork(): Promise<string> {
     if (!this.networkReady) {
       let listed = await this.run(["network", "list", "--format", "json"]);
       if (listed.code !== 0) {
@@ -264,7 +264,7 @@ export class SandboxService {
   }
 
   /** Waits until the lock marker exists, or the machine stopped (the entry script exits 70 when the rules fail), or time ran out. */
-  private async waitForLock(machine: string): Promise<{ locked: boolean; message: string } | null> {
+  async waitForLock(machine: string): Promise<{ locked: boolean; message: string } | null> {
     const lockedMessage = "The sandbox's network lock did not load, so the machine was removed and nothing ran in it. Check that the sandbox image is current and the container system allows the network capability, then try again.";
     const deadline = this.now() + this.config.startTimeoutMs;
     for (;;) {
@@ -283,7 +283,7 @@ export class SandboxService {
     }
   }
 
-  private async machineState(machine: string): Promise<"running" | "stopped" | "missing"> {
+  async machineState(machine: string): Promise<"running" | "stopped" | "missing"> {
     const listed = await this.run(["list", "--all", "--format", "json"]);
     const rows = parseJson(listed.stdout);
     if (!Array.isArray(rows)) return "missing";
@@ -295,7 +295,7 @@ export class SandboxService {
     return "missing";
   }
 
-  private async discard(machine: string): Promise<void> {
+  async discard(machine: string): Promise<void> {
     await this.run(["stop", machine]).catch(() => undefined);
     await this.run(["delete", "--force", machine]).catch(() => undefined);
   }
