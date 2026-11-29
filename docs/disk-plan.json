@@ -5,25 +5,25 @@
   "gib_bytes": 1073741824,
   "installer": {
     "p16.required_free_bytes": 49212854796,
-    "p16.minimum_required_free_bytes": 12218340218,
+    "p16.minimum_required_free_bytes": 12033272637,
     "p16.everything_required_free_bytes": 68032777039,
     "p16.needed_bytes": 41805018799,
     "p16.home_required_free_bytes": 3176323277,
     "p16.ai_required_free_bytes": 46036531519,
     "p32.required_free_bytes": 52209591103,
-    "p32.minimum_required_free_bytes": 15215076525,
+    "p32.minimum_required_free_bytes": 15030008945,
     "p32.everything_required_free_bytes": 82730196254,
     "p32.needed_bytes": 44302299055,
     "p32.home_required_free_bytes": 3176323277,
     "p32.ai_required_free_bytes": 49033267826,
     "p64.required_free_bytes": 195377408111,
-    "p64.minimum_required_free_bytes": 37630427919,
+    "p64.minimum_required_free_bytes": 37445360338,
     "p64.everything_required_free_bytes": 312539051440,
     "p64.needed_bytes": 163958729171,
     "p64.home_required_free_bytes": 3176323277,
     "p64.ai_required_free_bytes": 192201084835,
     "p128.required_free_bytes": 228223960707,
-    "p128.minimum_required_free_bytes": 71445546904,
+    "p128.minimum_required_free_bytes": 71260479323,
     "p128.everything_required_free_bytes": 762878683176,
     "p128.needed_bytes": 191243063806,
     "p128.home_required_free_bytes": 3176323277,
@@ -98,8 +98,8 @@
           "kind": "model",
           "need": "required",
           "selectable": false,
-          "download_bytes": 429396357,
-          "installed_bytes": 566402610,
+          "download_bytes": 275173373,
+          "installed_bytes": 412179626,
           "peak_temp_bytes": 225593054,
           "model_ids": [
             "moonshine-tiny-en-int8",
@@ -107,8 +107,7 @@
             "pyannote-segmentation-3.0-int8",
             "titanet-small-en",
             "zipformer-small-audio-tagging-2024-04-15",
-            "smart-turn-v3.2",
-            "sponsorsieve-int8"
+            "smart-turn-v3.2"
           ],
           "engines": [],
           "installed": false,
@@ -377,6 +376,25 @@
           "minors_only": false
         },
         {
+          "id": "sponsorsieve",
+          "label": "SponsorSieve",
+          "note": "Finds ads and sponsor reads in a podcast's words, so they can be skipped when there is no clean copy to compare with.",
+          "kind": "model",
+          "need": "recommended",
+          "selectable": true,
+          "download_bytes": 154222984,
+          "installed_bytes": 154222984,
+          "peak_temp_bytes": 0,
+          "model_ids": [
+            "sponsorsieve-int8"
+          ],
+          "engines": [],
+          "installed": false,
+          "basis": "pins",
+          "feature": "stt",
+          "minors_only": false
+        },
+        {
           "id": "search",
           "label": "Search helper",
           "note": "Looks up web search results for adults, when web search is turned on.",
@@ -538,11 +556,11 @@
         "required_free_bytes": 49212854796
       },
       "minimum": {
-        "download_bytes": 6926010600,
-        "installed_bytes": 8533379569,
+        "download_bytes": 6771787616,
+        "installed_bytes": 8379156585,
         "peak_temp_bytes": 1978284735,
-        "needed_bytes": 10511664304,
-        "required_free_bytes": 12218340218
+        "needed_bytes": 10357441320,
+        "required_free_bytes": 12033272637
       },
       "everything": {
         "download_bytes": 43691047178,
@@ -562,6 +580,7 @@
         "stems",
         "recorded-speech",
         "ffmpeg",
+        "sponsorsieve",
         "search"
       ]
     },
@@ -652,8 +671,8 @@
           "kind": "model",
           "need": "required",
           "selectable": false,
-          "download_bytes": 429396357,
-          "installed_bytes": 566402610,
+          "download_bytes": 275173373,
+          "installed_bytes": 412179626,
           "peak_temp_bytes": 225593054,
           "model_ids": [
             "moonshine-tiny-en-int8",
@@ -661,8 +680,7 @@
             "pyannote-segmentation-3.0-int8",
             "titanet-small-en",
             "zipformer-small-audio-tagging-2024-04-15",
-            "smart-turn-v3.2",
-            "sponsorsieve-int8"
+            "smart-turn-v3.2"
           ],
           "engines": [],
           "installed": false,
@@ -983,6 +1001,25 @@
           "minors_only": false
         },
         {
+          "id": "sponsorsieve",
+          "label": "SponsorSieve",
+          "note": "Finds ads and sponsor reads in a podcast's words, so they can be skipped when there is no clean copy to compare with.",
+          "kind": "model",
+          "need": "recommended",
+          "selectable": true,
+          "download_bytes": 154222984,
+          "installed_bytes": 154222984,
+          "peak_temp_bytes": 0,
+          "model_ids": [
+            "sponsorsieve-int8"
+          ],
+          "engines": [],
+          "installed": false,
+          "basis": "pins",
+          "feature": "stt",
+          "minors_only": false
+        },
+        {
           "id": "search",
           "label": "Search helper",
           "note": "Looks up web search results for adults, when web search is turned on.",
@@ -1178,11 +1215,11 @@
         "required_free_bytes": 52209591103
       },
       "minimum": {
-        "download_bytes": 9423290856,
-        "installed_bytes": 11030659825,
+        "download_bytes": 9269067872,
+        "installed_bytes": 10876436841,
         "peak_temp_bytes": 1978284735,
-        "needed_bytes": 13008944560,
-        "required_free_bytes": 15215076525
+        "needed_bytes": 12854721576,
+        "required_free_bytes": 15030008945
       },
       "everything": {
         "download_bytes": 54948982600,
@@ -1203,6 +1240,7 @@
         "stems",
         "recorded-speech",
         "ffmpeg",
+        "sponsorsieve",
         "search"
       ]
     },
@@ -1352,8 +1390,8 @@
           "kind": "model",
           "need": "required",
           "selectable": false,
-          "download_bytes": 804236280,
-          "installed_bytes": 995199139,
+          "download_bytes": 650013296,
+          "installed_bytes": 840976155,
           "peak_temp_bytes": 600432977,
           "model_ids": [
             "parakeet-tdt-0.6b-v2-int8",
@@ -1361,8 +1399,7 @@
             "pyannote-segmentation-3.0-int8",
             "titanet-small-en",
             "zipformer-small-audio-tagging-2024-04-15",
-            "smart-turn-v3.2",
-            "sponsorsieve-int8"
+            "smart-turn-v3.2"
           ],
           "engines": [],
           "installed": false,
@@ -1973,6 +2010,25 @@
           "minors_only": false
         },
         {
+          "id": "sponsorsieve",
+          "label": "SponsorSieve",
+          "note": "Finds ads and sponsor reads in a podcast's words, so they can be skipped when there is no clean copy to compare with.",
+          "kind": "model",
+          "need": "recommended",
+          "selectable": true,
+          "download_bytes": 154222984,
+          "installed_bytes": 154222984,
+          "peak_temp_bytes": 0,
+          "model_ids": [
+            "sponsorsieve-int8"
+          ],
+          "engines": [],
+          "installed": false,
+          "basis": "pins",
+          "feature": "stt",
+          "minors_only": false
+        },
+        {
           "id": "search",
           "label": "Search helper",
           "note": "Looks up web search results for adults, when web search is turned on.",
@@ -2253,11 +2309,11 @@
         "required_free_bytes": 195377408111
       },
       "minimum": {
-        "download_bytes": 26696604261,
-        "installed_bytes": 28724677683,
+        "download_bytes": 26542381277,
+        "installed_bytes": 28570454699,
         "peak_temp_bytes": 3160814699,
-        "needed_bytes": 31885492382,
-        "required_free_bytes": 37630427919
+        "needed_bytes": 31731269398,
+        "required_free_bytes": 37445360338
       },
       "everything": {
         "download_bytes": 242896405068,
@@ -2285,6 +2341,7 @@
         "stems",
         "recorded-speech",
         "ffmpeg",
+        "sponsorsieve",
         "search"
       ]
     },
@@ -2455,8 +2512,8 @@
           "kind": "model",
           "need": "required",
           "selectable": false,
-          "download_bytes": 804236280,
-          "installed_bytes": 995199139,
+          "download_bytes": 650013296,
+          "installed_bytes": 840976155,
           "peak_temp_bytes": 600432977,
           "model_ids": [
             "parakeet-tdt-0.6b-v2-int8",
@@ -2464,8 +2521,7 @@
             "pyannote-segmentation-3.0-int8",
             "titanet-small-en",
             "zipformer-small-audio-tagging-2024-04-15",
-            "smart-turn-v3.2",
-            "sponsorsieve-int8"
+            "smart-turn-v3.2"
           ],
           "engines": [],
           "installed": false,
@@ -3227,6 +3283,25 @@
           "minors_only": false
         },
         {
+          "id": "sponsorsieve",
+          "label": "SponsorSieve",
+          "note": "Finds ads and sponsor reads in a podcast's words, so they can be skipped when there is no clean copy to compare with.",
+          "kind": "model",
+          "need": "recommended",
+          "selectable": true,
+          "download_bytes": 154222984,
+          "installed_bytes": 154222984,
+          "peak_temp_bytes": 0,
+          "model_ids": [
+            "sponsorsieve-int8"
+          ],
+          "engines": [],
+          "installed": false,
+          "basis": "pins",
+          "feature": "stt",
+          "minors_only": false
+        },
+        {
           "id": "search",
           "label": "Search helper",
           "note": "Looks up web search results for adults, when web search is turned on.",
@@ -3575,11 +3650,11 @@
         "required_free_bytes": 228223960707
       },
       "minimum": {
-        "download_bytes": 55134048806,
-        "installed_bytes": 57062101401,
+        "download_bytes": 54979825822,
+        "installed_bytes": 56907878417,
         "peak_temp_bytes": 2971025222,
-        "needed_bytes": 60033126623,
-        "required_free_bytes": 71445546904
+        "needed_bytes": 59878903639,
+        "required_free_bytes": 71260479323
       },
       "everything": {
         "download_bytes": 615875669202,
@@ -3607,6 +3682,7 @@
         "stems",
         "recorded-speech",
         "ffmpeg",
+        "sponsorsieve",
         "search"
       ]
     }

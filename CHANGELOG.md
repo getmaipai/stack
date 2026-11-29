@@ -16,6 +16,10 @@ is published yet. This file tracks what either picks up.
 
 - Preset audit (PRESET-AUDIT-01, 2026-11-22): the uncensored 27B chat model (a part the Stack already serves for chat) is now an offered Standard pick on 64 and 128 GB computers, never the recommended one. The coding model's description says its Max level uses the Max chat model.
 
+### Fixed
+
+- A missing SponsorSieve no longer makes an installed speech model read "not installed" with SponsorSieve's size. SponsorSieve is its own part and its own disk row (`sponsorsieve`, recommended, still installed by default with the speech models), so it can be installed on its own, and the speech row, part state, download size and label come from the speech model alone.
+
 ### Changed
 
 - Llama-server concurrency is selected per role. Zero for both a role and the global setting means auto; explicit role settings win over global settings. Auto grows only when marginal slot memory is below the configurable percentage of the one-slot model footprint, capped by the configured maximum and governor admission. The budget route and Resources page report the choice, memory cost, reason and refusal.

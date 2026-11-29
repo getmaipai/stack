@@ -412,7 +412,7 @@ test("sponsorsieve-int8 is a listed optional Apache-2.0 part with one pinned two
   expect(unit.pins.map((pin) => [pin.id, pin.license, pin.component, pin.revision])).toEqual([["sponsorsieve-int8", "Apache-2.0", "ad-detection", "9be56f23d866e4a542977495476d9829dbcb81dc"]]);
   expect(unit.pins[0]!.download!.sha256).toBe("521f995d537798f5db05648414453e2c94aca9118c1c288712dfec9d94f59956");
   expect(unit.pins[0]!.download!.files!.map((file) => file.path)).toEqual(["model_int8.onnx", "tokenizer.json"]);
-  expect(DISK_ROW[unit.id]).toBe("stt");
+  expect(DISK_ROW[unit.id]).toBe("sponsorsieve");
   const view = (await listComponents(hw())).components.find((candidate) => candidate.id === unit.id)!;
   expect(view.install_block).toBeNull();
   expect(view.licence).toBeNull();
@@ -429,4 +429,43 @@ test("shazam-signature is a listed MIT song signature tool and explains unsuppor
   const view = (await listComponents(hw())).components.find((candidate) => candidate.id === unit.id)!;
   expect(view.install_block).toBeNull();
   expect(view.licence_name).toBe("MIT");
+});
+
+// SPEECH-ROW-COMPANION-01: SponsorSieve is an optional companion with its own part and its own disk row; it never decides the speech model's state, size or label.
+function markInstalled(pinId: string): void {
+  const path = join(dataDir, "models", pinId);
+  mkdirSync(path, { recursive: true });
+  writeFileSync(join(path, "marker.bin"), "x");
+  upsertModel({ ...registerCatalogModel(componentDefs().flatMap((u) => u.pins).find((pin) => pin.id === pinId)!), verifiedAt: "2026-11-29T00:00:00.000Z", modelPath: path, sizeBytes: 1 });
+}
+
+test("an installed speech model reads installed while SponsorSieve is missing, and SponsorSieve is its own installable row", async () => {
+  __setComponentUnitsForTests(null);
+  const parakeet = componentDefs().find((u) => u.id === "parakeet-tdt-0.6b-v2-int8")!;
+  expect(parakeet.pins.map((pin) => pin.id)).not.toContain("sponsorsieve-int8");
+  for (const pin of parakeet.pins) markInstalled(pin.id);
+  forgetSizes();
+  const list = (await listComponents(hw())).components;
+  const speech = list.find((c) => c.id === "parakeet-tdt-0.6b-v2-int8")!;
+  const sieve = list.find((c) => c.id === "sponsorsieve-int8")!;
+  expect(speech.state).toBe("installed");
+  expect(speech.download_bytes).toBe(0);
+  expect(speech.label).toBe(partDef("parakeet-tdt-0.6b-v2-int8")!.label);
+  expect(sieve).toMatchObject({ label: "SponsorSieve", state: "notInstalled", can_install: true, download_bytes: 154222984, full_bytes: 154222984 });
+  expect(sieve.id).not.toBe(speech.id);
+});
+
+test("SponsorSieve installed alone changes nothing about a missing speech model, and the disk plan lists it as its own row", async () => {
+  __setComponentUnitsForTests(null);
+  markInstalled("sponsorsieve-int8");
+  forgetSizes();
+  const list = (await listComponents(hw())).components;
+  expect(list.find((c) => c.id === "sponsorsieve-int8")!.state).toBe("installed");
+  expect(list.find((c) => c.id === "parakeet-tdt-0.6b-v2-int8")!.state).toBe("notInstalled");
+  const plan = diskPlanForTier("p128")!;
+  const stt = plan.rows.find((r) => r.id === "stt")!;
+  const row = plan.rows.find((r) => r.id === "sponsorsieve")!;
+  expect(stt.model_ids).not.toContain("sponsorsieve-int8");
+  expect(row.model_ids).toEqual(["sponsorsieve-int8"]);
+  expect(row.download_bytes).toBe(154222984);
 });

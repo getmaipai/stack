@@ -22,8 +22,8 @@ const CODING = r("coding", "Qwen3.8 27B", "The model that writes code for the co
 const EMBED = r("embed", "Memory and search model", "Lets Home find the right memory or page by meaning.", "required", ["nomic-embed-text-v1-5-q4-k-m"]);
 // STACK-RERANK-FILL-01: the re-ranker is a recommended row beside the embedding model on every template that lists the rerank role.
 const RERANK = r("rerank", "Search re-ranker", "Puts the best search results first.", "recommended", ["bge-reranker-v2-m3-q4-k-m"]);
-const STT_SMALL = r("stt", "Moonshine Tiny English", "Turns what you say into text.", "required", ["moonshine-tiny-en-int8", "silero-vad", "pyannote-segmentation-3.0-int8", "titanet-small-en", "zipformer-small-audio-tagging-2024-04-15", "smart-turn-v3.2", "sponsorsieve-int8"]);
-const STT_BIG = r("stt", "Moonshine Tiny English", "Turns what you say into text.", "required", ["parakeet-tdt-0.6b-v2-int8", "silero-vad", "pyannote-segmentation-3.0-int8", "titanet-small-en", "zipformer-small-audio-tagging-2024-04-15", "smart-turn-v3.2", "sponsorsieve-int8"]);
+const STT_SMALL = r("stt", "Moonshine Tiny English", "Turns what you say into text.", "required", ["moonshine-tiny-en-int8", "silero-vad", "pyannote-segmentation-3.0-int8", "titanet-small-en", "zipformer-small-audio-tagging-2024-04-15", "smart-turn-v3.2"]);
+const STT_BIG = r("stt", "Moonshine Tiny English", "Turns what you say into text.", "required", ["parakeet-tdt-0.6b-v2-int8", "silero-vad", "pyannote-segmentation-3.0-int8", "titanet-small-en", "zipformer-small-audio-tagging-2024-04-15", "smart-turn-v3.2"]);
 const VOICE_SMALL = r("voice", "Pocket TTS", "The standard speaking voice.", "required", ["pocket-tts-english", "pocket-tts-english-tokenizer", "pocket-tts-voice-alba"]);
 const VOICE_BIG = r("voice", "Pocket TTS", "The standard speaking voice.", "required", ["pocket-tts-english", "pocket-tts-english-tokenizer", "pocket-tts-voice-alba", "mossformer2-se-48k"]);
 const VOICE_BETTER = r("voice-better", "Chatterbox Turbo", "A more expressive speaking voice for larger computers.", "recommended", ["chatterbox-turbo-fp16", "chatterbox-turbo-fp16-config", "chatterbox-turbo-fp16-added-tokens", "chatterbox-turbo-fp16-merges", "chatterbox-turbo-fp16-special-tokens-map", "chatterbox-turbo-fp16-tokenizer-config", "chatterbox-turbo-fp16-vocab", "chatterbox-turbo-fp16-conds"]);
@@ -58,6 +58,7 @@ const ALIGN = r("align", "MMS aligner", "Finds when each word of a song's lyrics
 const VOICE_CONVERT = r("voice-convert", "SoulX-Singer", "Changes the singer in a vocal toward a reference voice.", "optional", ["soulx-singer-svc", "soulx-singer-rmvpe", "soulx-singer-whisper-base"]);
 const RECORDED_SPEECH = r("recorded-speech", "Fish Audio Drama 3", "Makes a finished speech recording with optional voice references and dialogue.", "recommended", ["fish-audio-drama-3-4bit"]);
 const FFMPEG = r("ffmpeg", "FFmpeg", "Cuts, mixes and changes sound and video.", "required");
+const SPONSORSIEVE = r("sponsorsieve", "SponsorSieve", "Finds ads and sponsor reads in a podcast's words, so they can be skipped when there is no clean copy to compare with.", "recommended", ["sponsorsieve-int8"]);
 const SHAZAM = r("shazam-signature", "Shazam signature", "Makes a small signature from a few seconds of music so Home can name the song.", "optional");
 const SEARCH = r("search", "Search helper", "Looks up web search results for adults, when web search is turned on.", "recommended");
 
@@ -88,13 +89,13 @@ const eng = (...keys: string[]): SnapRow[] => keys.map((key) => ENGINE_ROWS[key]
 
 /** What each template's plan holds, row for row, as the code produced it before the model rows became data. */
 const SNAPSHOT: Record<string, SnapRow[]> = {
-  p16: [HOME, CHAT, EMBED, STT_SMALL, VOICE_SMALL, IMAGE_TOOLS, TOOL_LOOK, SCORE, STEMS, STEMS_FT, STEMS_6S, ALIGN, VOICE_CONVERT, RECORDED_SPEECH, FFMPEG, SHAZAM, SEARCH,
+  p16: [HOME, CHAT, EMBED, STT_SMALL, VOICE_SMALL, IMAGE_TOOLS, TOOL_LOOK, SCORE, STEMS, STEMS_FT, STEMS_6S, ALIGN, VOICE_CONVERT, RECORDED_SPEECH, FFMPEG, SHAZAM, SPONSORSIEVE, SEARCH,
     ...eng("python", "voice", "image-tools", "score", "stems", "align", "voice-convert", "recorded-speech")],
-  p32: [HOME, CHAT, JUDGE, EMBED, STT_SMALL, VOICE_SMALL, VOXCPM2_REDUCED, IMAGE_TOOLS, TOOL_LOOK, SOUND_EFFECTS, SCORE, STEMS, STEMS_FT, STEMS_6S, ALIGN, VOICE_CONVERT, RECORDED_SPEECH, FFMPEG, SHAZAM, SEARCH,
+  p32: [HOME, CHAT, JUDGE, EMBED, STT_SMALL, VOICE_SMALL, VOXCPM2_REDUCED, IMAGE_TOOLS, TOOL_LOOK, SOUND_EFFECTS, SCORE, STEMS, STEMS_FT, STEMS_6S, ALIGN, VOICE_CONVERT, RECORDED_SPEECH, FFMPEG, SHAZAM, SPONSORSIEVE, SEARCH,
     ...eng("python", "voice", "voice-voxcpm2", "image-tools", "sound-effects", "score", "stems", "align", "voice-convert", "recorded-speech")],
-  p64: [HOME, CHAT, SPLASH_QWEN36, JUDGE, CODING, EMBED, STT_BIG, VOICE_BIG, VOICE_BETTER, VOXCPM2, VOXCPM2_REDUCED, IMAGE_TOOLS, TOOL_LOOK, TALKING_PICTURES, PICTURES, PICTURES_ERNIE, PICTURES_H3, PICTURES_KLEIN3, PICTURES_CLEARER, MUSIC, MUSIC_TRANSCRIBE, SOUND_EFFECTS, SCORE, STEMS, STEMS_FT, STEMS_6S, ALIGN, VOICE_CONVERT, RECORDED_SPEECH, FFMPEG, SHAZAM, SEARCH,
+  p64: [HOME, CHAT, SPLASH_QWEN36, JUDGE, CODING, EMBED, STT_BIG, VOICE_BIG, VOICE_BETTER, VOXCPM2, VOXCPM2_REDUCED, IMAGE_TOOLS, TOOL_LOOK, TALKING_PICTURES, PICTURES, PICTURES_ERNIE, PICTURES_H3, PICTURES_KLEIN3, PICTURES_CLEARER, MUSIC, MUSIC_TRANSCRIBE, SOUND_EFFECTS, SCORE, STEMS, STEMS_FT, STEMS_6S, ALIGN, VOICE_CONVERT, RECORDED_SPEECH, FFMPEG, SHAZAM, SPONSORSIEVE, SEARCH,
     ...eng("python", "voice", "voice-better", "voice-voxcpm2", "pictures", "pictures-h3", "image-tools", "liveportrait", "music", "sound-effects", "score", "stems", "align", "voice-convert", "recorded-speech")],
-  p128: [HOME, CHAT, SPLASH_QWEN36, SPLASH_FLASH, VISION, JUDGE, CODING, EMBED, STT_BIG, VOICE_BIG, VOICE_BETTER, VOXCPM2, VOXCPM2_REDUCED, IMAGE_TOOLS, TOOL_LOOK, TALKING_PICTURES, PICTURES, PICTURES_ERNIE, PICTURES_H3, PICTURES_KLEIN3, PICTURES_ZIMAGE, PICTURES_QWEN, PICTURES_CLEARER, VIDEO, MUSIC, MUSIC_TRANSCRIBE, MUSIC_BOOST, MUSIC_MAX, VIDEO_LTX25, VIDEO_LTX25_MAX, VIDEO_H3, VIDEO_MASK, SOUND_EFFECTS, SCORE, STEMS, STEMS_FT, STEMS_6S, ALIGN, VOICE_CONVERT, RECORDED_SPEECH, FFMPEG, SHAZAM, SEARCH,
+  p128: [HOME, CHAT, SPLASH_QWEN36, SPLASH_FLASH, VISION, JUDGE, CODING, EMBED, STT_BIG, VOICE_BIG, VOICE_BETTER, VOXCPM2, VOXCPM2_REDUCED, IMAGE_TOOLS, TOOL_LOOK, TALKING_PICTURES, PICTURES, PICTURES_ERNIE, PICTURES_H3, PICTURES_KLEIN3, PICTURES_ZIMAGE, PICTURES_QWEN, PICTURES_CLEARER, VIDEO, MUSIC, MUSIC_TRANSCRIBE, MUSIC_BOOST, MUSIC_MAX, VIDEO_LTX25, VIDEO_LTX25_MAX, VIDEO_H3, VIDEO_MASK, SOUND_EFFECTS, SCORE, STEMS, STEMS_FT, STEMS_6S, ALIGN, VOICE_CONVERT, RECORDED_SPEECH, FFMPEG, SHAZAM, SPONSORSIEVE, SEARCH,
     ...eng("python", "voice", "voice-better", "voice-voxcpm2", "pictures", "pictures-h3", "image-tools", "liveportrait", "video", "video-ltx25", "video-ltx25-max", "video-mask", "music", "sound-effects", "score", "swap-composite", "stems", "align", "voice-convert", "recorded-speech")],
 };
 

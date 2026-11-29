@@ -256,7 +256,7 @@ export function componentDefs(): UnitDef[] {
     const parts = STACK_MODELS.filter((pin) => pin.component && pin.role === primary.role && (pin.engine === primary.engine || ((primary.companions ?? []).includes(pin.id) && (primary.role !== "coding" || splashDraftPossible({ platform: process.platform, arch: process.arch }, knownAppleChip())))) && !projectorIds.has(pin.id));
     const text = partDef(primary.id) ?? { label: primary.id, description: "" };
     return {
-      id: primary.id, label: partLabel(primary.id), summary: text.description, group, role: primary.role, pins: dedupe([primary, ...(projector ? [projector] : []), ...(primary.companions?.length ? parts.filter((pin) => (primary.companions ?? []).includes(pin.id)) : primary.role === "chat" || primary.role === "judge" || primary.role === "vision" || primary.role === "embed" ? [] : parts)], (pin) => pin.id),
+      id: primary.id, label: partLabel(primary.id), summary: text.description, group, role: primary.role, pins: dedupe([primary, ...(projector ? [projector] : []), ...(primary.companions?.length ? parts.filter((pin) => (primary.companions ?? []).includes(pin.id) && pin.id !== STACK_SPONSORSIEVE_MODEL_ID) : primary.role === "chat" || primary.role === "judge" || primary.role === "vision" || primary.role === "embed" ? [] : parts)], (pin) => pin.id),
       envs: env ? [env] : [], serves, usedBy: () => (selectedModel(serves as never)?.id === primary.id ? usedBy : []), busy: () => modelBusy(primary.id),
     };
   };

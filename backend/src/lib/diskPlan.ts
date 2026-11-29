@@ -16,7 +16,7 @@ import diskRowFeaturesJson from "@/rows/diskRowFeatures.json";
 import { partDef, partLabel } from "@/lib/partDefs";
 import { PROFILE_TIERS, type ProfileTier } from "@/profiles";
 import {
-  SPLASH_LOCAL_CHAT_MODELS, voxcpm2PackFor, VOXCPM2_ENGINE, VOXCPM2_REDUCED_ENGINE,
+  SPLASH_LOCAL_CHAT_MODELS, STACK_SPONSORSIEVE_MODEL_ID, voxcpm2PackFor, VOXCPM2_ENGINE, VOXCPM2_REDUCED_ENGINE,
   CHATTERBOX_ENGINE, STACK_IMAGE_ERNIE_MODELS, STACK_IMAGE_H3_MODELS, STACK_IMAGE_KLEIN3_MODELS, STACK_IMAGE_KLEIN_MODELS, STACK_IMAGE_QWEN_MODELS, STACK_IMAGE_RESTORE_MODELS, STACK_IMAGE_TOOL_MODELS, STACK_IMAGE_ZIMAGE_MODELS, STACK_LIVEPORTRAIT_MODELS,
   STACK_MODELS, STACK_MUSIC_MODELS, STACK_MUSIC_WHISPER, STACK_MUSIC_MAX_MODELS, STACK_MUSIC_XL_MODELS, STACK_ALIGN_MODELS, STACK_SFX_MODELS, STACK_STEMS_MODELS, STACK_RECORDED_SPEECH_MODELS, STACK_VIDEO_MODELS, STACK_VIDEO_LTX25_MAX_MODELS, STACK_VIDEO_LTX25_MODELS, STACK_VIDEO_H3_MODELS, STACK_VIDEO_MASK_MODELS,
 } from "@/lib/modelCatalog";
@@ -219,7 +219,8 @@ export function buildDiskPlan(tier: ProfileTier, installedIds: Iterable<string> 
   // pictures, AIMODELS-VISION-01; the judge; the coding model, which rides the recommended setup but an admin can leave
   // out or remove it later, CODE-STACK-01; the memory helper; speech-to-text) come from rows/diskRoleRows.json.
   for (const entry of DISK_ROLE_ROWS) {
-    const pins = plannedWhere((pin) => pin.role === entry.role);
+    // An optional companion with its own row (SponsorSieve) never sits inside the speech row: its size and state are its own.
+    const pins = plannedWhere((pin) => pin.role === entry.role && pin.id !== STACK_SPONSORSIEVE_MODEL_ID);
     if (pins.length) rows.push(modelRow({ id: entry.id, label: partLabel(entry.part), note: entry.note ?? partDef(entry.part)!.description, need: entry.need, engines: entry.engines }, pins));
   }
   const voice = plannedWhere((pin) => pin.role === "tts" && !chatterbox.has(pin.id));
@@ -271,6 +272,9 @@ export function buildDiskPlan(tier: ProfileTier, installedIds: Iterable<string> 
   const ffmpeg = table.engines.ffmpeg!;
   rows.push({ id: "ffmpeg", label: partLabel("ffmpeg"), note: partDef("ffmpeg")!.description, kind: "model", need: "required", selectable: false, download_bytes: ffmpeg.download_bytes, installed_bytes: ffmpeg.installed_bytes, peak_temp_bytes: ffmpeg.peak_temp_bytes, model_ids: [], engines: [], installed: false, basis: ffmpeg.basis });
   rows.push({ id: "shazam-signature", label: partLabel("shazam-signature"), note: partDef("shazam-signature")!.description, kind: "model", need: "optional", selectable: true, download_bytes: 1_700_000, installed_bytes: 1_700_000, peak_temp_bytes: 0, model_ids: [], engines: [], installed: false, basis: "pins" });
+  // SponsorSieve installs by default beside the speech models but is its own row, so a missing one never changes the speech row.
+  const sieve = plannedWhere((pin) => pin.id === STACK_SPONSORSIEVE_MODEL_ID);
+  if (sieve.length) rows.push(modelRow({ id: "sponsorsieve", label: partLabel(STACK_SPONSORSIEVE_MODEL_ID), note: partDef(STACK_SPONSORSIEVE_MODEL_ID)!.description, need: "recommended", engines: [] }, sieve));
   const search = table.engines["search-helper"]!;
   rows.push({ id: "search", label: "Search helper", note: "Looks up web search results for adults, when web search is turned on.", kind: "model", need: "recommended", selectable: false, download_bytes: search.download_bytes, installed_bytes: search.installed_bytes, peak_temp_bytes: search.peak_temp_bytes, model_ids: [], engines: [], installed: false, basis: search.basis });
   const used = new Set(rows.flatMap((row) => row.engines));
