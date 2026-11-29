@@ -41,6 +41,7 @@ const OTHER_META: Array<{ id: string; group: string; role: string; tiers?: strin
   { id: "ffmpeg", group: "tools", role: "media" },
   { id: "fpcalc", group: "tools", role: "media" },
   { id: "shazam-signature", group: "tools", role: "media" },
+  { id: "sponsorsieve-int8", group: "tools", role: "media" },
   { id: "liveportrait", group: "tools", role: "image" },
   { id: "tool-look", group: "tools", role: "image" },
   { id: "htdemucs", group: "stems", role: "music" },

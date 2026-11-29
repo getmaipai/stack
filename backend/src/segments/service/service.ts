@@ -21,6 +21,8 @@ import { alignClean } from "../align/align";
 import { featuresFromFile, featuresFromSamples } from "../align/features";
 import { detectFromTranscript } from "../detect/detect";
 import { findHeuristicCandidates } from "../detect/heuristics";
+import { sieveCandidates, type Candidate } from "../detect/candidates";
+import { SPONSORSIEVE_COMPONENT, createSponsorSieve, sponsorSieveFilesIn, type SponsorSieve } from "../detect/sponsorSieveEngine";
 import { applyDecisions, normalizeSegments } from "../core/validate";
 import { guardSegments } from "../core/alignGuard";
 import { snapAll } from "../core/boundarySnap";
@@ -173,6 +175,8 @@ export interface SegmentDeps {
   /** 16 kHz mono PCM for bumper analysis; injectable so tests need no ffmpeg. */
   decodePcm: (path: string, signal: AbortSignal) => Promise<Int16Array | Float32Array>;
   chat: (messages: Array<{ role: "system" | "user"; content: string }>, signal: AbortSignal) => Promise<string>;
+  /** The installed SponsorSieve part, or null when it is not installed (the pipeline then keeps its rules and windowed-model pass). */
+  sponsorSieve: () => Promise<SponsorSieve | null>;
 }
 const unavailable = async (): Promise<never> => { throw new Error("The media-segments audio feature adapter is unavailable."); };
 type SegmentRunner = typeof mediaDeps.run;
@@ -185,6 +189,26 @@ let segmentFeatureDecoder: (path: string, signal: AbortSignal) => Promise<unknow
 export function chatReplyText(body: unknown): string { const content = (body as { choices?: Array<{ message?: { content?: unknown } }> } | null)?.choices?.[0]?.message?.content; if (typeof content === "string") return content; if (Array.isArray(content)) return content.map(p => (p && typeof p === "object" && typeof (p as { text?: unknown }).text === "string") ? (p as { text: string }).text : "").join(""); return typeof body === "string" ? body : ""; }
 /** The segments job reports 15 to 69 while listening: the transcription job's own 0 to 100 mapped into that band (a watch shows it as that step's percent). */
 export function listenPercent(subPercent: number): number { return 15 + Math.round(Math.max(0, Math.min(100, subPercent)) * 0.54); }
+let sieveKey = ""; let sieveEngine: SponsorSieve | null = null;
+/** The SponsorSieve part when installed and whole, else null; never throws, because a missing part is the normal fallback. */
+async function installedSponsorSieve(): Promise<SponsorSieve | null> {
+  try {
+    const { componentModel } = await import("@/lib/supervisor");
+    const files = sponsorSieveFilesIn(componentModel("stt", SPONSORSIEVE_COMPONENT)?.modelPath);
+    if (!files) return null;
+    if (sieveKey !== files.model || !sieveEngine) { sieveEngine = createSponsorSieve(files); sieveKey = files.model; }
+    return sieveEngine;
+  } catch { return null; }
+}
+/** A candidate from the SponsorSieve step as a stored segment. Auto only when the step said so; the rest are held for a person. */
+export function candidateSegment(c: Candidate, index: number): MediaSegmentT {
+  const verified = c.verdict === "confirmed" || c.verdict === "trimmed";
+  const sources: MediaSegmentT["sources"] = verified ? ["text-pattern", "llm"] : ["text-pattern"];
+  const score = c.sieveScore ?? c.ruleScore ?? 0.5;
+  const confidence = c.status === "auto" ? Math.min(0.98, Math.max(0.85, score)) : c.verdict === "not-ad" ? 0.55 : Math.min(0.79, 0.55 + 0.24 * Math.min(1, score));
+  const label = ["sponsorsieve" + (c.sieveScore !== null ? ` ${c.sieveScore.toFixed(2)}` : ""), ...c.reasons.slice(0, 3), ...(c.silencePair ? ["silence at both edges"] : []), `checked: ${c.verdict}`].join(", ");
+  return { id: `sieve-${index}`, kind: c.kind, startSec: c.startSec, endSec: c.endSec, confidence, source: "text-pattern", sources, status: c.status, label } as MediaSegmentT;
+}
 export const segmentDeps: SegmentDeps = {
   fetch: ownFetch, probe: probeFile,
   transcribe: async (path, bytes, signal, progress) => {
@@ -198,11 +222,12 @@ export const segmentDeps: SegmentDeps = {
     progress({ status: "transcription complete" }); return transcriptionOutput(settled.id);
   },
   align: alignClean, features: featuresFromSamples, detect: detectFromTranscript as SegmentDeps["detect"], decodeFeatures: (path, signal) => segmentFeatureDecoder(path, signal), decodePcm: (path, signal) => decodePcm16(path, { signal }),
+  sponsorSieve: installedSponsorSieve,
   chat: async (messages, signal) => { const { requestRole } = await import("@/lib/supervisor"); const result = await requestRole("chat", "/v1/chat/completions", { model: "chat", messages, temperature: 0, max_tokens: 1200 }, signal); return chatReplyText(result.body); },
 };
 export function setSegmentDepsForTests(next: Partial<SegmentDeps> & { runner?: SegmentRunner; featureDecoder?: (path: string, signal: AbortSignal) => Promise<unknown> }): void { const { runner, featureDecoder, ...deps } = next; if (runner) segmentRunner = runner; if (featureDecoder) segmentFeatureDecoder = featureDecoder; Object.assign(segmentDeps, deps); }
 export function validateSegmentPathForTests(path:string):string{return resolveReadable(path);}
-export function resetSegmentDepsForTests(): void { resetSegmentNetworkForTests(); segmentRunner = (...args) => mediaDeps.run(...args); segmentFeatureDecoder = async (path, signal) => { if (signal.aborted) throw new Error("Cancelled."); return featuresFromFile(path); }; Object.assign(segmentDeps, { fetch: ownFetch, probe: probeFile, align: alignClean, features: featuresFromSamples, detect: detectFromTranscript as SegmentDeps["detect"], decodeFeatures: (path: string, signal: AbortSignal) => segmentFeatureDecoder(path, signal) }); }
+export function resetSegmentDepsForTests(): void { resetSegmentNetworkForTests(); segmentRunner = (...args) => mediaDeps.run(...args); segmentFeatureDecoder = async (path, signal) => { if (signal.aborted) throw new Error("Cancelled."); return featuresFromFile(path); }; Object.assign(segmentDeps, { fetch: ownFetch, probe: probeFile, align: alignClean, features: featuresFromSamples, detect: detectFromTranscript as SegmentDeps["detect"], decodeFeatures: (path: string, signal: AbortSignal) => segmentFeatureDecoder(path, signal) , sponsorSieve: installedSponsorSieve }); }
 function storeDir() { const dir = join(dataDir, "segments", "media"); mkdirSync(dir, {recursive:true,mode:0o700}); return dir; }
 export const SEGMENTS_STORE_CAP_BYTES = 2 * SEGMENTS_MAX_FETCH_BYTES;
 function enforceStoreCap(incoming: number, exclude?: string): void {
@@ -237,15 +262,28 @@ export async function runSegmentsForTests(job: Job, signal: AbortSignal, progres
     alignment = (segmentDeps.align(ref as never, stitched as never).inserted as Array<{startSec:number;endSec:number;confidence?:number}>).map((span,i)=>({id:`align-${i}`,kind:"ad",startSec:span.startSec,endSec:span.endSec,confidence:span.confidence ?? 0.9,source:"alignment",sources:["alignment"],status:"auto"}));
   }
   progress({status:"transcribing audio",percent:15}); const transcript = await segmentDeps.transcribe(mediaPath,source.bytes,signal,progress); if (!transcript) throw new Error("STT returned no transcript."); rememberTranscript(source.fileSha256, transcript.segments);
-  const timed = transcript.segments.map(s=>({startSec:s.start,endSec:s.end,text:s.text})); const heuristic = findHeuristicCandidates(timed).map((s,i)=>({id:`heuristic-${i}`,kind:"ad" as SegmentKindT,startSec:s.startSec,endSec:s.endSec,confidence:s.score,source:"text-pattern" as const,sources:["text-pattern" as const],status:"held" as const,label:s.reasons.join(", ")}));
-  progress({status:"detecting segments",percent:70}); const detected = await segmentDeps.detect(timed,alignment.length>0?{}:{llm: async messages => segmentDeps.chat(messages,signal)});
+  const timed = transcript.segments.map(s=>({startSec:s.start,endSec:s.end,text:s.text})); const ruleHits = findHeuristicCandidates(timed); const heuristic = ruleHits.map((s,i)=>({id:`heuristic-${i}`,kind:"ad" as SegmentKindT,startSec:s.startSec,endSec:s.endSec,confidence:s.score,source:"text-pattern" as const,sources:["text-pattern" as const],status:"held" as const,label:s.reasons.join(", ")}));
+  progress({status:"detecting segments",percent:70});
+  // Stitched or baked-in audio has no clean copy to align against: when the SponsorSieve part is installed its spans plus the rule spans are the candidates, and the chat model only confirms or trims them.
+  let pcmPromise: Promise<Int16Array | Float32Array> | null = null; const pcmOnce = () => (pcmPromise ??= segmentDeps.decodePcm(mediaPath, signal));
+  let sieveSegments: MediaSegmentT[] | null = null;
+  const sieve = alignment.length === 0 ? await segmentDeps.sponsorSieve() : null;
+  if (sieve) {
+    try {
+      const spans = await sieve.spans(timed);
+      let silences: Array<{startSec:number;endSec:number}> = []; try { silences = findDigitalSilences(await pcmOnce(), 16000); } catch { if (signal.aborted) throw new Error("Cancelled."); }
+      progress({status:"checking candidate ads",percent:80});
+      sieveSegments = (await sieveCandidates({ sieve: spans, rules: ruleHits, segments: timed, silences, durationSec: probe.duration_s!, llm: async messages => segmentDeps.chat(messages, signal) })).map(candidateSegment);
+    } catch (error) { if (signal.aborted || /cancel/i.test(String((error as Error)?.message))) throw error; sieveSegments = null; }
+  }
+  const detected = sieveSegments ? [] : await segmentDeps.detect(timed,alignment.length>0?{}:{llm: async messages => segmentDeps.chat(messages,signal)});
   const llm = (Array.isArray(detected) ? detected : []).map((s:any,i:number)=>({id:`detected-${i}`,kind:(s.kind === "sponsor" || s.kind === "selfpromo" ? s.kind : "ad") as SegmentKindT,startSec:s.startSec,endSec:s.endSec,confidence:s.confidence,source:s.source === "text-pattern" || s.source === "text-pattern+llm" ? "text-pattern" as const : "llm" as const,sources:s.source === "text-pattern+llm" ? ["text-pattern" as const,"llm" as const] : [s.source === "text-pattern" ? "text-pattern" as const : "llm" as const],status:"held" as const,...(s.label?{label:s.label}:{})})) as MediaSegmentT[];
   let bumpers: MediaSegmentT[] = [];
   const showKey = input.showKey;
   const prior = showKey ? db.select().from(learnedBumpers).where(eq(learnedBumpers.showKey, showKey)).get() : undefined;
   const learned: LearnedBumper[] = prior ? JSON.parse(prior.fingerprintsJson) as LearnedBumper[] : [];
   try {
-    const pcm = await segmentDeps.decodePcm(mediaPath, signal);
+    const pcm = await pcmOnce();
     const silences = findDigitalSilences(pcm, 16000);
     const result = bumperCandidates(pcm, silences, learned, 16000);
     bumpers = result.segments;
@@ -256,7 +294,7 @@ export async function runSegmentsForTests(job: Job, signal: AbortSignal, progres
       db.insert(learnedBumpers).values({showKey, fingerprintsJson:JSON.stringify(merged),updatedAt:now}).onConflictDoUpdate({target:learnedBumpers.showKey,set:{fingerprintsJson:JSON.stringify(merged),updatedAt:now}}).run();
     }
   } catch (error) { if (signal.aborted) throw new Error("Cancelled."); }
-  const all: MediaSegmentT[] = guardSegments([...alignment,...heuristic,...llm]).concat(bumpers);
+  const all: MediaSegmentT[] = guardSegments([...alignment,...(sieveSegments ?? [...heuristic,...llm])]).concat(bumpers);
   for (const bumper of bumpers) {
     const adjacent = all.filter(s => s.kind !== "bumper" && s.startSec <= bumper.endSec + 3 && s.endSec >= bumper.startSec - 3);
     for (const ad of adjacent) ad.groupId = bumper.groupId;

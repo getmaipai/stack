@@ -6,25 +6,25 @@
   "installer": {
     "p16.required_free_bytes": 49027787215,
     "p16.minimum_required_free_bytes": 12033272637,
-    "p16.everything_required_free_bytes": 67847709458,
+    "p16.everything_required_free_bytes": 68032777039,
     "p16.needed_bytes": 41650795815,
     "p16.home_required_free_bytes": 3176323277,
     "p16.ai_required_free_bytes": 45851463938,
     "p32.required_free_bytes": 52024523522,
     "p32.minimum_required_free_bytes": 15030008945,
-    "p32.everything_required_free_bytes": 82545128673,
+    "p32.everything_required_free_bytes": 82730196254,
     "p32.needed_bytes": 44148076071,
     "p32.home_required_free_bytes": 3176323277,
     "p32.ai_required_free_bytes": 48848200245,
     "p64.required_free_bytes": 195192340531,
     "p64.minimum_required_free_bytes": 37445360338,
-    "p64.everything_required_free_bytes": 312353983859,
+    "p64.everything_required_free_bytes": 312539051440,
     "p64.needed_bytes": 163804506187,
     "p64.home_required_free_bytes": 3176323277,
     "p64.ai_required_free_bytes": 192016017254,
     "p128.required_free_bytes": 228038893126,
     "p128.minimum_required_free_bytes": 71260479323,
-    "p128.everything_required_free_bytes": 761963615595,
+    "p128.everything_required_free_bytes": 762148683176,
     "p128.needed_bytes": 191088840822,
     "p128.home_required_free_bytes": 3176323277,
     "p128.ai_required_free_bytes": 224862569849
@@ -376,6 +376,25 @@
           "minors_only": false
         },
         {
+          "id": "sponsorsieve",
+          "label": "SponsorSieve",
+          "note": "Finds ads and sponsor reads in a podcast's words, so they can be skipped when there is no clean copy to compare with.",
+          "kind": "model",
+          "need": "optional",
+          "selectable": true,
+          "download_bytes": 154222984,
+          "installed_bytes": 154222984,
+          "peak_temp_bytes": 0,
+          "model_ids": [
+            "sponsorsieve-int8"
+          ],
+          "engines": [],
+          "installed": false,
+          "basis": "pins",
+          "feature": "stt",
+          "minors_only": false
+        },
+        {
           "id": "search",
           "label": "Search helper",
           "note": "Looks up web search results for adults, when web search is turned on.",
@@ -544,11 +563,11 @@
         "required_free_bytes": 12033272637
       },
       "everything": {
-        "download_bytes": 43536824194,
-        "installed_bytes": 48709892200,
+        "download_bytes": 43691047178,
+        "installed_bytes": 48864115184,
         "peak_temp_bytes": 9395838818,
-        "needed_bytes": 58105731018,
-        "required_free_bytes": 67847709458
+        "needed_bytes": 58259954002,
+        "required_free_bytes": 68032777039
       },
       "measured_on": "2026-10-17",
       "default_selected": [
@@ -981,6 +1000,25 @@
           "minors_only": false
         },
         {
+          "id": "sponsorsieve",
+          "label": "SponsorSieve",
+          "note": "Finds ads and sponsor reads in a podcast's words, so they can be skipped when there is no clean copy to compare with.",
+          "kind": "model",
+          "need": "optional",
+          "selectable": true,
+          "download_bytes": 154222984,
+          "installed_bytes": 154222984,
+          "peak_temp_bytes": 0,
+          "model_ids": [
+            "sponsorsieve-int8"
+          ],
+          "engines": [],
+          "installed": false,
+          "basis": "pins",
+          "feature": "stt",
+          "minors_only": false
+        },
+        {
           "id": "search",
           "label": "Search helper",
           "note": "Looks up web search results for adults, when web search is turned on.",
@@ -1183,11 +1221,11 @@
         "required_free_bytes": 15030008945
       },
       "everything": {
-        "download_bytes": 54794759616,
-        "installed_bytes": 60544571323,
+        "download_bytes": 54948982600,
+        "installed_bytes": 60698794307,
         "peak_temp_bytes": 9891643085,
-        "needed_bytes": 70436214408,
-        "required_free_bytes": 82545128673
+        "needed_bytes": 70590437392,
+        "required_free_bytes": 82730196254
       },
       "measured_on": "2026-10-17",
       "default_selected": [
@@ -1970,6 +2008,25 @@
           "minors_only": false
         },
         {
+          "id": "sponsorsieve",
+          "label": "SponsorSieve",
+          "note": "Finds ads and sponsor reads in a podcast's words, so they can be skipped when there is no clean copy to compare with.",
+          "kind": "model",
+          "need": "optional",
+          "selectable": true,
+          "download_bytes": 154222984,
+          "installed_bytes": 154222984,
+          "peak_temp_bytes": 0,
+          "model_ids": [
+            "sponsorsieve-int8"
+          ],
+          "engines": [],
+          "installed": false,
+          "basis": "pins",
+          "feature": "stt",
+          "minors_only": false
+        },
+        {
           "id": "search",
           "label": "Search helper",
           "note": "Looks up web search results for adults, when web search is turned on.",
@@ -2257,11 +2314,11 @@
         "required_free_bytes": 37445360338
       },
       "everything": {
-        "download_bytes": 242742182084,
-        "installed_bytes": 249635704267,
+        "download_bytes": 242896405068,
+        "installed_bytes": 249789927251,
         "peak_temp_bytes": 12791138738,
-        "needed_bytes": 262426843005,
-        "required_free_bytes": 312353983859
+        "needed_bytes": 262581065989,
+        "required_free_bytes": 312539051440
       },
       "measured_on": "2026-10-17",
       "default_selected": [
@@ -3223,6 +3280,25 @@
           "minors_only": false
         },
         {
+          "id": "sponsorsieve",
+          "label": "SponsorSieve",
+          "note": "Finds ads and sponsor reads in a podcast's words, so they can be skipped when there is no clean copy to compare with.",
+          "kind": "model",
+          "need": "optional",
+          "selectable": true,
+          "download_bytes": 154222984,
+          "installed_bytes": 154222984,
+          "peak_temp_bytes": 0,
+          "model_ids": [
+            "sponsorsieve-int8"
+          ],
+          "engines": [],
+          "installed": false,
+          "basis": "pins",
+          "feature": "stt",
+          "minors_only": false
+        },
+        {
           "id": "search",
           "label": "Search helper",
           "note": "Looks up web search results for adults, when web search is turned on.",
@@ -3561,11 +3637,11 @@
         "required_free_bytes": 71260479323
       },
       "everything": {
-        "download_bytes": 615471446218,
-        "installed_bytes": 623824836679,
+        "download_bytes": 615625669202,
+        "installed_bytes": 623979059663,
         "peak_temp_bytes": 13373811580,
-        "needed_bytes": 637198648259,
-        "required_free_bytes": 761963615595
+        "needed_bytes": 637352871243,
+        "required_free_bytes": 762148683176
       },
       "measured_on": "2026-10-17",
       "default_selected": [

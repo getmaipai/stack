@@ -58,6 +58,7 @@ const ALIGN = r("align", "MMS aligner", "Finds when each word of a song's lyrics
 const VOICE_CONVERT = r("voice-convert", "SoulX-Singer", "Changes the singer in a vocal toward a reference voice.", "optional", ["soulx-singer-svc", "soulx-singer-rmvpe", "soulx-singer-whisper-base"]);
 const RECORDED_SPEECH = r("recorded-speech", "Fish Audio Drama 3", "Makes a finished speech recording with optional voice references and dialogue.", "recommended", ["fish-audio-drama-3-4bit"]);
 const FFMPEG = r("ffmpeg", "FFmpeg", "Cuts, mixes and changes sound and video.", "required");
+const SPONSORSIEVE = r("sponsorsieve", "SponsorSieve", "Finds ads and sponsor reads in a podcast's words, so they can be skipped when there is no clean copy to compare with.", "optional", ["sponsorsieve-int8"]);
 const SHAZAM = r("shazam-signature", "Shazam signature", "Makes a small signature from a few seconds of music so Home can name the song.", "optional");
 const SEARCH = r("search", "Search helper", "Looks up web search results for adults, when web search is turned on.", "recommended");
 
@@ -88,13 +89,13 @@ const eng = (...keys: string[]): SnapRow[] => keys.map((key) => ENGINE_ROWS[key]
 
 /** What each template's plan holds, row for row, as the code produced it before the model rows became data. */
 const SNAPSHOT: Record<string, SnapRow[]> = {
-  p16: [HOME, CHAT, EMBED, STT_SMALL, VOICE_SMALL, IMAGE_TOOLS, TOOL_LOOK, SCORE, STEMS, STEMS_FT, STEMS_6S, ALIGN, VOICE_CONVERT, RECORDED_SPEECH, FFMPEG, SHAZAM, SEARCH,
+  p16: [HOME, CHAT, EMBED, STT_SMALL, VOICE_SMALL, IMAGE_TOOLS, TOOL_LOOK, SCORE, STEMS, STEMS_FT, STEMS_6S, ALIGN, VOICE_CONVERT, RECORDED_SPEECH, FFMPEG, SHAZAM, SPONSORSIEVE, SEARCH,
     ...eng("python", "voice", "image-tools", "score", "stems", "align", "voice-convert", "recorded-speech")],
-  p32: [HOME, CHAT, JUDGE, EMBED, STT_SMALL, VOICE_SMALL, VOXCPM2_REDUCED, IMAGE_TOOLS, TOOL_LOOK, SOUND_EFFECTS, SCORE, STEMS, STEMS_FT, STEMS_6S, ALIGN, VOICE_CONVERT, RECORDED_SPEECH, FFMPEG, SHAZAM, SEARCH,
+  p32: [HOME, CHAT, JUDGE, EMBED, STT_SMALL, VOICE_SMALL, VOXCPM2_REDUCED, IMAGE_TOOLS, TOOL_LOOK, SOUND_EFFECTS, SCORE, STEMS, STEMS_FT, STEMS_6S, ALIGN, VOICE_CONVERT, RECORDED_SPEECH, FFMPEG, SHAZAM, SPONSORSIEVE, SEARCH,
     ...eng("python", "voice", "voice-voxcpm2", "image-tools", "sound-effects", "score", "stems", "align", "voice-convert", "recorded-speech")],
-  p64: [HOME, CHAT, SPLASH_QWEN36, JUDGE, CODING, EMBED, STT_BIG, VOICE_BIG, VOICE_BETTER, VOXCPM2, VOXCPM2_REDUCED, IMAGE_TOOLS, TOOL_LOOK, TALKING_PICTURES, PICTURES, PICTURES_ERNIE, PICTURES_H3, PICTURES_KLEIN3, PICTURES_CLEARER, MUSIC, MUSIC_TRANSCRIBE, SOUND_EFFECTS, SCORE, STEMS, STEMS_FT, STEMS_6S, ALIGN, VOICE_CONVERT, RECORDED_SPEECH, FFMPEG, SHAZAM, SEARCH,
+  p64: [HOME, CHAT, SPLASH_QWEN36, JUDGE, CODING, EMBED, STT_BIG, VOICE_BIG, VOICE_BETTER, VOXCPM2, VOXCPM2_REDUCED, IMAGE_TOOLS, TOOL_LOOK, TALKING_PICTURES, PICTURES, PICTURES_ERNIE, PICTURES_H3, PICTURES_KLEIN3, PICTURES_CLEARER, MUSIC, MUSIC_TRANSCRIBE, SOUND_EFFECTS, SCORE, STEMS, STEMS_FT, STEMS_6S, ALIGN, VOICE_CONVERT, RECORDED_SPEECH, FFMPEG, SHAZAM, SPONSORSIEVE, SEARCH,
     ...eng("python", "voice", "voice-better", "voice-voxcpm2", "pictures", "pictures-h3", "image-tools", "liveportrait", "music", "sound-effects", "score", "stems", "align", "voice-convert", "recorded-speech")],
-  p128: [HOME, CHAT, SPLASH_QWEN36, SPLASH_FLASH, VISION, JUDGE, CODING, EMBED, STT_BIG, VOICE_BIG, VOICE_BETTER, VOXCPM2, VOXCPM2_REDUCED, IMAGE_TOOLS, TOOL_LOOK, TALKING_PICTURES, PICTURES, PICTURES_ERNIE, PICTURES_H3, PICTURES_KLEIN3, PICTURES_ZIMAGE, PICTURES_QWEN, PICTURES_CLEARER, VIDEO, MUSIC, MUSIC_TRANSCRIBE, MUSIC_BOOST, MUSIC_MAX, VIDEO_LTX25, VIDEO_LTX25_MAX, VIDEO_H3, VIDEO_MASK, SOUND_EFFECTS, SCORE, STEMS, STEMS_FT, STEMS_6S, ALIGN, VOICE_CONVERT, RECORDED_SPEECH, FFMPEG, SHAZAM, SEARCH,
+  p128: [HOME, CHAT, SPLASH_QWEN36, SPLASH_FLASH, VISION, JUDGE, CODING, EMBED, STT_BIG, VOICE_BIG, VOICE_BETTER, VOXCPM2, VOXCPM2_REDUCED, IMAGE_TOOLS, TOOL_LOOK, TALKING_PICTURES, PICTURES, PICTURES_ERNIE, PICTURES_H3, PICTURES_KLEIN3, PICTURES_ZIMAGE, PICTURES_QWEN, PICTURES_CLEARER, VIDEO, MUSIC, MUSIC_TRANSCRIBE, MUSIC_BOOST, MUSIC_MAX, VIDEO_LTX25, VIDEO_LTX25_MAX, VIDEO_H3, VIDEO_MASK, SOUND_EFFECTS, SCORE, STEMS, STEMS_FT, STEMS_6S, ALIGN, VOICE_CONVERT, RECORDED_SPEECH, FFMPEG, SHAZAM, SPONSORSIEVE, SEARCH,
     ...eng("python", "voice", "voice-better", "voice-voxcpm2", "pictures", "pictures-h3", "image-tools", "liveportrait", "video", "video-ltx25", "video-ltx25-max", "video-mask", "music", "sound-effects", "score", "swap-composite", "stems", "align", "voice-convert", "recorded-speech")],
 };
 
