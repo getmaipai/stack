@@ -29,6 +29,7 @@
     "drizzle-orm": "^0.45.2",
     "hono": "^4.10.7",
     "onnxruntime-web": "1.29.0",
+    "puppeteer-core": "25.19.0",
     "sherpa-onnx-darwin-arm64": "1.13.8",
     "sherpa-onnx-node": "1.13.8",
     "zod": "^4.0.0"
