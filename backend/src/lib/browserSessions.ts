@@ -25,7 +25,15 @@ export interface PageLike {
   press(key: string): Promise<void>;
   scroll(dy: number): Promise<void>;
   close(): Promise<void>;
+  /** The viewer's picture: newest frame only, as JPEG bytes. Returns a stop function. */
+  startScreencast(onFrame: (jpeg: Uint8Array, width: number, height: number) => void): Promise<() => Promise<void>>;
+  /** A person's pointer and keys, in page pixels. */
+  pointer(event: PointerInput): Promise<void>;
+  key(event: KeyInput): Promise<void>;
 }
+
+export type PointerInput = { type: "move" | "down" | "up" | "wheel"; x: number; y: number; button?: "left" | "right" | "middle"; dy?: number };
+export type KeyInput = { type: "down" | "up" | "char"; key: string; text?: string };
 
 export type Controller = "agent" | "person";
 export type SessionState = "ready" | "waiting_for_you" | "closed";
@@ -181,6 +189,12 @@ export class BrowserSessions {
     s.reason = null;
     s.refs = new Map(); // whatever the person did changed the page: the agent must look again
     return this.view(id);
+  }
+
+  /** The viewer's side: who holds control right now, and the page for pictures and a person's input. Input is refused while the agent drives. */
+  viewer(id: string): { page: PageLike; controller: () => Controller } {
+    const s = this.need(id);
+    return { page: s.page, controller: () => s.controller };
   }
 
   async close(id: string): Promise<void> {

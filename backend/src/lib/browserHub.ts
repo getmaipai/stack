@@ -51,6 +51,27 @@ export function pageAdapter(page: Page): PageLike {
     async press(key) { await page.keyboard.press(key as never); },
     async scroll(dy) { await page.mouse.wheel({ deltaY: dy }); },
     close: () => page.close(),
+    async startScreencast(onFrame) {
+      const client = await page.createCDPSession();
+      // Ack at once so the browser keeps sending; only the newest frame is handed on, so a slow viewer sees old frames dropped, not queued.
+      client.on("Page.screencastFrame", (frame) => {
+        void client.send("Page.screencastFrameAck", { sessionId: frame.sessionId }).catch(() => undefined);
+        onFrame(Buffer.from(frame.data, "base64"), frame.metadata.deviceWidth, frame.metadata.deviceHeight);
+      });
+      await client.send("Page.startScreencast", { format: "jpeg", quality: 60, maxWidth: 1280, maxHeight: 800, everyNthFrame: 1 });
+      return async () => { await client.send("Page.stopScreencast").catch(() => undefined); await client.detach().catch(() => undefined); };
+    },
+    async pointer(e) {
+      if (e.type === "move") await page.mouse.move(e.x, e.y);
+      else if (e.type === "down") await page.mouse.down({ button: e.button ?? "left" });
+      else if (e.type === "up") await page.mouse.up({ button: e.button ?? "left" });
+      else await page.mouse.wheel({ deltaY: e.dy ?? 0 });
+    },
+    async key(e) {
+      if (e.type === "char") await page.keyboard.sendCharacter(e.text ?? e.key);
+      else if (e.type === "down") await page.keyboard.down(e.key as never, e.text === undefined ? undefined : { text: e.text });
+      else await page.keyboard.up(e.key as never);
+    },
   };
 }
 

@@ -12,7 +12,7 @@ import { heavyGate } from "@/lib/heavyGate";
 import { SESSION_PATH } from "@/speech/server";
 
 const { upgradeWebSocket, websocket } = createBunWebSocket<ServerWebSocket>();
-export { websocket };
+export { websocket, upgradeWebSocket };
 
 export const speechRoutes = new Hono();
 let liveSessions = 0;

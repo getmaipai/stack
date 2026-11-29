@@ -1,0 +1,29 @@
+// BROWSER-04a: the viewer socket's guards and input parsing. The live picture is checked in the real-machine run.
+import { describe, expect, test } from "bun:test";
+import { app } from "@/app";
+import { originAllowed, parseInput } from "@/routes/browserStream";
+
+describe("viewer stream guards", () => {
+  test("only the same host, or a program with no Origin, may open it", () => {
+    expect(originAllowed(undefined, "127.0.0.1:8742")).toBe(true);
+    expect(originAllowed("http://127.0.0.1:8742", "127.0.0.1:8742")).toBe(true);
+    expect(originAllowed("https://example.com", "127.0.0.1:8742")).toBe(false);
+    expect(originAllowed("not a url", "127.0.0.1:8742")).toBe(false);
+  });
+  test("a foreign Origin gets 403 before any session lookup", async () => {
+    const response = await app.request("/stack/v1/browser/sessions/anything/stream", { headers: { origin: "https://example.com", host: "127.0.0.1:8742" } });
+    expect(response.status).toBe(403);
+  });
+  test("an unknown session is 404", async () => {
+    const response = await app.request("/stack/v1/browser/sessions/nope-nope/stream", { headers: { host: "127.0.0.1:8742" } });
+    expect(response.status).toBe(404);
+  });
+  test("input is parsed into a small closed set and everything else is dropped", () => {
+    expect(parseInput('{"t":"pointer","type":"down","x":10,"y":20}')?.pointer).toMatchObject({ type: "down", x: 10, y: 20, button: "left" });
+    expect(parseInput('{"t":"key","type":"char","key":"a","text":"a"}')?.key).toEqual({ type: "char", key: "a", text: "a" });
+    expect(parseInput('{"t":"pointer","type":"teleport"}')).toBeNull();
+    expect(parseInput('{"t":"eval","code":"alert(1)"}')).toBeNull();
+    expect(parseInput("not json")).toBeNull();
+    expect(parseInput('{"t":"key","type":"down","key":"' + "x".repeat(41) + '"}')).toBeNull();
+  });
+});

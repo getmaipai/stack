@@ -3,6 +3,7 @@
 import { describe, expect, test } from "bun:test";
 import { app } from "@/app";
 import { updateSettings } from "@/settings";
+import { browserSessions } from "@/lib/browserHub";
 
 const real = process.env.STACK_REAL_BROWSER === "1";
 const call = (path: string, init?: RequestInit) => app.request(`/stack/v1/browser/sessions${path}`, init);
@@ -18,6 +19,13 @@ describe.skipIf(!real)("hosted browser, real machine", () => {
       expect(went.status).toBe(200);
       const snap = (await (await call("/real-browser-1/snapshot")).json()) as { untrusted_content: { tree: string } };
       expect(snap.untrusted_content.tree).toContain("Example Domain");
+      // The viewer's picture: the screencast hands over a JPEG of the page.
+      const frame = await new Promise<Uint8Array>(async (resolve, reject) => {
+        const timer = setTimeout(() => reject(new Error("no screencast frame in 10 s")), 10_000);
+        const stop = await browserSessions.viewer("real-browser-1").page.startScreencast((jpeg) => { clearTimeout(timer); void stop().then(() => resolve(jpeg)); });
+      });
+      expect([frame[0], frame[1]]).toEqual([0xff, 0xd8]);
+      expect(frame.length).toBeGreaterThan(1000);
       const denied = await post("/real-browser-1/goto", { address: "https://www.iana.org/" });
       expect(denied.status).toBe(502);
       const priv = await post("/real-browser-1/goto", { address: "http://192.168.64.1/" });

@@ -9,6 +9,7 @@ const page = (): PageLike => ({
   async axTree() { return { role: "RootWebArea", name: "Example", children: [{ role: "button", name: "Go", backendNodeId: 7 }] }; },
   async innerText() { return "Hello"; }, async screenshotPng() { return new Uint8Array([137, 80, 78, 71]); },
   async click() {}, async type() {}, async select() {}, async press() {}, async scroll() {}, async close() {},
+  async startScreencast() { return async () => undefined; }, async pointer() {}, async key() {},
 });
 const call = (path: string, init?: RequestInit) => app.request(`/stack/v1/browser/sessions${path}`, init);
 const post = (path: string, body: unknown) => call(path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
