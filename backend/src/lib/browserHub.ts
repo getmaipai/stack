@@ -8,6 +8,7 @@ import { memoryWatchdog } from "@/lib/memoryWatchdog";
 import { dataDir } from "@/lib/paths";
 import { browserService } from "@/lib/browserService";
 import { openBrowser, openPage } from "@/lib/browserDriver";
+import { startAudioCapture } from "@/lib/browserAudio";
 import { BrowserError, BrowserSessions, type PageLike } from "@/lib/browserSessions";
 import type { AxNode } from "@/lib/browserSnapshot";
 import { MB } from "@/lib/browserDownloads";
@@ -20,7 +21,7 @@ const NAV_TIMEOUT_MS = 30_000;
 export const isSupersededNavigation = (message: string): boolean => /ERR_ABORTED|Navigation.*(interrupted|superseded)|frame was detached/i.test(message);
 
 /** Wraps a puppeteer page in the few calls the session rules use. Fixed scripts only: nothing from a caller runs in the page. */
-export function pageAdapter(page: Page): PageLike {
+export function pageAdapter(page: Page, machine?: string): PageLike {
   const node = async (backendNodeId: number) => {
     const client = await page.createCDPSession();
     try {
@@ -92,6 +93,7 @@ export function pageAdapter(page: Page): PageLike {
       await client.send("Page.startScreencast", { format: "jpeg", quality: 78, maxWidth: 2400, maxHeight: 1600, everyNthFrame: 1 });
       return async () => { await client.send("Page.stopScreencast").catch(() => undefined); await client.detach().catch(() => undefined); };
     },
+    ...(machine === undefined ? {} : { startAudio: (onFrame: (frame: Uint8Array) => void, onEnd: () => void) => startAudioCapture(machine, onFrame, onEnd) }),
     async pointer(e) {
       // A press, a release and a wheel turn happen where the pointer is: put it there first, so a click never lands on a stale spot.
       if (e.type === "move") await page.mouse.move(e.x, e.y);
@@ -199,7 +201,7 @@ async function startBrowserSession(req: CreateSession): Promise<{ id: string }> 
       if (state !== null) await io.importState(state);
       profileIOs.set(req.id, io);
     }
-    browserSessions.add(req.id, pageAdapter(page), { confirm: req.confirm ?? "none", egress: req.egress ?? null, downloads, profile: req.profile ?? null });
+    browserSessions.add(req.id, pageAdapter(page, service.get(req.id).machine), { confirm: req.confirm ?? "none", egress: req.egress ?? null, downloads, profile: req.profile ?? null });
     lastUsed.set(req.id, Date.now()); ensureReaper();
   } catch (error) {
     await opened.get(req.id)?.close().catch(() => undefined);

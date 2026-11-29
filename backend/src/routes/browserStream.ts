@@ -41,7 +41,7 @@ export function addressFrom(text: string): string | null {
   } catch { return null; }
 }
 
-export function parseInput(text: string): { pointer?: PointerInput; key?: KeyInput; nav?: string; control?: "back" | "forward" | "reload" | "stop"; resize?: { width: number; height: number; scale: number } } | null {
+export function parseInput(text: string): { pointer?: PointerInput; key?: KeyInput; nav?: string; control?: "back" | "forward" | "reload" | "stop"; resize?: { width: number; height: number; scale: number }; audio?: boolean } | null {
   let raw: Record<string, unknown>;
   try { raw = JSON.parse(text) as Record<string, unknown>; } catch { return null; }
   if (raw.t === "pointer" && typeof raw.type === "string" && POINTER.has(raw.type)) {
@@ -53,6 +53,7 @@ export function parseInput(text: string): { pointer?: PointerInput; key?: KeyInp
   }
   if (raw.t === "nav" && typeof raw.url === "string") { const nav = addressFrom(raw.url); if (nav !== null) return { nav }; }
   if (typeof raw.t === "string" && CONTROLS.has(raw.t)) return { control: raw.t as "back" | "forward" | "reload" | "stop" };
+  if (raw.t === "audio" && typeof raw.on === "boolean") return { audio: raw.on };
   if (raw.t === "resize" && typeof raw.width === "number" && typeof raw.height === "number" && Number.isFinite(raw.width) && Number.isFinite(raw.height)) return { resize: { width: raw.width, height: raw.height, scale: typeof raw.scale === "number" && Number.isFinite(raw.scale) ? Math.max(1, Math.min(2, raw.scale)) : 1 } };
   return null;
 }
@@ -85,6 +86,7 @@ browserStreamRoutes.get("/:id/stream", async (c, next) => {
   let stop: (() => Promise<void>) | null = null;
   let last = "";
   let navError: string | null = null; // the last address that would not open, in words; cleared by the next try
+  let audio: { stop(): Promise<void> } | null = null;
   let sendNow: (() => Promise<void>) | null = null;
   const stateTimer: { id?: ReturnType<typeof setInterval> } = {};
   return {
@@ -100,9 +102,18 @@ browserStreamRoutes.get("/:id/stream", async (c, next) => {
       stateTimer.id = setInterval(() => { void sendState(); }, 400);
       stop = await viewer.page.startScreencast((jpeg) => { client.send(jpeg as Uint8Array<ArrayBuffer>); });
     },
-    async onMessage(event) {
+    async onMessage(event, client) {
       if (typeof event.data !== "string") return;
       const viewer = browserSessions.viewer(id);
+      const wanted = parseInput(event.data)?.audio;
+      if (wanted !== undefined) { // Sound is listening, not driving: any viewer may switch it, whoever holds control.
+        await audio?.stop().catch(() => undefined); audio = null;
+        const say = (state: "on" | "off" | "unavailable"): void => { try { client.send(JSON.stringify({ t: "audio", state })); } catch { /* the viewer left */ } };
+        if (!wanted) say("off");
+        else if (viewer.page.startAudio === undefined) say("unavailable");
+        else { audio = viewer.page.startAudio((frame) => { try { client.send(frame as Uint8Array<ArrayBuffer>); } catch { /* the viewer left */ } }, () => { audio = null; say("unavailable"); }); say("on"); }
+        return;
+      }
       if (viewer.controller() !== "person") return; // the agent is driving: a person watches until the session is handed to them
       if (!(await allowed)) return; // a viewer with no credential only watches
       const input = parseInput(event.data);
@@ -120,6 +131,8 @@ browserStreamRoutes.get("/:id/stream", async (c, next) => {
     async onClose() {
       if (stateTimer.id !== undefined) clearInterval(stateTimer.id);
       await stop?.().catch(() => undefined);
+      await audio?.stop().catch(() => undefined);
+      audio = null;
     },
   };
 }));

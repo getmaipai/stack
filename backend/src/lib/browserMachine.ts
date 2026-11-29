@@ -55,6 +55,8 @@ export const chromiumArgs = (o: ChromiumOptions): string[] => {
     "--disable-smooth-scrolling",
     "--num-raster-threads=4",
     "--lang=en-US",
+    // Sound: pages play into the machine's null sink at once, so a viewer who switches sound on hears the page from where it is, with no click needed.
+    "--autoplay-policy=no-user-gesture-required",
     // The browser's own Google services (sign-in, push, hints, time, translate): none is wanted, and each would be a connection at the relay.
     "--disable-features=OptimizationHints,OptimizationGuideModelDownloading,OptimizationTargetPrediction,Translate,MediaRouter,NetworkTimeServiceQuerying,AutofillServerCommunication,SafeBrowsingEnhancedProtection,PrivacySandboxSettings4,GCM,SigninInterception,DialMediaRouteProvider",
     "--no-first-run",

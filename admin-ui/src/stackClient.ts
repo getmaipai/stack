@@ -4,10 +4,11 @@
 import { ApiError, call } from "./api";
 import { FEED_EVENTS } from "./live";
 import { StackClientError } from "@maipai/ui/src/stack/StackClient";
+import { decodeBrowserStreamMessage } from "@maipai/ui/src/stack/browserAudio";
 import type {
   StackAddModelBody, StackAddModelResult, StackCategoryId, StackClient, StackInstallStarted, StackLevel, StackOrderBody, StackOrderResult, StackPickBody, StackPickResult,
   StackRecommendedResult, StackRemoveBody, StackRemoveResult, StackRemoved, StackUnused, StackChoicesView, StackLicences,
-  StackBrowserDownload, StackBrowserProfile, StackBrowserSession, StackBrowserStreamEvent, StackConnectionRecord, StackEgressCheck, StackEgressPurpose, StackEgressRoute, StackEgressRule, StackLora, StackLoraHit, StackLoraInstallBody, StackLoraJob, StackLoraLocked, StackLoraPatch, StackLoraSite, StackLoraSource,
+  StackBrowserDownload, StackBrowserProfile, StackBrowserSession, StackConnectionRecord, StackEgressCheck, StackEgressPurpose, StackEgressRoute, StackEgressRule, StackLora, StackLoraHit, StackLoraInstallBody, StackLoraJob, StackLoraLocked, StackLoraPatch, StackLoraSite, StackLoraSource,
 } from "@maipai/ui/src/stack/StackClient";
 
 const enc = encodeURIComponent;
@@ -87,10 +88,10 @@ export function createStackClient(onWrite?: () => void): AdminStackClient {
       }),
       openStream(id, onEvent, onClose) {
         const socket = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/stack/v1/browser/sessions/${enc(id)}/stream`);
-        socket.binaryType = "blob";
+        socket.binaryType = "arraybuffer";
         socket.onmessage = (message) => {
-          if (typeof message.data === "string") { try { onEvent(JSON.parse(message.data) as StackBrowserStreamEvent); } catch { /* not ours */ } return; }
-          onEvent({ t: "frame", jpeg: message.data as Blob });
+          const event = decodeBrowserStreamMessage(message.data as string | ArrayBuffer);
+          if (event !== null) onEvent(event);
         };
         socket.onclose = onClose;
         return { send: (input) => { if (socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify(input)); }, close: () => socket.close() };

@@ -4,6 +4,7 @@
 import puppeteer, { type Browser, type ConnectionTransport, type Page } from "puppeteer-core";
 import { chromiumArgs } from "@/lib/browserMachine";
 import { QUARANTINE_DIR } from "@/lib/browserDownloads";
+import { soundServerCommand } from "@/lib/browserAudio";
 
 const CONTAINER_BIN = (): string => process.env.STACK_CONTAINER_BIN ?? "/opt/homebrew/bin/container";
 
@@ -26,7 +27,7 @@ export class NulFrames {
 /** The shell line run inside the machine: Chromium with fd 3 from stdin and fd 4 to stdout, its own logging moved to stderr. */
 export function chromiumCommand(proxy: string): string {
   const flags = chromiumArgs({ proxy }).map((flag) => `'${flag.replaceAll("'", "'\\''")}'`).join(" ");
-  return `mkdir -p ${QUARANTINE_DIR} && exec chromium-browser ${flags} 3<&0 4>&1 1>&2`;
+  return `mkdir -p ${QUARANTINE_DIR} && ${soundServerCommand()} && exec chromium-browser ${flags} 3<&0 4>&1 1>&2`;
 }
 
 export interface OpenedBrowser { browser: Browser; close(): Promise<void> }

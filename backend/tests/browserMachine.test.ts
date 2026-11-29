@@ -34,6 +34,7 @@ test("chromium starts with exactly the reviewed flags", () => {
     "--disable-smooth-scrolling",
     "--num-raster-threads=4",
     "--lang=en-US",
+    "--autoplay-policy=no-user-gesture-required",
     "--disable-features=OptimizationHints,OptimizationGuideModelDownloading,OptimizationTargetPrediction,Translate,MediaRouter,NetworkTimeServiceQuerying,AutofillServerCommunication,SafeBrowsingEnhancedProtection,PrivacySandboxSettings4,GCM,SigninInterception,DialMediaRouteProvider",
     "--no-first-run",
     "--no-default-browser-check",

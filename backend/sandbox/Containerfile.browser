@@ -5,9 +5,10 @@
 # Licence: Alpine's package metadata declares BSD-3-Clause for chromium 142.0.7444.59-r0 (read 2026-11-29); Chromium bundles third-party
 # components under their own licences, listed in the browser's own about:credits page.
 FROM alpine:3.22@sha256:49340b346798875b5592e5d420241f2f9cfba5f47e62ebb1446a1b34734e898f
+# pulseaudio (a null sink), pulseaudio-utils (parec) and opus-tools (opusenc) are the hosted browser sound path (BROWSER-14); they run only while a viewer has sound on.
 # nftables, libcap-utils and bash are what sandbox-entry needs for the lock. chromium is Alpine's own build (142 in the spike).
 # font-noto keeps text readable; no setuid bit is left anywhere, so Chromium runs its own sandbox as the unprivileged user.
-RUN apk add --no-cache nftables libcap libcap-utils bash chromium=142.0.7444.59-r0 font-noto \
+RUN apk add --no-cache nftables libcap libcap-utils bash chromium=142.0.7444.59-r0 font-noto pulseaudio pulseaudio-utils opus-tools \
  && adduser -D -u 1000 agent \
  && { find / -xdev -perm /6000 -type f -exec chmod a-s {} + 2>/dev/null || true; }
 COPY sandbox-entry.sh /usr/local/sbin/sandbox-entry
