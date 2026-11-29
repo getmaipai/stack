@@ -3014,3 +3014,13 @@ breaks while its ready marker still says built, and engines fail with a bare ENO
 finds venvs whose Python link is dead, downloads the pinned Python 3.12 again with the pinned uv (through the person's
 egress route when one is set), and raises one health item (`engines.python-missing`, "Try again") only when it cannot.
 It runs at start-up, every ten minutes, and right before an engine or the search service spawns.
+
+## Install progress page (2026-11-29)
+
+While `scripts/install.sh` (standalone) stops the Stack for an update or rollback, a placeholder (`scripts/install-progress/server.ts`, run by
+Bun, shipped in each release as `install-progress/`) holds the Stack's port and shows the step: stopping, starting, checking. It answers 503
+with one self-contained page on every path (so no health check passes early) and the step file at `/__install-progress.json`, written by
+`progress.sh`. The page uses the kit colour tokens and reloads by itself when the Stack answers. The placeholder is released right before
+the real service starts, so open pages keep polling through the gap. No bun, or an older build without the files, means no page and no
+failure. The same two files live in `getmaipai/home` at `scripts/lib/install-progress/`, where Home's installer uses them on Home's port
+for the minutes it spends building; keep them identical. Tests: `backend/tests/installProgress.test.ts`.
