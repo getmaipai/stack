@@ -18,7 +18,7 @@
 import { existsSync, mkdirSync, readdirSync, realpathSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve, sep } from "node:path";
-import { afterEach } from "bun:test";
+import { afterEach, beforeEach } from "bun:test";
 import { GOVERNOR_MEMORY_DEFAULT } from "./governorMemoryDefault";
 import { setMetalProbeForTests } from "../src/lib/hostProbe";
 
@@ -134,3 +134,7 @@ __setMemoryReaderForTests(scriptedMemoryReader([GOVERNOR_MEMORY_DEFAULT]));
 // the test or its beforeEach, as before. tests/memoryReaderLeak.test.ts
 // fails by name if this stops working.
 afterEach(() => { __setMemoryReaderForTests(scriptedMemoryReader([GOVERNOR_MEMORY_DEFAULT])); });
+
+// The voice role's delivery governor is one shared object that reads the machine's load; every test starts with it quiet and in streaming
+// mode (a loaded machine used to flip it and fail the speech tests in full runs only). Imported lazily so the data dir above is set first.
+beforeEach(async () => { (await import("../src/lib/ttsDeliveryState")).__pinTtsDeliveryForTests(); });

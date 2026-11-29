@@ -34,6 +34,9 @@ export class DeliveryGovernor {
   constructor(private readonly config: () => DeliveryConfig, private readonly load: () => number = loadPerCore, private readonly log: (line: string) => void = (line) => logger.appendLine(line)) {}
 
   get mode(): DeliveryMode { return this.current; }
+
+  /** Back to the starting state: streaming, no samples. A test that shares the module's governor calls this so one test's timings never decide the next one's delivery. */
+  reset(): void { this.samples = []; this.calm = 0; this.current = "streaming"; }
   get rtf(): number | null { return this.samples.length ? this.samples.reduce((a, b) => a + b, 0) / this.samples.length : null; }
 
   /** The mode for a reply about to start. Adaptive off is always streaming. */
