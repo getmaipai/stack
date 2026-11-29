@@ -70,11 +70,6 @@ export interface Updates {
   models: { lastChecked: string; entries: { id: string; installed: string; available: string }[] };
 }
 
-export interface EgressRoute { id: string; name: string; kind: "http"; url: string; has_login: boolean; exit_hint: string; paused: boolean; status_url: string | null; has_status_key: boolean; state: string; state_since: string | null; created_at: string; provenance: string; hlc: string }
-export interface EgressRule { match: { kind: "default" } | { kind: "purpose"; purpose: string } | { kind: "host"; pattern: string }; route: string; strict: boolean }
-export interface EgressPurpose { id: string; label: string; routable: boolean }
-export interface EgressCheck { id: string; label: string; ok: boolean; warning?: string; message: string; ms?: number }
-export interface EgressResolve { route: string; rule: "call" | "host" | "purpose" | "default"; state: string }
 export interface HelperStatus {
   installed: boolean; state: string; reason: string | null; keep_warm_minutes: number;
   model: { id: string; repo: string; revision: string; licence: string; approx_bytes: number; url: string; sha256: string; engine: string; role: string };
@@ -162,16 +157,4 @@ export const api = {
   forgetAppKey: (id: string) => call<{ ok: true }>("DELETE", `/stack/v1/app-keys/${encodeURIComponent(id)}`),
   caches: () => call<CachePlan>("GET", "/stack/v1/storage/caches"),
   clearCache: (path: string) => call<{ freed_bytes: number; kept: string[]; problems: string[] }>("POST", "/stack/v1/storage/caches/clear", { path }),
-  egressRoutes: () => call<{ routes: EgressRoute[] }>("GET", "/stack/v1/egress/routes"),
-  egressPurposes: () => call<{ purposes: EgressPurpose[] }>("GET", "/stack/v1/egress/purposes"),
-  egressRules: () => call<{ rules: EgressRule[] }>("GET", "/stack/v1/egress/rules"),
-  createEgressRoute: (body: { name: string; url: string; exit_hint?: string; login?: { username: string; password: string } | null; status_url?: string | null }) => call<EgressRoute>("POST", "/stack/v1/egress/routes", body),
-  updateEgressRoute: (id: string, body: Record<string, unknown>) => call<EgressRoute>("PATCH", `/stack/v1/egress/routes/${encodeURIComponent(id)}`, body),
-  deleteEgressRoute: (id: string) => call<{ ok: true }>("DELETE", `/stack/v1/egress/routes/${encodeURIComponent(id)}`),
-  pauseEgressRoute: (id: string) => call<EgressRoute>("POST", `/stack/v1/egress/routes/${encodeURIComponent(id)}/pause`, {}),
-  resumeEgressRoute: (id: string) => call<EgressRoute>("POST", `/stack/v1/egress/routes/${encodeURIComponent(id)}/resume`, {}),
-  testEgressRoute: (id: string) => call<{ route: string; checks: EgressCheck[] }>("POST", `/stack/v1/egress/routes/${encodeURIComponent(id)}/test`, {}),
-  putEgressRule: (body: { match: EgressRule["match"]; route: string; strict?: boolean }) => call<{ rule: EgressRule }>("PUT", "/stack/v1/egress/rules", body),
-  deleteEgressRule: (match: string) => call<{ rules: EgressRule[] }>("DELETE", `/stack/v1/egress/rules?match=${encodeURIComponent(match)}`),
-  resolveEgress: (query: { purpose: string; egress?: string; host?: string }) => call<EgressResolve>("GET", `/stack/v1/egress/resolve?${new URLSearchParams(query)}`),
 };

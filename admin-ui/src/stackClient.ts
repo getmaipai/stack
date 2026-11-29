@@ -7,7 +7,7 @@ import { StackClientError } from "@maipai/ui/src/stack/StackClient";
 import type {
   StackAddModelBody, StackAddModelResult, StackCategoryId, StackClient, StackInstallStarted, StackLevel, StackOrderBody, StackOrderResult, StackPickBody, StackPickResult,
   StackRecommendedResult, StackRemoveBody, StackRemoveResult, StackRemoved, StackUnused, StackChoicesView, StackLicences,
-  StackBrowserSession, StackBrowserStreamEvent, StackLora, StackLoraHit, StackLoraInstallBody, StackLoraJob, StackLoraLocked, StackLoraPatch, StackLoraSite, StackLoraSource,
+  StackBrowserSession, StackBrowserStreamEvent, StackConnectionRecord, StackEgressCheck, StackEgressPurpose, StackEgressRoute, StackEgressRule, StackLora, StackLoraHit, StackLoraInstallBody, StackLoraJob, StackLoraLocked, StackLoraPatch, StackLoraSite, StackLoraSource,
 } from "@maipai/ui/src/stack/StackClient";
 
 const enc = encodeURIComponent;
@@ -85,6 +85,28 @@ export function createStackClient(onWrite?: () => void): AdminStackClient {
         socket.onclose = onClose;
         return { send: (input) => { if (socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify(input)); }, close: () => socket.close() };
       },
+    },
+    egress: {
+      routes: () => run(() => call<{ routes: StackEgressRoute[] }>("GET", "/stack/v1/egress/routes")),
+      rules: () => run(() => call<{ rules: StackEgressRule[] }>("GET", "/stack/v1/egress/rules")),
+      purposes: () => run(() => call<{ purposes: StackEgressPurpose[] }>("GET", "/stack/v1/egress/purposes")),
+      createRoute: (body) => run(async () => wrote(await call<StackEgressRoute>("POST", "/stack/v1/egress/routes", body))),
+      updateRoute: (id, body) => run(async () => wrote(await call<StackEgressRoute>("PATCH", `/stack/v1/egress/routes/${enc(id)}`, body))),
+      deleteRoute: (id) => run(async () => wrote(await call<{ ok: true }>("DELETE", `/stack/v1/egress/routes/${enc(id)}`))),
+      pauseRoute: (id) => run(async () => wrote(await call<StackEgressRoute>("POST", `/stack/v1/egress/routes/${enc(id)}/pause`, {}))),
+      resumeRoute: (id) => run(async () => wrote(await call<StackEgressRoute>("POST", `/stack/v1/egress/routes/${enc(id)}/resume`, {}))),
+      testRoute: (id) => run(() => call<{ route: string; checks: StackEgressCheck[] }>("POST", `/stack/v1/egress/routes/${enc(id)}/test`, {})),
+      putRule: (body) => run(async () => wrote(await call<{ rule: StackEgressRule }>("PUT", "/stack/v1/egress/rules", body))),
+      deleteRule: (match) => run(async () => wrote(await call<{ rules: StackEgressRule[] }>("DELETE", `/stack/v1/egress/rules?match=${enc(match)}`))),
+      resolve: (query) => run(() => call<{ route: string; rule: "call" | "host" | "purpose" | "default"; state: string }>("GET", `/stack/v1/egress/resolve?${new URLSearchParams(query)}`)),
+    },
+    connections: {
+      list: () => run(() => call<{ connections: StackConnectionRecord[] }>("GET", "/stack/v1/connections")),
+      addMcp: (body) => run(async () => wrote(await call<StackConnectionRecord>("POST", "/stack/v1/connections", body))),
+      pause: (id) => run(async () => wrote(await call<StackConnectionRecord>("POST", `/stack/v1/connections/${enc(id)}/pause`, {}))),
+      resume: (id) => run(async () => wrote(await call<StackConnectionRecord>("POST", `/stack/v1/connections/${enc(id)}/resume`, {}))),
+      remove: (id) => run(async () => wrote(await call<{ ok: true }>("DELETE", `/stack/v1/connections/${enc(id)}`))),
+      test: (id) => run(() => call<{ ok: boolean; available: boolean; message: string }>("POST", `/stack/v1/connections/${enc(id)}/test`, {})),
     },
     readChoices: () => run(() => call<StackChoicesView>("GET", "/stack/v1/choices")),
     setRoleEnabled: (role: string, enabled: boolean) => run(async () => { await call("PUT", "/stack/v1/settings", { [`stack.roles.${role}.enabled`]: enabled }); wrote(null); }),

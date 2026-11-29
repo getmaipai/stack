@@ -1,6 +1,6 @@
 # Connections and network routes: one Stack screen, shown in Home (plan, 2026-11-28)
 
-Status: plan only, nothing built. Owner direction 2026-11-28 (Jesse, in chat): the Stack manages
+Status: CONN-UI-01 and 02 built 2026-11-29 (`commons/ui` 0.5.811, `commons/spec` 0.1.504, admin mounts it); CONN-UI-03 is the Home repo's slice. Owner direction 2026-11-28 (Jesse, in chat): the Stack manages
 its infrastructure and owns the management pages. Home reuses the Stack's pages to view and change
 Stack data, exactly as it does for models. Home gets no screen of its own for this.
 First draft of this note invented a "declared UI" layer; Jesse corrected it, and it is replaced by
@@ -35,6 +35,17 @@ connections list (paired Homes, MCP servers) is in the same state ("Connections"
 
 Order: kit page first (commons), then Stack admin, then Home. No new rule: it is the pattern
 already approved for Models, Drives, Licences and Styles.
+
+## What each screen copies (decided before building, 2026-11-29)
+
+- **`StackNetworkRoutes`** copies `StackLorasPage`: a list of cards with row actions (Test, Pause, Edit, Delete), an add and edit dialog like
+  `EditLoraDialog`, a confirm dialog like `PurgeLoraDialog`, one notice line, and the kit `StackClient` namespace pattern (`client.egress`, like
+  `client.loras`). The login is write-only: the row says "Login saved" and never the secret.
+- **`StackConnectionsPage`** copies `StackModelsPage` for the shell (sections, and `extraSections` for what only a host has) and `StackLorasPage` for
+  the record rows. It has three sections: paired Homes, MCP servers, then `StackNetworkRoutes`. It draws no title; the host shell supplies it
+  from `screens.json`. The admin page adds the app keys as its extra section; Home has no such section. There is one screen (`connections`):
+  the separate admin-only "Network routes" screen is removed.
+- No new UI mechanism, no Home record, no per-feature forwarder.
 
 ## Tailscale
 

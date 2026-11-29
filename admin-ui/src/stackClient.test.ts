@@ -104,3 +104,39 @@ test("one event feed serves every listener and closes with the last one", async 
   stopB();
   expect(FakeSource.made[0]!.closed).toBe(true);
 });
+
+test("the egress methods are the /stack/v1/egress calls, writes carry the CSRF header, and a refusal keeps the Stack's sentence", async () => {
+  const client = createStackClient();
+  const egress = client.egress!;
+  await egress.routes(); await egress.rules(); await egress.purposes();
+  await egress.createRoute({ name: "vpn-1", url: "http://192.0.2.10:8888" });
+  await egress.updateRoute("route_aaaa1111", { exit_hint: "US" });
+  await egress.pauseRoute("route_aaaa1111"); await egress.resumeRoute("route_aaaa1111"); await egress.testRoute("route_aaaa1111");
+  await egress.putRule({ match: { kind: "purpose", purpose: "search" }, route: "route_aaaa1111", strict: false });
+  await egress.deleteRule("host:example.com");
+  await egress.resolve({ purpose: "search", host: "example.com" });
+  await egress.deleteRoute("route_aaaa1111");
+  expect(sent.map((s) => `${s.method} ${s.path}`)).toEqual([
+    "GET /stack/v1/egress/routes", "GET /stack/v1/egress/rules", "GET /stack/v1/egress/purposes", "POST /stack/v1/egress/routes", "PATCH /stack/v1/egress/routes/route_aaaa1111",
+    "POST /stack/v1/egress/routes/route_aaaa1111/pause", "POST /stack/v1/egress/routes/route_aaaa1111/resume", "POST /stack/v1/egress/routes/route_aaaa1111/test", "PUT /stack/v1/egress/rules",
+    "DELETE /stack/v1/egress/rules?match=host%3Aexample.com", "GET /stack/v1/egress/resolve?purpose=search&host=example.com", "DELETE /stack/v1/egress/routes/route_aaaa1111",
+  ]);
+  expect(Object.keys(sent[0]!.headers)).not.toContain("x-stack-admin");
+  expect(sent[3]!.headers["x-stack-admin"]).toBe("1");
+  expect(sent[3]!.body).toEqual({ name: "vpn-1", url: "http://192.0.2.10:8888" });
+  answer = () => ({ status: 409, json: { error: "vpn-1 is used by 3 rules. Move those rules to another route or to direct, then delete it.", code: "route_in_use" } });
+  const refusal = await egress.deleteRoute("route_aaaa1111").catch((e: unknown) => e);
+  expect(refusal).toBeInstanceOf(StackClientError);
+  expect((refusal as StackClientError).message).toContain("used by 3 rules");
+  expect((refusal as StackClientError).code).toBe("route_in_use");
+});
+
+test("the connections methods are the /stack/v1/connections calls", async () => {
+  const c = createStackClient().connections!;
+  await c.list(); await c.addMcp({ name: "files", endpoint: { type: "command", command: "files-server" } }); await c.pause("conn_mcp00001"); await c.resume("conn_mcp00001"); await c.test("conn_mcp00001"); await c.remove("conn_mcp00001");
+  expect(sent.map((s) => `${s.method} ${s.path}`)).toEqual([
+    "GET /stack/v1/connections", "POST /stack/v1/connections", "POST /stack/v1/connections/conn_mcp00001/pause", "POST /stack/v1/connections/conn_mcp00001/resume",
+    "POST /stack/v1/connections/conn_mcp00001/test", "DELETE /stack/v1/connections/conn_mcp00001",
+  ]);
+  expect(sent[1]!.body).toEqual({ name: "files", endpoint: { type: "command", command: "files-server" } });
+});
