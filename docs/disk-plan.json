@@ -24,7 +24,7 @@
     "p64.ai_required_free_bytes": 192201084835,
     "p128.required_free_bytes": 228223960707,
     "p128.minimum_required_free_bytes": 71445546904,
-    "p128.everything_required_free_bytes": 762148683176,
+    "p128.everything_required_free_bytes": 762878683176,
     "p128.needed_bytes": 191243063806,
     "p128.home_required_free_bytes": 3176323277,
     "p128.ai_required_free_bytes": 225047637430
@@ -3397,6 +3397,23 @@
           "minors_only": false
         },
         {
+          "id": "engine:minimax-h3-video-gen",
+          "label": "H3 video engine tools",
+          "note": "What the H3 videos run on.",
+          "kind": "engine",
+          "need": "required",
+          "selectable": false,
+          "download_bytes": 250000000,
+          "installed_bytes": 400000000,
+          "peak_temp_bytes": 250000000,
+          "model_ids": [],
+          "engines": [],
+          "installed": false,
+          "basis": "estimate",
+          "feature": null,
+          "minors_only": false
+        },
+        {
           "id": "engine:video-mask",
           "label": "SAM 2.1 mask tools",
           "note": "What tracking a subject through a clip runs on.",
@@ -3565,11 +3582,11 @@
         "required_free_bytes": 71445546904
       },
       "everything": {
-        "download_bytes": 615625669202,
-        "installed_bytes": 623979059663,
-        "peak_temp_bytes": 13373811580,
-        "needed_bytes": 637352871243,
-        "required_free_bytes": 762148683176
+        "download_bytes": 615875669202,
+        "installed_bytes": 624379059663,
+        "peak_temp_bytes": 13623811580,
+        "needed_bytes": 638002871243,
+        "required_free_bytes": 762878683176
       },
       "measured_on": "2026-10-17",
       "default_selected": [

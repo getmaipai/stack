@@ -235,3 +235,12 @@ test("every model row of every tier names the feature row it belongs to (null on
   expect(buildDiskPlan(PROFILE_TIERS[PROFILE_TIERS.length - 1]!).rows.find((row) => row.id === "video-ltx25")!.feature).toBe("video");
   expect(buildDiskPlan(PROFILE_TIERS[PROFILE_TIERS.length - 1]!).rows.filter((row) => row.minors_only).map((row) => row.id)).toEqual(["video"]);
 });
+
+test("every engine a row names has an engine row in the same plan (a missing one left its space out of the totals)", () => {
+  for (const tier of PROFILE_TIERS) {
+    const plan = buildDiskPlan(tier);
+    const ids = new Set(plan.rows.map((row) => row.id));
+    const dangling = plan.rows.flatMap((row) => row.engines.filter((engine) => !ids.has(engine)).map((engine) => `${tier}: ${row.id} names ${engine}`));
+    expect(dangling).toEqual([]);
+  }
+});
