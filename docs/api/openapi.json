@@ -326,6 +326,10 @@
               "all-actions"
             ]
           },
+          "egress": {
+            "type": "string",
+            "nullable": true
+          },
           "resting_hosts": {
             "type": "array",
             "items": {
@@ -358,6 +362,7 @@
           "state",
           "controller",
           "confirm",
+          "egress",
           "resting_hosts",
           "address",
           "held"
