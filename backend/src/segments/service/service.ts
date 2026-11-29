@@ -22,6 +22,8 @@ import { featuresFromFile, featuresFromSamples } from "../align/features";
 import { detectFromTranscript } from "../detect/detect";
 import { findHeuristicCandidates } from "../detect/heuristics";
 import { applyDecisions, normalizeSegments } from "../core/validate";
+import { guardSegments } from "../core/alignGuard";
+import { snapAll } from "../core/boundarySnap";
 import { MediaSegmentsSchema, type MediaSegment as MediaSegmentT, type MediaSegmentsRecord as MediaSegmentsRecordT } from "@maipai/spec/media/ts/segments";
 import type { SegmentKindT } from "../core/types";
 import { bumperCandidates, findDigitalSilences, type LearnedBumper } from "../bumper";
@@ -30,6 +32,8 @@ import { egressFetch } from "@/egress/door";
 import { loadForResolve } from "@/egress/store";
 import { resolveEgress } from "@/egress/resolve";
 
+/** How far an alignment edge may move to land on the digital silence that brackets an inserted break. */
+export const ALIGN_SNAP_SEC = 10;
 export const SEGMENTS_JOB_KIND = "media.segments";
 export const SEGMENTS_PIPELINE_VERSION = "1";
 export const SEGMENTS_MAX_FETCH_BYTES = TRANSCRIPTION_MAX_BYTES;
@@ -234,8 +238,8 @@ export async function runSegmentsForTests(job: Job, signal: AbortSignal, progres
   }
   progress({status:"transcribing audio",percent:15}); const transcript = await segmentDeps.transcribe(mediaPath,source.bytes,signal,progress); if (!transcript) throw new Error("STT returned no transcript."); rememberTranscript(source.fileSha256, transcript.segments);
   const timed = transcript.segments.map(s=>({startSec:s.start,endSec:s.end,text:s.text})); const heuristic = findHeuristicCandidates(timed).map((s,i)=>({id:`heuristic-${i}`,kind:"ad" as SegmentKindT,startSec:s.startSec,endSec:s.endSec,confidence:s.score,source:"text-pattern" as const,sources:["text-pattern" as const],status:"held" as const,label:s.reasons.join(", ")}));
-  progress({status:"detecting segments",percent:70}); const detected = await segmentDeps.detect(timed,{llm: async messages => segmentDeps.chat(messages,signal)});
-  const llm = (Array.isArray(detected) ? detected : []).map((s:any,i:number)=>({id:`detected-${i}`,kind:(s.kind === "sponsor" || s.kind === "selfpromo" ? s.kind : "ad") as SegmentKindT,startSec:s.startSec,endSec:s.endSec,confidence:s.confidence,source:s.source === "text-pattern" ? "text-pattern" as const : "llm" as const,sources:[s.source === "text-pattern" ? "text-pattern" as const : "llm" as const],status:"held" as const,...(s.label?{label:s.label}:{})})) as MediaSegmentT[];
+  progress({status:"detecting segments",percent:70}); const detected = await segmentDeps.detect(timed,alignment.length>0?{}:{llm: async messages => segmentDeps.chat(messages,signal)});
+  const llm = (Array.isArray(detected) ? detected : []).map((s:any,i:number)=>({id:`detected-${i}`,kind:(s.kind === "sponsor" || s.kind === "selfpromo" ? s.kind : "ad") as SegmentKindT,startSec:s.startSec,endSec:s.endSec,confidence:s.confidence,source:s.source === "text-pattern" || s.source === "text-pattern+llm" ? "text-pattern" as const : "llm" as const,sources:s.source === "text-pattern+llm" ? ["text-pattern" as const,"llm" as const] : [s.source === "text-pattern" ? "text-pattern" as const : "llm" as const],status:"held" as const,...(s.label?{label:s.label}:{})})) as MediaSegmentT[];
   let bumpers: MediaSegmentT[] = [];
   const showKey = input.showKey;
   const prior = showKey ? db.select().from(learnedBumpers).where(eq(learnedBumpers.showKey, showKey)).get() : undefined;
@@ -245,13 +249,14 @@ export async function runSegmentsForTests(job: Job, signal: AbortSignal, progres
     const silences = findDigitalSilences(pcm, 16000);
     const result = bumperCandidates(pcm, silences, learned, 16000);
     bumpers = result.segments;
+    if (alignment.length) { const snapped = snapAll(alignment.map(a=>({startSec:a.startSec,endSec:a.endSec})), silences, ALIGN_SNAP_SEC, probe.duration_s); alignment = alignment.map((a,i)=>({...a,startSec:snapped[i]!.startSec,endSec:snapped[i]!.endSec})); }
     if (showKey && result.learnedBumper.length) {
       const merged = [...learned, ...result.learnedBumper].slice(-64);
       const now = new Date().toISOString();
       db.insert(learnedBumpers).values({showKey, fingerprintsJson:JSON.stringify(merged),updatedAt:now}).onConflictDoUpdate({target:learnedBumpers.showKey,set:{fingerprintsJson:JSON.stringify(merged),updatedAt:now}}).run();
     }
   } catch (error) { if (signal.aborted) throw new Error("Cancelled."); }
-  const all: MediaSegmentT[] = [...alignment,...heuristic,...llm,...bumpers];
+  const all: MediaSegmentT[] = guardSegments([...alignment,...heuristic,...llm]).concat(bumpers);
   for (const bumper of bumpers) {
     const adjacent = all.filter(s => s.kind !== "bumper" && s.startSec <= bumper.endSec + 3 && s.endSec >= bumper.startSec - 3);
     for (const ad of adjacent) ad.groupId = bumper.groupId;
