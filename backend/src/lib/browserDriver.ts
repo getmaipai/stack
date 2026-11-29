@@ -52,5 +52,8 @@ export async function openBrowser(machine: string, proxy: string): Promise<Opene
 export async function openPage(browser: Browser, relayPassword: string): Promise<Page> {
   const page = await browser.newPage();
   await page.authenticate({ username: "", password: relayPassword });
+  // The headless build names itself in its user agent; a person's browser does not. Same version, same platform, one word less.
+  await page.setUserAgent((await browser.userAgent()).replace("HeadlessChrome", "Chrome")).catch(() => undefined);
+  await page.setExtraHTTPHeaders({ "Accept-Language": "en-US,en;q=0.9" }).catch(() => undefined);
   return page;
 }

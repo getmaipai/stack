@@ -13,6 +13,9 @@ import type { AxNode } from "@/lib/browserSnapshot";
 
 const NAV_TIMEOUT_MS = 30_000;
 
+/** A navigation that another navigation or a redirect replaced: the page moved on, so nobody should be told the address failed. */
+export const isSupersededNavigation = (message: string): boolean => /ERR_ABORTED|Navigation.*(interrupted|superseded)|frame was detached/i.test(message);
+
 /** Wraps a puppeteer page in the few calls the session rules use. Fixed scripts only: nothing from a caller runs in the page. */
 export function pageAdapter(page: Page): PageLike {
   const node = async (backendNodeId: number) => {
@@ -44,7 +47,9 @@ export function pageAdapter(page: Page): PageLike {
       } finally { await client.detach().catch(() => undefined); }
     },
     async goto(url) {
-      const response = await page.goto(url, { waitUntil: "domcontentloaded", timeout: NAV_TIMEOUT_MS });
+      let response: Awaited<ReturnType<Page["goto"]>> = null;
+      try { response = await page.goto(url, { waitUntil: "domcontentloaded", timeout: NAV_TIMEOUT_MS }); }
+      catch (error) { if (!(error instanceof Error) || !isSupersededNavigation(error.message)) throw error; }
       // A refused or unreachable site leaves Chromium on its own error page instead of throwing.
       if (page.url().startsWith("chrome-error:")) throw new Error("the site could not be reached through this session's route and site lists");
       return { status: response?.status() ?? 0, url: page.url() };

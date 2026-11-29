@@ -46,6 +46,9 @@ export const chromiumArgs = (o: ChromiumOptions): string[] => {
     "--disable-breakpad",
     "--metrics-recording-only",
     "--password-store=basic",
+    // A person using this browser is not an automation script: without these Google and similar sites answer with a challenge that never ends.
+    "--disable-blink-features=AutomationControlled",
+    "--lang=en-US",
     // The browser's own Google services (sign-in, push, hints, time, translate): none is wanted, and each would be a connection at the relay.
     "--disable-features=OptimizationHints,OptimizationGuideModelDownloading,OptimizationTargetPrediction,Translate,MediaRouter,NetworkTimeServiceQuerying,AutofillServerCommunication,SafeBrowsingEnhancedProtection,PrivacySandboxSettings4,GCM,SigninInterception,DialMediaRouteProvider",
     "--no-first-run",

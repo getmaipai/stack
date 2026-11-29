@@ -28,6 +28,8 @@ test("chromium starts with exactly the reviewed flags", () => {
     "--disable-breakpad",
     "--metrics-recording-only",
     "--password-store=basic",
+    "--disable-blink-features=AutomationControlled",
+    "--lang=en-US",
     "--disable-features=OptimizationHints,OptimizationGuideModelDownloading,OptimizationTargetPrediction,Translate,MediaRouter,NetworkTimeServiceQuerying,AutofillServerCommunication,SafeBrowsingEnhancedProtection,PrivacySandboxSettings4,GCM,SigninInterception,DialMediaRouteProvider",
     "--no-first-run",
     "--no-default-browser-check",
