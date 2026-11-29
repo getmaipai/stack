@@ -28,6 +28,7 @@ import {
   reducedNeedFor,
 } from "@/lib/governor";
 import { scriptedMemoryReader } from "@/lib/memory/scripted";
+import type { MemoryReader, MemorySnapshot } from "@/lib/memory/types";
 import { availableBytesFromVmStatistics } from "@/lib/memory/darwin";
 import type { MemoryPressure } from "@/lib/memory";
 import { EVENT_2026_10_06, PAGE_BYTES, vmStatistics } from "./fixtures/vmStatistics";
