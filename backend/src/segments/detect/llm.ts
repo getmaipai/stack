@@ -18,7 +18,7 @@ function parseArray(text: string): unknown[] {
 
 function prompt(window: TranscriptWindow): { role: "system" | "user"; content: string }[] {
   return [
-    { role: "system", content: "Identify only advertisements or sponsor reads, including pre-roll and post-roll. Return strict JSON only: {\"ads\":[{\"startLine\":1,\"endLine\":2,\"kind\":\"ad|sponsor|selfpromo\",\"label\":\"short name\",\"confidence\":0.0,\"reason\":\"brief evidence\"}]}. Line numbers refer to the numbered transcript below. Do not label ordinary discussion or infer missing content." },
+    { role: "system", content: "Identify only advertisements or sponsor reads, including pre-roll and post-roll. Return strict JSON only, with kind one of ad, sponsor or selfpromo, for example {\"ads\":[{\"startLine\":4,\"endLine\":9,\"kind\":\"sponsor\",\"label\":\"Acme Mattress\",\"confidence\":0.9,\"reason\":\"promo code and discount read\"}]}. Use {\"ads\":[]} when the window has none. Line numbers refer to the numbered transcript below. Do not label ordinary discussion or infer missing content." },
     { role: "user", content: `Window ${window.index + 1}; timestamps are absolute.\n${formatWindow(window)}` },
   ];
 }
@@ -26,8 +26,12 @@ function prompt(window: TranscriptWindow): { role: "system" | "user"; content: s
 export async function detectWithLlm(segments: TranscriptSegment[], llm: LlmClient): Promise<LlmAd[]> {
   const windows = windowSegments(segments);
   const results = await Promise.all(windows.map(async (w) => {
-    const raw = await llm(prompt(w));
-    const parsed = parseArray(raw);
+    // A window the model answers badly is retried once, then skipped: it must not discard the other windows' ads.
+    let parsed: unknown[] = [];
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try { parsed = parseArray(await llm(prompt(w))); break; }
+      catch (error) { if ((error as { name?: string })?.name === "AbortError" || /cancel/i.test(String((error as Error)?.message))) throw error; }
+    }
     const out: LlmAd[] = [];
     for (const item of parsed) {
       if (!item || typeof item !== "object") continue;
