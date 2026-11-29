@@ -19,10 +19,10 @@ export const PRIVACY_ROWS: PrivacyRow[] = [
     id: "hosted-browser",
     what: "Loading web pages in the hosted browser",
     when: "Only when the hosted browser switch is on and a person or an agent opens a session; every request goes through the Stack's relay and your network route rules",
-    carries: "The page addresses the session visits and the page content it asks for; the browser keeps no profile after the session ends",
-    receiver: "The websites the session visits, through your network route when one applies",
+    carries: "The page addresses the session visits and the page content it asks for; the browser keeps no profile after the session ends. Words typed in the address bar that are not a site address are sent to DuckDuckGo as a search",
+    receiver: "The websites the session visits, through your network route when one applies; DuckDuckGo for an address-bar search",
     setting: "stack.browser.enabled",
-    hosts: [],
+    hosts: ["duckduckgo.com"],
   },
   {
     id: "sound-events",
