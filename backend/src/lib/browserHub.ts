@@ -152,7 +152,7 @@ export async function createBrowserSession(req: CreateSession): Promise<{ id: st
     const session = await openBrowser(service.get(req.id).machine, `${proxy.host}:${proxy.port}`);
     const page = await openPage(session.browser, proxy.password);
     opened.set(req.id, session);
-    browserSessions.add(req.id, pageAdapter(page), { confirm: req.confirm ?? "none" });
+    browserSessions.add(req.id, pageAdapter(page), { confirm: req.confirm ?? "none", egress: req.egress ?? null });
   } catch (error) {
     await service.stop(req.id).catch(() => undefined);
     throw error;

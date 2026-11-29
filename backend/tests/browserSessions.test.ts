@@ -99,4 +99,12 @@ describe("browser memory admission", () => {
     expect(browserAdmission(2, { available_bytes: 3 * GB }, GB)).toBeNull();
     expect(browserAdmission(2, null, GB)).toBeNull();
   });
+
+  test("the view says which connection the session was started on", () => {
+    const s = new BrowserSessions();
+    s.add("a", fakePage(), { egress: "vpn-3" });
+    s.add("b", fakePage());
+    expect(s.view("a").egress).toBe("vpn-3");
+    expect(s.view("b").egress).toBeNull();
+  });
 });

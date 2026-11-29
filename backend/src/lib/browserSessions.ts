@@ -52,6 +52,8 @@ export interface SessionView {
   state: SessionState;
   controller: Controller;
   confirm: "none" | "all-actions";
+  /** The connection this session was started on: a route name, `direct`, or null when the rules chose. */
+  egress: string | null;
   resting_hosts: string[];
   address: string;
   /** The one action waiting for a person (confirm all-actions), as plain words; never page text. */
@@ -75,6 +77,8 @@ interface Live {
   page: PageLike;
   controller: Controller;
   confirm: "none" | "all-actions";
+  /** The route name the session was started with; null when the rules chose. */
+  egress: string | null;
   refs: Map<string, number>;
   snapshotId: number;
   resting: Set<string>;
@@ -95,8 +99,8 @@ export class BrowserSessions {
   private readonly live = new Map<string, Live>();
   constructor(private readonly now: () => number = Date.now, private readonly sleep: (ms: number) => Promise<void> = (ms) => Bun.sleep(ms)) {}
 
-  add(id: string, page: PageLike, opts: { confirm?: "none" | "all-actions" } = {}): void {
-    this.live.set(id, { page, controller: "agent", confirm: opts.confirm ?? "none", refs: new Map(), snapshotId: 0, resting: new Set(), lastGotoAt: new Map(), held: null, reason: null, closed: false });
+  add(id: string, page: PageLike, opts: { confirm?: "none" | "all-actions"; egress?: string | null } = {}): void {
+    this.live.set(id, { page, controller: "agent", confirm: opts.confirm ?? "none", egress: opts.egress ?? null, refs: new Map(), snapshotId: 0, resting: new Set(), lastGotoAt: new Map(), held: null, reason: null, closed: false });
   }
 
   private need(id: string): Live {
@@ -117,7 +121,7 @@ export class BrowserSessions {
 
   view(id: string): SessionView {
     const s = this.need(id);
-    return { id, state: s.controller === "person" ? "waiting_for_you" : "ready", controller: s.controller, confirm: s.confirm, resting_hosts: [...s.resting], address: s.page.url(), held: s.held === null ? null : { action: s.held.request.action, ref: s.held.request.ref ?? null } };
+    return { id, state: s.controller === "person" ? "waiting_for_you" : "ready", controller: s.controller, confirm: s.confirm, egress: s.egress, resting_hosts: [...s.resting], address: s.page.url(), held: s.held === null ? null : { action: s.held.request.action, ref: s.held.request.ref ?? null } };
   }
 
   async goto(id: string, address: string): Promise<{ address: string; status: number }> {
