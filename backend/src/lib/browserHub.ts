@@ -4,6 +4,7 @@ import { platform } from "node:os";
 import type { Browser, Page } from "puppeteer-core";
 import { startRelay } from "@/egress/relay";
 import { settingValues } from "@/settings";
+import { memoryWatchdog } from "@/lib/memoryWatchdog";
 import { dataDir } from "@/lib/paths";
 import { browserService } from "@/lib/browserService";
 import { openBrowser, openPage } from "@/lib/browserDriver";
@@ -87,11 +88,26 @@ export interface CreateSession {
 const opened = new Map<string, { close(): Promise<void>; browser: Browser }>();
 export const browserSessions = new BrowserSessions();
 
+const GB = 1024 ** 3;
+
+/**
+ * Memory admission: a session's machine may use its whole limit and the runtime does not hand freed memory back, so the session starts only
+ * when that much is available now on top of what the watchdog keeps in reserve. Unknown memory (no sample yet) does not block.
+ */
+export function browserAdmission(memoryGb: number, memory: { available_bytes: number } | null, reserveBytes: number): BrowserError | null {
+  if (memory === null) return null;
+  if (memory.available_bytes >= memoryGb * GB + reserveBytes) return null;
+  return new BrowserError("no_room", `There is not enough free memory for a browser session (it needs ${memoryGb} GB). Close a session, or wait for the picture or video job to finish.`, 503);
+}
+
 /** Refusals that come before any machine starts. */
 function preflight(): void {
   const values = settingValues();
   if (values["stack.browser.enabled"] !== true) throw new BrowserError("bad_request", "The hosted browser is switched off. Turn it on in Settings, Browser.", 503);
   if (platform() !== "darwin") throw new BrowserError("bad_request", "The hosted browser needs Apple's container tool, which this computer does not have.", 503);
+  const report = memoryWatchdog().report();
+  const refusal = browserAdmission(Number(values["stack.browser.memory_gb"] ?? 2), report.memory, report.watchdog.reserve_bytes);
+  if (refusal !== null) throw refusal;
   const max = Number(values["stack.browser.max_sessions"] ?? 1);
   if (browserService(dataDir).list().length >= max) throw new BrowserError("bad_request", `${max === 1 ? "One browser session is" : `${max} browser sessions are`} already open and the limit is ${max}. Close one or raise the limit in Settings.`, 409);
 }

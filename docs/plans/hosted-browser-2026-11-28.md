@@ -420,4 +420,8 @@ Checked on the real computer (Apple `container` 1.7.1, image `maipai-browser:loc
 | Undoing the lock | `container exec` as **root** can run `nft flush ruleset` (it gets network-admin rights back; the entry script's capability drop covers only the entry process tree). As **agent** it is refused. So every `exec` the Stack runs in a browser machine uses `--user agent`, and the machine's `--internal` network still blocks the internet after a flush. The Code sandbox already runs its work as agent. |
 | Relay | Browser sessions use strict tokens (exact password, never the fallback) on their own gateway listener, with allow and deny site lists checked at each connection. |
 
-Still open: memory admission (`no_room`), a blank page staying silent at the relay for 60 seconds, the image digest pin, the licence list, and the Google sign-in handoff test (BROWSER-04).
+| Blank page for 60 seconds | Nothing is carried. Chromium still knocks (about 5 times a minute) for Google sign-in, push and one more Google host with no token; the relay answers 407 and drops each. Extra flags removed the hint and time-service calls but not these. The test asserts that no request succeeds, not that none arrives. |
+| Memory admission | A session starts only when its whole memory limit plus the watchdog's reserve is available now, else `no_room` with the plain sentence. Unit-tested; not forced with a real shortage. |
+| The viewer in Stack admin | Start, take over, type an address, load a page, give back, close, checked in a real browser at desktop and phone width. A phone wrap defect was found and fixed (ui 0.5.789). |
+
+Still open: the image digest pin, the licence list, the Google sign-in handoff test, approve and refuse buttons in the page, Home mounting the page (BROWSER-08).

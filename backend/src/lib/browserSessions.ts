@@ -5,7 +5,7 @@ import { hostMatches } from "@/egress/relay";
 import { buildSnapshot, type AxNode } from "@/lib/browserSnapshot";
 
 export type BrowserErrorCode =
-  | "bad_address" | "host_resting" | "person_in_control" | "stale_ref" | "needs_approval" | "session_closed" | "bad_request" | "not_found" | "navigation_failed";
+  | "bad_address" | "host_resting" | "person_in_control" | "stale_ref" | "needs_approval" | "session_closed" | "bad_request" | "no_room" | "not_found" | "navigation_failed";
 
 export class BrowserError extends Error {
   constructor(readonly code: BrowserErrorCode, message: string, readonly status: number) { super(message); }

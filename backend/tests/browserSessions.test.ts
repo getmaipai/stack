@@ -86,3 +86,16 @@ describe("browser sessions", () => {
     expect(await code(s.snapshot("a"))).toBe("not_found");
   });
 });
+
+describe("browser memory admission", () => {
+  const GB = 1024 ** 3;
+  test("refuses with no_room when the machine's whole limit plus the reserve is not free, and says what to do", async () => {
+    const { browserAdmission } = await import("@/lib/browserHub");
+    const refused = browserAdmission(2, { available_bytes: 2 * GB }, GB);
+    expect(refused?.code).toBe("no_room");
+    expect(refused?.status).toBe(503);
+    expect(refused?.message).toContain("needs 2 GB");
+    expect(browserAdmission(2, { available_bytes: 3 * GB }, GB)).toBeNull();
+    expect(browserAdmission(2, null, GB)).toBeNull();
+  });
+});
