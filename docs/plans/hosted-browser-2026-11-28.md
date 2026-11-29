@@ -426,4 +426,7 @@ Checked on the real computer (Apple `container` 1.7.1, image `maipai-browser:loc
 
 | Image pins | Base `alpine:3.22` by index digest, Chromium by exact version `142.0.7444.59-r0`; rebuilt with `--no-cache` and the real-machine test passed. The first build line ended in `|| true` after the whole chain, which hid a failed `apk add` (an image with no Chromium looked built); the `|| true` now covers only the setuid strip. The Code sandbox's Containerfile has the same pattern and is not changed here. Alpine declares BSD-3-Clause for the package; bundled third-party parts are listed on the browser's own credits page. |
 
-Still open: the Google sign-in handoff test, approve and refuse buttons in the page, Home mounting the page (BROWSER-08).
+| Google sign-in page | Loads in the hosted browser (2026-11-29): the email form shows, with no "browser not secure" wall. What Google does after an email and password are typed was NOT tested, because the Stack and Claude never type a person's password; it is the first thing a person should try with Take over. |
+| Approve and refuse | The held action shows in the session view and the page shows Approve and Refuse (ui 0.5.790). |
+
+Still open: a person's real Google sign-in through Take over, Home mounting the page (BROWSER-08).
