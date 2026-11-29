@@ -117,3 +117,14 @@ describe("speaker detection models installed as catalog components", () => {
     expect(parseWorkerArgs(plain.slice(plain.indexOf("speech-worker"))).diarization).toBeUndefined();
   });
 });
+
+// SEGMENTS-SPEED-01: spans reach the engine several at a time, and the transcript keeps span order.
+test("spans are transcribed concurrently and the transcript stays in time order", async () => {
+  transcriptionDeps.detect = async () => [0, 1, 2, 3, 4, 5].map((i) => ({ startSample: i * 4_000, endSample: i * 4_000 + 3_000 }));
+  let live = 0, peak = 0;
+  transcriptionDeps.transcribe = async (_b, samples) => { live++; peak = Math.max(peak, live); await new Promise((r) => setTimeout(r, 10)); live--; return { text: `n${samples.length}`, tokens: ["▁x"], timestamps: [0.1], ys_log_probs: [-0.1] } as any; };
+  const r = await request(base(wav(2), {})); expect(r.status).toBe(200);
+  const starts = ((await r.json() as any).data.segments as Array<{ start: number }>).map((s) => s.start);
+  expect(starts).toEqual([...starts].sort((a, b) => a - b)); expect(starts.length).toBe(6);
+  expect(peak).toBeGreaterThan(1); expect(peak).toBeLessThanOrEqual(3);
+});
