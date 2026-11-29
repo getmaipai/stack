@@ -6,7 +6,7 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { TARGET_SAMPLE_RATE } from "@/speech/audio";
-import type { Transcriber, VoiceDetector } from "@/speech/session";
+import { VoiceDetectorMissingError, type Transcriber, type VoiceDetector } from "@/speech/session";
 import { DIARIZATION_FILES, missingDiarizationFiles, type DiarizationFiles, type SpeakerTurn } from "@/speech/diarization";
 import { SOUND_TAGGING_FILES, type AudioTagger, type SoundTaggingFiles } from "@/speech/soundTagging";
 
@@ -144,7 +144,7 @@ export function loadParakeet(dir: string, threads = 2): Transcriber {
 }
 
 export function loadSilero(modelPath: string): VoiceDetector {
-  if (!existsSync(modelPath)) throw new Error(`The Silero VAD model is missing at ${modelPath}.`);
+  if (!existsSync(modelPath)) throw new VoiceDetectorMissingError(`The Silero VAD model is missing at ${modelPath}.`);
   const sherpa = loadModule();
   const vad = new sherpa.Vad({
     sileroVad: { model: modelPath, threshold: 0.5, minSilenceDuration: 0.1, minSpeechDuration: 0.1, windowSize: VAD_WINDOW, maxSpeechDuration: 30 },

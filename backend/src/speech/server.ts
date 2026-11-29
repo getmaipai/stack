@@ -10,7 +10,7 @@
 import type { ServerWebSocket } from "bun";
 import { checkEngineCaller } from "@/lib/loopbackGuard";
 import { decodeWave, frameToSamples, toRecognizerRate, WaveFormatError } from "@/speech/audio";
-import { SttSession, type SttSessionConfig, type Transcriber, type VoiceDetector } from "@/speech/session";
+import { SttSession, VoiceDetectorMissingError, type SttSessionConfig, type Transcriber, type VoiceDetector } from "@/speech/session";
 import type { SttWireEvent } from "@maipai/spec/stack/ts/stt-wire-event.js";
 import { tagSounds, type AudioTagger } from "@/speech/soundTagging";
 import { mapTagsToEvents } from "@/speech/soundEvents";
@@ -19,6 +19,7 @@ export const SESSION_PATH = "/v1/audio/transcriptions/stream";
 export const TRANSCRIBE_PATH = "/v1/audio/transcriptions";
 export const TRANSCRIBE_TIMED_PATH = "/v1/audio/transcriptions/timed-span";
 export const TRANSCRIBE_SPANS_PATH = "/v1/audio/transcriptions/detect-spans";
+export const VOICE_DETECTOR_MISSING_TEXT = "The speech detector file (Silero VAD) is missing on this computer, so the speech in this audio could not be found. Install Silero VAD again from Home's Engines page, then try again.";
 
 export const DIARIZE_PATH = "/v1/audio/transcriptions/diarize";
 export const SPEAKER_EMBEDDING_PATH = "/v1/audio/speaker-embedding";
@@ -140,6 +141,10 @@ export function startSpeechServer(options: SpeechServerOptions) {
           return jsonResponse({ spans: splitSpeechSpans(toRecognizerRate(decoded), detector) }, 200);
         } catch (error) {
           if (error instanceof WaveFormatError) return jsonResponse({ error: error.message }, 400);
+          // The cause goes to the log (never the audio), and a missing detector file is named with its fix: "could not be detected" alone left three
+          // podcast episodes failed with nothing a person could act on.
+          console.error(JSON.stringify({ event: "speech.detect-spans.failed", reason: (error instanceof Error ? error.message : String(error)).slice(0, 300) }));
+          if (error instanceof VoiceDetectorMissingError) return jsonResponse({ error: VOICE_DETECTOR_MISSING_TEXT, code: "vad_missing" }, 503);
           return jsonResponse({ error: "Speech spans could not be detected." }, 500);
         }
       }

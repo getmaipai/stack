@@ -16,7 +16,7 @@ import { clearModelsForTests, installCatalogModel, packageDirectoryName, removeM
 import { bundledClipBase64, componentModel, probeReplyOk, probeRequest, resetSupervisorForTests, restartRole, scriptedProcess, selectedModel, setSupervisorFactoryForTests, speechWorkerCommand } from "@/lib/supervisor";
 import { decodeWave, frameToSamples, resampleLinear, rms, toRecognizerRate } from "@/speech/audio";
 import { isLikelySpeech, SttSession, type Transcriber, type VoiceDetector } from "@/speech/session";
-import { SESSION_PATH, SOUND_TAGS_PATH, startSpeechServer, TRANSCRIBE_PATH } from "@/speech/server";
+import { SESSION_PATH, SOUND_TAGS_PATH, startSpeechServer, TRANSCRIBE_PATH, TRANSCRIBE_SPANS_PATH, VOICE_DETECTOR_MISSING_TEXT } from "@/speech/server";
 import { parseWorkerArgs } from "@/speech/worker";
 import { loadParakeet, missingParakeetFiles, PARAKEET_FILES, recognizerKind } from "@/speech/sherpa";
 import { SttWireEvent } from "@maipai/spec/stack/ts/stt-wire-event.js";
@@ -183,6 +183,23 @@ test("the worker wears llama-server's identity shape and transcribes the clip fr
   expect(probeReplyOk("stt", { status: 200, body })).toBe(true);
   expect(probeReplyOk("stt", { status: 200, body: { text: "" } })).toBe(false);
   expect((await fetch(`${speechBase}${TRANSCRIBE_PATH}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ audio_base64: Buffer.from("not a wav").toString("base64") }) })).status).toBe(400);
+});
+
+test("finding speech spans works with a detector, and a missing detector file is named with its fix instead of a bare failure", async () => {
+  const body = JSON.stringify({ audio_base64: readFileSync(clipPath).toString("base64") });
+  const post = (base: string) => fetch(`${base}${TRANSCRIBE_SPANS_PATH}`, { method: "POST", headers: { "content-type": "application/json" }, body });
+  const found = await post(speechBase);
+  expect(found.status).toBe(200);
+  expect(((await found.json()) as { spans: unknown[] }).spans.length).toBeGreaterThan(0);
+  // The real loader against a path that is not there: what the live worker met when its model file had gone.
+  const { loadSilero } = await import("@/speech/sherpa");
+  const bare = startSpeechServer({ port: 0, build: "sherpa-onnx-node-test", modelPath: "/models/x", transcriber: scriptedTranscriber(() => ""), detector: () => loadSilero("/nowhere/silero-vad/silero_vad.onnx") });
+  try {
+    const missing = await post(`http://127.0.0.1:${bare.port}`);
+    expect(missing.status).toBe(503);
+    expect(await missing.json()).toEqual({ error: VOICE_DETECTOR_MISSING_TEXT, code: "vad_missing" });
+    expect(VOICE_DETECTOR_MISSING_TEXT).toMatch(/Install Silero VAD again/);
+  } finally { bare.stop(true); }
 });
 
 test("sound tags route caps duration before reading and validates rate, alignment, and successful tags", async () => {

@@ -8,7 +8,7 @@ import { __resetEventsForTests, eventsAfter } from "@/lib/events";
 import { __resetJobsForTests, getJob, registerJobRunner, type Job, type JobProgress } from "@/lib/jobs";
 import { SEGMENTS_JOB_KIND } from "@/segments/service/service";
 import { __resetSettingsForTests, updateSettings } from "@/settings";
-import { __resetWatchesForTests, __trackedForTests, backoffMs, checkWatchNow, deleteWatch, listWatches, mirrorJobs, registerWatch, releaseTrackedWork, resumeWatches, retryEpisode, setWatchDepsForTests, stageOf, updateWatch, watchDetail, watchPollsSettled, watchTick } from "./service";
+import { __resetWatchesForTests, __trackedForTests, AUTO_RETRY_AFTER_MS, backoffMs, DETAIL_NEWEST, checkWatchNow, deleteWatch, listWatches, mirrorJobs, registerWatch, releaseTrackedWork, resumeWatches, retryEpisode, setWatchDepsForTests, stageOf, updateWatch, watchDetail, watchPollsSettled, watchTick } from "./service";
 
 beforeAll(async () => { await import("@/app"); });
 
@@ -270,8 +270,67 @@ describe("an episode's pipeline", () => {
     const watch = registerWatch({ feedUrl: FEED });
     registerJobRunner(SEGMENTS_JOB_KIND, async () => ({}), { lane: { name: "idle", cap: 0 } });
     await watchTick();
-    expect(episodeOf(watch.id, "ep3")).toMatchObject({ state: "queued", reason: null });
+    // Queued, and it says why it has not started: a caller never shows a wait with no cause.
+    expect(episodeOf(watch.id, "ep3")).toMatchObject({ state: "queued", fix: null });
+    expect(episodeOf(watch.id, "ep3").reason).toMatch(/media queue is full.*starts by itself/);
     expect(__trackedForTests()).toEqual([]);
+    registerScriptedRunner();
+    await watchTick();
+    await until(() => episodeOf(watch.id, "ep3").state === "ready", "ready once there is room");
+    expect(episodeOf(watch.id, "ep3").reason).toBeNull();
+  });
+  it("lists an older episode a person asked for, although it is far outside the newest 50, and follows it to ready", async () => {
+    // The live fault: a feed of 300 episodes, the asked-for one at place 200. The detail listed the newest 50 only, so the caller never saw it again.
+    feedXml = feed(Array.from({ length: 80 }, (_, i) => ({ guid: `old${i}`, date: new Date(T0 - i * 86_400_000).toUTCString() })));
+    const watch = registerWatch({ feedUrl: FEED, backfill: 1 });
+    await watchTick();
+    await until(() => episodeOf(watch.id, "old0").state === "ready", "newest ready");
+    expect(watchDetail(watch.id)!.episodes).toHaveLength(DETAIL_NEWEST);
+    expect(watchDetail(watch.id)!.episodes.some((e) => e.guid === "old70")).toBe(false);
+    let end!: () => void;
+    scripts.set("https://cdn.example.com/old70.mp3", async (job) => { await new Promise<void>((resolve) => { end = resolve; }); return recordFor((job.input as { url: string }).url); });
+    expect(retryEpisode(watch.id, "old70").ok).toBe(true);
+    await until(() => typeof end === "function", "the asked-for episode running");
+    expect(watchDetail(watch.id)!.episodes).toHaveLength(DETAIL_NEWEST + 1);
+    expect(episodeOf(watch.id, "old70").state).not.toBe("skipped");
+    end();
+    await until(() => episodeOf(watch.id, "old70").state === "ready", "the asked-for episode ready");
+    expect(episodeOf(watch.id, "old70").fileSha256).toMatch(/^[0-9a-f]{64}$/);
+    // Listed once, never twice, when an asked-for episode is also among the newest.
+    expect(watchDetail(watch.id)!.episodes.filter((e) => e.guid === "old0")).toHaveLength(1);
+  });
+  it("tries a failed episode once more by itself after a pause, and never loops on one that keeps failing", async () => {
+    const watch = registerWatch({ feedUrl: FEED });
+    scripts.set("https://cdn.example.com/ep3.mp3", async () => { throw new Error("The speech detector file (Silero VAD) is missing on this computer."); });
+    await watchTick();
+    await until(() => episodeOf(watch.id, "ep3").state === "failed", "failed");
+    clock += AUTO_RETRY_AFTER_MS - MIN;
+    await watchTick();
+    expect(episodeOf(watch.id, "ep3").state).toBe("failed");
+    expect(started.filter((url) => url.endsWith("ep3.mp3"))).toHaveLength(1);
+    // The file is back; the pause has passed: the episode runs again with nobody asking.
+    scripts.set("https://cdn.example.com/ep3.mp3", async () => { throw new Error("Still broken."); });
+    clock += 2 * MIN;
+    await watchTick();
+    await until(() => started.filter((url) => url.endsWith("ep3.mp3")).length === 2 && episodeOf(watch.id, "ep3").state === "failed", "the automatic retry");
+    expect(episodeOf(watch.id, "ep3").reason).toBe("Still broken.");
+    clock += 10 * AUTO_RETRY_AFTER_MS;
+    await watchTick(); mirrorJobs();
+    expect(started.filter((url) => url.endsWith("ep3.mp3"))).toHaveLength(2);
+    // A person can still ask.
+    scripts.set("https://cdn.example.com/ep3.mp3", finishAtOnce);
+    expect(retryEpisode(watch.id, "ep3").ok).toBe(true);
+    await until(() => episodeOf(watch.id, "ep3").state === "ready", "ready after a person's Try again");
+  });
+  it("does not try a paused watch's failed episode again by itself", async () => {
+    const watch = registerWatch({ feedUrl: FEED });
+    scripts.set("https://cdn.example.com/ep3.mp3", async () => { throw new Error("No."); });
+    await watchTick();
+    await until(() => episodeOf(watch.id, "ep3").state === "failed", "failed");
+    updateWatch(watch.id, { enabled: false });
+    clock += AUTO_RETRY_AFTER_MS + MIN;
+    await watchTick();
+    expect(episodeOf(watch.id, "ep3").state).toBe("failed");
   });
   it("fails an episode the queue refuses as unusable input", async () => {
     const watch = registerWatch({ feedUrl: FEED });

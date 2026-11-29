@@ -24490,7 +24490,7 @@
         ],
         "responses": {
           "200": {
-            "description": "The watch and its newest 50 episodes.",
+            "description": "The watch, its newest 50 episodes, and every older episode the Stack was asked to work on (queued, running, ready or failed).",
             "content": {
               "application/json": {
                 "schema": {
@@ -24554,7 +24554,7 @@
         ],
         "responses": {
           "200": {
-            "description": "The watch and its newest 50 episodes.",
+            "description": "The watch, its newest 50 episodes, and every older episode the Stack was asked to work on (queued, running, ready or failed).",
             "content": {
               "application/json": {
                 "schema": {
@@ -24838,7 +24838,7 @@
         "tags": [
           "Media watches"
         ],
-        "summary": "Try a failed episode again",
+        "summary": "Try a failed episode again, or start one that was left aside",
         "parameters": [
           {
             "schema": {
@@ -24907,7 +24907,7 @@
             }
           },
           "409": {
-            "description": "The episode has not failed.",
+            "description": "The episode is already waiting, running or finished.",
             "content": {
               "application/json": {
                 "schema": {

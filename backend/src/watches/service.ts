@@ -5,7 +5,7 @@
 //
 // What is kept where: watches and episodes are rows in the Stack's database (they survive a restart); the running jobs are the job
 // queue's (in memory), so a restart puts an episode that was mid-work back in the queue.
-import { and, asc, desc, eq, inArray, lte } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, lte, ne } from "drizzle-orm";
 import { db } from "@/db";
 import { mediaWatchEpisodes, mediaWatches } from "@/db/schema";
 import { emitWatchEvent } from "@/lib/events";
@@ -25,6 +25,12 @@ const BACKOFF_BASE_MS = 5 * 60_000;
 const BACKOFF_CAP_MS = 6 * 3_600_000;
 const DEFAULT_AGENT = "MaiPai-Stack/1";
 const RUNNING_STATES = ["downloading", "transcribing", "detecting"] as const;
+/** How many episodes a watch's detail lists: the newest ones, plus every episode the Stack was asked to work on (never more than the second number). */
+export const DETAIL_NEWEST = 50;
+const DETAIL_ASKED_CAP = 200;
+/** A failed episode is tried once more by itself after this pause (a missing model file or a slow host is often mended by then), and only when it failed within the window. */
+export const AUTO_RETRY_AFTER_MS = 15 * 60_000;
+const AUTO_RETRY_WINDOW_MS = 7 * 86_400_000;
 
 export type WatchState = "idle" | "checking" | "backoff";
 export type EpisodeState = "queued" | "downloading" | "transcribing" | "detecting" | "ready" | "failed" | "skipped";
@@ -81,6 +87,8 @@ const pollAbort = new Map<string, AbortController>();
 let mirrorTimer: ReturnType<typeof setInterval> | null = null;
 let tickTimer: ReturnType<typeof setInterval> | null = null;
 let schedulerStarted = false;
+/** Episodes this run of the Stack has already tried again by itself: one automatic retry each, so a failure that will not mend is never looped. */
+const autoRetried = new Set<string>();
 const isTracked = (watchId: string, guid: string): boolean => { for (const entry of tracked.values()) if (entry.watchId === watchId && entry.guid === guid) return true; return false; };
 
 // ---------------------------------------------------------------- one episode's state, one place
@@ -143,6 +151,25 @@ function queuedEpisodes(): Array<{ watch: WatchRow; episode: EpisodeRow }> {
   return rows.filter((row) => !isTracked(row.watch.id, row.episode.guid));
 }
 
+/** Why a queued episode has not started, for the caller to show: the queue's own sentence, and that nothing needs doing. */
+const waitReason = (refusal: { code?: string; reason?: string }): string => refusal.code === "queue_full"
+  ? "The Stack's media queue is full, so this episode has not started yet. It starts by itself when there is room."
+  : `This episode has not started yet: ${refusal.reason?.trim() || "the Stack could not take it just now."} The Stack tries again by itself.`;
+
+/** A failed episode gets one automatic retry per run of the Stack, a pause after it failed. A person can still choose Try again at any time. */
+function retryFailedOnce(): void {
+  const now = watchDeps.now();
+  const rows = db.select({ watch: mediaWatches, episode: mediaWatchEpisodes }).from(mediaWatchEpisodes).innerJoin(mediaWatches, eq(mediaWatches.id, mediaWatchEpisodes.watchId))
+    .where(and(eq(mediaWatchEpisodes.state, "failed"), eq(mediaWatches.enabled, 1), lte(mediaWatchEpisodes.updatedAt, iso(now - AUTO_RETRY_AFTER_MS)), gte(mediaWatchEpisodes.updatedAt, iso(now - AUTO_RETRY_WINDOW_MS)))).all();
+  for (const { watch, episode } of rows) {
+    const key = `${watch.id}\n${episode.guid}`;
+    if (autoRetried.has(key)) continue;
+    autoRetried.add(key);
+    logger.appendLine(JSON.stringify({ event: "watch.episode.auto-retry", watch: watch.id }));
+    writeEpisode({ id: watch.id, feedUrl: watch.feedUrl }, episode.guid, { state: "queued", percent: null, reason: null });
+  }
+}
+
 /** Starts as many queued episodes as the setting allows. Never starts one for a disabled or deleted watch, or while the global switch is off. A refusal that only means "not now" leaves the episode queued for the next pass. */
 export function pumpEpisodes(): void {
   if (!watchesEnabled()) return;
@@ -154,7 +181,8 @@ export function pumpEpisodes(): void {
     const target = { id: watch.id, feedUrl: watch.feedUrl };
     if ("refused" in submitted) {
       if (submitted.status === 422) writeEpisode(target, episode.guid, { state: "failed", percent: null, reason: "The episode's audio link could not be used. The feed may list a broken link; choose Try again once the publisher has fixed it." });
-      else return;
+      // "Not now": the episode stays queued and says why it has not started, so a caller never shows a wait with no cause. The next pass tries again.
+      else { writeEpisode(target, episode.guid, { reason: waitReason(submitted) }); return; }
       continue;
     }
     tracked.set(submitted.job.id, { watchId: watch.id, guid: episode.guid });
@@ -234,6 +262,7 @@ export async function watchTick(): Promise<void> {
   if (!watchesEnabled()) { for (const row of rows) if (polling.has(row.id) || [...tracked.values()].some((entry) => entry.watchId === row.id)) holdWatch(row.id); return; }
   for (const row of rows) if (row.enabled !== 1 && (polling.has(row.id) || [...tracked.values()].some((entry) => entry.watchId === row.id))) holdWatch(row.id);
   mirrorJobs();
+  retryFailedOnce();
   const due = db.select().from(mediaWatches).where(and(eq(mediaWatches.enabled, 1), lte(mediaWatches.nextCheckAt, nowIso()))).all().filter((row) => !polling.has(row.id));
   const started = due.map((row) => pollWatch(row.id));
   pumpEpisodes();
@@ -298,7 +327,12 @@ export function listWatches(): Watch[] { return db.select().from(mediaWatches).o
 export function watchDetail(id: string): { watch: Watch; episodes: WatchEpisode[] } | null {
   const row = watchRow(id);
   if (!row) return null;
-  return { watch: toWatch(row), episodes: db.select().from(mediaWatchEpisodes).where(eq(mediaWatchEpisodes.watchId, id)).orderBy(...newestEpisodesFirst).limit(50).all().map(toEpisode) };
+  const newest = db.select().from(mediaWatchEpisodes).where(eq(mediaWatchEpisodes.watchId, id)).orderBy(...newestEpisodesFirst).limit(DETAIL_NEWEST).all();
+  // An older episode a person asked for is outside the newest few. Whatever the Stack has queued, is working on, finished or failed is always listed,
+  // so the caller that asked for it can follow it to the end (without this an asked-for older episode was never seen again by its caller).
+  const listed = new Set(newest.map((episode) => episode.guid));
+  const asked = db.select().from(mediaWatchEpisodes).where(and(eq(mediaWatchEpisodes.watchId, id), ne(mediaWatchEpisodes.state, "skipped"))).orderBy(...newestEpisodesFirst).limit(DETAIL_ASKED_CAP).all().filter((episode) => !listed.has(episode.guid));
+  return { watch: toWatch(row), episodes: [...newest, ...asked].map(toEpisode) };
 }
 export function watchDetailByFeed(feedUrl: string): { watch: Watch; episodes: WatchEpisode[] } | null {
   let normalised: string;
@@ -359,7 +393,7 @@ export async function watchPollsSettled(): Promise<void> { await Promise.all([..
 
 export function __resetWatchesForTests(): void {
   for (const controller of pollAbort.values()) controller.abort();
-  tracked.clear(); polling.clear(); pollAbort.clear();
+  tracked.clear(); polling.clear(); pollAbort.clear(); autoRetried.clear();
   if (mirrorTimer) clearInterval(mirrorTimer); mirrorTimer = null;
   if (tickTimer) clearInterval(tickTimer); tickTimer = null;
   schedulerStarted = false;

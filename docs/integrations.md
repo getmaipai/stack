@@ -397,11 +397,11 @@ scheme and host, default port and fragment dropped), so registering the same fee
 |---|---|
 | `POST /stack/v1/watches` | Body `{ feedUrl, intervalMin?, backfill?, userAgent? }`. `intervalMin` is 30, 60 (default), 360 or 1440. `backfill` is 0 to 10 (default 1): the newest episodes analysed on the first check; older ones are recorded as `skipped` and never downloaded. Answers 200 `{ watch }`; a repeat updates the interval and returns the same watch. 422 with a plain sentence for an address that is not http or https. |
 | `GET /stack/v1/watches` | `{ watches }`. |
-| `GET /stack/v1/watches/{id}`, `GET /stack/v1/watches/status?feedUrl=` | `{ watch, episodes }`, the newest 50 episodes. By feed address answers 404 when none, so Home needs no ids. |
+| `GET /stack/v1/watches/{id}`, `GET /stack/v1/watches/status?feedUrl=` | `{ watch, episodes }`: the newest 50 episodes, then every older episode the Stack was asked to work on (any state but `skipped`, at most 200), so a caller that asked for an old episode can follow it to `ready`. By feed address answers 404 when none, so Home needs no ids. |
 | `PATCH /stack/v1/watches/{id}` | `{ intervalMin?, enabled? }`. Switching off stops the poll, cancels the running job and puts that episode back in the queue; nothing downloads while it is off. |
 | `DELETE /stack/v1/watches/{id}` | Stops polling, cancels the running job, forgets the episode rows. Segment records and stored files, which belong to the file hash, stay. |
 | `POST /stack/v1/watches/{id}/check` | Check now. 202 `{ watch }`; while a check is already running that running state is returned and no second check starts. 409 when the watch is paused or watching is switched off. |
-| `POST /stack/v1/watches/{id}/episodes/retry` | `{ guid }`. Puts a failed episode back in the queue (409 when it has not failed). |
+| `POST /stack/v1/watches/{id}/episodes/retry` | `{ guid }`. Puts a `failed` or `skipped` episode in the queue and answers 200 `{ episode }`. 409 when it is already waiting, running or finished; 404 when the watch has no such episode. |
 
 `Watch` is `{ id, feedUrl, intervalMin, enabled, lastCheckedAt, nextCheckAt, state: idle | checking | backoff, failCount, lastError, title? }`.
 `WatchEpisode` is `{ guid, enclosureUrl, title, publishedAt, state: queued | downloading | transcribing | detecting | ready | failed | skipped,
@@ -417,7 +417,8 @@ redirects, 30 seconds, 5 MB, text or XML only), reads RSS 2.0 with the iTunes ta
 **Episodes.** Each queued episode becomes a `media.segments` job (`{ url, showKey: <watch id>, fetch.userAgent? }`, caller `dev`) on the existing idle lane, so
 admission, residency and the 250 MB rule are the ones every media job follows. `stack.watches.max_concurrent` (default 1) is how many the watch
 service hands over at once; the lane itself runs one at a time. The job's percent is mapped to the episode: 0 to 14 `downloading`, 15 to 69
-`transcribing`, 70 and up `detecting`, each as 0 to 100 within its step. A refusal that only means "not now" (the queue is full) leaves the episode queued.
+`transcribing`, 70 and up `detecting`, each as 0 to 100 within its step. A refusal that only means "not now" (the queue is full) leaves the episode queued, with a `reason` that says why it has not started; the reason clears when it starts.
+A failed episode is tried once more by itself 15 minutes after it failed (once per run of the Stack, only for a failure in the last 7 days and an enabled watch); after that it waits for a retry call.
 **Restart.** Watches and episodes are rows in the Stack's database. An orderly stop (shutdown or update) cancels the running jobs and puts their episodes back in `queued` first, so the engines stopping under a job is never recorded as a failure. On start an episode left in a running state goes back to `queued`, a check
 that was running is forgotten, and each watch not in backoff is due one interval after its last check.
 **Events.** `watch.episode` `{ watchId, feedUrl, guid, state, percent, fileSha256, reason }` on every state change (a change of percent only

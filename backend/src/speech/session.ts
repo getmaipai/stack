@@ -21,6 +21,8 @@ export interface Transcriber { transcribe(samples: Float32Array): Promise<string
 /** Answers whether the room is voiced after this frame; `reset` between
  * utterances so a detector with internal state starts clean. */
 export interface VoiceDetector { push(samples: Float32Array): boolean; reset(): void; }
+/** The voice detector's model file is not on this computer. Thrown when it is loaded, so the caller can say what to install instead of a bare failure. */
+export class VoiceDetectorMissingError extends Error {}
 
 export interface SttSessionConfig {
   sampleRate: number;
