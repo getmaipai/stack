@@ -44,7 +44,9 @@ test("the page is self-contained, themed by kit tokens, and escapes the title", 
   expect(html).not.toContain('<b>"x"');
   expect(html).toContain("<title>bx/b is updating</title>");
   expect(html).toContain("var(--primary)");
-  expect(html).toContain("prefers-color-scheme:dark");
+  expect(html).toContain(":root.dark{");
+  expect(html).toContain("maipai.shell.palette");
+  expect(html).toContain("maipai.stack.admin.theme");
   expect(html).not.toMatch(/<script[^>]+src=|<link[^>]+href=|https?:\/\//);
   expect(html).toContain("location.reload()");
 });

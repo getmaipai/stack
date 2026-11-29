@@ -68,27 +68,28 @@ if (import.meta.main) {
   await serve(port, arg("host", "127.0.0.1"), dir, arg("title", "MaiPai"));
 }
 
-// Colours are the shipped kit tokens (commons/ui src/tokens.css): --background, --foreground, --card, --border, --muted,
-// --muted-foreground, --primary, --status-ok, --status-error, --radius, light and dark by the system setting.
+// Colours are the values the default Neutral look resolves to in the kit (commons/ui src/tokens.css, body.style-neutral), light and dark.
+// Light or dark follows what the person chose in the app: Home keeps it in localStorage "maipai.shell.palette", the Stack admin in
+// "maipai.stack.admin.theme" (the placeholder shares the real service's origin, so it can read them); otherwise the system setting.
 const PAGE = `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>__TITLE__ is updating</title>
+<script>(function(){var d=null;try{var h=JSON.parse(localStorage.getItem("maipai.shell.palette")||"null");if(h&&typeof h.dark==="boolean")d=h.dark;else{var t=localStorage.getItem("maipai.stack.admin.theme");if(t==="dark"||t==="light")d=t==="dark"}}catch(e){}if(d===null)d=matchMedia("(prefers-color-scheme:dark)").matches;document.documentElement.className=d?"dark":"light"})()</script>
 <style>
-:root{--background:#f4f7fb;--foreground:#0b1730;--card:#ffffff;--border:#c9d6e6;--muted:#e3eaf3;--muted-foreground:#4a5f7a;--primary:#21a6ff;--status-ok:#1a9c48;--status-error:#c91f39;--radius:12px}
-@media (prefers-color-scheme:dark){:root{--background:#07111f;--foreground:#f4f8ff;--card:#102238;--border:#294563;--muted:#142a43;--muted-foreground:#a9bed7;--status-ok:#22c55e;--status-error:#ff4b62}}
+:root{--background:oklch(0.985 0.004 285);--foreground:oklch(0.145 0.004 285);--card:oklch(1 0 0);--border:oklch(0.89 0.004 285);--muted:oklch(0.955 0.004 285);--muted-foreground:oklch(0.45 0.004 285);--primary:rgb(23,23,23);--primary-foreground:oklch(0.985 0 0);--status-ok:rgb(22,126,60);--status-error:#c91f39;--radius:12px;color-scheme:light}
+:root.dark{--background:oklch(0.15 0.004 285);--foreground:oklch(0.96 0.004 285);--card:oklch(0.2 0.004 285);--border:oklch(1 0.004 285 / 0.12);--muted:oklch(0.24 0.004 285);--muted-foreground:oklch(0.74 0.004 285);--primary:rgb(237,237,237);--primary-foreground:oklch(0.15 0 0);--status-ok:rgb(66,215,120);--status-error:#ff4b62;color-scheme:dark}
 *{box-sizing:border-box}
-body{margin:0;min-height:100vh;display:grid;place-items:center;padding:16px;background:var(--background);color:var(--foreground);font:16px/1.5 ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif}
-body::before{content:"";position:fixed;inset:0;z-index:-1;background:radial-gradient(48rem 24rem at 78% -6rem,color-mix(in oklab,var(--primary) 12%,transparent),transparent 70%)}
+body{margin:0;min-height:100vh;display:grid;place-items:center;padding:16px;background:var(--background);color:var(--foreground);font:16px/1.5 "Inter Variable",Inter,ui-sans-serif,system-ui,sans-serif}
 main{width:100%;max-width:30rem;background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:28px 24px}
-.eyebrow{font-size:.6875rem;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:color-mix(in oklab,var(--primary) 70%,var(--foreground))}
-h1{font-size:1.5rem;line-height:1.2;margin:.5rem 0 .25rem}
+.eyebrow{font-size:.6875rem;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:var(--muted-foreground)}
+h1{font-size:1.5rem;line-height:1.2;font-weight:500;letter-spacing:-.03em;margin:.5rem 0 .25rem}
 p{margin:.25rem 0;color:var(--muted-foreground)}
 .bar{height:10px;border-radius:99px;background:var(--muted);overflow:hidden;margin:22px 0 6px}
 .bar i{display:block;height:100%;width:2%;background:var(--primary);border-radius:99px;transition:width .8s ease}
 .meta{display:flex;justify-content:space-between;font-size:.8125rem;color:var(--muted-foreground)}
 ol{list-style:none;margin:20px 0 0;padding:0;display:grid;gap:10px}
 li{display:flex;gap:10px;align-items:center;color:var(--muted-foreground)}
-li b{width:18px;height:18px;border-radius:50%;border:2px solid var(--border);flex:none;display:grid;place-items:center;font-size:11px;color:var(--primary-foreground,#07111f)}
+li b{width:18px;height:18px;border-radius:50%;border:2px solid var(--border);flex:none;display:grid;place-items:center;font-size:11px;color:#fff;line-height:1}
 li.done{color:var(--foreground)} li.done b{background:var(--status-ok);border-color:var(--status-ok)}
 li.now{color:var(--foreground);font-weight:600} li.now b{border-color:var(--primary);border-top-color:transparent;animation:spin 1s linear infinite}
 .fail h1{color:var(--status-error)} .fail .bar i{background:var(--status-error)}
