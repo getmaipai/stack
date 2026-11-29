@@ -3,7 +3,7 @@
 // password (relay.ts falls back to the latest live token for programs that rewrite it).
 import { afterEach, describe, expect, test } from "bun:test";
 import { createConnection } from "node:net";
-import { issueRelayToken, startRelay, startSessionListener, __resetRelayForTests } from "@/egress/relay";
+import { hostMatches, issueRelayToken, startRelay, startSessionListener, __resetRelayForTests } from "@/egress/relay";
 
 const stops: Array<() => Promise<void>> = [];
 afterEach(async () => {
@@ -11,11 +11,11 @@ afterEach(async () => {
   __resetRelayForTests();
 });
 
-function statusOf(port: number, password: string): Promise<string> {
+function statusOf(port: number, password: string, host = "example.invalid"): Promise<string> {
   return new Promise((resolve) => {
     const auth = Buffer.from(`:${password}`).toString("base64");
     const socket = createConnection({ host: "127.0.0.1", port }, () => {
-      socket.write(`GET http://example.invalid/ HTTP/1.1\r\nHost: example.invalid\r\nProxy-Authorization: Basic ${auth}\r\nConnection: close\r\n\r\n`);
+      socket.write(`GET http://${host}/ HTTP/1.1\r\nHost: ${host}\r\nProxy-Authorization: Basic ${auth}\r\nConnection: close\r\n\r\n`);
     });
     let text = "";
     socket.on("data", (d: Buffer) => { text += d.toString("latin1"); });
@@ -53,5 +53,23 @@ describe("strict relay tokens", () => {
     expect(session.port).not.toBe(relay.port);
     expect(await statusOf(session.port, new URL(loose.proxyUrl).password)).toContain("407");
     expect(await statusOf(session.port, "rewritten")).toContain("407");
+  });
+
+  test("hostMatches takes a name and its subdomains, not a lookalike", () => {
+    expect(hostMatches("www.example.com", "example.com")).toBe(true);
+    expect(hostMatches("EXAMPLE.com.", "example.com")).toBe(true);
+    expect(hostMatches("badexample.com", "example.com")).toBe(false);
+    expect(hostMatches("example.com", "")).toBe(false);
+  });
+
+  test("site lists: deny wins, a non-empty allow list admits only what it names", async () => {
+    const relay = await startRelay({ allowPrivate: true });
+    stops.push(relay.stop);
+    const session = await startSessionListener("127.0.0.1");
+    stops.push(async () => session.stop());
+    const token = issueRelayToken({ purpose: "browser", strict: true, allowHosts: ["example.com"], denyHosts: ["ads.example.com"] });
+    const password = new URL(token.proxyUrl).password;
+    expect(await statusOf(session.port, password, "ads.example.com")).toContain("403");
+    expect(await statusOf(session.port, password, "other.example.org")).toContain("403");
   });
 });

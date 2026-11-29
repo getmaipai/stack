@@ -41,6 +41,9 @@ export interface BrowserStartRequest {
   egress?: string;
   memoryGb?: number;
   cpus?: number;
+  /** Site lists enforced at the relay. */
+  allowHosts?: string[];
+  denyHosts?: string[];
 }
 
 /** What Chromium needs to reach the outside: the gateway address, this session's listener port, and the strict token as its password. */
@@ -75,7 +78,7 @@ export class BrowserService {
     const gateway = await this.sandbox.ensureNetwork();
     const memoryGb = clamp(req.memoryGb, DEFAULT_BROWSER_MEMORY_GB, MIN_BROWSER_MEMORY_GB, MAX_BROWSER_MEMORY_GB);
     const cpus = clamp(req.cpus, DEFAULT_BROWSER_CPUS, MIN_BROWSER_CPUS, MAX_BROWSER_CPUS);
-    const token = issueRelayToken({ purpose: BROWSER_PURPOSE, ...(req.egress === undefined ? {} : { egress: req.egress }), strict: true });
+    const token = issueRelayToken({ purpose: BROWSER_PURPOSE, ...(req.egress === undefined ? {} : { egress: req.egress }), strict: true, ...(req.allowHosts === undefined ? {} : { allowHosts: req.allowHosts }), ...(req.denyHosts === undefined ? {} : { denyHosts: req.denyHosts }) });
     const password = new URL(token.proxyUrl).password;
     let listener: ListenerHandle | undefined;
     try {

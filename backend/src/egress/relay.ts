@@ -86,6 +86,24 @@ interface TokenRecord {
    * password never reaches this token, and a strict token is never the fallback for one.
    */
   strict?: boolean;
+  /** Site lists for a browser session, enforced where the connection leaves. A name matches itself and its subdomains. */
+  allowHosts?: string[];
+  denyHosts?: string[];
+}
+
+/** True when `host` is `pattern` or a subdomain of it (patterns are bare names, any case, no wildcard characters). */
+export function hostMatches(host: string, pattern: string): boolean {
+  const h = host.toLowerCase().replace(/\.$/, "");
+  const p = pattern.toLowerCase().replace(/^\.+/, "").replace(/\.$/, "");
+  return p !== "" && (h === p || h.endsWith(`.${p}`));
+}
+
+/** The session's own site lists: deny wins; a non-empty allow list admits only what it names. */
+function siteRefusal(host: string, token: TokenRecord): string | null {
+  if (token.denyHosts?.some((pattern) => hostMatches(host, pattern)) === true) return `This session may not open ${host}. Remove it from the denied sites or start a new session.`;
+  const allow = token.allowHosts;
+  if (allow !== undefined && allow.length > 0 && !allow.some((pattern) => hostMatches(host, pattern))) return `This session may not open ${host}. Add it to the session's allowed sites or start a new session.`;
+  return null;
 }
 
 /** The client's Proxy-Authorization parts, plus whether the password was our own token. */
@@ -376,6 +394,11 @@ type Chosen =
  * Returns null when a refusal was already answered.
  */
 function choosePath(client: ClientSocket, host: string, auth: ClientAuth, token: TokenRecord): Chosen | null {
+  const refused = siteRefusal(host, token);
+  if (refused !== null) {
+    answer(client, 403, "Forbidden", refused, DIRECT);
+    return null;
+  }
   const problem = checkRouteTarget(`http://${host}/`);
   if (problem !== null && !allowsPrivateHere()) {
     answer(client, 403, "Forbidden", PRIVATE_MESSAGE, DIRECT);
@@ -789,6 +812,8 @@ export function issueRelayToken(opts: {
   egress?: string;
   /** Exact-match identity only, no fallback either way. Used for browser sessions. */
   strict?: boolean;
+  allowHosts?: string[];
+  denyHosts?: string[];
 }): { proxyUrl: string; revoke(): void } {
   if (running === null) {
     throw new Error("The relay is not running, so no token has an address. Start the relay first.");
@@ -798,6 +823,8 @@ export function issueRelayToken(opts: {
     purpose: opts.purpose,
     ...(opts.egress === undefined ? {} : { defaultEgress: opts.egress }),
     ...(opts.strict === true ? { strict: true } : {}),
+    ...(opts.allowHosts === undefined ? {} : { allowHosts: opts.allowHosts }),
+    ...(opts.denyHosts === undefined ? {} : { denyHosts: opts.denyHosts }),
   });
   // With no explicit route and exactly one configured, that route is what the program
   // will get, so name it in the address.
