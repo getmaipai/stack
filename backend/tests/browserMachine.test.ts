@@ -29,6 +29,8 @@ test("chromium starts with exactly the reviewed flags", () => {
     "--metrics-recording-only",
     "--password-store=basic",
     "--disable-blink-features=AutomationControlled",
+    "--disable-smooth-scrolling",
+    "--num-raster-threads=4",
     "--lang=en-US",
     "--disable-features=OptimizationHints,OptimizationGuideModelDownloading,OptimizationTargetPrediction,Translate,MediaRouter,NetworkTimeServiceQuerying,AutofillServerCommunication,SafeBrowsingEnhancedProtection,PrivacySandboxSettings4,GCM,SigninInterception,DialMediaRouteProvider",
     "--no-first-run",
