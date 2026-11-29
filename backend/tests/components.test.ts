@@ -412,7 +412,7 @@ test("sponsorsieve-int8 is a listed optional Apache-2.0 part with one pinned two
   expect(unit.pins.map((pin) => [pin.id, pin.license, pin.component, pin.revision])).toEqual([["sponsorsieve-int8", "Apache-2.0", "ad-detection", "9be56f23d866e4a542977495476d9829dbcb81dc"]]);
   expect(unit.pins[0]!.download!.sha256).toBe("521f995d537798f5db05648414453e2c94aca9118c1c288712dfec9d94f59956");
   expect(unit.pins[0]!.download!.files!.map((file) => file.path)).toEqual(["model_int8.onnx", "tokenizer.json"]);
-  expect(DISK_ROW[unit.id]).toBe("sponsorsieve");
+  expect(DISK_ROW[unit.id]).toBe("stt");
   const view = (await listComponents(hw())).components.find((candidate) => candidate.id === unit.id)!;
   expect(view.install_block).toBeNull();
   expect(view.licence).toBeNull();

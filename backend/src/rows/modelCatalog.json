@@ -22,7 +22,8 @@
       "hardware": "Apple M4 Pro, 24 GB unified memory"
     },
     "companions": [
-      "smart-turn-v3.2"
+      "smart-turn-v3.2",
+      "sponsorsieve-int8"
     ]
   },
   "STACK_STT_PARAKEET_V2_MODEL": {
@@ -49,7 +50,8 @@
       "hardware": "Apple M5 Max, 128 GB unified memory"
     },
     "companions": [
-      "smart-turn-v3.2"
+      "smart-turn-v3.2",
+      "sponsorsieve-int8"
     ]
   },
   "STACK_STT_PARAKEET_V3_MODEL": {
@@ -71,7 +73,8 @@
       "archive": true
     },
     "companions": [
-      "smart-turn-v3.2"
+      "smart-turn-v3.2",
+      "sponsorsieve-int8"
     ]
   },
   "STACK_VAD_MODEL": {

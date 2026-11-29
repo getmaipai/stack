@@ -10,7 +10,7 @@
   "image-tools": "image-tools",
   "ffmpeg": "ffmpeg",
   "shazam-signature": "shazam-signature",
-  "sponsorsieve-int8": "sponsorsieve",
+  "sponsorsieve-int8": "stt",
   "pocket-tts-english": "voice",
   "chatterbox-turbo-fp16": "voice-better",
   "voxcpm2-bf16": "voice-voxcpm2",
