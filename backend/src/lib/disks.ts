@@ -22,6 +22,10 @@ function driveState(rootPath: string): { connected: boolean; state: DriveState; 
   try { if (statSync(rootPath).isDirectory()) return { connected: true, state: "connected", message: null }; } catch { /* unplugged */ }
   return { connected: false, state: "missing", message: `The drive at ${rootPath} is not connected. Plug it back in or choose another drive.` };
 }
+/** Each added drive with its state now, for the health list (DRIVE-HEALTH-01). */
+export function registeredDriveStates(): { id: string; label: string; rootPath: string; state: DriveState; message: string | null }[] {
+  return diskRows().map((row) => { const drive = driveState(row.rootPath); return { id: row.id, label: row.label, rootPath: row.rootPath, state: drive.state, message: drive.message }; });
+}
 export async function listDisks(): Promise<DiskView[]> {
   const rows = diskRows();
   const additional = await Promise.all(rows.map(async (row) => {

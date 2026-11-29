@@ -33,3 +33,10 @@ test("does nothing when two volumes share the name, when none match, off macOS, 
   expect(await remountMissingDrives(deps([{ id: "f", name: "2TB-E" }]), "darwin")).toEqual([]);
   expect(mounts).toEqual(["e"]);
 });
+
+test("syncDriveHealth is exported and the Repair code prefix is stable", async () => {
+  const mod = await import("@/lib/driveRemount");
+  expect(mod.DRIVE_HEALTH_PREFIX).toBe("drive.missing.");
+  expect(typeof mod.syncDriveHealth).toBe("function");
+  expect(typeof mod.repairDrive).toBe("function");
+});

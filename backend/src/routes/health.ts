@@ -30,6 +30,9 @@ function roleFromCode(code: string): RoleId {
   return ROLE_IDS.includes(suffix as RoleId) ? (suffix as RoleId) : PRIMARY_ROLE;
 }
 
+import { DRIVE_HEALTH_PREFIX, repairDrive } from "@/lib/driveRemount";
+import { MANAGED_PYTHON_HEALTH_CODE, repairManagedPython } from "@/lib/managedPython";
+
 export async function runFix(code: string): Promise<{ ok: boolean; result: string } | null> {
   const item = listHealth().find((candidate) => candidate.code === code);
   if (!item?.fix) return null;
@@ -76,6 +79,8 @@ export async function runFix(code: string): Promise<{ ok: boolean; result: strin
         try { await startComponentInstall(componentId); return { ok: true, result: "The install started again; this item clears when it finishes." }; }
         catch (error) { return { ok: false, result: error instanceof Error ? error.message : String(error) }; }
       }
+      if (code.startsWith(DRIVE_HEALTH_PREFIX)) return repairDrive(code);
+      if (code === MANAGED_PYTHON_HEALTH_CODE) { const { remaining } = await repairManagedPython(); if (remaining === 0) return { ok: true, result: "The engines' shared Python is back." }; return { ok: false, result: "The Python download did not finish; check this computer's internet connection." }; }
       if (code !== DDGS_HEALTH_CODE) return { ok: false, result: "This repair needs the matching engine or model installer; reinstall from Home's Engines page." };
       ddgsSupervisor.retryNow();
       return { ok: true, result: "The search service is being built or restarted again; this item clears when it answers." };

@@ -12,6 +12,8 @@
 import { basename } from "node:path";
 import { knownVolumes, probeVolume } from "@/lib/volumeGuard";
 import { logger } from "@/lib/log";
+import { registeredDriveStates } from "@/lib/disks";
+import { list as listHealth, raise, resolve as resolveHealth } from "@/lib/health";
 
 export interface UnmountedVolume { id: string; name: string }
 export interface RemountDeps {
@@ -56,9 +58,9 @@ export const defaultRemountDeps: RemountDeps = {
 };
 
 /** One pass: remounts each missing /Volumes drive that is attached but unmounted. Returns the drive folders it mounted. */
-export async function remountMissingDrives(deps: RemountDeps = defaultRemountDeps, platform: string = process.platform): Promise<string[]> {
+export async function remountMissingDrives(deps: RemountDeps = defaultRemountDeps, platform: string = process.platform, options: { force?: boolean } = {}): Promise<string[]> {
   if (platform !== "darwin") return [];
-  const missing = knownVolumes().filter((v) => v.state === "missing" && v.root.startsWith("/Volumes/") && deps.now() - (lastTry.get(v.root) ?? 0) >= RETRY_MS);
+  const missing = knownVolumes().filter((v) => v.state === "missing" && v.root.startsWith("/Volumes/") && (options.force || deps.now() - (lastTry.get(v.root) ?? 0) >= RETRY_MS));
   if (missing.length === 0) return [];
   let candidates: UnmountedVolume[];
   try { candidates = await deps.unmounted(); } catch (error) { logger.appendLine(JSON.stringify({ event: "drive.remount-scan-failed", reason: error instanceof Error ? error.message : String(error) })); return []; }
@@ -77,11 +79,36 @@ export async function remountMissingDrives(deps: RemountDeps = defaultRemountDep
   return mounted;
 }
 
+export const DRIVE_HEALTH_PREFIX = "drive.missing.";
+
+/** DRIVE-HEALTH-01: a drive that is added but not usable is a "needs attention" item with a Repair button, like every other problem; it clears when the drive answers. A drive still being checked raises nothing. */
+export function syncDriveHealth(): void {
+  const open = new Set(listHealth().map((item) => item.code));
+  for (const drive of registeredDriveStates()) {
+    const code = `${DRIVE_HEALTH_PREFIX}${drive.id}`;
+    if (drive.state === "connected") { if (open.has(code)) resolveHealth(code); continue; }
+    if (drive.state === "checking" || open.has(code)) continue;
+    raise({ code, severity: "warning", title: `${drive.label} needs attention`, text: `${drive.message ?? "The drive is not usable."} Models and other files stored on it are unavailable until it is back.`, cause: drive.message ?? "The drive is not usable.", fix: { label: "Repair", action: "retry_download" } });
+  }
+}
+
+/** The Repair button: mounts the drive if macOS left it unmounted, asks it again, and says what happened. */
+export async function repairDrive(code: string): Promise<{ ok: boolean; result: string }> {
+  const id = code.slice(DRIVE_HEALTH_PREFIX.length);
+  const drive = registeredDriveStates().find((d) => d.id === id);
+  if (!drive) { resolveHealth(code); return { ok: true, result: "That drive is no longer added." }; }
+  await remountMissingDrives(defaultRemountDeps, process.platform, { force: true }).catch(() => []);
+  await probeVolume(drive.rootPath);
+  const after = registeredDriveStates().find((d) => d.id === id);
+  if (after?.state === "connected") { resolveHealth(code); return { ok: true, result: `${drive.label} is connected again.` }; }
+  return { ok: false, result: after?.message ?? drive.message ?? "The drive is still not usable." };
+}
+
 export function __resetRemountForTests(): void { lastTry.clear(); }
 
 /** Checks every 20 s for a registered drive that is attached but not mounted. Returns the stop function. */
 export function startDriveRemountWatch(intervalMs = 20_000): () => void {
-  const timer = setInterval(() => { void remountMissingDrives().catch(() => {}); }, intervalMs);
+  const timer = setInterval(() => { void remountMissingDrives().catch(() => {}).finally(() => { try { syncDriveHealth(); } catch { /* health is best effort */ } }); }, intervalMs);
   timer.unref?.();
   return () => clearInterval(timer);
 }
