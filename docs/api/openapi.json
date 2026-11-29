@@ -334,6 +334,23 @@
           },
           "address": {
             "type": "string"
+          },
+          "held": {
+            "type": "object",
+            "nullable": true,
+            "properties": {
+              "action": {
+                "type": "string"
+              },
+              "ref": {
+                "type": "string",
+                "nullable": true
+              }
+            },
+            "required": [
+              "action",
+              "ref"
+            ]
           }
         },
         "required": [
@@ -342,7 +359,8 @@
           "controller",
           "confirm",
           "resting_hosts",
-          "address"
+          "address",
+          "held"
         ]
       },
       "MediaStatus": {

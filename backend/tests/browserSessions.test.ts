@@ -72,6 +72,7 @@ describe("browser sessions", () => {
     const page = fakePage(); const s = new BrowserSessions(); s.add("a", page, { confirm: "all-actions" });
     await s.snapshot("a");
     expect(await s.act("a", { action: "click", ref: "e7" })).toEqual({ needs_approval: true });
+    expect(s.view("a").held).toEqual({ action: "click", ref: "e7" });
     expect(page.calls).not.toContain("click 7");
     await s.approve("a");
     expect(page.calls).toContain("click 7");

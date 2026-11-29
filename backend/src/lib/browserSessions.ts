@@ -45,6 +45,8 @@ export interface SessionView {
   confirm: "none" | "all-actions";
   resting_hosts: string[];
   address: string;
+  /** The one action waiting for a person (confirm all-actions), as plain words; never page text. */
+  held: { action: string; ref: string | null } | null;
 }
 
 export interface ActRequest {
@@ -106,7 +108,7 @@ export class BrowserSessions {
 
   view(id: string): SessionView {
     const s = this.need(id);
-    return { id, state: s.controller === "person" ? "waiting_for_you" : "ready", controller: s.controller, confirm: s.confirm, resting_hosts: [...s.resting], address: s.page.url() };
+    return { id, state: s.controller === "person" ? "waiting_for_you" : "ready", controller: s.controller, confirm: s.confirm, resting_hosts: [...s.resting], address: s.page.url(), held: s.held === null ? null : { action: s.held.request.action, ref: s.held.request.ref ?? null } };
   }
 
   async goto(id: string, address: string): Promise<{ address: string; status: number }> {

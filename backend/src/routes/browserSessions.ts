@@ -7,7 +7,7 @@ import { BrowserError } from "@/lib/browserSessions";
 import { SandboxError } from "@/lib/sandbox";
 import { browserSessions, closeBrowserSession, createBrowserSession } from "@/lib/browserHub";
 
-const View = z.object({ id: z.string(), state: z.enum(["ready", "waiting_for_you", "closed"]), controller: z.enum(["agent", "person"]), confirm: z.enum(["none", "all-actions"]), resting_hosts: z.array(z.string()), address: z.string() }).openapi("BrowserSession");
+const View = z.object({ id: z.string(), state: z.enum(["ready", "waiting_for_you", "closed"]), controller: z.enum(["agent", "person"]), confirm: z.enum(["none", "all-actions"]), resting_hosts: z.array(z.string()), address: z.string(), held: z.object({ action: z.string(), ref: z.string().nullable() }).nullable() }).openapi("BrowserSession");
 const CreateBody = z.object({
   id: z.string().describe("6 to 40 lowercase letters, digits or dashes; names the machine."),
   driver: z.enum(["agent", "person"]),
