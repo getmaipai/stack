@@ -23,6 +23,9 @@ describe("viewer stream guards", () => {
     expect(parseInput('{"t":"key","type":"char","key":"a","text":"a"}')?.key).toEqual({ type: "char", key: "a", text: "a" });
     expect(parseInput('{"t":"pointer","type":"teleport"}')).toBeNull();
     expect(parseInput('{"t":"eval","code":"alert(1)"}')).toBeNull();
+    expect(parseInput('{"t":"nav","url":"https://example.com/a"}')?.nav).toBe("https://example.com/a");
+    expect(parseInput('{"t":"nav","url":"file:///etc/passwd"}')).toBeNull();
+    expect(parseInput('{"t":"nav","url":"javascript:alert(1)"}')).toBeNull();
     expect(parseInput("not json")).toBeNull();
     expect(parseInput('{"t":"key","type":"down","key":"' + "x".repeat(41) + '"}')).toBeNull();
   });

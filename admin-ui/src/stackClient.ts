@@ -7,7 +7,7 @@ import { StackClientError } from "@maipai/ui/src/stack/StackClient";
 import type {
   StackAddModelBody, StackAddModelResult, StackCategoryId, StackClient, StackInstallStarted, StackLevel, StackOrderBody, StackOrderResult, StackPickBody, StackPickResult,
   StackRecommendedResult, StackRemoveBody, StackRemoveResult, StackRemoved, StackUnused, StackChoicesView, StackLicences,
-  StackLora, StackLoraHit, StackLoraInstallBody, StackLoraJob, StackLoraLocked, StackLoraPatch, StackLoraSite, StackLoraSource,
+  StackBrowserSession, StackBrowserStreamEvent, StackLora, StackLoraHit, StackLoraInstallBody, StackLoraJob, StackLoraLocked, StackLoraPatch, StackLoraSite, StackLoraSource,
 } from "@maipai/ui/src/stack/StackClient";
 
 const enc = encodeURIComponent;
@@ -67,6 +67,24 @@ export function createStackClient(onWrite?: () => void): AdminStackClient {
       search: (site: StackLoraSite, query: string) => run(() => call<{ hits: StackLoraHit[] }>("GET", `/stack/v1/loras/sources/${enc(site)}/search?q=${enc(query)}`)),
       job: (id: string) => run(() => call<StackLoraJob>("GET", `/stack/v1/jobs/${enc(id)}`)),
       previewUrl: (id: string) => `/stack/v1/loras/${enc(id)}/preview`,
+    },
+    browser: {
+      list: () => run(() => call<{ sessions: StackBrowserSession[] }>("GET", "/stack/v1/browser/sessions")),
+      create: (body) => run(async () => wrote(await call<StackBrowserSession>("POST", "/stack/v1/browser/sessions", { ...body, driver: "person" }))),
+      handoff: (id, reason) => run(async () => wrote(await call<StackBrowserSession>("POST", `/stack/v1/browser/sessions/${enc(id)}/handoff`, { reason }))),
+      resume: (id) => run(async () => wrote(await call<StackBrowserSession>("POST", `/stack/v1/browser/sessions/${enc(id)}/resume`, {}))),
+      answerHeld: (id, approve) => run(async () => { await call("POST", `/stack/v1/browser/sessions/${enc(id)}/${approve ? "approve" : "refuse"}`, {}); wrote(null); }),
+      close: (id) => run(async () => { await call("DELETE", `/stack/v1/browser/sessions/${enc(id)}`); wrote(null); }),
+      openStream(id, onEvent, onClose) {
+        const socket = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/stack/v1/browser/sessions/${enc(id)}/stream`);
+        socket.binaryType = "blob";
+        socket.onmessage = (message) => {
+          if (typeof message.data === "string") { try { onEvent(JSON.parse(message.data) as StackBrowserStreamEvent); } catch { /* not ours */ } return; }
+          onEvent({ t: "frame", jpeg: message.data as Blob });
+        };
+        socket.onclose = onClose;
+        return { send: (input) => { if (socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify(input)); }, close: () => socket.close() };
+      },
     },
     readChoices: () => run(() => call<StackChoicesView>("GET", "/stack/v1/choices")),
     setRoleEnabled: (role: string, enabled: boolean) => run(async () => { await call("PUT", "/stack/v1/settings", { [`stack.roles.${role}.enabled`]: enabled }); wrote(null); }),

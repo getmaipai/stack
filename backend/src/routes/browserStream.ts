@@ -20,7 +20,7 @@ const POINTER = new Set(["move", "down", "up", "wheel"]);
 const KEY = new Set(["down", "up", "char"]);
 const num = (v: unknown): number => (typeof v === "number" && Number.isFinite(v) ? Math.max(-20_000, Math.min(20_000, v)) : 0);
 
-export function parseInput(text: string): { pointer?: PointerInput; key?: KeyInput } | null {
+export function parseInput(text: string): { pointer?: PointerInput; key?: KeyInput; nav?: string } | null {
   let raw: Record<string, unknown>;
   try { raw = JSON.parse(text) as Record<string, unknown>; } catch { return null; }
   if (raw.t === "pointer" && typeof raw.type === "string" && POINTER.has(raw.type)) {
@@ -29,6 +29,9 @@ export function parseInput(text: string): { pointer?: PointerInput; key?: KeyInp
   }
   if (raw.t === "key" && typeof raw.type === "string" && KEY.has(raw.type) && typeof raw.key === "string" && raw.key.length <= 40) {
     return { key: { type: raw.type as KeyInput["type"], key: raw.key, ...(typeof raw.text === "string" && raw.text.length <= 8 ? { text: raw.text } : {}) } };
+  }
+  if (raw.t === "nav" && typeof raw.url === "string" && raw.url.length <= 2048) {
+    try { const url = new URL(raw.url); if (url.protocol === "http:" || url.protocol === "https:") return { nav: url.toString() }; } catch { /* not an address */ }
   }
   return null;
 }
@@ -61,6 +64,7 @@ browserStreamRoutes.get("/:id/stream", async (c, next) => {
       const input = parseInput(event.data);
       if (input?.pointer) await viewer.page.pointer(input.pointer).catch(() => undefined);
       if (input?.key) await viewer.page.key(input.key).catch(() => undefined);
+      if (input?.nav) await viewer.page.goto(input.nav).catch(() => undefined); // the site lists and the route apply at the relay as for the agent
     },
     async onClose() {
       if (stateTimer.id !== undefined) clearInterval(stateTimer.id);

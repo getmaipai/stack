@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { StackChoiceCategory } from "@maipai/ui/src/stack/StackClient";
-import { Moon, Sun, LayoutDashboard, HeartPulse, Cpu, Gauge, Search, LogOut, RotateCw, Boxes, SlidersHorizontal, CircleArrowUp, Wrench, Sparkles, Ellipsis, Layers, ToggleRight, Palette as PaletteIcon, KeyRound, Network } from "lucide-react";
+import { Moon, Sun, LayoutDashboard, HeartPulse, Cpu, Gauge, Search, LogOut, RotateCw, Boxes, SlidersHorizontal, CircleArrowUp, Wrench, Sparkles, Ellipsis, Layers, ToggleRight, Palette as PaletteIcon, KeyRound, Network, Globe } from "lucide-react";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@maipai/ui/src/ui/sheet";
 import { Button } from "@maipai/ui/src/ui/button";
 import { Status, StatusIndicator } from "@maipai/ui/src/ui/status";
@@ -15,6 +15,7 @@ import type { PaletteItem } from "./Palette";
 import { Resources } from "./Resources";
 import { ModelsScreen, useStackClient } from "./ModelsScreen";
 import { StylesScreen } from "./StylesScreen";
+import { BrowserScreen } from "./BrowserScreen";
 import { SettingsScreen } from "./SettingsScreen";
 import { NetworkRoutesScreen } from "./NetworkRoutesScreen";
 import { Updates } from "./Updates";
@@ -36,7 +37,7 @@ import type { MenuScreen } from "./menu";
 type Screen = string;
 interface NavItem extends MenuScreen { Icon: typeof LayoutDashboard; group: string; more: boolean }
 /** Icons and the phone bar's four main places are presentation only; labels, questions and grouping come from the shared spec (`./menu`). */
-const ICONS: Record<string, typeof LayoutDashboard> = { overview: LayoutDashboard, models: Boxes, styles: PaletteIcon, modes: ToggleRight, health: HeartPulse, helper: Sparkles, resources: Gauge, engines: Cpu, updates: CircleArrowUp, settings: SlidersHorizontal, tools: Wrench, connections: KeyRound, "network-routes": Network };
+const ICONS: Record<string, typeof LayoutDashboard> = { overview: LayoutDashboard, models: Boxes, styles: PaletteIcon, browser: Globe, modes: ToggleRight, health: HeartPulse, helper: Sparkles, resources: Gauge, engines: Cpu, updates: CircleArrowUp, settings: SlidersHorizontal, tools: Wrench, connections: KeyRound, "network-routes": Network };
 const PRIMARY_IDS = ["overview", "models", "health", "helper"];
 const GROUPS = MENU.map((g) => ({ ...g, order: g.screens.map((s) => s.id) }));
 const NAV: NavItem[] = [...MENU.flatMap((g) => g.screens.map((s) => ({ ...s, Icon: ICONS[s.id] ?? LayoutDashboard, group: g.id, more: !PRIMARY_IDS.includes(s.id) }))), { id: "network-routes", label: "Network routes", question: "Which traffic uses each proxy route?", tab: "maintain", Icon: Network, group: "maintain", more: true }];
@@ -173,6 +174,7 @@ function Signed({ onSignedOut }: { onSignedOut: () => void }) {
             {screen === "engines" && <Engines snap={snap} refresh={refresh} notify={notify} />}
             {screen === "models" && <ModelsScreen client={stackClient} snap={snap} refresh={refresh} notify={notify} go={go} />}
             {screen === "styles" && <StylesScreen client={stackClient} />}
+            {screen === "browser" && <BrowserScreen client={stackClient} />}
             {screen === "updates" && <Updates refresh={refresh} notify={notify} />}
             {screen === "settings" && <SettingsScreen refresh={refresh} notify={notify} />}
             {screen === "network-routes" && <NetworkRoutesScreen notify={notify} />}
