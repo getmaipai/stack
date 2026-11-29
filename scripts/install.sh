@@ -69,9 +69,27 @@ down() { for _ in $(seq 1 40); do curl -sf "http://127.0.0.1:$PORT/healthz" >/de
 # Points a link at a release folder in one step.
 point() { ln -sfn "$2" "$1.new"; mv -fh "$1.new" "$1" 2>/dev/null || mv -f -T "$1.new" "$1"; }
 
+# Progress page (scripts/install-progress/): while the Stack is stopped for an update or rollback, a tiny placeholder holds its port and
+# shows the step. The files come from the build being started; an older build without them just means no page. Never fatal.
+progress_begin() {
+  local lib="$PREFIX/releases/$1/install-progress/progress.sh"
+  [ -f "$lib" ] || return 0
+  # shellcheck disable=SC1090
+  . "$lib" 2>/dev/null || return 0
+  PROGRESS_BUN="${STACK_BUN_BIN:-}"
+  progress_init "$PREFIX/.install-progress" "the MaiPai Stack" "stop:Stopping_the_running_build" "start:Starting_the_new_build" "check:Checking_that_it_answers"
+  progress_step stop 10 40 20 "Stopping the running build."
+  progress_hold "$PORT" 127.0.0.1
+  trap 'progress_release 2>/dev/null' EXIT
+}
+progress_note() { command -v progress_step >/dev/null 2>&1 && progress_step "$@"; return 0; }
+progress_end() { command -v progress_release >/dev/null 2>&1 && progress_release; return 0; }
+
 restart_service() {
-  if [ "$PLATFORM" = "darwin" ]; then stack stop >/dev/null || true; down || true; stack start >/dev/null
-  else stack stop >/dev/null || true; down || true; stack start >/dev/null; fi
+  stack stop >/dev/null || true; down || true
+  progress_note start 50 90 20 "Starting the new build."
+  progress_end   # the real Stack takes the port back; open pages reload when it answers
+  stack start >/dev/null
 }
 
 fetch_release() {
@@ -139,6 +157,7 @@ case "$CMD" in
     fetch_release
     point "$PREVIOUS" "releases/$old"
     point "$CURRENT" "releases/$TAG"
+    progress_begin "$TAG"
     restart_service
     if ! healthy; then
       echo "The new build did not answer on port $PORT. Going back to $old." >&2
@@ -155,6 +174,7 @@ case "$CMD" in
     [ -d "$PREFIX/releases/$prev" ] || die "The kept build $prev is gone from $PREFIX/releases."
     point "$CURRENT" "releases/$prev"
     point "$PREVIOUS" "releases/$cur"
+    progress_begin "$prev"
     restart_service
     healthy || die "$prev did not answer on port $PORT. Run rollback again to return to $cur."
     echo "Rolled back $cur to $prev. $cur is kept; run rollback again to return."

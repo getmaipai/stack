@@ -47,6 +47,9 @@ STAGE="$(mktemp -d)"
 trap 'rm -rf "$STAGE"' EXIT
 cp -RP "$BUILD_DIR" "$STAGE/maipai-stack-${TAG}"
 echo "$TAG" > "$STAGE/maipai-stack-${TAG}/VERSION"
+# The installer shows a progress page from the release it is about to start (scripts/install-progress/).
+cp -R scripts/install-progress "$STAGE/maipai-stack-${TAG}/install-progress"
+rm -f "$STAGE/maipai-stack-${TAG}/install-progress/"*.test.ts
 COPYFILE_DISABLE=1 tar -C "$STAGE" -czf "$RELEASE_DIR/$TARBALL" "maipai-stack-${TAG}"
 
 # SHA256SUMS keeps lines from other platforms' tarballs of the same tag.
