@@ -105,7 +105,7 @@ const P128_LINEUP: SnapRow[] = SNAPSHOT.p128!.filter((row) => !["chat-splash-qwe
   if (row.id === "voice") return r("voice", VOXCPM2.label, "An optional, very natural speaking voice that can copy a voice from a short recording. The full-size version, for larger computers.", "required", VOXCPM2.model_ids);
   if (row.id === "pictures") return r("pictures", PICTURES_KLEIN3.label, PICTURES_KLEIN3.note, "required", PICTURES_KLEIN3.model_ids);
   return row;
-});
+}).flatMap((row) => row.id === "engine:video-mask" ? [r("engine:minimax-h3-video-gen", "H3 video engine tools", "What the H3 videos run on.", "required", []), row] : [row]);
 
 test("every template's rows match the snapshot taken before the model rows moved to data", () => {
   for (const tier of PROFILE_TIERS) {
