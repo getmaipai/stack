@@ -37,7 +37,7 @@ export interface PageLike {
   reload?(): Promise<void>;
   stop?(): Promise<void>;
   /** The page's window follows the viewer's pane, so the picture is sharp and never stretched. */
-  resize?(width: number, height: number, scale?: number): Promise<void>;
+  resize?(width: number, height: number): Promise<void>;
   /** What the toolbar shows: is a page loading, can it go back or forward, and its title. */
   readout?(): Promise<{ loading: boolean; canBack: boolean; canForward: boolean; title: string }>;
 }

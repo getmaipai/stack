@@ -109,7 +109,7 @@ browserStreamRoutes.get("/:id/stream", async (c, next) => {
       if (input?.pointer) await viewer.page.pointer(input.pointer).catch(() => undefined);
       if (input?.key) await viewer.page.key(input.key).catch(() => undefined);
       if (input?.control) await viewer.page[input.control]?.().catch(() => undefined);
-      if (input?.resize) await viewer.page.resize?.(input.resize.width, input.resize.height, input.resize.scale).catch(() => undefined);
+      if (input?.resize) await viewer.page.resize?.(input.resize.width, input.resize.height).catch(() => undefined);
       if (input?.nav) {
         navError = null;
         // The site lists and the route apply at the relay as for the agent.

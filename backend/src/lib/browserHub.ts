@@ -42,10 +42,9 @@ export function pageAdapter(page: Page): PageLike {
     async reload() { await page.reload({ waitUntil: "domcontentloaded", timeout: NAV_TIMEOUT_MS }).catch(() => undefined); },
     async stop() { const client = await page.createCDPSession(); try { await client.send("Page.stopLoading"); } finally { await client.detach().catch(() => undefined); } setLoading(false); },
     // The window is the viewer's pane in CSS pixels; the scale (1 to 2) is the viewer's screen density, so the picture is as sharp as the screen.
-    async resize(width, height, scale = 1) {
-      const w = Math.round(Math.max(320, Math.min(1600, width))); const h = Math.round(Math.max(240, Math.min(1200, height)));
-      // The picture is at most 2400 by 1600 real pixels, so a big pane gets a lower density instead of a frame the relay would drop.
-      await page.setViewport({ width: w, height: h, deviceScaleFactor: Math.max(1, Math.min(2, scale, 2400 / w, 1600 / h)) });
+    // The window is the viewer's pane in CSS pixels. The density is the browser's own (1.5, set at launch): the screencast ignores a page's override, so a per-viewer scale cannot work.
+    async resize(width, height) {
+      await page.setViewport({ width: Math.round(Math.max(320, Math.min(1600, width))), height: Math.round(Math.max(240, Math.min(1066, height))), deviceScaleFactor: 1.5 });
     },
     async readout() {
       const client = await page.createCDPSession();
@@ -94,10 +93,11 @@ export function pageAdapter(page: Page): PageLike {
       return async () => { await client.send("Page.stopScreencast").catch(() => undefined); await client.detach().catch(() => undefined); };
     },
     async pointer(e) {
+      // A press, a release and a wheel turn happen where the pointer is: put it there first, so a click never lands on a stale spot.
       if (e.type === "move") await page.mouse.move(e.x, e.y);
-      else if (e.type === "down") await page.mouse.down({ button: e.button ?? "left" });
-      else if (e.type === "up") await page.mouse.up({ button: e.button ?? "left" });
-      else await page.mouse.wheel({ deltaY: e.dy ?? 0 });
+      else if (e.type === "down") { await page.mouse.move(e.x, e.y); await page.mouse.down({ button: e.button ?? "left" }); }
+      else if (e.type === "up") { await page.mouse.move(e.x, e.y); await page.mouse.up({ button: e.button ?? "left" }); }
+      else { await page.mouse.move(e.x, e.y); await page.mouse.wheel({ deltaY: e.dy ?? 0 }); }
     },
     async key(e) {
       if (e.type === "char") await page.keyboard.sendCharacter(e.text ?? e.key);
