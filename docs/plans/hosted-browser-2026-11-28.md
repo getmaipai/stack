@@ -324,6 +324,24 @@ Source: [Playwright aria snapshots](https://playwright.dev/docs/aria-snapshots).
 9. **Licences and sizes** of Chromium and any driver library, against "download, don't
    vendor". Read from the pinned packages.
 
+## BROWSER-01 spike result (2026-11-28, Mac Studio, Apple `container` 1.7.1, guest kernel 6.18.56, arm64)
+
+Measured with throwaway scripts in a `container run` machine on `alpine:3.22`. Nothing was added to the Stack.
+
+| Check | Result |
+|---|---|
+| 1. Chromium on arm64 | Yes. Alpine's `chromium` package (142.0.7444.59) installs in about 12 s and loads a page headless. Alpine is enough as the base; no Debian image needed. |
+| 2. Chromium's own sandbox, no setuid | Yes. As user `agent` (uid 1000) with every setuid bit removed, Chromium ran with its sandbox ON and rendered a page. Root needs `--no-sandbox`; run as a plain user. |
+| 3. Debugging pipe | Works: `--remote-debugging-pipe` with fds 3 and 4, NUL-framed JSON, `Browser.getVersion` answered 111 ms after spawn. The dial-out bridge was not built; the pipe over `container exec` is the simpler path to try first. |
+| 4. Speed | Screenshot 27 ms for a small page; 17 JPEG frames per second on a heavy page (Wikipedia, quality 50), inside the guest. Mouse event round trip 1 ms. Network and viewer delay not measured. |
+| 5. Snapshot size | Raw `Accessibility.getFullAXTree` on a heavy page: 40,140 nodes, 15 MB. Too big for a model. The snapshot must keep only interesting nodes (roles with names, links, fields, buttons) and cap its size. A small page gave 9 nodes, 3.6 KB. |
+| 6. Memory | About 350 MB used by one heavy page (guest `MemAvailable` fell from 1884 to 1537 MB). A 2 GB machine is enough; `stack.browser.memory_gb` default 2 stands. |
+| 7. Memory returned | Inside the guest, yes: 1910 MB available after killing Chromium. Whether the host gets it back was not measured. |
+| 8. Shared memory | `/dev/shm` is 64 MB. Chromium worked with `--disable-dev-shm-usage` on the heavy page. Keep that flag. |
+| 9. Licences | Not read in this spike. Chromium is BSD-style with third-party parts; read the pinned package's licence list when BROWSER-02 pins the image. |
+
+Open after the spike: the dial-out bridge, host-side memory return, the viewer delay, the pinned image digest, and the licence read. Nothing found blocks BROWSER-02.
+
 ## What the review changed (2026-11-28)
 
 - The viewer is no longer an iframe of a Stack page. A person's browser cannot reach the
