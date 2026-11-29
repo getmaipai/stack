@@ -754,20 +754,21 @@ test("a release during a degraded read keeps the head queued with its promise pe
   const first = await admit({ id: "first", kind: "resident", requestedBytes: GB }) as GovernorHandle;
   const queued = await admit({ id: "queued", kind: "generator", tier: "boost", requestedBytes: 2 * GB });
   expect(queued).toMatchObject({ queued: true, position: 1 });
-  const stop = startGovernor({ pid: 1, pollMs: 1, memoryReader: scriptedMemoryReader([
-    { totalBytes: 64 * GB, freeBytes: 8 * GB, availablePercent: 12, pressure: "warn", degraded: false },
-    { probeError: "The kernel's ledger was unreachable." },
-    { probeError: "The kernel's ledger was unreachable." },
-    { probeError: "The kernel's ledger was unreachable." },
-    { totalBytes: 64 * GB, freeBytes: 32 * GB, availablePercent: 50, pressure: "normal", degraded: false },
-    { totalBytes: 64 * GB, freeBytes: 32 * GB, availablePercent: 50, pressure: "normal", degraded: false },
-    { totalBytes: 64 * GB, freeBytes: 32 * GB, availablePercent: 50, pressure: "normal", degraded: false },
-    { totalBytes: 64 * GB, freeBytes: 32 * GB, availablePercent: 50, pressure: "normal", degraded: false },
-    { totalBytes: 64 * GB, freeBytes: 32 * GB, availablePercent: 50, pressure: "normal", degraded: false },
-  ]) });
+  // The reading is held in each phase by the test, not by a count of polls: a fixed script of polls 1 ms apart left the degraded window
+  // about 3 ms wide, and a test that looks every 5 ms only saw it when the timers happened to line up (it failed in full runs only).
+  const warn: MemorySnapshot = { totalBytes: 64 * GB, freeBytes: 8 * GB, availablePercent: 12, pressure: "warn", degraded: false };
+  const normal: MemorySnapshot = { totalBytes: 64 * GB, freeBytes: 32 * GB, availablePercent: 50, pressure: "normal", degraded: false };
+  let phase: "warn" | "broken" | "normal" = "warn";
+  const reader: MemoryReader = {
+    read: () => phase === "normal" ? { ...normal } : phase === "warn" ? { ...warn } : { ...warn, degraded: true, probeError: "The kernel's ledger was unreachable." },
+    processMemoryBytes: () => null,
+  };
+  const stop = startGovernor({ pid: 1, pollMs: 1, memoryReader: reader });
   stops.push(stop);
+  await Bun.sleep(5);
+  phase = "broken";
   let degradedStatus = getGovernorStatus();
-  for (let index = 0; index < 20 && !degradedStatus.memoryReadingDegraded; index++) {
+  for (let index = 0; index < 200 && !degradedStatus.memoryReadingDegraded; index++) {
     await Bun.sleep(5);
     degradedStatus = getGovernorStatus();
   }
@@ -777,6 +778,9 @@ test("a release during a degraded read keeps the head queued with its promise pe
   expect(getGovernorStatus().loaded).toMatchObject([{ id: "busy", kind: "generator" }]);
   release({ id: "busy", kind: "generator", requestedBytes: GB });
   const settled = (queued as { admitted: Promise<unknown> }).admitted;
+  await Bun.sleep(20);
+  expect(getGovernorStatus().queue).toMatchObject([{ id: "queued", position: 1 }]);
+  phase = "normal";
   const result = await settled;
   expect(result).toMatchObject({ id: "queued", kind: "generator" });
   expect(getGovernorStatus().queue).toHaveLength(0);
