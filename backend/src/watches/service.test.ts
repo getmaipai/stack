@@ -232,6 +232,18 @@ describe("an episode's pipeline", () => {
     await watchTick();
     expect(__trackedForTests().filter((t) => t.watchId === watch.id)).toHaveLength(2);
   });
+  it("starts an older episode the Stack left aside when a person asks for it (retry accepts skipped)", async () => {
+    const watch = registerWatch({ feedUrl: FEED });
+    scripts.set("https://cdn.example.com/ep3.mp3", finishAtOnce);
+    await watchTick();
+    await until(() => episodeOf(watch.id, "ep3").state === "ready", "newest ready");
+    expect(episodeOf(watch.id, "ep2").state).toBe("skipped");
+    scripts.set("https://cdn.example.com/ep2.mp3", finishAtOnce);
+    const started = retryEpisode(watch.id, "ep2");
+    expect(started.ok).toBe(true);
+    await until(() => episodeOf(watch.id, "ep2").state === "ready", "ready");
+    expect(retryEpisode(watch.id, "ep2")).toEqual({ ok: false, code: "not_failed" });
+  });
   it("fails an episode with the job's reason and a Try again fix, and a retry runs it again", async () => {
     const watch = registerWatch({ feedUrl: FEED });
     scripts.set("https://cdn.example.com/ep3.mp3", async () => { throw new Error("The media host returned HTTP 404."); });
@@ -239,7 +251,6 @@ describe("an episode's pipeline", () => {
     await until(() => episodeOf(watch.id, "ep3").state === "failed", "failed");
     expect(episodeOf(watch.id, "ep3")).toMatchObject({ reason: "The media host returned HTTP 404.", percent: null, fix: { label: "Try again", action: "retry" } });
     expect(watchEvents("watch.episode").at(-1)).toMatchObject({ guid: "ep3", state: "failed", reason: "The media host returned HTTP 404." });
-    expect(retryEpisode(watch.id, "ep2")).toEqual({ ok: false, code: "not_failed" });
     expect(retryEpisode(watch.id, "nope")).toEqual({ ok: false, code: "no_episode" });
     expect(retryEpisode("nope", "ep3")).toEqual({ ok: false, code: "not_found" });
     scripts.set("https://cdn.example.com/ep3.mp3", finishAtOnce);

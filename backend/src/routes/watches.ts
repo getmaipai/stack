@@ -52,6 +52,6 @@ watchesRoutes.openapi(check, (c) => {
 watchesRoutes.openapi(retry, (c) => {
   const outcome = retryEpisode(c.req.valid("param").id, c.req.valid("json").guid);
   if (outcome.ok) return c.json({ episode: outcome.episode }, 200);
-  if (outcome.code === "not_failed") return c.json({ error: "Only an episode that failed can be tried again. This one is waiting, running or finished." }, 409);
+  if (outcome.code === "not_failed") return c.json({ error: "Only an episode that failed or was left aside can be started again. This one is waiting, running or finished." }, 409);
   return c.json({ error: outcome.code === "not_found" ? "No such watch. It may have been deleted; list the watches to see what exists." : "No such episode on this watch. Read the watch to see its episodes." }, 404);
 });

@@ -347,7 +347,8 @@ export function retryEpisode(id: string, guid: string): RetryOutcome {
   if (!row) return { ok: false, code: "not_found" };
   const episode = episodeRow(id, guid);
   if (!episode) return { ok: false, code: "no_episode" };
-  if (episode.state !== "failed") return { ok: false, code: "not_failed" };
+  // A failed episode is tried again, and so is one the Stack left aside as older than the newest few: a person asked for that one, so it runs now.
+  if (episode.state !== "failed" && episode.state !== "skipped") return { ok: false, code: "not_failed" };
   writeEpisode({ id, feedUrl: row.feedUrl }, guid, { state: "queued", percent: null, reason: null });
   pumpEpisodes();
   return { ok: true, episode: toEpisode(episodeRow(id, guid)!) };
