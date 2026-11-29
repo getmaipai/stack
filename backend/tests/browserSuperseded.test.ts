@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { isSupersededNavigation } from "@/lib/browserHub";
+import { idleSessions, isSupersededNavigation } from "@/lib/browserHub";
 import { chromiumArgs } from "@/lib/browserMachine";
 
 describe("hosted browser: a replaced navigation is not an error", () => {
@@ -11,5 +11,9 @@ describe("hosted browser: a replaced navigation is not an error", () => {
   });
   test("Chromium does not announce itself as automation", () => {
     expect(chromiumArgs({ proxy: "10.0.0.1:3128" })).toContain("--disable-blink-features=AutomationControlled");
+  });
+  test("a session nobody used for the idle time is picked to close", () => {
+    const used = new Map([["old", 1_000], ["fresh", 590_000]]);
+    expect(idleSessions(used, 600_000, 300_000)).toEqual(["old"]);
   });
 });

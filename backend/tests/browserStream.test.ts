@@ -31,7 +31,8 @@ describe("viewer stream guards", () => {
     expect(parseInput('{"t":"nav","url":"cute cats"}')?.nav).toBe("https://duckduckgo.com/?q=cute%20cats");
     expect(parseInput('{"t":"back"}')?.control).toBe("back");
     expect(parseInput('{"t":"reload"}')?.control).toBe("reload");
-    expect(parseInput('{"t":"resize","width":900,"height":600}')?.resize).toEqual({ width: 900, height: 600 });
+    expect(parseInput('{"t":"resize","width":900,"height":600}')?.resize).toEqual({ width: 900, height: 600, scale: 1 });
+    expect(parseInput('{"t":"resize","width":900,"height":600,"scale":3}')?.resize?.scale).toBe(2);
     expect(parseInput('{"t":"nav","url":"file:///etc/passwd"}')).toBeNull();
     expect(parseInput('{"t":"nav","url":"javascript:alert(1)"}')).toBeNull();
     expect(parseInput("not json")).toBeNull();

@@ -36,7 +36,7 @@ export interface PageLike {
   reload?(): Promise<void>;
   stop?(): Promise<void>;
   /** The page's window follows the viewer's pane, so the picture is sharp and never stretched. */
-  resize?(width: number, height: number): Promise<void>;
+  resize?(width: number, height: number, scale?: number): Promise<void>;
   /** What the toolbar shows: is a page loading, can it go back or forward, and its title. */
   readout?(): Promise<{ loading: boolean; canBack: boolean; canForward: boolean; title: string }>;
 }
@@ -111,8 +111,12 @@ export class BrowserSessions {
   }
 
   /** For an agent call: a person's turn is private, so the agent is refused while they hold control. */
+  /** Called whenever a person or an agent uses a session, so the host can close one nobody uses (stack.browser.idle_minutes). */
+  onActivity?: (id: string) => void;
+
   private agentTurn(id: string): Live {
     const s = this.need(id);
+    this.onActivity?.(id);
     if (s.controller === "person") throw new BrowserError("person_in_control", "A person is using this session. Wait until they hand it back.", 409);
     return s;
   }
@@ -209,6 +213,7 @@ export class BrowserSessions {
   /** The viewer's side: who holds control right now, and the page for pictures and a person's input. Input is refused while the agent drives. */
   viewer(id: string): { page: PageLike; controller: () => Controller } {
     const s = this.need(id);
+    this.onActivity?.(id);
     return { page: s.page, controller: () => s.controller };
   }
 

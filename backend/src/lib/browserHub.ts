@@ -38,7 +38,12 @@ export function pageAdapter(page: Page): PageLike {
     async forward() { await page.goForward({ waitUntil: "domcontentloaded", timeout: NAV_TIMEOUT_MS }).catch(() => undefined); },
     async reload() { await page.reload({ waitUntil: "domcontentloaded", timeout: NAV_TIMEOUT_MS }).catch(() => undefined); },
     async stop() { const client = await page.createCDPSession(); try { await client.send("Page.stopLoading"); } finally { await client.detach().catch(() => undefined); } setLoading(false); },
-    async resize(width, height) { await page.setViewport({ width: Math.round(Math.max(320, Math.min(1600, width))), height: Math.round(Math.max(240, Math.min(1200, height))), deviceScaleFactor: 1 }); },
+    // The window is the viewer's pane in CSS pixels; the scale (1 to 2) is the viewer's screen density, so the picture is as sharp as the screen.
+    async resize(width, height, scale = 1) {
+      const w = Math.round(Math.max(320, Math.min(1600, width))); const h = Math.round(Math.max(240, Math.min(1200, height)));
+      // The picture is at most 2400 by 1600 real pixels, so a big pane gets a lower density instead of a frame the relay would drop.
+      await page.setViewport({ width: w, height: h, deviceScaleFactor: Math.max(1, Math.min(2, scale, 2400 / w, 1600 / h)) });
+    },
     async readout() {
       const client = await page.createCDPSession();
       try {
@@ -82,7 +87,7 @@ export function pageAdapter(page: Page): PageLike {
         void client.send("Page.screencastFrameAck", { sessionId: frame.sessionId }).catch(() => undefined);
         onFrame(Buffer.from(frame.data, "base64"), frame.metadata.deviceWidth, frame.metadata.deviceHeight);
       });
-      await client.send("Page.startScreencast", { format: "jpeg", quality: 75, maxWidth: 1600, maxHeight: 1200, everyNthFrame: 1 });
+      await client.send("Page.startScreencast", { format: "jpeg", quality: 78, maxWidth: 2400, maxHeight: 1600, everyNthFrame: 1 });
       return async () => { await client.send("Page.stopScreencast").catch(() => undefined); await client.detach().catch(() => undefined); };
     },
     async pointer(e) {
@@ -110,6 +115,20 @@ export interface CreateSession {
 
 const opened = new Map<string, { close(): Promise<void>; browser: Browser }>();
 export const browserSessions = new BrowserSessions();
+
+/** When each session was last used by a person's input or an agent's call. A session nobody uses for stack.browser.idle_minutes is closed, so a forgotten tab never holds a machine. */
+const lastUsed = new Map<string, number>();
+browserSessions.onActivity = (id) => { lastUsed.set(id, Date.now()); };
+export const idleSessions = (used: ReadonlyMap<string, number>, now: number, idleMs: number): string[] => [...used].filter(([, at]) => now - at > idleMs).map(([id]) => id);
+let reaper: ReturnType<typeof setInterval> | undefined;
+function ensureReaper(): void {
+  if (reaper !== undefined) return;
+  reaper = setInterval(() => {
+    const idleMs = Math.max(1, Number(settingValues()["stack.browser.idle_minutes"] ?? 10)) * 60_000;
+    for (const id of idleSessions(lastUsed, Date.now(), idleMs)) { lastUsed.delete(id); void closeBrowserSession(id).catch(() => undefined); }
+  }, 30_000);
+  reaper.unref?.();
+}
 
 const GB = 1024 ** 3;
 
@@ -153,6 +172,7 @@ export async function createBrowserSession(req: CreateSession): Promise<{ id: st
     const page = await openPage(session.browser, proxy.password);
     opened.set(req.id, session);
     browserSessions.add(req.id, pageAdapter(page), { confirm: req.confirm ?? "none", egress: req.egress ?? null });
+    lastUsed.set(req.id, Date.now()); ensureReaper();
   } catch (error) {
     await service.stop(req.id).catch(() => undefined);
     throw error;
@@ -161,6 +181,7 @@ export async function createBrowserSession(req: CreateSession): Promise<{ id: st
 }
 
 export async function closeBrowserSession(id: string): Promise<void> {
+  lastUsed.delete(id);
   await browserSessions.close(id);
   await opened.get(id)?.close().catch(() => undefined);
   opened.delete(id);

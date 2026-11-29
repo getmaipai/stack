@@ -41,7 +41,7 @@ export function addressFrom(text: string): string | null {
   } catch { return null; }
 }
 
-export function parseInput(text: string): { pointer?: PointerInput; key?: KeyInput; nav?: string; control?: "back" | "forward" | "reload" | "stop"; resize?: { width: number; height: number } } | null {
+export function parseInput(text: string): { pointer?: PointerInput; key?: KeyInput; nav?: string; control?: "back" | "forward" | "reload" | "stop"; resize?: { width: number; height: number; scale: number } } | null {
   let raw: Record<string, unknown>;
   try { raw = JSON.parse(text) as Record<string, unknown>; } catch { return null; }
   if (raw.t === "pointer" && typeof raw.type === "string" && POINTER.has(raw.type)) {
@@ -53,7 +53,7 @@ export function parseInput(text: string): { pointer?: PointerInput; key?: KeyInp
   }
   if (raw.t === "nav" && typeof raw.url === "string") { const nav = addressFrom(raw.url); if (nav !== null) return { nav }; }
   if (typeof raw.t === "string" && CONTROLS.has(raw.t)) return { control: raw.t as "back" | "forward" | "reload" | "stop" };
-  if (raw.t === "resize" && typeof raw.width === "number" && typeof raw.height === "number" && Number.isFinite(raw.width) && Number.isFinite(raw.height)) return { resize: { width: raw.width, height: raw.height } };
+  if (raw.t === "resize" && typeof raw.width === "number" && typeof raw.height === "number" && Number.isFinite(raw.width) && Number.isFinite(raw.height)) return { resize: { width: raw.width, height: raw.height, scale: typeof raw.scale === "number" && Number.isFinite(raw.scale) ? Math.max(1, Math.min(2, raw.scale)) : 1 } };
   return null;
 }
 
@@ -109,7 +109,7 @@ browserStreamRoutes.get("/:id/stream", async (c, next) => {
       if (input?.pointer) await viewer.page.pointer(input.pointer).catch(() => undefined);
       if (input?.key) await viewer.page.key(input.key).catch(() => undefined);
       if (input?.control) await viewer.page[input.control]?.().catch(() => undefined);
-      if (input?.resize) await viewer.page.resize?.(input.resize.width, input.resize.height).catch(() => undefined);
+      if (input?.resize) await viewer.page.resize?.(input.resize.width, input.resize.height, input.resize.scale).catch(() => undefined);
       if (input?.nav) {
         navError = null;
         // The site lists and the route apply at the relay as for the agent.
