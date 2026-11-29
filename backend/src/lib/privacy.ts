@@ -16,6 +16,15 @@ export type PrivacyRow = z.infer<typeof PrivacyRowSchema>;
 
 export const PRIVACY_ROWS: PrivacyRow[] = [
   {
+    id: "hosted-browser",
+    what: "Loading web pages in the hosted browser",
+    when: "Only when the hosted browser switch is on and a person or an agent opens a session; every request goes through the Stack's relay and your network route rules",
+    carries: "The page addresses the session visits and the page content it asks for; the browser keeps no profile after the session ends",
+    receiver: "The websites the session visits, through your network route when one applies",
+    setting: "stack.browser.enabled",
+    hosts: [],
+  },
+  {
     id: "sound-events",
     what: "Classifying a short audio window into the closed sound-event list",
     when: "Only when the caller posts to POST /v1/audio/events; at most four seconds per request",

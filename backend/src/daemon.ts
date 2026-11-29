@@ -43,6 +43,7 @@ import { runSweeps } from "@/lib/sweeps";
 import { startWatchScheduler } from "@/watches/service";
 import { retireModels } from "@/lib/retireModels";
 import { sandboxService, startSandboxSweeper } from "@/lib/sandbox";
+import { browserService, startBrowserSweeper } from "@/lib/browserService";
 import { beginStopping } from "@/lib/lifecycle";
 import { startMemoryWatchdog } from "@/lib/memoryWatchdog";
 import { startResourceHistory } from "@/lib/resourceHistory";
@@ -153,6 +154,8 @@ async function serve(): Promise<void> {
   void runSweeps("start");
   // CODE-SANDBOX-01b: a sandbox machine nobody used for the idle time is stopped (its workspace stays).
   const stopSandboxSweeper = startSandboxSweeper(sandboxService(dataDir));
+  // BROWSER-02: browser machines a crash left behind are removed at start (only when the switch is on); idle sessions close.
+  const stopBrowserSweeper = startBrowserSweeper(browserService(dataDir), () => settingValues()["stack.browser.enabled"] === true);
   const sweeps = setInterval(() => { void runSweeps("timer"); }, 10 * 60_000);
   (sweeps as unknown as { unref?: () => void }).unref?.();
   // Newer upstream releases of the programs the Stack installs: a public read at most once every 12 hours, off with the update checks.
@@ -179,6 +182,7 @@ async function serve(): Promise<void> {
     clearInterval(idle);
     clearInterval(sweeps);
     stopSandboxSweeper();
+    stopBrowserSweeper();
     clearInterval(releaseCheck);
     stopWatches();
     stopSelfHeal();

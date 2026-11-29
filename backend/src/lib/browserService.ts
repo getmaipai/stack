@@ -4,7 +4,7 @@
 // Design: docs/plans/hosted-browser-2026-11-28.md.
 import { issueRelayToken, startSessionListener } from "@/egress/relay";
 import { BROWSER_MACHINE_PREFIX, browserMachineName, browserRunArgs } from "@/lib/browserMachine";
-import { SandboxError, clamp, type ContainerRunner, type SandboxService } from "@/lib/sandbox";
+import { SandboxError, clamp, realRunner, sandboxService, type ContainerRunner, type SandboxService } from "@/lib/sandbox";
 
 /** How long a machine may take to come up before the start is a failure. Same budget as a Code machine. */
 const START_TIMEOUT_MS = 120_000;
@@ -178,3 +178,22 @@ const machineOf = (row: unknown): string | undefined => {
   if (typeof inner === "string") return inner;
   return typeof own === "string" ? own : undefined;
 };
+
+let shared: BrowserService | undefined;
+/** The one browser service for this Stack, on the same sandbox service the Code machines use. */
+export function browserService(dataDir: string): BrowserService {
+  shared ??= new BrowserService(sandboxService(dataDir), realRunner, {
+    image: process.env.STACK_BROWSER_IMAGE ?? "maipai-browser:local",
+    idleMs: Number(process.env.STACK_BROWSER_IDLE_MINUTES ?? 10) * 60_000 || 10 * 60_000,
+  });
+  return shared;
+}
+export function setBrowserServiceForTests(service: BrowserService | undefined): void { shared = service; }
+
+/** Browser sessions run only while the switch is on. Orphans are swept at start; idle sessions close every minute. Returns a stop function. */
+export function startBrowserSweeper(service: BrowserService, enabled: () => boolean, everyMs = 60_000): () => void {
+  if (enabled()) void service.sweepOrphans().catch(() => undefined);
+  const timer = setInterval(() => { void service.closeIdle().catch(() => undefined); }, everyMs);
+  (timer as unknown as { unref?: () => void }).unref?.();
+  return () => clearInterval(timer);
+}
