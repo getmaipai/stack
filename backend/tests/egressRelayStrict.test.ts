@@ -3,7 +3,7 @@
 // password (relay.ts falls back to the latest live token for programs that rewrite it).
 import { afterEach, describe, expect, test } from "bun:test";
 import { createConnection } from "node:net";
-import { issueRelayToken, startRelay, __resetRelayForTests } from "@/egress/relay";
+import { issueRelayToken, startRelay, startSessionListener, __resetRelayForTests } from "@/egress/relay";
 
 const stops: Array<() => Promise<void>> = [];
 afterEach(async () => {
@@ -41,5 +41,17 @@ describe("strict relay tokens", () => {
     expect(password.length).toBeGreaterThan(0);
     // The non-strict token is exact; an unknown password must not land on the strict one.
     expect(await statusOf(relay.port, "rewritten")).not.toContain("407");
+  });
+
+  test("a session listener refuses a non-strict token and an unknown password", async () => {
+    const relay = await startRelay({ allowPrivate: true });
+    stops.push(relay.stop);
+    const loose = issueRelayToken({ purpose: "media.fetch" });
+    issueRelayToken({ purpose: "browser", strict: true });
+    const session = await startSessionListener("127.0.0.1");
+    stops.push(async () => session.stop());
+    expect(session.port).not.toBe(relay.port);
+    expect(await statusOf(session.port, new URL(loose.proxyUrl).password)).toContain("407");
+    expect(await statusOf(session.port, "rewritten")).toContain("407");
   });
 });

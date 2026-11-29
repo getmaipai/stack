@@ -53,6 +53,8 @@ interface ClientData {
   /** Set once this connection carries a tunnel or a forwarded request. */
   peer: PeerSocket | null;
   routeName: string | null;
+  /** True on a session listener: only an exactly matching strict token is served. */
+  strictOnly?: boolean;
 }
 
 /** Per-upstream-connection state held on a connected socket. */
@@ -160,12 +162,19 @@ export interface StartRelayOptions {
  */
 export async function startRelay(opts: StartRelayOptions = {}): Promise<{ port: number; stop(): Promise<void> }> {
   if (running !== null) return { port: running.port, stop: stopRelay };
-  const listener = Bun.listen<ClientData>({
-    hostname: "127.0.0.1",
-    port: opts.port ?? 0,
+  const listener = listen("127.0.0.1", opts.port ?? 0, false);
+  await Promise.resolve(); // let the bind land before the port is read
+  running = { listener, port: listener.port, allowPrivate: opts.allowPrivate ?? false };
+  return { port: listener.port, stop: stopRelay };
+}
+
+function listen(hostname: string, port: number, strictOnly: boolean): Bun.TCPSocketListener<ClientData> {
+  return Bun.listen<ClientData>({
+    hostname,
+    port,
     socket: {
       open(socket) {
-        socket.data = { chunks: [], headDone: false, peer: null, routeName: null };
+        socket.data = { chunks: [], headDone: false, peer: null, routeName: null, ...(strictOnly ? { strictOnly: true } : {}) };
       },
       data(socket, arrayBuffer) {
         onData(socket, new Uint8Array(arrayBuffer)).catch(() => undefined);
@@ -180,9 +189,18 @@ export async function startRelay(opts: StartRelayOptions = {}): Promise<{ port: 
       error() {},
     },
   });
-  await Promise.resolve(); // let the bind land before the port is read
-  running = { listener, port: listener.port, allowPrivate: opts.allowPrivate ?? false };
-  return { port: listener.port, stop: stopRelay };
+}
+
+/**
+ * A second listener for one browser session, on the address its machine can reach (the sandbox
+ * gateway). It serves only exactly matching strict tokens, so nothing else reaches the relay
+ * through it. Needs the main relay running (it shares its rules and counters).
+ */
+export async function startSessionListener(hostname: string): Promise<{ port: number; stop(): void }> {
+  if (running === null) throw new Error("The relay is not running, so a browser session has no proxy. Start the relay first.");
+  const listener = listen(hostname, 0, true);
+  await Promise.resolve();
+  return { port: listener.port, stop: () => { listener.stop(true); } };
 }
 
 async function stopRelay(): Promise<void> {
@@ -555,6 +573,10 @@ async function handleHead(client: ClientSocket, headText: string, rest: string):
   // programs this Stack started, on loopback. No live token at all means 407.
   const exact = tokens.get(auth.password);
   let token = exact;
+  if (client.data.strictOnly === true && (exact === undefined || exact.strict !== true)) {
+    answer(client, 407, "Proxy Authentication Required", TOKEN_MESSAGE, DIRECT);
+    return;
+  }
   if (token === undefined) {
     // Strict (browser) tokens are skipped: a browser session never inherits another
     // session's route or site lists, and nothing inherits a browser's.
