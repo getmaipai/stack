@@ -3006,3 +3006,11 @@ Model files can live in the main data folder or in an added drive row. Each mode
 ## Moving models between drives
 
 The move engine copies each model to a temporary path, verifies it, switches the model record, then removes the old copy. Its `move_jobs` record supports restart recovery; deletion is restricted to registered model folders.
+
+## Managed Python self-repair (2026-11-29)
+
+Every engine venv's `bin/python` links into one folder, `data/engines/uv/python`. If that folder disappears, each venv
+breaks while its ready marker still says built, and engines fail with a bare ENOENT. `backend/src/lib/managedPython.ts`
+finds venvs whose Python link is dead, downloads the pinned Python 3.12 again with the pinned uv (through the person's
+egress route when one is set), and raises one health item (`engines.python-missing`, "Try again") only when it cannot.
+It runs at start-up, every ten minutes, and right before an engine or the search service spawns.

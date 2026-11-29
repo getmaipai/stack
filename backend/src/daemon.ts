@@ -26,6 +26,7 @@ import { pullMissingDeclaredParts } from "@/lib/installJobs";
 import { ensureChatEngineAssets } from "@/lib/chatEngineAssets";
 import { STACK_MODELS, STACK_STEMS_MODELS, STACK_VOICE_CONVERT_MODELS } from "@/lib/modelCatalog";
 import { startSelfHeal } from "@/lib/selfHeal";
+import { startManagedPythonWatch } from "@/lib/managedPython";
 import { ddgsSupervisor } from "@/search/ddgsSidecar";
 import { imageTools } from "@/imagetools/imageTools";
 import { livePortrait } from "@/liveportrait/liveportrait";
@@ -145,6 +146,8 @@ async function serve(): Promise<void> {
   void ensureChatEngineAssets().catch(() => {});
   void import("@/lib/readiness").then((module) => module.settleUnprobedRoleChecks()).catch(() => {});
   void warmUp("daemon-start").catch(() => {});
+  // MANAGED-PYTHON-01: a shared Python that went missing is downloaded again before the search service and the engines need it.
+  const stopManagedPythonWatch = startManagedPythonWatch();
   // The DuckDuckGo search service Home's web search uses: built, started and restarted here; it never fails the Stack.
   ddgsSupervisor.start();
   // An engine that stops on its own is restarted here (ROBUST-01); the first look at startup finds a role that is offline with no process.
@@ -196,6 +199,7 @@ async function serve(): Promise<void> {
     clearInterval(releaseCheck);
     stopWatches();
     stopSelfHeal();
+    stopManagedPythonWatch();
     // ISOLATION-01: nothing is left stopped; each worker is continued before it is told to quit.
     heavyGate.resumeEverything("shutdown");
     // The watchdog keeps beating through the drain: a stop that takes

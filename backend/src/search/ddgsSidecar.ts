@@ -16,6 +16,7 @@ import { chmodSync, writeFileSync } from "@/lib/fs";
 import { createServer } from "node:net";
 import { join } from "node:path";
 import { raise, resolve as resolveHealth } from "@/lib/health";
+import { pointsAtMissingManagedPython, repairManagedPython } from "@/lib/managedPython";
 import { log } from "@/lib/log";
 import { registerOwned, type OwnedHandle } from "@/lib/ownedProcesses";
 import { engineTagRoot } from "@/lib/store/layout";
@@ -103,6 +104,7 @@ export const defaultDdgsDeps: DdgsDeps = {
   port: freeLoopbackPort,
   spawn: async (port) => {
     const script = await materializeSidecarScript();
+    if (pointsAtMissingManagedPython(uvVenvPython(ddgsRoot()))) await repairManagedPython();
     const child = Bun.spawn([uvVenvPython(ddgsRoot()), script], { stdin: "ignore", stdout: "ignore", stderr: "pipe", env: { ...ddgsEnv(), DDGS_SIDECAR_PORT: String(port) } });
     let tail = "";
     void (async () => { for await (const chunk of child.stderr as unknown as AsyncIterable<Uint8Array>) tail = (tail + new TextDecoder().decode(chunk)).slice(-1500); })().catch(() => {});

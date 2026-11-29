@@ -56,6 +56,7 @@ import { ROLES, ROLE_IDS, MODE_FOLLOWER_ROLES, PRIMARY_ROLE, HEAVY_ROLE, PICTURE
 import { getMemoryReader } from "@/lib/memory";
 import { metalHostFault } from "@/lib/hostProbe";
 import { captureEngineOutput } from "@/lib/engineLogs";
+import { pointsAtMissingManagedPython, repairManagedPython } from "@/lib/managedPython";
 import { classifyCrash, describeStartFailure, stderrEvidence, type CrashVerdict } from "@/lib/crashClassifier";
 import { memoryLevel } from "@/lib/memoryState";
 import { hfHubRoot } from "@/lib/store/layout";
@@ -1860,6 +1861,8 @@ async function startSpawnedProcess(role: RoleId, modelId?: string): Promise<Role
       throw new EngineUnavailableError(reason);
     }
   };
+  // MANAGED-PYTHON-01: an engine whose venv Python link went dead gets the shared Python back before the spawn, not a bare ENOENT.
+  if (pointsAtMissingManagedPython(plan.command[0] ?? "")) await repairManagedPython();
   const handle = spawnEngine();
   setGovernorPid(role, handle.pid);
   // Splash is a tree of processes: remembered by command so a stop or a crash leaves no member holding memory.
