@@ -78,7 +78,7 @@ describe("capture and machine commands", () => {
   });
   test("Chromium starts with a sound server and a null sink, and may autoplay", () => {
     const command = chromiumCommand("192.0.2.1:8118");
-    expect(command).toContain("pulseaudio");
+    expect(command).toContain("pipewire-pulse");
     expect(command).toContain("module-null-sink");
     expect(command).toContain("--autoplay-policy=no-user-gesture-required");
   });
