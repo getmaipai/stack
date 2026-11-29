@@ -25,6 +25,13 @@ describe("viewer stream guards", () => {
     expect(parseInput('{"t":"pointer","type":"teleport"}')).toBeNull();
     expect(parseInput('{"t":"eval","code":"alert(1)"}')).toBeNull();
     expect(parseInput('{"t":"nav","url":"https://example.com/a"}')?.nav).toBe("https://example.com/a");
+    expect(parseInput('{"t":"nav","url":"example.com/a b"}')?.nav).toBe("https://duckduckgo.com/?q=example.com%2Fa%20b");
+    expect(parseInput('{"t":"nav","url":"example.com/a"}')?.nav).toBe("https://example.com/a");
+    expect(parseInput('{"t":"nav","url":"localhost:3000"}')?.nav).toBe("https://localhost:3000/");
+    expect(parseInput('{"t":"nav","url":"cute cats"}')?.nav).toBe("https://duckduckgo.com/?q=cute%20cats");
+    expect(parseInput('{"t":"back"}')?.control).toBe("back");
+    expect(parseInput('{"t":"reload"}')?.control).toBe("reload");
+    expect(parseInput('{"t":"resize","width":900,"height":600}')?.resize).toEqual({ width: 900, height: 600 });
     expect(parseInput('{"t":"nav","url":"file:///etc/passwd"}')).toBeNull();
     expect(parseInput('{"t":"nav","url":"javascript:alert(1)"}')).toBeNull();
     expect(parseInput("not json")).toBeNull();

@@ -24,7 +24,24 @@ const POINTER = new Set(["move", "down", "up", "wheel"]);
 const KEY = new Set(["down", "up", "char"]);
 const num = (v: unknown): number => (typeof v === "number" && Number.isFinite(v) ? Math.max(-20_000, Math.min(20_000, v)) : 0);
 
-export function parseInput(text: string): { pointer?: PointerInput; key?: KeyInput; nav?: string } | null {
+const DANGEROUS_SCHEME = /^(javascript|file|chrome|chrome-error|data|about|view-source|blob|ftp|filesystem|devtools|vbscript):/i;
+const CONTROLS = new Set(["back", "forward", "reload", "stop"]);
+
+/**
+ * What a person typed in the address bar, as an address to open: a full http or https address is kept; text that looks like a site
+ * ("example.com", "localhost:3000") gets https; anything else is a search. A scheme that could reach the machine itself is refused.
+ */
+export function addressFrom(text: string): string | null {
+  const typed = text.trim();
+  if (typed === "" || typed.length > 2048 || DANGEROUS_SCHEME.test(typed)) return null;
+  try {
+    if (/^https?:\/\//i.test(typed)) { const url = new URL(typed); return url.protocol === "http:" || url.protocol === "https:" ? url.toString() : null; }
+    if (!/\s/.test(typed) && (/^[a-z0-9-]+(\.[a-z0-9-]+)+([/:?#].*)?$/i.test(typed) || /^localhost(:\d+)?([/?#].*)?$/i.test(typed))) return new URL(`https://${typed}`).toString();
+    return `https://duckduckgo.com/?q=${encodeURIComponent(typed)}`;
+  } catch { return null; }
+}
+
+export function parseInput(text: string): { pointer?: PointerInput; key?: KeyInput; nav?: string; control?: "back" | "forward" | "reload" | "stop"; resize?: { width: number; height: number } } | null {
   let raw: Record<string, unknown>;
   try { raw = JSON.parse(text) as Record<string, unknown>; } catch { return null; }
   if (raw.t === "pointer" && typeof raw.type === "string" && POINTER.has(raw.type)) {
@@ -34,9 +51,9 @@ export function parseInput(text: string): { pointer?: PointerInput; key?: KeyInp
   if (raw.t === "key" && typeof raw.type === "string" && KEY.has(raw.type) && typeof raw.key === "string" && raw.key.length <= 40) {
     return { key: { type: raw.type as KeyInput["type"], key: raw.key, ...(typeof raw.text === "string" && raw.text.length <= 8 ? { text: raw.text } : {}) } };
   }
-  if (raw.t === "nav" && typeof raw.url === "string" && raw.url.length <= 2048) {
-    try { const url = new URL(raw.url); if (url.protocol === "http:" || url.protocol === "https:") return { nav: url.toString() }; } catch { /* not an address */ }
-  }
+  if (raw.t === "nav" && typeof raw.url === "string") { const nav = addressFrom(raw.url); if (nav !== null) return { nav }; }
+  if (typeof raw.t === "string" && CONTROLS.has(raw.t)) return { control: raw.t as "back" | "forward" | "reload" | "stop" };
+  if (raw.t === "resize" && typeof raw.width === "number" && typeof raw.height === "number" && Number.isFinite(raw.width) && Number.isFinite(raw.height)) return { resize: { width: raw.width, height: raw.height } };
   return null;
 }
 
@@ -67,13 +84,20 @@ browserStreamRoutes.get("/:id/stream", async (c, next) => {
   const allowed = inputAuthorized({ get: (name: string) => c.req.header(name) });
   let stop: (() => Promise<void>) | null = null;
   let last = "";
+  let navError: string | null = null; // the last address that would not open, in words; cleared by the next try
+  let sendNow: (() => Promise<void>) | null = null;
   const stateTimer: { id?: ReturnType<typeof setInterval> } = {};
   return {
     async onOpen(_event, client) {
       const viewer = browserSessions.viewer(id);
-      const sendState = (): void => { const now = JSON.stringify({ t: "state", controller: viewer.controller(), address: viewer.page.url() }); if (now !== last) { last = now; client.send(now); } };
-      sendState();
-      stateTimer.id = setInterval(sendState, 500);
+      const sendState = async (): Promise<void> => {
+        const status = await viewer.page.readout?.().catch(() => null);
+        const now = JSON.stringify({ t: "state", controller: viewer.controller(), address: viewer.page.url(), title: status?.title ?? "", loading: status?.loading ?? false, can_back: status?.canBack ?? false, can_forward: status?.canForward ?? false, error: navError });
+        if (now !== last) { last = now; client.send(now); }
+      };
+      sendNow = sendState;
+      void sendState();
+      stateTimer.id = setInterval(() => { void sendState(); }, 400);
       stop = await viewer.page.startScreencast((jpeg) => { client.send(jpeg as Uint8Array<ArrayBuffer>); });
     },
     async onMessage(event) {
@@ -84,7 +108,14 @@ browserStreamRoutes.get("/:id/stream", async (c, next) => {
       const input = parseInput(event.data);
       if (input?.pointer) await viewer.page.pointer(input.pointer).catch(() => undefined);
       if (input?.key) await viewer.page.key(input.key).catch(() => undefined);
-      if (input?.nav) await viewer.page.goto(input.nav).catch(() => undefined); // the site lists and the route apply at the relay as for the agent
+      if (input?.control) await viewer.page[input.control]?.().catch(() => undefined);
+      if (input?.resize) await viewer.page.resize?.(input.resize.width, input.resize.height).catch(() => undefined);
+      if (input?.nav) {
+        navError = null;
+        // The site lists and the route apply at the relay as for the agent.
+        await viewer.page.goto(input.nav).catch((error: unknown) => { navError = `That address did not open (${error instanceof Error ? error.message.slice(0, 120) : "no reason given"}). Check it, or the session's route and allowed sites.`; });
+        void sendNow?.();
+      }
     },
     async onClose() {
       if (stateTimer.id !== undefined) clearInterval(stateTimer.id);

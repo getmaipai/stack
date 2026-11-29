@@ -30,6 +30,15 @@ export interface PageLike {
   /** A person's pointer and keys, in page pixels. */
   pointer(event: PointerInput): Promise<void>;
   key(event: KeyInput): Promise<void>;
+  /** A person's toolbar (all optional: a stand-in page may leave them out). */
+  back?(): Promise<void>;
+  forward?(): Promise<void>;
+  reload?(): Promise<void>;
+  stop?(): Promise<void>;
+  /** The page's window follows the viewer's pane, so the picture is sharp and never stretched. */
+  resize?(width: number, height: number): Promise<void>;
+  /** What the toolbar shows: is a page loading, can it go back or forward, and its title. */
+  readout?(): Promise<{ loading: boolean; canBack: boolean; canForward: boolean; title: string }>;
 }
 
 export type PointerInput = { type: "move" | "down" | "up" | "wheel"; x: number; y: number; button?: "left" | "right" | "middle"; dy?: number };

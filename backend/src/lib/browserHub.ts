@@ -24,7 +24,25 @@ export function pageAdapter(page: Page): PageLike {
       return { client, x: (x1! + x2! + x3! + x4!) / 4, y: (y1! + y2! + y3! + y4!) / 4 };
     } catch (error) { await client.detach().catch(() => undefined); throw error; }
   };
+  // The toolbar's loading light: a main-frame navigation starts it; load, a failed navigation or 30 s ends it.
+  let loading = false; let loadingTimer: ReturnType<typeof setTimeout> | undefined;
+  const setLoading = (on: boolean): void => { loading = on; if (loadingTimer !== undefined) clearTimeout(loadingTimer); if (on) loadingTimer = setTimeout(() => { loading = false; }, NAV_TIMEOUT_MS); };
+  page.on("request", (request) => { if (request.isNavigationRequest() && request.frame() === page.mainFrame()) setLoading(true); });
+  page.on("load", () => setLoading(false));
+  page.on("requestfailed", (request) => { if (request.isNavigationRequest() && request.frame() === page.mainFrame()) setLoading(false); });
   return {
+    async back() { await page.goBack({ waitUntil: "domcontentloaded", timeout: NAV_TIMEOUT_MS }).catch(() => undefined); },
+    async forward() { await page.goForward({ waitUntil: "domcontentloaded", timeout: NAV_TIMEOUT_MS }).catch(() => undefined); },
+    async reload() { await page.reload({ waitUntil: "domcontentloaded", timeout: NAV_TIMEOUT_MS }).catch(() => undefined); },
+    async stop() { const client = await page.createCDPSession(); try { await client.send("Page.stopLoading"); } finally { await client.detach().catch(() => undefined); } setLoading(false); },
+    async resize(width, height) { await page.setViewport({ width: Math.round(Math.max(320, Math.min(1600, width))), height: Math.round(Math.max(240, Math.min(1200, height))), deviceScaleFactor: 1 }); },
+    async readout() {
+      const client = await page.createCDPSession();
+      try {
+        const history = (await client.send("Page.getNavigationHistory")) as { currentIndex: number; entries: unknown[] };
+        return { loading, canBack: history.currentIndex > 0, canForward: history.currentIndex < history.entries.length - 1, title: await page.title().catch(() => "") };
+      } finally { await client.detach().catch(() => undefined); }
+    },
     async goto(url) {
       const response = await page.goto(url, { waitUntil: "domcontentloaded", timeout: NAV_TIMEOUT_MS });
       // A refused or unreachable site leaves Chromium on its own error page instead of throwing.
@@ -59,7 +77,7 @@ export function pageAdapter(page: Page): PageLike {
         void client.send("Page.screencastFrameAck", { sessionId: frame.sessionId }).catch(() => undefined);
         onFrame(Buffer.from(frame.data, "base64"), frame.metadata.deviceWidth, frame.metadata.deviceHeight);
       });
-      await client.send("Page.startScreencast", { format: "jpeg", quality: 60, maxWidth: 1280, maxHeight: 800, everyNthFrame: 1 });
+      await client.send("Page.startScreencast", { format: "jpeg", quality: 75, maxWidth: 1600, maxHeight: 1200, everyNthFrame: 1 });
       return async () => { await client.send("Page.stopScreencast").catch(() => undefined); await client.detach().catch(() => undefined); };
     },
     async pointer(e) {
