@@ -7,6 +7,8 @@ afterAll(() => __configureVolumeGuardForTests({ reset: true, probe: null, timeou
 
 const ROOT = "/Volumes/2TB-E";
 let mounts: string[];
+// The guard is shared by every test file in the run: put its test mode back when this file is done.
+afterAll(() => { __configureVolumeGuardForTests({ reset: true, probe: null, assumeReadyUntilProbed: true }); });
 beforeEach(async () => {
   __resetRemountForTests(); mounts = [];
   __configureVolumeGuardForTests({ reset: true, assumeReadyUntilProbed: false, probe: async () => { throw Object.assign(new Error("gone"), { code: "ENOENT" }); } });
