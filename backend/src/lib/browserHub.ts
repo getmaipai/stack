@@ -26,6 +26,8 @@ export function pageAdapter(page: Page): PageLike {
   return {
     async goto(url) {
       const response = await page.goto(url, { waitUntil: "domcontentloaded", timeout: NAV_TIMEOUT_MS });
+      // A refused or unreachable site leaves Chromium on its own error page instead of throwing.
+      if (page.url().startsWith("chrome-error:")) throw new Error("the site could not be reached through this session's route and site lists");
       return { status: response?.status() ?? 0, url: page.url() };
     },
     url: () => page.url(),

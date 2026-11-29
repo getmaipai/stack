@@ -2,6 +2,7 @@
 // network and lock (lib/sandbox.ts) and the builders in lib/browserMachine.ts. Each session owns a strict
 // relay token and its own session listener on the gateway address, so Chromium's only way out is that pair.
 // Design: docs/plans/hosted-browser-2026-11-28.md.
+import { createServer } from "node:net";
 import { issueRelayToken, startSessionListener } from "@/egress/relay";
 import { BROWSER_MACHINE_PREFIX, browserMachineName, browserRunArgs } from "@/lib/browserMachine";
 import { SandboxError, clamp, realRunner, sandboxService, type ContainerRunner, type SandboxService } from "@/lib/sandbox";
@@ -16,6 +17,15 @@ const MIN_BROWSER_CPUS = 1;
 const MAX_BROWSER_CPUS = 4;
 const MIN_BROWSER_MEMORY_GB = 1;
 const MAX_BROWSER_MEMORY_GB = 8;
+
+/** A port nobody holds right now, found by asking the system. */
+async function freePort(): Promise<number> {
+  return await new Promise((resolve, reject) => {
+    const probe = createServer();
+    probe.once("error", reject);
+    probe.listen(0, "127.0.0.1", () => { const address = probe.address(); const port = typeof address === "object" && address !== null ? address.port : 0; probe.close(() => resolve(port)); });
+  });
+}
 
 /** Last lines of a tool's output, short enough to sit inside one sentence. */
 const tail = (text: string): string => text.trim().split("\n").slice(-3).join(" ").slice(0, 300);
@@ -66,7 +76,7 @@ export class BrowserService {
   constructor(
     private readonly sandbox: SandboxService,
     private readonly run: ContainerRunner,
-    private readonly opts: { image: string; idleMs: number; now?: () => number },
+    private readonly opts: { image: string; idleMs: number; now?: () => number; /** Tests only: where the session listener binds when the gateway address is not on this computer. */ listenHost?: string },
   ) {
     this.now = opts.now ?? Date.now;
   }
@@ -82,14 +92,17 @@ export class BrowserService {
     const password = new URL(token.proxyUrl).password;
     let listener: ListenerHandle | undefined;
     try {
-      listener = await startSessionListener(gateway);
-      const args = browserRunArgs({ id: req.id, image: this.opts.image, gateway, allowedPorts: [listener.port], cpus, memoryGb });
+      // The gateway address only exists on this computer while a machine is on the sandbox network, so the machine
+      // starts first with a port picked now, and the session listener takes that port once the address is up.
+      const port = await freePort();
+      const args = browserRunArgs({ id: req.id, image: this.opts.image, gateway, allowedPorts: [port], cpus, memoryGb });
       const started = await this.run(args, { timeoutMs: START_TIMEOUT_MS });
       if (started.code !== 0) {
         throw new SandboxError("start_failed", `The browser machine did not start (${tail(started.stderr) || "no message"}). Check that the container system is running and the browser image is built, then try again.`);
       }
       const failure = await this.sandbox.waitForLock(machine);
       if (failure) throw new SandboxError(failure.locked ? "lock_failed" : "start_failed", failure.message);
+      listener = await startSessionListener(this.opts.listenHost ?? gateway, port);
       const stamp = new Date(this.now()).toISOString();
       const session: Session = {
         id: req.id, machine, state: "running", egress: req.egress ?? null, memory_gb: memoryGb,

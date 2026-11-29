@@ -214,9 +214,9 @@ function listen(hostname: string, port: number, strictOnly: boolean): Bun.TCPSoc
  * gateway). It serves only exactly matching strict tokens, so nothing else reaches the relay
  * through it. Needs the main relay running (it shares its rules and counters).
  */
-export async function startSessionListener(hostname: string): Promise<{ port: number; stop(): void }> {
+export async function startSessionListener(hostname: string, port = 0): Promise<{ port: number; stop(): void }> {
   if (running === null) throw new Error("The relay is not running, so a browser session has no proxy. Start the relay first.");
-  const listener = listen(hostname, 0, true);
+  const listener = listen(hostname, port, true);
   await Promise.resolve();
   return { port: listener.port, stop: () => { listener.stop(true); } };
 }
@@ -325,6 +325,7 @@ function answer(socket: ClientSocket, status: number, reason: string, message: s
   const body = `${message}\n`;
   const text =
     `HTTP/1.1 ${status} ${reason}\r\n` +
+    (status === 407 ? 'Proxy-Authenticate: Basic realm="maipai-relay"\r\n' : "") +
     `Content-Type: text/plain\r\nContent-Length: ${body.length}\r\n` +
     `${EGRESS_HEADER}: ${routeName}\r\nConnection: close\r\n\r\n${body}`;
   countRequest(routeName, true);
@@ -552,20 +553,29 @@ function isAddressLiteral(host: string): boolean {
   return /^\d{1,3}(\.\d{1,3}){3}$/.test(host) || host.startsWith("[");
 }
 
+/** One address for a name, IPv4 first: many home networks have no working IPv6 route, and a name's first answer is often IPv6. */
+async function preferV4(host: string): Promise<{ address: string; family: number }> {
+  const all = await lookup(host, { all: true });
+  const v4 = all.find((entry) => entry.family === 4);
+  const picked = v4 ?? all[0];
+  if (picked === undefined) throw new Error("no address");
+  return picked;
+}
+
 /** The direct path's address: the host itself, or one guarded lookup away. Null means answered. */
 async function directAddress(client: ClientSocket, host: string, routeName: string): Promise<string | null> {
   if (isAddressLiteral(host)) return host;
   if (allowsPrivateHere()) {
     // Tests point at loopback names too; still resolve, because we connect to the answer.
     try {
-      return (await lookup(host)).address;
+      return (await preferV4(host)).address;
     } catch {
       answer(client, 403, "Forbidden", NO_NAME_MESSAGE, routeName);
       return null;
     }
   }
   try {
-    const found = await lookup(host);
+    const found = await preferV4(host);
     const url = `http://${found.address.includes(":") ? `[${found.address}]` : found.address}/`;
     if (checkRouteTarget(url) !== null) {
       answer(client, 403, "Forbidden", PRIVATE_MESSAGE, routeName);
@@ -691,6 +701,14 @@ async function handleConnect(
   }
   client.data.peer = peer;
   const route = path.kind === "route" ? path.route : null;
+  if (route === null) {
+    // A direct tunnel goes to the destination itself, which is a web server and not a proxy: it never answers a CONNECT.
+    // Answer the program ourselves, then splice the bytes both ways.
+    if (peer.data !== null) { peer.data.settled = true; peer.data.handshaking = false; }
+    establish();
+    setForward(peer, (incoming) => sendTo(client, incoming, "in", peer));
+    return;
+  }
   // Watch the next hop's own answer; when it is good, the tunnel belongs to the client.
   let peerText = "";
   const settleBad = (status: number, reason: string, message: string): void => {

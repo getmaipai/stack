@@ -72,4 +72,16 @@ describe("strict relay tokens", () => {
     expect(await statusOf(session.port, password, "ads.example.com")).toContain("403");
     expect(await statusOf(session.port, password, "other.example.org")).toContain("403");
   });
+
+  test("a 407 asks for a Basic sign-in, which Chromium needs before it sends the token", async () => {
+    const relay = await startRelay({ allowPrivate: true });
+    stops.push(relay.stop);
+    const text = await new Promise<string>((resolve) => {
+      const socket = createConnection({ host: "127.0.0.1", port: relay.port }, () => socket.write("GET http://example.invalid/ HTTP/1.1\r\nHost: example.invalid\r\nConnection: close\r\n\r\n"));
+      let got = ""; socket.on("data", (d: Buffer) => { got += d.toString("latin1"); }); socket.on("close", () => resolve(got));
+      setTimeout(() => socket.destroy(), 1500);
+    });
+    expect(text).toContain("407");
+    expect(text).toContain('Proxy-Authenticate: Basic realm="maipai-relay"');
+  });
 });

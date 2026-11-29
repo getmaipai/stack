@@ -344,13 +344,15 @@ describe("the relay, direct", () => {
     });
     expect(sawEstablished).toContain("200 Connection Established");
     expect(sawEstablished.toLowerCase()).toContain("x-maipai-egress: direct");
-    socket.write("ping");
+    // A direct tunnel goes to a web server, which never answers a CONNECT: the relay answers the program itself and
+    // splices bytes, so the origin sees the program's own first bytes (here a plain request) and no CONNECT line.
+    socket.write("GET /through HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n");
     await new Promise<void>((resolve) => setTimeout(resolve, 250));
     const all = Buffer.concat(chunks).toString("latin1");
-    expect(all).toContain("echo:ping");
+    expect(all).toContain("hello from origin");
     socket.destroy();
     expect(origin.hits()).toBe(1);
-    expect(origin.requestLines()[0]).toBe(`CONNECT 127.0.0.1:${origin.port} HTTP/1.1`);
+    expect(origin.requestLines()[0]).toBe("GET /through HTTP/1.1");
   });
 
   test("a request head over 64 KiB gets 431 and the origin hears nothing", async () => {
