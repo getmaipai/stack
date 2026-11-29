@@ -1,6 +1,9 @@
-import { beforeEach, expect, test } from "bun:test";
+import { afterAll, beforeEach, expect, test } from "bun:test";
 import { __configureVolumeGuardForTests, setRegisteredVolumeRoots, probeVolume } from "@/lib/volumeGuard";
 import { __resetRemountForTests, findUnmounted, remountMissingDrives, type RemountDeps } from "@/lib/driveRemount";
+
+// One test process runs every file: leave the guard as other files expect it (reads allowed before the first probe, no registered drives).
+afterAll(() => __configureVolumeGuardForTests({ reset: true, probe: null, timeoutMs: 3_000, assumeReadyUntilProbed: true }));
 
 const ROOT = "/Volumes/2TB-E";
 let mounts: string[];
