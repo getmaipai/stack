@@ -407,7 +407,7 @@ scheme and host, default port and fragment dropped), so registering the same fee
 `WatchEpisode` is `{ guid, enclosureUrl, title, publishedAt, state: queued | downloading | transcribing | detecting | ready | failed | skipped,
 percent (0 to 100 within the current step, null when the step reports none), fileSha256, reason, fix: { label, action } | null, updatedAt }`.
 `ready` means a media-segments record exists for `fileSha256`: `GET /stack/v1/segments/{sha256}` works, and
-`GET /stack/v1/segments/{sha256}/source` streams the stored copy. A failed episode carries a plain `reason` and `fix` `{ label: "Try again", action: "retry" }`.
+`GET /stack/v1/segments/{sha256}/source` streams the stored copy. `GET /stack/v1/segments/{sha256}/transcript` hands over the timed words (`{ segments: [{ start, end, text }] }`) while the Stack still holds them in memory (the last 8 files, 2 hours; never on disk, per rule 6a): Home takes it right after adoption and keeps it with the person's data, and a 404 means it is gone. A failed episode carries a plain `reason` and `fix` `{ label: "Try again", action: "retry" }`.
 
 **Schedule.** One tick loop every 30 seconds. A watch is due when it is enabled, the global switch is on and its `nextCheckAt` has passed.
 A check fetches the feed with the same address rules as the media fetch (public addresses only, pinned per hop, standard ports, five

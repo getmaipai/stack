@@ -33,6 +33,23 @@ import { resolveEgress } from "@/egress/resolve";
 export const SEGMENTS_JOB_KIND = "media.segments";
 export const SEGMENTS_PIPELINE_VERSION = "1";
 export const SEGMENTS_MAX_FETCH_BYTES = TRANSCRIPTION_MAX_BYTES;
+// TRANSCRIPT-HANDOFF-01: the words the engine heard stay in memory only (Rule 6a: no transcript on disk or in logs). The last few are kept for a while so Home, which owns the
+// person's data, can take the transcript of an episode right after its analysis; a restart or the time limit drops them.
+const TRANSCRIPT_KEEP = 8, TRANSCRIPT_TTL_MS = 2 * 60 * 60 * 1000;
+const rememberedTranscripts = new Map<string, { at: number; segments: Array<{ start: number; end: number; text: string }> }>();
+export function rememberTranscript(sha256: string, segments: ReadonlyArray<{ start: number; end: number; text: string }>): void {
+  rememberedTranscripts.delete(sha256);
+  rememberedTranscripts.set(sha256, { at: Date.now(), segments: segments.map((segment) => ({ start: segment.start, end: segment.end, text: segment.text })) });
+  while (rememberedTranscripts.size > TRANSCRIPT_KEEP) rememberedTranscripts.delete(rememberedTranscripts.keys().next().value as string);
+}
+export function recallTranscript(sha256: string, now = Date.now()): Array<{ start: number; end: number; text: string }> | null {
+  const held = rememberedTranscripts.get(sha256);
+  if (!held) return null;
+  if (now - held.at > TRANSCRIPT_TTL_MS) { rememberedTranscripts.delete(sha256); return null; }
+  return held.segments;
+}
+export function __forgetTranscriptsForTests(): void { rememberedTranscripts.clear(); }
+
 const SegmentRecord = MediaSegmentsSchema.extend({ cleanCopy: z.union([z.boolean(), z.literal("unknown")]).optional(), route: z.string().optional() });
 const segmentsClock = createHlcClock("stacksegments");
 let segmentsClockSeeded = false;
@@ -215,7 +232,7 @@ export async function runSegmentsForTests(job: Job, signal: AbortSignal, progres
     const [ref, stitched] = await Promise.all([segmentDeps.decodeFeatures(refPath,signal),segmentDeps.decodeFeatures(mediaPath,signal)]);
     alignment = (segmentDeps.align(ref as never, stitched as never).inserted as Array<{startSec:number;endSec:number;confidence?:number}>).map((span,i)=>({id:`align-${i}`,kind:"ad",startSec:span.startSec,endSec:span.endSec,confidence:span.confidence ?? 0.9,source:"alignment",sources:["alignment"],status:"auto"}));
   }
-  progress({status:"transcribing audio",percent:15}); const transcript = await segmentDeps.transcribe(mediaPath,source.bytes,signal,progress); if (!transcript) throw new Error("STT returned no transcript.");
+  progress({status:"transcribing audio",percent:15}); const transcript = await segmentDeps.transcribe(mediaPath,source.bytes,signal,progress); if (!transcript) throw new Error("STT returned no transcript."); rememberTranscript(source.fileSha256, transcript.segments);
   const timed = transcript.segments.map(s=>({startSec:s.start,endSec:s.end,text:s.text})); const heuristic = findHeuristicCandidates(timed).map((s,i)=>({id:`heuristic-${i}`,kind:"ad" as SegmentKindT,startSec:s.startSec,endSec:s.endSec,confidence:s.score,source:"text-pattern" as const,sources:["text-pattern" as const],status:"held" as const,label:s.reasons.join(", ")}));
   progress({status:"detecting segments",percent:70}); const detected = await segmentDeps.detect(timed,{llm: async messages => segmentDeps.chat(messages,signal)});
   const llm = (Array.isArray(detected) ? detected : []).map((s:any,i:number)=>({id:`detected-${i}`,kind:(s.kind === "sponsor" || s.kind === "selfpromo" ? s.kind : "ad") as SegmentKindT,startSec:s.startSec,endSec:s.endSec,confidence:s.confidence,source:s.source === "text-pattern" ? "text-pattern" as const : "llm" as const,sources:[s.source === "text-pattern" ? "text-pattern" as const : "llm" as const],status:"held" as const,...(s.label?{label:s.label}:{})})) as MediaSegmentT[];

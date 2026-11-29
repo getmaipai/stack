@@ -23837,6 +23837,83 @@
         }
       }
     },
+    "/stack/v1/segments/{sha256}/transcript": {
+      "get": {
+        "tags": [
+          "Media segments"
+        ],
+        "summary": "The transcript of an analysed file, while the Stack still holds it in memory",
+        "description": "Held in memory only, for a short time after the analysis (the last few files); a restart or the time limit drops it. Home takes it right after the analysis and keeps it with the person's data.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            },
+            "required": true,
+            "name": "sha256",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The timed words.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "segments": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "start": {
+                            "type": "number"
+                          },
+                          "end": {
+                            "type": "number"
+                          },
+                          "text": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "start",
+                          "end",
+                          "text"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "segments"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The Stack no longer holds a transcript for that file.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/stack/v1/segments/{sha256}/skip": {
       "get": {
         "tags": [
