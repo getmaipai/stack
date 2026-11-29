@@ -3,6 +3,7 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { app } from "@/app";
 import { browserSessions } from "@/lib/browserHub";
 import type { PageLike } from "@/lib/browserSessions";
+import { __resetSettingsForTests, applyPendingSettings, updateSettings } from "@/settings";
 
 const page = (): PageLike => ({
   async goto(url) { return { status: 200, url }; }, url: () => "https://example.com/", async title() { return "Example"; },
@@ -14,10 +15,12 @@ const page = (): PageLike => ({
 const call = (path: string, init?: RequestInit) => app.request(`/stack/v1/browser/sessions${path}`, init);
 const post = (path: string, body: unknown) => call(path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
 
-afterEach(async () => { await browserSessions.close("route-test"); });
+afterEach(async () => { await browserSessions.close("route-test"); __resetSettingsForTests(); });
 
 describe("browser session routes", () => {
   test("starting a session while the switch is off says how to turn it on", async () => {
+    updateSettings({ "stack.browser.enabled": false });
+    applyPendingSettings();
     const response = await post("", { id: "route-off-1", driver: "agent" });
     expect(response.status).toBe(503);
     expect(((await response.json()) as { error: string }).error).toContain("switched off");

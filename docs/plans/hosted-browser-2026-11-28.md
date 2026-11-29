@@ -25,8 +25,8 @@ which the Limits section forbids today.
    leaves through the route chosen for it.
 4. **The Stack stays anonymous.** A session has an opaque id and a route. Who may open one,
    which person owns it and what an agent may do on it are Home's rules.
-5. **Off until switched on.** `stack.browser.enabled` is off by default. Nothing starts and
-   nothing is downloaded for a household that does not turn it on.
+5. **On by default, idle until used (Owner-approved: 2026-11-29, Jesse in chat).** `stack.browser.enabled` is on by default. Nothing starts until a session
+   is opened and the image is built or fetched only then. A household can switch it off.
 
 ## What the code does today (verified 2026-11-28)
 
@@ -76,7 +76,7 @@ a restart of the Stack.
 
 | Key | Default | Meaning |
 |---|---|---|
-| `stack.browser.enabled` | off | Allow browser sessions. |
+| `stack.browser.enabled` | on | Allow browser sessions. |
 | `stack.browser.max_sessions` | 1 | Sessions that may run at once. |
 | `stack.browser.memory_gb` | 2 | Memory each session's machine may use. To be set from BROWSER-01's numbers. |
 | `stack.browser.idle_minutes` | 10 | Minutes without a call or a viewer before a session is closed. |
