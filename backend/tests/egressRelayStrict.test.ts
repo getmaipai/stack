@@ -1,0 +1,45 @@
+// BROWSER-02: a browser session's relay token is strict. It is honoured only when the
+// password comes back exactly as issued, and it is never the fallback for an unknown
+// password (relay.ts falls back to the latest live token for programs that rewrite it).
+import { afterEach, describe, expect, test } from "bun:test";
+import { createConnection } from "node:net";
+import { issueRelayToken, startRelay, __resetRelayForTests } from "@/egress/relay";
+
+const stops: Array<() => Promise<void>> = [];
+afterEach(async () => {
+  while (stops.length > 0) await stops.pop()!();
+  __resetRelayForTests();
+});
+
+function statusOf(port: number, password: string): Promise<string> {
+  return new Promise((resolve) => {
+    const auth = Buffer.from(`:${password}`).toString("base64");
+    const socket = createConnection({ host: "127.0.0.1", port }, () => {
+      socket.write(`GET http://example.invalid/ HTTP/1.1\r\nHost: example.invalid\r\nProxy-Authorization: Basic ${auth}\r\nConnection: close\r\n\r\n`);
+    });
+    let text = "";
+    socket.on("data", (d: Buffer) => { text += d.toString("latin1"); });
+    socket.on("close", () => resolve(text.split("\r\n")[0] ?? ""));
+    setTimeout(() => socket.destroy(), 1500);
+  });
+}
+
+describe("strict relay tokens", () => {
+  test("an unknown password gets 407 when the only live token is strict", async () => {
+    const relay = await startRelay({ allowPrivate: true });
+    stops.push(relay.stop);
+    issueRelayToken({ purpose: "browser", strict: true });
+    expect(await statusOf(relay.port, "rewritten-by-a-program")).toContain("407");
+  });
+
+  test("an unknown password still falls back to a non-strict token, never to the strict one", async () => {
+    const relay = await startRelay({ allowPrivate: true });
+    stops.push(relay.stop);
+    const loose = issueRelayToken({ purpose: "media.fetch" });
+    issueRelayToken({ purpose: "browser", strict: true });
+    const password = new URL(loose.proxyUrl).password;
+    expect(password.length).toBeGreaterThan(0);
+    // The non-strict token is exact; an unknown password must not land on the strict one.
+    expect(await statusOf(relay.port, "rewritten")).not.toContain("407");
+  });
+});

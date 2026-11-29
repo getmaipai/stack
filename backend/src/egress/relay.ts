@@ -79,6 +79,11 @@ interface Pump {
 interface TokenRecord {
   purpose: string;
   defaultEgress?: string;
+  /**
+   * True for a browser session: the password must come back exactly as issued. An unknown
+   * password never reaches this token, and a strict token is never the fallback for one.
+   */
+  strict?: boolean;
 }
 
 /** The client's Proxy-Authorization parts, plus whether the password was our own token. */
@@ -551,7 +556,9 @@ async function handleHead(client: ClientSocket, headText: string, rest: string):
   const exact = tokens.get(auth.password);
   let token = exact;
   if (token === undefined) {
-    for (const record of tokens.values()) token = record;
+    // Strict (browser) tokens are skipped: a browser session never inherits another
+    // session's route or site lists, and nothing inherits a browser's.
+    for (const record of tokens.values()) if (record.strict !== true) token = record;
   }
   if (token === undefined) {
     answer(client, 407, "Proxy Authentication Required", TOKEN_MESSAGE, DIRECT);
@@ -758,12 +765,18 @@ async function handleAbsolute(
 export function issueRelayToken(opts: {
   purpose: string;
   egress?: string;
+  /** Exact-match identity only, no fallback either way. Used for browser sessions. */
+  strict?: boolean;
 }): { proxyUrl: string; revoke(): void } {
   if (running === null) {
     throw new Error("The relay is not running, so no token has an address. Start the relay first.");
   }
   const token = crypto.randomUUID();
-  tokens.set(token, { purpose: opts.purpose, ...(opts.egress === undefined ? {} : { defaultEgress: opts.egress }) });
+  tokens.set(token, {
+    purpose: opts.purpose,
+    ...(opts.egress === undefined ? {} : { defaultEgress: opts.egress }),
+    ...(opts.strict === true ? { strict: true } : {}),
+  });
   // With no explicit route and exactly one configured, that route is what the program
   // will get, so name it in the address.
   const routes = listRoutes();
