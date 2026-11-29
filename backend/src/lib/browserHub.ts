@@ -1,0 +1,106 @@
+// BROWSER-03d: puts the pieces together for the routes. BrowserService owns machines, browserDriver the Chromium link,
+// BrowserSessions the agent rules. Nothing here talks HTTP.
+import { platform } from "node:os";
+import type { Browser, Page } from "puppeteer-core";
+import { startRelay } from "@/egress/relay";
+import { settingValues } from "@/settings";
+import { dataDir } from "@/lib/paths";
+import { browserService } from "@/lib/browserService";
+import { openBrowser, openPage } from "@/lib/browserDriver";
+import { BrowserError, BrowserSessions, type PageLike } from "@/lib/browserSessions";
+import type { AxNode } from "@/lib/browserSnapshot";
+
+const NAV_TIMEOUT_MS = 30_000;
+
+/** Wraps a puppeteer page in the few calls the session rules use. Fixed scripts only: nothing from a caller runs in the page. */
+export function pageAdapter(page: Page): PageLike {
+  const node = async (backendNodeId: number) => {
+    const client = await page.createCDPSession();
+    try {
+      await client.send("DOM.scrollIntoViewIfNeeded", { backendNodeId }).catch(() => undefined);
+      const { model } = await client.send("DOM.getBoxModel", { backendNodeId });
+      const [x1, y1, x2, y2, x3, y3, x4, y4] = model.content;
+      return { client, x: (x1! + x2! + x3! + x4!) / 4, y: (y1! + y2! + y3! + y4!) / 4 };
+    } catch (error) { await client.detach().catch(() => undefined); throw error; }
+  };
+  return {
+    async goto(url) {
+      const response = await page.goto(url, { waitUntil: "domcontentloaded", timeout: NAV_TIMEOUT_MS });
+      return { status: response?.status() ?? 0, url: page.url() };
+    },
+    url: () => page.url(),
+    title: () => page.title(),
+    async axTree() { return (await page.accessibility.snapshot({ interestingOnly: false })) as AxNode | null; },
+    innerText: async () => String(await page.evaluate("document.body ? document.body.innerText : ''")),
+    async screenshotPng() { return await page.screenshot({ type: "png" }); },
+    async click(backendNodeId) { const at = await node(backendNodeId); try { await page.mouse.click(at.x, at.y); } finally { await at.client.detach().catch(() => undefined); } },
+    async type(backendNodeId, text, submit) {
+      const at = await node(backendNodeId);
+      try { await page.mouse.click(at.x, at.y); await page.keyboard.type(text); if (submit) await page.keyboard.press("Enter"); } finally { await at.client.detach().catch(() => undefined); }
+    },
+    async select(backendNodeId, value) {
+      const client = await page.createCDPSession();
+      try {
+        const { object } = await client.send("DOM.resolveNode", { backendNodeId });
+        if (object.objectId === undefined) throw new Error("The element is gone");
+        await client.send("Runtime.callFunctionOn", { objectId: object.objectId, functionDeclaration: "function(v){ this.value = v; this.dispatchEvent(new Event('input',{bubbles:true})); this.dispatchEvent(new Event('change',{bubbles:true})); }", arguments: [{ value }] });
+      } finally { await client.detach().catch(() => undefined); }
+    },
+    async press(key) { await page.keyboard.press(key as never); },
+    async scroll(dy) { await page.mouse.wheel({ deltaY: dy }); },
+    close: () => page.close(),
+  };
+}
+
+export interface CreateSession {
+  id: string;
+  driver: "agent" | "person";
+  egress?: string;
+  allow_hosts?: string[];
+  deny_hosts?: string[];
+  confirm?: "none" | "all-actions";
+}
+
+const opened = new Map<string, { close(): Promise<void>; browser: Browser }>();
+export const browserSessions = new BrowserSessions();
+
+/** Refusals that come before any machine starts. */
+function preflight(): void {
+  const values = settingValues();
+  if (values["stack.browser.enabled"] !== true) throw new BrowserError("bad_request", "The hosted browser is switched off. Turn it on in Settings, Browser.", 503);
+  if (platform() !== "darwin") throw new BrowserError("bad_request", "The hosted browser needs Apple's container tool, which this computer does not have.", 503);
+  const max = Number(values["stack.browser.max_sessions"] ?? 1);
+  if (browserService(dataDir).list().length >= max) throw new BrowserError("bad_request", `${max === 1 ? "One browser session is" : `${max} browser sessions are`} already open and the limit is ${max}. Close one or raise the limit in Settings.`, 409);
+}
+
+export async function createBrowserSession(req: CreateSession): Promise<{ id: string }> {
+  preflight();
+  const values = settingValues();
+  const service = browserService(dataDir);
+  await startRelay();
+  await service.start({
+    id: req.id,
+    ...(req.egress === undefined ? {} : { egress: req.egress }),
+    memoryGb: Number(values["stack.browser.memory_gb"] ?? 2),
+    ...(req.allow_hosts === undefined ? {} : { allowHosts: req.allow_hosts }),
+    ...(req.deny_hosts === undefined ? {} : { denyHosts: req.deny_hosts }),
+  });
+  try {
+    const proxy = service.proxyFor(req.id);
+    const session = await openBrowser(service.get(req.id).machine, `${proxy.host}:${proxy.port}`);
+    const page = await openPage(session.browser, proxy.password);
+    opened.set(req.id, session);
+    browserSessions.add(req.id, pageAdapter(page), { confirm: req.confirm ?? "none" });
+  } catch (error) {
+    await service.stop(req.id).catch(() => undefined);
+    throw error;
+  }
+  return { id: req.id };
+}
+
+export async function closeBrowserSession(id: string): Promise<void> {
+  await browserSessions.close(id);
+  await opened.get(id)?.close().catch(() => undefined);
+  opened.delete(id);
+  await browserService(dataDir).stop(id).catch(() => undefined);
+}

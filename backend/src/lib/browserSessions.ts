@@ -94,6 +94,8 @@ export class BrowserSessions {
     return s;
   }
 
+  list(): SessionView[] { return [...this.live.keys()].map((id) => this.view(id)); }
+
   view(id: string): SessionView {
     const s = this.need(id);
     return { id, state: s.controller === "person" ? "waiting_for_you" : "ready", controller: s.controller, confirm: s.confirm, resting_hosts: [...s.resting], address: s.page.url() };
