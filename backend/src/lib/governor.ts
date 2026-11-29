@@ -668,6 +668,25 @@ function canAdmit(request: GovernorRequest, peakBytes: number): boolean {
   return freeMemoryBytes - growth >= workingMargin() || usesFlexBand(request, growth);
 }
 
+/** Read-only admission preview for configuration and budget views. Uses the exact same
+ * governor predicates as a real admission, without queuing or mutating refusal state. */
+export function wouldAdmitNow(request: GovernorRequest): { fits: boolean; message: string } {
+  request = taggedRequest(request);
+  if (runState !== "running") return { fits: false, message: "The Stack is paused." };
+  const switchedOff = roleDisabledReason(request.role ?? request.id);
+  if (switchedOff) return { fits: false, message: switchedOff };
+  const peak = peakFor(request).bytes;
+  if (memoryReadingDegraded) return { fits: false, message: "The memory reading is unavailable." };
+  if (!fitsEverForTier(request).fits) return { fits: false, message: neverFitReason(request) };
+  if (!canAdmit(request, peak)) {
+    const free = Math.max(0, freeMemoryBytes - workingMargin());
+    return { fits: false, message: `The current memory budget can admit about ${formatGb(free)} GB more; this needs ${formatGb(peak)} GB.` };
+  }
+  return { fits: true, message: "Fits the current memory budget." };
+}
+
+function formatGb(bytes: number): string { return (bytes / GB).toFixed(1); }
+
 /** Whether the request would be admitted if `freedBytes` of loaded jit memory were gone. The memory watchdog's gate is not asked: it reads real memory, which the item to be evicted still holds. */
 function wouldAdmitAfterFreeing(request: GovernorRequest, peakBytes: number, freedBytes: number): boolean {
   if (memoryReadingDegraded || pressure !== "normal") return false;

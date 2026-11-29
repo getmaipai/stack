@@ -1,6 +1,6 @@
 import { beforeEach, expect, test } from "bun:test";
 import { app } from "@/app";
-import { __resetSettingsForTests, applyPendingSettings, engineSettingValues, gpuLayersFor, readSettings, SETTINGS, settingValues, updateSettings } from "@/settings";
+import { __resetSettingsForTests, applyPendingSettings, configuredRoleSlots, engineSettingValues, gpuLayersFor, readSettings, roleSlots, SETTINGS, settingValues, updateSettings } from "@/settings";
 import { getGovernorStatus, __setGovernorTuningForTestsOnly } from "@/lib/governor";
 
 beforeEach(() => __resetSettingsForTests());
@@ -23,6 +23,25 @@ test("a live key applies at once and reaches the module that consumes it", () =>
   expect(settingValues()["stack.memory.budget_percent"]).toBe(50);
   __setGovernorTuningForTestsOnly({ totalMemoryBytes: 128 * 1_073_741_824, freeMemoryBytes: 128 * 1_073_741_824 });
   expect(getGovernorStatus().capBytes).toBe(56 * 1_073_741_824);
+});
+
+test("role slots override global slots, zero inherits, and zero global means auto", () => {
+  expect(roleSlots("chat")).toBe(1);
+  expect(configuredRoleSlots("chat")).toBeNull();
+  updateSettings({ "stack.engines.llama_server.slots": 4 }); applyPendingSettings();
+  expect(roleSlots("chat")).toBe(4);
+  updateSettings({ "stack.roles.chat.slots": 3 }); applyPendingSettings();
+  expect(roleSlots("chat")).toBe(3);
+  updateSettings({ "stack.roles.chat.slots": 0 }); applyPendingSettings();
+  expect(roleSlots("chat")).toBe(4);
+  updateSettings({ "stack.engines.llama_server.slots": 0 }); applyPendingSettings();
+  expect(configuredRoleSlots("chat")).toBeNull();
+});
+
+test("slot auto rule settings have the declared range and restart behavior", () => {
+  expect(readSettings().find((setting) => setting.key === "stack.engines.llama_server.slot_negligible_percent")).toMatchObject({ default: 10, needs_restart: true, level: "advanced" });
+  expect(readSettings().find((setting) => setting.key === "stack.engines.llama_server.auto_slots_max")).toMatchObject({ default: 8, needs_restart: true, level: "advanced" });
+  expect(() => updateSettings({ "stack.engines.llama_server.slot_negligible_percent": 0 })).toThrow();
 });
 
 test("a restart key stays pending until applied, and a value equal to the one in effect clears it", () => {

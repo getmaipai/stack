@@ -23,6 +23,8 @@ export interface EngineRow {
   active_requests: number; queue_position: number | null; tokens_per_second: number | null;
 }
 export interface Engines { sampled_at: string | null; budget: { total_bytes: number; cap_bytes: number; loaded_bytes: number }; engines: EngineRow[] }
+export interface RoleSlotBudget { role: string; model: string | null; slots: number; context_per_slot: number; memory_bytes_at_slots: number | null; bytes_per_extra_slot: number | null; slots_source: "set for this role" | "global setting" | "auto"; slots_reason: string; admission: { fits: boolean; message: string } }
+export interface HardwareBudget { role_slots: RoleSlotBudget[] }
 export interface Summary {
   sampled_at: string | null; current: Point | null;
   last_hour: { memory_used_peak_bytes: number; memory_used_mean_bytes: number; cpu_peak: number | null; cpu_mean: number | null; queue_peak: number; samples: number };

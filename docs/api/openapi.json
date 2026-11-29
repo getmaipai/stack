@@ -29252,6 +29252,88 @@
                       },
                       "description": "One row per level of each category this computer has a model for, listed per level on this computer and never trimmed by memory free now. A level with no catalogued model has model and peak_bytes null. fits_ever says the peak is within that level's cap of the tier room; whether it fits now is decided by the governor at admission. verified is false for an estimate."
                     },
+                    "role_slots": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "role": {
+                            "type": "string",
+                            "enum": [
+                              "chat",
+                              "coding",
+                              "judge",
+                              "router",
+                              "embed",
+                              "rerank",
+                              "vision",
+                              "stt",
+                              "tts",
+                              "wakeword",
+                              "image",
+                              "video",
+                              "music",
+                              "helper"
+                            ]
+                          },
+                          "model": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "slots": {
+                            "type": "integer"
+                          },
+                          "context_per_slot": {
+                            "type": "integer"
+                          },
+                          "memory_bytes_at_slots": {
+                            "type": "integer",
+                            "nullable": true
+                          },
+                          "bytes_per_extra_slot": {
+                            "type": "integer",
+                            "nullable": true
+                          },
+                          "slots_source": {
+                            "type": "string",
+                            "enum": [
+                              "set for this role",
+                              "global setting",
+                              "auto"
+                            ]
+                          },
+                          "slots_reason": {
+                            "type": "string"
+                          },
+                          "admission": {
+                            "type": "object",
+                            "properties": {
+                              "fits": {
+                                "type": "boolean"
+                              },
+                              "message": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "fits",
+                              "message"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "role",
+                          "model",
+                          "slots",
+                          "context_per_slot",
+                          "memory_bytes_at_slots",
+                          "bytes_per_extra_slot",
+                          "slots_source",
+                          "slots_reason",
+                          "admission"
+                        ]
+                      }
+                    },
                     "loaded": {
                       "type": "array",
                       "items": {
@@ -29342,6 +29424,7 @@
                     "free_now_bytes",
                     "room_bytes",
                     "slots",
+                    "role_slots",
                     "loaded",
                     "queue"
                   ]

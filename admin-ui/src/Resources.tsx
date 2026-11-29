@@ -15,6 +15,7 @@ import { resourceApi } from "./resourceApi";
 import { featureOrder } from "./featureRows";
 import { RANGES, hasRoleHistory, historyRoles, loadRows, memoryRows, chartRoles, roleHistoryRows } from "./resourceData";
 import type { Engines, History, Marker, Range, Summary } from "./resourceData";
+import type { RoleSlotBudget } from "./resourceData";
 import { StatDetails, type StatKind } from "./StatSheet";
 
 const REFRESH_MS = 5000; // the Stack samples every 5 s, so this is as live as the data gets
@@ -28,6 +29,7 @@ export function Resources({ changed, go = () => {} }: { changed: unknown; go?: (
   const [history, setHistory] = useState<History | null>(null);
   const [engines, setEngines] = useState<Engines | null>(null);
   const [markers, setMarkers] = useState<Marker[]>([]);
+  const [roleSlots, setRoleSlots] = useState<RoleSlotBudget[]>([]);
   const [names, setNames] = useState<Record<string, string>>({});
   const [error, setError] = useState<string | null>(null);
   const [open, setOpen] = useState<string | null>(null);
@@ -40,11 +42,12 @@ export function Resources({ changed, go = () => {} }: { changed: unknown; go?: (
     let alive = true;
     const load = async () => {
       try {
-        const [s, h, e, m] = await Promise.all([api.resourcesSummary(), api.resourcesHistory(range), resourceApi.engines().catch(() => null), resourceApi.events(range).catch(() => null)]);
+        const [s, h, e, m, b] = await Promise.all([api.resourcesSummary(), api.resourcesHistory(range), resourceApi.engines().catch(() => null), resourceApi.events(range).catch(() => null), resourceApi.budget().catch(() => null)]);
         if (!alive) return;
         setSummary(s); setHistory(h); setError(null);
         if (e) setEngines(e);
         if (m) setMarkers(m.events);
+        if (b) setRoleSlots(b.role_slots);
       } catch (e) {
         if (alive) setError(e instanceof ApiError ? e.message : "The Stack did not answer. It may be restarting; this page keeps trying.");
       }
@@ -135,6 +138,18 @@ export function Resources({ changed, go = () => {} }: { changed: unknown; go?: (
       <section aria-labelledby="eng-h" className="flex flex-col gap-3">
         <SectionHeader id="eng-h" eyebrow="Per feature" title="Engines" count={rows.length} description="Every engine the Stack runs, what it holds and why. Tap a row for detail." />
         <EngineTable rows={rows} total={total} modelName={modelName} />
+      </section>
+
+      <section aria-labelledby="slots-h" className="flex flex-col gap-3">
+        <SectionHeader id="slots-h" eyebrow="Parallel requests" title="Llama server slots" description="Memory estimate and admission for each role using llama server." />
+        <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
+          {roleSlots.map((row) => <article key={row.role} className="glass rounded-xl p-4">
+            <h3 className="font-medium">{labels[row.role] ?? row.role}</h3>
+            <p className="mt-1 text-sm text-muted-foreground">{row.memory_bytes_at_slots == null ? "Memory not measured" : `${(row.memory_bytes_at_slots / GB).toFixed(1)} GB at ${row.slots} slots`}{row.bytes_per_extra_slot == null ? "" : `, +${(row.bytes_per_extra_slot / GB).toFixed(1)} GB per extra slot`}</p>
+            <p className="mt-1 text-xs text-muted-foreground">{row.slots_source}: {row.slots_reason}</p>
+            {!row.admission.fits && <p role="status" className="mt-2 text-sm text-destructive">{row.admission.message}</p>}
+          </article>)}
+        </div>
       </section>
 
       <EngineDetail row={selected} total={total} modelName={modelName} onClose={() => setOpen(null)} />

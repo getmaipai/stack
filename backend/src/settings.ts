@@ -128,7 +128,10 @@ export const SETTINGS: SettingDeclaration[] = [
   { ...stack, key: "stack.engines.chat.memory_ceiling_factor", selector: "number", range: { min: 1.05, max: 2.0 }, default: 1.15, label: "Chat memory restart point", help: "Restart chat after its measured memory stays above this multiple of its Metal cap for two checks. Raise it to let chat use more cache before a restart.", section: { id: "engines.chat", order: 12 }, level: "advanced", needs_restart: false },
   { ...stack, key: "stack.engines.chat.context_length", selector: "number", range: { min: 32768, max: 262144 }, default: 131072, label: "Chat window", help: "The most text, in tokens, the chat model can hold at once. The Stack starts with a smaller window when memory is short.", section: { id: "engines.chat", order: 9 }, level: "expert", needs_restart: true },
   { ...stack, key: "stack.engines.llama_server.context_length", selector: "number", range: { min: 0, max: 262_144 }, default: 0, label: "Context length", help: "Zero chooses the largest context that fits this computer and model; enter a positive value to set it explicitly.", section: { id: "engines.llama_server", order: 10 }, level: "advanced", needs_restart: true },
-  { ...stack, key: "stack.engines.llama_server.slots", selector: "number", range: { min: 1, max: 16 }, default: 1, label: "Parallel slots", help: "How many requests the engine can serve concurrently.", section: { id: "engines.llama_server", order: 20 }, level: "advanced", needs_restart: true },
+  { ...stack, key: "stack.engines.llama_server.slots", selector: "number", range: { min: 0, max: 16 }, default: 0, label: "Parallel slots", help: "How many requests the engine can serve concurrently. Zero chooses automatically for each role.", section: { id: "engines.llama_server", order: 20 }, level: "advanced", needs_restart: true },
+  { ...stack, key: "stack.engines.llama_server.slot_negligible_percent", selector: "number", range: { min: 1, max: 50 }, default: 10, label: "Extra slot memory threshold (%)", help: "Auto adds slots when each extra slot uses less than this share of the model's one-slot memory.", section: { id: "engines.llama_server", order: 21 }, level: "advanced", needs_restart: true },
+  { ...stack, key: "stack.engines.llama_server.auto_slots_max", selector: "number", range: { min: 1, max: 16 }, default: 8, label: "Maximum automatic slots", help: "The most requests auto may configure for a llama-server role, subject to memory admission.", section: { id: "engines.llama_server", order: 22 }, level: "advanced", needs_restart: true },
+  ...(["chat", "judge", "router", "embed", "rerank"] as const).map((role, index) => ({ ...stack, key: `stack.roles.${role}.slots`, selector: "number" as const, range: { min: 0, max: 16 }, default: 0, label: `${role[0]!.toUpperCase()}${role.slice(1)} requests at once`, help: "How many requests this role serves at the same time. Zero chooses automatically unless the global llama-server slot setting is explicitly set.", section: { id: `roles.${role}`, order: 30 + index }, level: "advanced" as const, needs_restart: true })),
   { ...stack, key: "stack.engines.llama_server.threads", selector: "number", range: { min: 0, max: 256 }, default: 0, label: "CPU threads", help: "CPU threads used by the engine. Zero lets the engine choose.", section: { id: "engines.llama_server", order: 30 }, level: "expert", needs_restart: true },
   { ...stack, key: "stack.engines.llama_server.cache_ram_mb", selector: "number", range: { min: 0, max: 1_048_576 }, default: 0, label: "Cache RAM", help: "The most memory, in megabytes, a chat process may use to remember earlier prompts. Zero uses the Stack default of 1024. A larger value speeds up returning to an old conversation and takes that memory from video and pictures.", section: { id: "engines.llama_server", order: 40 }, level: "expert", needs_restart: true },
   { ...stack, key: "stack.engines.llama_server.speculative_ngram", selector: "select", range: { options: [{ value: "off", label: "Off" }, { value: "simple", label: "On (n-gram lookup)" }, { value: "mod", label: "On (n-gram model)" }] }, default: "off", label: "Faster repeated text", help: "Lets chat guess the next words from text it has already seen in the conversation and check the guess in one step. Answers that copy or lightly edit earlier text (rewriting a file, repeating a table) came out about 1.4 to 1.5 times faster in the Stack's measurement; ordinary answers were not slowed. Measured on one small model only, so it is off until you choose it. Pictures and embeddings never use it.", section: { id: "engines.llama_server", order: 55 }, level: "expert", needs_restart: true },
@@ -281,6 +284,23 @@ export function settingValues(): Record<string, SettingValue> {
 export function engineSettingValues(section: string): Record<string, SettingValue> {
   const prefix = `stack.${section}.`;
   return Object.fromEntries(readSettings({ reveal: true }).filter((setting) => setting.key.startsWith(prefix)).map((setting) => [setting.key.slice(prefix.length), setting.in_effect as SettingValue]));
+}
+
+/** Explicit per-role/global slot overrides. Auto selection is model and governor dependent. */
+export function roleSlotOverride(role: string, values: Record<string, SettingValue> = settingValues()): { slots: number | null; source: "set for this role" | "global setting" | "auto" } {
+  const perRole = Number(values[`stack.roles.${role}.slots`] ?? 0);
+  const global = Number(values["stack.engines.llama_server.slots"] ?? 0);
+  if (perRole > 0) return { slots: perRole, source: "set for this role" };
+  if (global > 0) return { slots: global, source: "global setting" };
+  return { slots: null, source: "auto" };
+}
+
+export function roleSlots(role: string, values: Record<string, SettingValue> = settingValues()): number {
+  return roleSlotOverride(role, values).slots ?? 1;
+}
+
+export function configuredRoleSlots(role: string, values: Record<string, SettingValue> = settingValues()): number | null {
+  return roleSlotOverride(role, values).slots;
 }
 
 /** A chat engine with no pinned build for this machine cannot be chosen:

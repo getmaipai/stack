@@ -60,10 +60,11 @@ import { pointsAtMissingManagedPython, repairManagedPython } from "@/lib/managed
 import { classifyCrash, describeStartFailure, stderrEvidence, type CrashVerdict } from "@/lib/crashClassifier";
 import { memoryLevel } from "@/lib/memoryState";
 import { hfHubRoot } from "@/lib/store/layout";
-import { engineSettingValues, gpuLayersFor, settingValues, type GpuLayers, type SettingValue } from "@/settings";
+import { configuredRoleSlots, engineSettingValues, gpuLayersFor, roleSlots, settingValues, type GpuLayers, type SettingValue } from "@/settings";
 import { PROFILE_IDS, templateBehavior, SMALLEST_PROFILE } from "@/lib/profileIds";
 import { bumpStackGeneration } from "@/lib/stackGeneration";
 import { logger } from "@/lib/log";
+import { wouldAdmitNow } from "@/lib/governor";
 import { readGgufFacts } from "@/lib/gguf";
 import { estimatorAvailable, largestAdmittedContext, placedOnProcessor, runGgufParser, type GgufEstimate } from "@/lib/fitPlan";
 import { getGovernorStatus } from "@/lib/governor";
@@ -562,6 +563,45 @@ export async function dryRunFootprint(modelPath: string, contextLength: number, 
       return null;
     }
   } catch { return null; }
+}
+
+/** Resolve chat-type llama-server slots against a model's fit curve and current governor room. */
+export async function roleSlotChoice(role: RoleId, model: ModelRecord, contextLength?: number): Promise<{ slots: number; source: "set for this role" | "global setting" | "auto"; reason: string; memoryBytes: number | null; bytesPerExtraSlot: number | null }> {
+  const explicit = configuredRoleSlots(role);
+  const override = Number(settingValues()[`stack.roles.${role}.slots`] ?? 0);
+  const source = explicit === null ? "auto" : (override > 0 ? "set for this role" : "global setting");
+  const ctx = contextLength ?? (Number(engineSettingValues("engines.llama_server").context_length) || 40960);
+  const footprint = async (n: number) => model.modelPath ? await dryRunFootprint(model.modelPath, ctx * n, { kvCacheType: defaultKvCacheType(), flashAttention: true }) : null;
+  const loaded = getRoleStatus(role);
+  if (explicit !== null) {
+    const memoryBytes = loaded.slots ? getGovernorStatus().loaded.find((item) => item.id === role)?.peakBytes ?? await footprint(explicit) : await footprint(explicit);
+    return { slots: explicit, source, reason: `${source === "global setting" ? "Global" : "Role"} setting selects ${explicit} slots.`, memoryBytes, bytesPerExtraSlot: null };
+  }
+  const base = await footprint(1); const two = await footprint(2);
+  const governor = getGovernorStatus();
+  const loadedPeak = loaded.slots ? governor.loaded.find((item) => item.id === role)?.peakBytes ?? null : null;
+  const oneSlotBytes = base ?? loadedPeak;
+  const increment = loadedPeak !== null && two !== null ? Math.max(0, two - loadedPeak) : base !== null && two !== null ? Math.max(0, two - base) : null;
+  const threshold = Number(engineSettingValues("engines.llama_server").slot_negligible_percent) || 10;
+  const maxSlots = Math.max(1, Number(engineSettingValues("engines.llama_server").auto_slots_max) || 8);
+  const ratio = oneSlotBytes && increment !== null ? increment / oneSlotBytes : null;
+  const negligible = ratio !== null && ratio * 100 < threshold;
+  let chosen = 1; let chosenMemory: number | null = oneSlotBytes;
+  let refused: { slots: number; bytes: number } | null = null;
+  if (negligible) {
+    for (let n = 2; n <= maxSlots; n++) {
+      const bytes = await footprint(n); if (bytes === null) break;
+      const preview = wouldAdmitNow({ id: role, role, kind: "resident", class: "reserved", requestedBytes: bytes, measuredPeakBytes: bytes });
+      if (!preview.fits) { refused = { slots: n, bytes }; break; }
+      chosen = n; chosenMemory = bytes;
+    }
+  }
+  const extraGb = increment === null ? "unknown" : `${(increment / 1_000_000_000).toFixed(1)} GB`;
+  const pct = ratio === null ? "unknown" : `${Math.round(ratio * 100)}%`;
+  const reason = negligible
+    ? `Auto: ${chosen} slots; one more slot adds about ${extraGb}, under ${threshold}% of the model${refused ? `; ${refused.slots} slots were refused by the memory budget` : ""}.`
+    : `Auto: 1 slot; one more adds about ${extraGb}, ${pct} of the model${ratio === null ? "" : `, not under ${threshold}%`}.`;
+  return { slots: chosen, source, reason, memoryBytes: chosenMemory, bytesPerExtraSlot: increment };
 }
 
 // ---- per-role state -------------------------------------------------------
@@ -1538,11 +1578,11 @@ export async function launchPlan(role: RoleId, model: ModelRecord, port: number,
     return { command: pocketTtsCommand(port, await materializePocketLauncher()), engine: "pocket-tts", build: POCKET_TTS_VERSION, stdin: "ignore", contextLength: 0, kind: "managed", env: pocketTtsEnv(), apiKey: newLaunchKey() };
   }
   const declared = engineSettingValues("engines.llama_server");
-  const config = { contextLength: declared.context_length, slots: declared.slots, threads: declared.threads, cacheRamMb: declared.cache_ram_mb, flashAttention: declared.flash_attention, speculativeNgram: declared.speculative_ngram } as Record<string, number | boolean | string | string[]>;
+  const config = { contextLength: declared.context_length, slots: roleSlots(role), threads: declared.threads, cacheRamMb: declared.cache_ram_mb, flashAttention: declared.flash_attention, speculativeNgram: declared.speculative_ngram } as Record<string, number | boolean | string | string[]>;
   // The coding role sizes its own window (codingContextFor) and never reaches the chat launch's context fit.
   const codingRole = role === HEAVY_ROLE;
   // A record with its own launch (vision) runs one slot, as its args say.
-  const slots = role === "helper" || declaredLaunchContext(model) !== null ? 1 : typeof config.slots === "number" && config.slots > 0 ? config.slots : 1;
+  const slots = role === "helper" || declaredLaunchContext(model) !== null ? 1 : engineForRole(role) === "llama-server" && configuredRoleSlots(role) === null ? (await roleSlotChoice(role, model)).slots : roleSlots(role);
   const contextLength = capChatWindow(role, resolvedContextLength ?? (codingRole ? pinnedCodingWindow(model) ?? codingLaunchSettings().contextLength : role === "helper" ? HELPER_CONTEXT_TOKENS : null) ?? declaredLaunchContext(model) ?? (typeof config.contextLength === "number" && config.contextLength > 0 ? config.contextLength : engineForRole(role) === "omlx" ? omlxContextLength(model, config) : await contextForLaunch(model, config, slots, gpuLayersFor(role))));
   if (role === PRIMARY_ROLE && engineForRole(role) === "splash") return splashLaunchPlan(model, port, contextLength, "splash-chat");
   if (codingRole && engineForRole(role) === "splash") return splashLaunchPlan(model, port, resolvedContextLength ?? pinnedCodingWindow(model) ?? codingLaunchSettings().contextLength);
@@ -1759,7 +1799,7 @@ async function startSpawnedProcess(role: RoleId, modelId?: string): Promise<Role
   const codingWindow = coding ? (onSplash ? { contextLength: splashContext, dryRunPeakBytes: splashEstimate } : await codingContextFor(model, coding.contextLength)) : null;
   const ownContext = coding ? codingWindow!.contextLength : role === "helper" ? HELPER_CONTEXT_TOKENS : declaredLaunchContext(model);
   const declaredContextLength = ownContext ?? (onChatSplash ? settingValues()["stack.engines.chat.context_length"] as number : launchConfig.context_length);
-  const slots = coding ? coding.slots : ownContext !== null ? 1 : typeof launchConfig.slots === "number" && launchConfig.slots > 0 ? launchConfig.slots : 1;
+  const slots = coding ? coding.slots : ownContext !== null ? 1 : engineForRole(role) === "llama-server" && configuredRoleSlots(role) === null ? (await roleSlotChoice(role, model)).slots : roleSlots(role);
   const contextLength = capChatWindow(role, typeof declaredContextLength === "number" && declaredContextLength > 0 ? declaredContextLength : engineForRole(role) === "omlx" ? omlxContextLength(model, launchConfig) : await contextForLaunch(model, { ...launchConfig, contextLength: 0 }, slots, gpuLayersFor(role)));
   // The voice engine starts offline; what it may need beyond the pins
   // (the gated cloning weights, with a token and cloning turned on) the

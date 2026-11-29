@@ -428,7 +428,7 @@ is every 5 s idle, every 1 s during a load. The governor keeps a bounded
 in-memory ledger of its newest 200 decisions with the reason for each,
 served on the budget route; nothing about decisions is persisted.
 
-`GET /stack/v1/hardware/budget` also reports `profile` and `slots`: the active machine profile and each resolved category and tier's model, peak memory and verification status from the Stack's tier catalog.
+`GET /stack/v1/hardware/budget` also reports `profile`, tier `slots`, and `role_slots`: per llama-server role, the chosen slot count and source, memory at that count, the marginal memory for one more slot, the auto-selection reason, and governor admission. Zero per-role and global slot settings mean auto; explicit per-role wins over explicit global. Auto adds slots up to `auto_slots_max` only when each extra slot costs less than `slot_negligible_percent` of the one-slot model footprint, and stops at the governor's admission limit. Context remains the declared length per slot.
 
 `GET /stack/v1/memory/daily` counts daily chat restarts by cause, engine stops, isolation pauses and resumes, watchdog actions, chat window changes, stopped survivors, sweeps and canary restart requests from the Stack log. It reads the current and newest rotated log files, so a day rotated away or beyond the read cap has a short count; it adds no persistence. Every JSON event line the Stack logs now carries its time as `"at"` (appended by the logger); lines written before that change have no time and are not counted, so the first complete day is the first full day after the release.
 
@@ -734,7 +734,7 @@ served on `GET /stack/v1/settings` for Home's generic renderer (org
 `SETTINGS.md`), which draws it the way it draws Home's own keys. Values
 are stored in the Stack's `meta` table; a key marked `needs_restart` is
 held as pending until the next start. Per-engine settings
-(`stack.engines.llama_server.context_length`, `.slots`, `.threads`,
+(`stack.engines.llama_server.context_length`, `.slots`, `.slot_negligible_percent`, `.auto_slots_max`, `.threads`,
 `.cache_ram_mb`, `.flash_attention`; a llama-server role's
 `stack.engines.<role>.gpu_layers`; a `url` binding's
 `stack.engines.<role>.host_url` and `.expected_version`) are part of

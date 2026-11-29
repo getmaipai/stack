@@ -1,7 +1,7 @@
 // The Resources screen's reads, beside api.ts so that file stays as other screens left it.
 // Read only, same-origin, the session cookie rides along.
 import { ApiError } from "./api";
-import type { EngineRow, Engines, History, Marker, Range } from "./resourceData";
+import type { EngineRow, Engines, HardwareBudget, History, Marker, Range } from "./resourceData";
 
 async function get<T>(path: string): Promise<T> {
   const response = await fetch(path, { credentials: "same-origin", headers: { accept: "application/json" } });
@@ -17,6 +17,7 @@ async function get<T>(path: string): Promise<T> {
 
 export const resourceApi = {
   engines: () => get<Engines>("/stack/v1/resources/engines"),
+  budget: () => get<HardwareBudget>("/stack/v1/hardware/budget"),
   events: (range: Range) => get<{ range: Range; events: Marker[] }>(`/stack/v1/resources/events?range=${range}`),
   /** Model names in plain words, by model id, from the components list (fetched once). */
   modelNames: async (): Promise<Record<string, string>> => {
