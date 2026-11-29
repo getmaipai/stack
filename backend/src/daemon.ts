@@ -61,6 +61,7 @@ import { setupHomeModeRuntime } from "@/lib/homeModeRuntime";
 import { checkEngineUpdates } from "@/lib/engineUpdates";
 import { registerDiskVolumes } from "@/lib/disks";
 import { primeVolumes, startVolumeWatch } from "@/lib/volumeGuard";
+import { startDriveRemountWatch } from "@/lib/driveRemount";
 
 /** Bun's default request body limit is 128 MB; a LoRA upload (VIDEO-GEN-03) may be up to 2 GB, so the limit leaves room for it. Every route checks its own size. */
 export const MAX_REQUEST_BODY_BYTES = 2 * 1024 * 1024 * 1024 + 64 * 1024 * 1024;
@@ -92,6 +93,8 @@ async function serve(): Promise<void> {
   registerDiskVolumes();
   for (const volume of await primeVolumes()) if (volume.state !== "ready") console.log(`Drive ${volume.root}: ${volume.message}`);
   const stopVolumeWatch = startVolumeWatch();
+  // DRIVE-REMOUNT-01: a registered drive that is attached but never mounted by macOS is mounted here.
+  const stopDriveRemount = startDriveRemountWatch();
   for (const moved of migrateLegacyEngineTags()) console.log(`Renamed engine ${moved.name} ${moved.from} to ${moved.to}.`);
   // A half-finished engine swap (a link moved, a build staged and never finished) is finished or undone before anything launches.
   for (const settled of sweepEngineSwaps()) console.log(`Engine swap sweep: ${settled.name}: ${settled.action}.`);
@@ -200,6 +203,7 @@ async function serve(): Promise<void> {
     stopWatches();
     stopSelfHeal();
     stopManagedPythonWatch();
+    stopDriveRemount();
     // ISOLATION-01: nothing is left stopped; each worker is continued before it is told to quit.
     heavyGate.resumeEverything("shutdown");
     // The watchdog keeps beating through the drain: a stop that takes

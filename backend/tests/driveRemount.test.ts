@@ -1,0 +1,35 @@
+import { beforeEach, expect, test } from "bun:test";
+import { __configureVolumeGuardForTests, setRegisteredVolumeRoots, probeVolume } from "@/lib/volumeGuard";
+import { __resetRemountForTests, findUnmounted, remountMissingDrives, type RemountDeps } from "@/lib/driveRemount";
+
+const ROOT = "/Volumes/2TB-E";
+let mounts: string[];
+beforeEach(async () => {
+  __resetRemountForTests(); mounts = [];
+  __configureVolumeGuardForTests({ reset: true, assumeReadyUntilProbed: false, probe: async () => { throw Object.assign(new Error("gone"), { code: "ENOENT" }); } });
+  setRegisteredVolumeRoots([ROOT]);
+  await probeVolume(ROOT);
+});
+const deps = (volumes: { id: string; name: string }[], ok = true): RemountDeps => ({ unmounted: async () => volumes, mount: async (id) => { mounts.push(id); return ok; }, now: () => 1_000_000 });
+
+test("finds attached volumes that have a name and no mount point", () => {
+  const tree = { AllDisksAndPartitions: [{ DeviceIdentifier: "disk7", APFSVolumes: [{ DeviceIdentifier: "disk7s1", VolumeName: "2TB-E" }, { DeviceIdentifier: "disk7s2", VolumeName: "Data", MountPoint: "/Volumes/Data" }] }] };
+  expect(findUnmounted(tree)).toEqual([{ id: "disk7s1", name: "2TB-E" }]);
+});
+
+test("mounts the one unmounted volume carrying the missing drive's name", async () => {
+  __configureVolumeGuardForTests({ probe: async () => undefined });
+  expect(await remountMissingDrives(deps([{ id: "disk7s1", name: "2TB-E" }, { id: "disk9s1", name: "Other" }]), "darwin")).toEqual([ROOT]);
+  expect(mounts).toEqual(["disk7s1"]);
+});
+
+test("does nothing when two volumes share the name, when none match, off macOS, or within a minute of a try", async () => {
+  expect(await remountMissingDrives(deps([{ id: "a", name: "2TB-E" }, { id: "b", name: "2TB-E" }]), "darwin")).toEqual([]);
+  __resetRemountForTests();
+  expect(await remountMissingDrives(deps([{ id: "c", name: "Other" }]), "darwin")).toEqual([]);
+  __resetRemountForTests();
+  expect(await remountMissingDrives(deps([{ id: "d", name: "2TB-E" }]), "linux")).toEqual([]);
+  expect(await remountMissingDrives(deps([{ id: "e", name: "2TB-E" }], false), "darwin")).toEqual([]);
+  expect(await remountMissingDrives(deps([{ id: "f", name: "2TB-E" }]), "darwin")).toEqual([]);
+  expect(mounts).toEqual(["e"]);
+});

@@ -7,8 +7,7 @@
 // interpreter, through the person's egress route when one is set), and says
 // so on the health list only when it could not. It runs at start-up, every
 // ten minutes, and right before an engine or the search service starts.
-import { existsSync, lstatSync, readdirSync } from "@/lib/fs";
-import { readlinkSync } from "node:fs";
+import { existsSync, lstatSync, readdirSync, readlinkSync } from "@/lib/fs";
 import { join } from "node:path";
 import { installedEnginePin } from "@/lib/engineCatalog";
 import { engineBinaryPath, ensureEngine } from "@/lib/engineInstall";
