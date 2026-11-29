@@ -1,0 +1,87 @@
+// BROWSER-03c: the agent-facing rules of a hosted browser session, against a stand-in page.
+import { describe, expect, test } from "bun:test";
+import { BrowserError, BrowserSessions, MIN_GOTO_GAP_MS, type PageLike } from "@/lib/browserSessions";
+
+function fakePage(overrides: Partial<PageLike> & { status?: number } = {}): PageLike & { calls: string[] } {
+  const calls: string[] = [];
+  let address = "about:blank";
+  return {
+    calls,
+    async goto(url) { calls.push(`goto ${url}`); address = url; return { status: overrides.status ?? 200, url }; },
+    url: () => address,
+    async title() { return "Example"; },
+    async axTree() {
+      return { role: "RootWebArea", name: "Example", children: [{ role: "button", name: "Go", backendNodeId: 7 }, { role: "textbox", name: "Name", backendNodeId: 8 }] };
+    },
+    async innerText() { return "Hello"; },
+    async screenshotPng() { return new Uint8Array([1, 2, 3]); },
+    async click(n) { calls.push(`click ${n}`); },
+    async type(n, t, submit) { calls.push(`type ${n} ${t} ${submit}`); },
+    async select(n, v) { calls.push(`select ${n} ${v}`); },
+    async press(k) { calls.push(`press ${k}`); },
+    async scroll(dy) { calls.push(`scroll ${dy}`); },
+    async close() { calls.push("close"); },
+    ...overrides,
+  };
+}
+
+const code = async (p: Promise<unknown>): Promise<string> => { try { await p; return "none"; } catch (e) { return e instanceof BrowserError ? e.code : "other"; } };
+
+describe("browser sessions", () => {
+  test("goto refuses anything but http and https", async () => {
+    const s = new BrowserSessions(); s.add("a", fakePage());
+    for (const bad of ["file:///etc/passwd", "javascript:alert(1)", "chrome://settings", "not a url"]) expect(await code(s.goto("a", bad))).toBe("bad_address");
+  });
+
+  test("snapshot returns page text only inside untrusted_content, and act needs a ref from it", async () => {
+    const page = fakePage(); const s = new BrowserSessions(); s.add("a", page);
+    expect(await code(s.act("a", { action: "click", ref: "e7" }))).toBe("stale_ref");
+    const snap = await s.snapshot("a");
+    expect(Object.keys(snap)).toEqual(["snapshot_id", "address", "truncated", "untrusted_content"]);
+    expect(snap.untrusted_content.tree).toContain("[ref=e7]");
+    expect(await s.act("a", { action: "click", ref: "e7" })).toEqual({ done: true });
+    expect(page.calls).toContain("click 7");
+    expect(await code(s.act("a", { action: "click", ref: "e99" }))).toBe("stale_ref");
+  });
+
+  test("a 429 marks the site resting and the next goto there is refused", async () => {
+    const s = new BrowserSessions(() => 0, async () => undefined); s.add("a", fakePage({ status: 429 }));
+    await s.goto("a", "https://example.com/x");
+    expect(s.view("a").resting_hosts).toEqual(["example.com"]);
+    expect(await code(s.goto("a", "https://www.example.com/y"))).toBe("host_resting");
+  });
+
+  test("goto calls to one site are spaced", async () => {
+    let t = 1000; const slept: number[] = [];
+    const s = new BrowserSessions(() => t, async (ms) => { slept.push(ms); t += ms; }); s.add("a", fakePage());
+    await s.goto("a", "https://example.com/1"); await s.goto("a", "https://example.com/2");
+    expect(slept).toEqual([MIN_GOTO_GAP_MS]);
+  });
+
+  test("while a person holds control the agent is refused, and resume clears the refs", async () => {
+    const s = new BrowserSessions(); s.add("a", fakePage());
+    await s.snapshot("a");
+    expect(s.handoff("a", "sign in").state).toBe("waiting_for_you");
+    for (const call of [s.snapshot("a"), s.extract("a"), s.screenshot("a"), s.act("a", { action: "press", key: "a" }), s.goto("a", "https://example.com")]) expect(await code(call)).toBe("person_in_control");
+    s.resume("a");
+    expect(await code(s.act("a", { action: "click", ref: "e7" }))).toBe("stale_ref");
+  });
+
+  test("confirm all-actions holds an action until a person approves it, and refuse drops it", async () => {
+    const page = fakePage(); const s = new BrowserSessions(); s.add("a", page, { confirm: "all-actions" });
+    await s.snapshot("a");
+    expect(await s.act("a", { action: "click", ref: "e7" })).toEqual({ needs_approval: true });
+    expect(page.calls).not.toContain("click 7");
+    await s.approve("a");
+    expect(page.calls).toContain("click 7");
+    await s.act("a", { action: "click", ref: "e7" }); s.refuse("a");
+    expect(page.calls.filter((c) => c === "click 7")).toHaveLength(1);
+  });
+
+  test("close removes the session and later calls say it ended", async () => {
+    const page = fakePage(); const s = new BrowserSessions(); s.add("a", page);
+    await s.close("a");
+    expect(page.calls).toContain("close");
+    expect(await code(s.snapshot("a"))).toBe("not_found");
+  });
+});

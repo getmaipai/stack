@@ -1,0 +1,211 @@
+// BROWSER-03c: what an agent (or the viewer) does with a hosted browser session. The machine and its relay come from
+// BrowserService, the page from browserDriver, the text view from browserSnapshot. Page content only leaves in a field
+// named `untrusted_content`; the rest of every reply is the Stack's own words.
+import { hostMatches } from "@/egress/relay";
+import { buildSnapshot, type AxNode } from "@/lib/browserSnapshot";
+
+export type BrowserErrorCode =
+  | "bad_address" | "host_resting" | "person_in_control" | "stale_ref" | "needs_approval" | "session_closed" | "bad_request" | "not_found" | "navigation_failed";
+
+export class BrowserError extends Error {
+  constructor(readonly code: BrowserErrorCode, message: string, readonly status: number) { super(message); }
+}
+
+/** The few puppeteer calls this layer uses, so tests can stand in for a real page. */
+export interface PageLike {
+  goto(url: string): Promise<{ status: number; url: string }>;
+  url(): string;
+  title(): Promise<string>;
+  axTree(): Promise<AxNode | null>;
+  innerText(): Promise<string>;
+  screenshotPng(): Promise<Uint8Array>;
+  click(backendNodeId: number): Promise<void>;
+  type(backendNodeId: number, text: string, submit: boolean): Promise<void>;
+  select(backendNodeId: number, value: string): Promise<void>;
+  press(key: string): Promise<void>;
+  scroll(dy: number): Promise<void>;
+  close(): Promise<void>;
+}
+
+export type Controller = "agent" | "person";
+export type SessionState = "ready" | "waiting_for_you" | "closed";
+
+export interface SessionView {
+  id: string;
+  state: SessionState;
+  controller: Controller;
+  confirm: "none" | "all-actions";
+  resting_hosts: string[];
+  address: string;
+}
+
+export interface ActRequest {
+  action: "click" | "type" | "press" | "select" | "scroll" | "wait";
+  ref?: string;
+  text?: string;
+  key?: string;
+  value?: string;
+  submit?: boolean;
+  /** scroll: pixels, positive is down. wait: milliseconds. */
+  amount?: number;
+}
+
+interface Held { request: ActRequest }
+
+interface Live {
+  page: PageLike;
+  controller: Controller;
+  confirm: "none" | "all-actions";
+  refs: Map<string, number>;
+  snapshotId: number;
+  resting: Set<string>;
+  lastGotoAt: Map<string, number>;
+  held: Held | null;
+  reason: string | null;
+  closed: boolean;
+}
+
+export const MIN_GOTO_GAP_MS = 2000;
+const MAX_WAIT_MS = 10_000;
+const MAX_TEXT_CHARS = 20_000;
+const RESTING_STATUSES = new Set([429]);
+
+const hostOf = (url: string): string => { try { return new URL(url).hostname; } catch { return ""; } };
+
+export class BrowserSessions {
+  private readonly live = new Map<string, Live>();
+  constructor(private readonly now: () => number = Date.now, private readonly sleep: (ms: number) => Promise<void> = (ms) => Bun.sleep(ms)) {}
+
+  add(id: string, page: PageLike, opts: { confirm?: "none" | "all-actions" } = {}): void {
+    this.live.set(id, { page, controller: "agent", confirm: opts.confirm ?? "none", refs: new Map(), snapshotId: 0, resting: new Set(), lastGotoAt: new Map(), held: null, reason: null, closed: false });
+  }
+
+  private need(id: string): Live {
+    const s = this.live.get(id);
+    if (!s) throw new BrowserError("not_found", "No browser session has this id. List the sessions and use one of those ids.", 404);
+    if (s.closed) throw new BrowserError("session_closed", "This session ended. Start a new one.", 410);
+    return s;
+  }
+
+  /** For an agent call: a person's turn is private, so the agent is refused while they hold control. */
+  private agentTurn(id: string): Live {
+    const s = this.need(id);
+    if (s.controller === "person") throw new BrowserError("person_in_control", "A person is using this session. Wait until they hand it back.", 409);
+    return s;
+  }
+
+  view(id: string): SessionView {
+    const s = this.need(id);
+    return { id, state: s.controller === "person" ? "waiting_for_you" : "ready", controller: s.controller, confirm: s.confirm, resting_hosts: [...s.resting], address: s.page.url() };
+  }
+
+  async goto(id: string, address: string): Promise<{ address: string; status: number }> {
+    const s = this.agentTurn(id);
+    let url: URL;
+    try { url = new URL(address); } catch { throw new BrowserError("bad_address", "Only http and https addresses can be opened.", 422); }
+    if (url.protocol !== "http:" && url.protocol !== "https:") throw new BrowserError("bad_address", "Only http and https addresses can be opened.", 422);
+    const host = url.hostname;
+    if ([...s.resting].some((resting) => hostMatches(host, resting))) {
+      throw new BrowserError("host_resting", `${host} asked for a check only a person can pass. An agent may not continue on that site in this session.`, 409);
+    }
+    const last = s.lastGotoAt.get(host);
+    if (last !== undefined && this.now() - last < MIN_GOTO_GAP_MS) await this.sleep(MIN_GOTO_GAP_MS - (this.now() - last));
+    s.lastGotoAt.set(host, this.now());
+    let result: { status: number; url: string };
+    try { result = await s.page.goto(url.toString()); } catch (error) {
+      throw new BrowserError("navigation_failed", `The page did not load (${error instanceof Error ? error.message.slice(0, 160) : "no message"}). Check the address, or the session's route and allowed sites, then try again.`, 502);
+    }
+    if (RESTING_STATUSES.has(result.status)) s.resting.add(hostOf(result.url) || host);
+    return { address: result.url, status: result.status };
+  }
+
+  async snapshot(id: string, opts: { subtree?: string; maxChars?: number } = {}): Promise<{ snapshot_id: number; address: string; truncated: boolean; untrusted_content: { title: string; tree: string } }> {
+    const s = this.agentTurn(id);
+    const tree = await s.page.axTree();
+    const built = buildSnapshot(tree ?? { role: "RootWebArea", name: "" }, { ...(opts.subtree === undefined ? {} : { subtree: opts.subtree }), ...(opts.maxChars === undefined ? {} : { maxChars: opts.maxChars }) });
+    s.refs = built.refs;
+    s.snapshotId += 1;
+    return { snapshot_id: s.snapshotId, address: s.page.url(), truncated: built.truncated, untrusted_content: { title: await s.page.title(), tree: built.text } };
+  }
+
+  async extract(id: string): Promise<{ address: string; truncated: boolean; untrusted_content: { text: string } }> {
+    const s = this.agentTurn(id);
+    const text = await s.page.innerText();
+    return { address: s.page.url(), truncated: text.length > MAX_TEXT_CHARS, untrusted_content: { text: text.slice(0, MAX_TEXT_CHARS) } };
+  }
+
+  async screenshot(id: string): Promise<Uint8Array> {
+    return this.agentTurn(id).page.screenshotPng();
+  }
+
+  /** Runs one action, or holds it for a person when the session confirms every action. */
+  async act(id: string, request: ActRequest): Promise<{ done: true } | { needs_approval: true }> {
+    const s = this.agentTurn(id);
+    this.check(s, request);
+    if (s.confirm === "all-actions" && request.action !== "wait") {
+      s.held = { request };
+      return { needs_approval: true };
+    }
+    await this.run(s, request);
+    return { done: true };
+  }
+
+  /** A person answers the one held action. */
+  async approve(id: string): Promise<void> {
+    const s = this.need(id);
+    const held = s.held;
+    if (!held) throw new BrowserError("bad_request", "Nothing is waiting for approval in this session.", 409);
+    s.held = null;
+    this.check(s, held.request);
+    await this.run(s, held.request);
+  }
+
+  refuse(id: string): void {
+    const s = this.need(id);
+    if (!s.held) throw new BrowserError("bad_request", "Nothing is waiting for approval in this session.", 409);
+    s.held = null;
+  }
+
+  handoff(id: string, reason: string): SessionView {
+    const s = this.need(id);
+    s.controller = "person";
+    s.reason = reason.slice(0, 300);
+    return this.view(id);
+  }
+
+  resume(id: string): SessionView {
+    const s = this.need(id);
+    s.controller = "agent";
+    s.reason = null;
+    s.refs = new Map(); // whatever the person did changed the page: the agent must look again
+    return this.view(id);
+  }
+
+  async close(id: string): Promise<void> {
+    const s = this.live.get(id);
+    if (!s) return;
+    s.closed = true;
+    this.live.delete(id);
+    await s.page.close().catch(() => undefined);
+  }
+
+  /** Validates an action against the latest snapshot before anything touches the page. */
+  private check(s: Live, request: ActRequest): void {
+    if (request.action === "wait" || request.action === "press" || request.action === "scroll") return;
+    if (request.ref === undefined || !s.refs.has(request.ref)) {
+      throw new BrowserError("stale_ref", "The page changed since that snapshot. Take a new snapshot and use its refs.", 409);
+    }
+  }
+
+  private async run(s: Live, request: ActRequest): Promise<void> {
+    const node = request.ref === undefined ? undefined : s.refs.get(request.ref);
+    switch (request.action) {
+      case "click": await s.page.click(node!); return;
+      case "type": await s.page.type(node!, request.text ?? "", request.submit === true); return;
+      case "select": await s.page.select(node!, request.value ?? ""); return;
+      case "press": await s.page.press(request.key ?? "Enter"); return;
+      case "scroll": await s.page.scroll(request.amount ?? 600); return;
+      case "wait": await this.sleep(Math.min(Math.max(request.amount ?? 500, 0), MAX_WAIT_MS)); return;
+    }
+  }
+}
