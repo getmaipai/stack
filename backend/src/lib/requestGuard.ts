@@ -17,7 +17,7 @@ import { noteHomeSeen } from "@/lib/connections";
 
 const READ_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
 
-function tokenMatches(presented: string | null): boolean {
+export function tokenMatches(presented: string | null): boolean {
   if (!presented) return false;
   const a = Buffer.from(presented.trim());
   const b = Buffer.from(homeViewToken());

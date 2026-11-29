@@ -6,6 +6,10 @@ import { upgradeWebSocket } from "@/routes/speech";
 import { BrowserError } from "@/lib/browserSessions";
 import { browserSessions } from "@/lib/browserHub";
 import type { KeyInput, PointerInput } from "@/lib/browserSessions";
+import { tokenMatches } from "@/lib/requestGuard";
+import { HOME_TOKEN_HEADER } from "@/lib/adultView";
+import { ADMIN_COOKIE } from "@/lib/adminGuard";
+import { validateSession } from "@/lib/adminAuth";
 
 /** Loopback or the same host as the request: a page from anywhere else (a site the browser itself visited) is refused. */
 export function originAllowed(origin: string | undefined, host: string | undefined): boolean {
@@ -36,6 +40,20 @@ export function parseInput(text: string): { pointer?: PointerInput; key?: KeyInp
   return null;
 }
 
+/**
+ * A person's input drives a real browser, so it needs a credential like any write: Home's token (Home's relay sends it) or a signed-in admin
+ * session cookie from the Stack's own admin page. Watching needs neither (reads are open on loopback, as every other read is).
+ */
+export async function inputAuthorized(headers: { get(name: string): string | null | undefined }): Promise<boolean> {
+  try {
+    if (tokenMatches(headers.get(HOME_TOKEN_HEADER) ?? null)) return true;
+    const cookie = (headers.get("cookie") ?? "").split(";").map((part) => part.trim()).find((part) => part.startsWith(`${ADMIN_COOKIE}=`));
+    const value = cookie === undefined ? "" : cookie.slice(ADMIN_COOKIE.length + 1);
+    if (value === "" || !headers.get("origin")) return false; // the cookie path is the admin page only, which always sends its own Origin
+    return (await validateSession(value)) !== null;
+  } catch { return false; }
+}
+
 export const browserStreamRoutes = new Hono();
 browserStreamRoutes.get("/:id/stream", async (c, next) => {
   if (!originAllowed(c.req.header("origin"), c.req.header("host"))) return c.json({ error: "This page may not open the browser viewer. Open it from the Stack or Home." }, 403);
@@ -46,6 +64,7 @@ browserStreamRoutes.get("/:id/stream", async (c, next) => {
   return next();
 }, upgradeWebSocket((c) => {
   const id = c.req.param("id") ?? "";
+  const allowed = inputAuthorized({ get: (name: string) => c.req.header(name) });
   let stop: (() => Promise<void>) | null = null;
   let last = "";
   const stateTimer: { id?: ReturnType<typeof setInterval> } = {};
@@ -61,6 +80,7 @@ browserStreamRoutes.get("/:id/stream", async (c, next) => {
       if (typeof event.data !== "string") return;
       const viewer = browserSessions.viewer(id);
       if (viewer.controller() !== "person") return; // the agent is driving: a person watches until the session is handed to them
+      if (!(await allowed)) return; // a viewer with no credential only watches
       const input = parseInput(event.data);
       if (input?.pointer) await viewer.page.pointer(input.pointer).catch(() => undefined);
       if (input?.key) await viewer.page.key(input.key).catch(() => undefined);

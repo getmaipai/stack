@@ -1,7 +1,8 @@
 // BROWSER-04a: the viewer socket's guards and input parsing. The live picture is checked in the real-machine run.
 import { describe, expect, test } from "bun:test";
 import { app } from "@/app";
-import { originAllowed, parseInput } from "@/routes/browserStream";
+import { inputAuthorized, originAllowed, parseInput } from "@/routes/browserStream";
+import { homeViewToken } from "@/lib/adultView";
 
 describe("viewer stream guards", () => {
   test("only the same host, or a program with no Origin, may open it", () => {
@@ -28,5 +29,16 @@ describe("viewer stream guards", () => {
     expect(parseInput('{"t":"nav","url":"javascript:alert(1)"}')).toBeNull();
     expect(parseInput("not json")).toBeNull();
     expect(parseInput('{"t":"key","type":"down","key":"' + "x".repeat(41) + '"}')).toBeNull();
+  });
+});
+
+describe("viewer input needs a credential", () => {
+  const headers = (entries: Record<string, string>) => ({ get: (name: string) => entries[name.toLowerCase()] ?? null });
+  test("Home's token lets input through; none, a wrong token, or a cookie with no Origin does not", async () => {
+    expect(await inputAuthorized(headers({ "x-maipai-home-token": homeViewToken() }))).toBe(true);
+    expect(await inputAuthorized(headers({}))).toBe(false);
+    expect(await inputAuthorized(headers({ "x-maipai-home-token": "not-the-token" }))).toBe(false);
+    expect(await inputAuthorized(headers({ cookie: "stack_admin=abc" }))).toBe(false);
+    expect(await inputAuthorized(headers({ cookie: "stack_admin=abc", origin: "http://127.0.0.1:8770" }))).toBe(false);
   });
 });
