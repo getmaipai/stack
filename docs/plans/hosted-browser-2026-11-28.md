@@ -342,6 +342,29 @@ Measured with throwaway scripts in a `container run` machine on `alpine:3.22`. N
 
 Open after the spike: the dial-out bridge, host-side memory return, the viewer delay, the pinned image digest, and the licence read. Nothing found blocks BROWSER-02.
 
+## Fable research review (2026-11-28)
+
+Research by Fable at Jesse's request (links at the end). The plan holds; changes below. Claims marked "unverified" were not checked.
+
+**Reuse.** Driver: `puppeteer-core` (Apache-2.0) with a custom `ConnectionTransport` over the pipe on `container exec` (Bun compatibility unverified). Viewer: our own canvas on CDP `Page.startScreencast` and `Input.dispatch*`, needing no X server, UDP or inbound port. Snapshot: copy Playwright MCP's shape (stable refs, depth, subtree target, stale-ref error), not its server. Steel is reference only (stealth plugins conflict with "no stealth"). Neko, KasmVNC, Selkies and noVNC are for audio later; they need X, GStreamer and UDP or inbound TCP, which the lock drops. `chrome-devtools-mcp` is out (usage statistics and update checks on by default). A DevTools frontend embed is out (full debugger to the viewer).
+
+**Plan changes.**
+1. Exact per-session relay identity. `relay.ts` falls back to the most recently issued live token when a request has no match; a browser session could inherit another session's route and lists. Browser sessions identify by their own relay port, exact match, no fallback. Chromium ignores credentials in `--proxy-server` (unverified), another reason for per-session ports.
+2. Pipe over `container exec`; cut the dial-out bridge and control port (BROWSER-02 and 03 shrink).
+3. Site lists ship with the agent API (BROWSER-03), not later. Consider `read_hosts` versus `act_hosts`. Add a confirm mode between `none` and `all-actions`: hold navigation to hosts off the allowed list.
+4. The viewer is a kit page in `commons/ui` `src/stack/` listed in `screens.json` (BROWSER-04), per [connections-ui-2026-11-28.md](connections-ui-2026-11-28.md).
+5. Handoff carries instructions, a timeout and an outcome (done or failed) with a state query.
+6. No `evaluate` call in the agent API (an agent could read storage). Cap snapshot bytes and tabs.
+7. BROWSER-05 shrinks to counters and health items; download quarantine waits.
+8. BROWSER-06 (MCP) is no longer blocked: app keys were approved 2026-11-28, but it needs a new `browser` key scope and an owner yes.
+9. Cut for now: WebRTC and audio, DevTools embed, the bridge, downloads.
+
+**Avoid.** A debugging port (pipe only; the stream websocket checks Origin and auth). Screencast backpressure (ack at once, keep only the newest frame, stop with no viewer). Old headless (use new headless). QUIC (disable). Extensions. No init process (remove the machine on close). Treat screenshots as untrusted input, since hidden text in an image can carry an injection; structural limits are the defence, because no model fix exists.
+
+**Test before promising.** Google refuses sign-in in automated browsers, so a person's Google login through a handoff may fail. Test it in BROWSER-04.
+
+Sources: https://playwright.dev/mcp/snapshots https://pptr.dev/api/puppeteer.connectoptions https://developers.cloudflare.com/browser-run/features/human-in-the-loop https://developer.chrome.com/blog/remote-debugging-port https://nvd.nist.gov/vuln/detail/CVE-2025-9611 https://www.anthropic.com/research/prompt-injection-defenses https://brave.com/blog/comet-prompt-injection/ https://github.com/steel-dev/steel-browser https://github.com/vercel-labs/agent-browser https://github.com/ChromeDevTools/chrome-devtools-mcp
+
 ## What the review changed (2026-11-28)
 
 - The viewer is no longer an iframe of a Stack page. A person's browser cannot reach the
