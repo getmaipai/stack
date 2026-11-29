@@ -406,3 +406,18 @@ Sources: https://playwright.dev/mcp/snapshots https://pptr.dev/api/puppeteer.con
 8. **Chromium without its inner sandbox**, if BROWSER-01 finds the inner sandbox cannot run.
 9. **The robot.** No hosted browser on Linux until a second machine runtime is chosen. Not
    planned here.
+
+## Build results (2026-11-28)
+
+Checked on the real computer (Apple `container` 1.7.1, image `maipai-browser:local`, Alpine 3.22, Chromium 142):
+
+| Check | Result |
+|---|---|
+| Lock loads in the browser image | Yes. The marker appears within seconds. |
+| Chromium sandboxed as uid 1000, driven over the debugging pipe on `container exec` | Yes. The pipe is fd 3 from the exec's stdin and fd 4 to its stdout (`3<&0 4>&1 1>&2`). |
+| `puppeteer-core` 25.19 under Bun 1.4.3 with a custom pipe transport | Yes: new page, `setContent`, title, accessibility snapshot and screenshot all worked. |
+| From inside the machine: raw public address, home-network address, another gateway port, public IPv6 address, name lookup | All blocked. |
+| Undoing the lock | `container exec` as **root** can run `nft flush ruleset` (it gets network-admin rights back; the entry script's capability drop covers only the entry process tree). As **agent** it is refused. So every `exec` the Stack runs in a browser machine uses `--user agent`, and the machine's `--internal` network still blocks the internet after a flush. The Code sandbox already runs its work as agent. |
+| Relay | Browser sessions use strict tokens (exact password, never the fallback) on their own gateway listener, with allow and deny site lists checked at each connection. |
+
+Still open: memory admission (`no_room`), a blank page staying silent at the relay for 60 seconds, the image digest pin, the licence list, and the Google sign-in handoff test (BROWSER-04).
