@@ -27,7 +27,7 @@
 # STACK_SERVICE_LABEL (default com.maipai.stack).
 set -euo pipefail
 
-PINNED_TAG="v0.2.9"   # the release this script ships with; empty means pass --tag
+PINNED_TAG="v0.3.0"   # the release this script ships with; empty means pass --tag
 PREFIX="${STACK_PREFIX:-$HOME/.maipai-stack}"
 PORT="${STACK_PORT:-8770}"
 BASE_URL="${STACK_RELEASE_BASE_URL:-https://github.com/getmaipai/stack/releases/download}"
