@@ -143,10 +143,11 @@ test("the connections methods are the /stack/v1/connections calls", async () => 
 
 test("saved sign-ins and downloads go to the browser routes; a file arrives as bytes with the Stack's name for it, and a refusal keeps the Stack's sentence", async () => {
   const client = createStackClient();
+  await client.browser!.suggest!("s-1", "wiki pedia");
   await client.browser!.profiles!();
   await client.browser!.deleteProfile!("home accounts");
   await client.browser!.downloads!("s-1");
-  expect(sent.map((s) => `${s.method} ${s.path}`)).toEqual(["GET /stack/v1/browser/sessions/profiles", "DELETE /stack/v1/browser/sessions/profiles/home%20accounts", "GET /stack/v1/browser/sessions/s-1/downloads"]);
+  expect(sent.map((s) => `${s.method} ${s.path}`)).toEqual(["GET /stack/v1/browser/sessions/s-1/suggest?q=wiki%20pedia", "GET /stack/v1/browser/sessions/profiles", "DELETE /stack/v1/browser/sessions/profiles/home%20accounts", "GET /stack/v1/browser/sessions/s-1/downloads"]);
   const real = globalThis.fetch;
   globalThis.fetch = (async () => new Response("bytes", { status: 200, headers: { "content-disposition": "attachment; filename=\"a b.pdf\"; filename*=UTF-8''a%20b.pdf" } })) as unknown as typeof fetch;
   const saved = await client.browser!.saveDownload!("s-1", "d-1");

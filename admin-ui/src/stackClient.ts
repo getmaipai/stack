@@ -99,6 +99,7 @@ export function createStackClient(onWrite?: () => void): AdminStackClient {
       resume: (id) => run(async () => wrote(await call<StackBrowserSession>("POST", `/stack/v1/browser/sessions/${enc(id)}/resume`, {}))),
       answerHeld: (id, approve) => run(async () => { await call("POST", `/stack/v1/browser/sessions/${enc(id)}/${approve ? "approve" : "refuse"}`, {}); wrote(null); }),
       close: (id) => run(async () => { await call("DELETE", `/stack/v1/browser/sessions/${enc(id)}`); wrote(null); }),
+      suggest: (id, text) => run(() => call<{ suggestions: StackBrowserSuggestion[] }>("GET", `/stack/v1/browser/sessions/${enc(id)}/suggest?q=${encodeURIComponent(text)}`)),
       profiles: () => run(() => call<{ profiles: StackBrowserProfile[] }>("GET", "/stack/v1/browser/sessions/profiles")),
       deleteProfile: (name) => run(async () => { await call("DELETE", `/stack/v1/browser/sessions/profiles/${enc(name)}`); wrote(null); }),
       downloads: (id) => run(() => call<{ cap_bytes: number; files: StackBrowserDownload[] }>("GET", `/stack/v1/browser/sessions/${enc(id)}/downloads`)),
