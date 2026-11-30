@@ -1,6 +1,6 @@
 // The real CareEnv, and the swap tests use. The root helper is `sudo -n /usr/local/sbin/maipai-hwctl <verb> <args...>`.
 import { execFile } from "node:child_process";
-import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from "@/lib/fs";
 import { join } from "node:path";
 import type { CareEnv } from "./types";
 

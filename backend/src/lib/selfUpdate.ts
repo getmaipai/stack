@@ -5,7 +5,7 @@
 // That logic lives once, in scripts/install.sh; this file only decides whether an update may run, starts it so it outlives this process
 // (the restart ends the Stack), and reads back what it did. data/ is never touched. Plan: docs/plans/self-update-2026-11-29.md.
 import { spawn } from "node:child_process";
-import { existsSync, lstatSync, mkdirSync, readFileSync, readlinkSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, lstatSync, mkdirSync, readFileSync, readlinkSync, realpathSync, rmSync, writeFileSync } from "@/lib/fs";
 import { basename, dirname, join } from "node:path";
 import { eq } from "drizzle-orm";
 import { db } from "@/db";
