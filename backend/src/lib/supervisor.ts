@@ -566,6 +566,12 @@ export async function dryRunFootprint(modelPath: string, contextLength: number, 
 }
 
 /** Resolve chat-type llama-server slots against a model's fit curve and current governor room. */
+export const MIN_SLOT_WINDOW_TOKENS = 2048;
+/** The most automatic slots a model with this window may get: each keeps at least MIN_SLOT_WINDOW_TOKENS (or the whole window when the model has less). Unknown window: no cap. */
+export function autoSlotCeiling(modelWindowTokens: number): number {
+  if (!(modelWindowTokens > 0)) return Number.MAX_SAFE_INTEGER;
+  return Math.max(1, Math.floor(modelWindowTokens / Math.min(MIN_SLOT_WINDOW_TOKENS, modelWindowTokens)));
+}
 export async function roleSlotChoice(role: RoleId, model: ModelRecord, contextLength?: number): Promise<{ slots: number; source: "set for this role" | "global setting" | "auto"; reason: string; memoryBytes: number | null; bytesPerExtraSlot: number | null }> {
   const explicit = configuredRoleSlots(role);
   const override = Number(settingValues()[`stack.roles.${role}.slots`] ?? 0);
@@ -583,7 +589,9 @@ export async function roleSlotChoice(role: RoleId, model: ModelRecord, contextLe
   const oneSlotBytes = base ?? loadedPeak;
   const increment = loadedPeak !== null && two !== null ? Math.max(0, two - loadedPeak) : base !== null && two !== null ? Math.max(0, two - base) : null;
   const threshold = Number(engineSettingValues("engines.llama_server").slot_negligible_percent) || 10;
-  const maxSlots = Math.max(1, Number(engineSettingValues("engines.llama_server").auto_slots_max) || 8);
+  // Auto slots never split a small model's window below MIN_SLOT_WINDOW_TOKENS: eight slots on the 2,048-token embed model left 256 tokens each, rounded to 0, and the engine refused to start (2026-11-29).
+  const modelWindow = model.modelPath?.endsWith(".gguf") ? (await readGgufFacts(model.modelPath, { allowLocalFile: true }).catch(() => null))?.contextLength ?? 0 : 0;
+  const maxSlots = Math.min(Math.max(1, Number(engineSettingValues("engines.llama_server").auto_slots_max) || 8), autoSlotCeiling(modelWindow));
   const ratio = oneSlotBytes && increment !== null ? increment / oneSlotBytes : null;
   const negligible = ratio !== null && ratio * 100 < threshold;
   let chosen = 1; let chosenMemory: number | null = oneSlotBytes;

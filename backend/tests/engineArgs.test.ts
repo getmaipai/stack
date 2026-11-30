@@ -172,3 +172,12 @@ test("a record's pinned template variables reach the spawn as one --chat-templat
 test("a zero context window is refused with its cause, never launched as -ub 0", () => {
   expect(() => llamaServerArgs({ modelPath, port: 9000, config: declaredDefaults, contextLength: 0, kvCacheType: "f16", embeddings: true } as never)).toThrow(/context window of 0/);
 });
+
+test("auto slots keep at least 2,048 tokens each, so the 2,048-token embed model gets one slot", async () => {
+  const { autoSlotCeiling } = await import("@/lib/supervisor");
+  expect(autoSlotCeiling(2048)).toBe(1);
+  expect(autoSlotCeiling(4096)).toBe(2);
+  expect(autoSlotCeiling(512)).toBe(1);
+  expect(autoSlotCeiling(40960)).toBe(20);
+  expect(autoSlotCeiling(0)).toBeGreaterThan(8);
+});
