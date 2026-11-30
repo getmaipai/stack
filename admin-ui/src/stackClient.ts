@@ -7,7 +7,7 @@ import { StackClientError } from "@maipai/ui/src/stack/StackClient";
 import { decodeBrowserStreamMessage } from "@maipai/ui/src/stack/browserAudio";
 import type {
   StackAddModelBody, StackAddModelResult, StackCategoryId, StackClient, StackInstallStarted, StackLevel, StackOrderBody, StackOrderResult, StackPickBody, StackPickResult,
-  StackRecommendedResult, StackRemoveBody, StackRemoveResult, StackRemoved, StackUnused, StackChoicesView, StackLicences,
+  StackRecommendedResult, StackRemoveBody, StackRemoveResult, StackRemoved, StackUnused, StackChoicesView, StackLicences, StackSelfUpdate,
   StackBrowserDownload, StackBrowserProfile, StackBrowserSession, StackConnectionRecord, StackEgressCheck, StackEgressPurpose, StackEgressRoute, StackEgressRule, StackLora, StackLoraHit, StackLoraInstallBody, StackLoraJob, StackLoraLocked, StackLoraPatch, StackLoraSite, StackLoraSource,
 } from "@maipai/ui/src/stack/StackClient";
 
@@ -55,6 +55,12 @@ export function createStackClient(onWrite?: () => void): AdminStackClient {
     licences: {
       read: () => run(() => call<StackLicences>("GET", "/stack/v1/licences")),
       accept: () => run(async () => wrote(await call<StackLicences>("POST", "/stack/v1/licences", {}))),
+    },
+    selfUpdate: {
+      read: () => run(() => call<StackSelfUpdate>("GET", "/stack/v1/self-update")),
+      check: (force?: boolean) => run(() => call<StackSelfUpdate>("POST", "/stack/v1/self-update/check", force ? { force: true } : {})),
+      apply: (tag: string) => run(() => call<StackSelfUpdate>("POST", "/stack/v1/self-update/apply", { tag })),
+      rollback: () => run(() => call<StackSelfUpdate>("POST", "/stack/v1/self-update/rollback", {})),
     },
     loras: {
       list: (options) => run(() => call<{ loras: Array<StackLora | StackLoraLocked>; trash_days: number }>("GET", `/stack/v1/loras${options?.removed ? "?removed=true" : ""}`)),

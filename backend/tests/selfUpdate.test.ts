@@ -136,7 +136,7 @@ test("an update whose new build never answers goes back by itself and says so", 
   applySelfUpdate("v1.2.0");
   const run = await finished();
   expect(run.state).toBe("rolled_back");
-  expect(run.message).toContain("v1.0.0 is running again");
+  expect(run.message).toBe(`The new build did not answer on port ${port}.`);
   expect(currentTag()).toBe("v1.0.0");
   expect(readFileSync(join(prefix, "data", "precious.db"), "utf8")).toBe("keep me");
 }, 120_000);

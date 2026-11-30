@@ -11,6 +11,8 @@ is published yet. This file tracks what either picks up.
 
 ### Added
 
+- Stack self-update (SELF-UPDATE-01): an opt-in check of the `getmaipai/stack` releases, a Stack version screen (shared kit page, also in Home) with Update and Go back, and `GET /stack/v1/self-update`, `POST .../check`, `.../apply`, `.../rollback`. The update runs the installer's own `update` (checksum, swap, restart, health check, automatic go-back). `release-stack.sh` merges platforms into one `SHA256SUMS` and puts `install.sh` in each tarball.
+
 - Hosted browser video (BROWSER-16): a viewer that can decode H.264 asks for video on the viewer socket (`{"t":"video","on":true}`); the Stack then encodes the screencast with the computer's own ffmpeg (x264, zero latency) and sends numbered access units instead of JPEG pictures, thinned to 30 a second. Measured on a real browser machine with a full-window animation: 24.9 Mbit/s of JPEG became 6.1 Mbit/s of video, about 100 ms from picture to unit, ffmpeg at about 30% of one core. Still pages send nothing. JPEG stays for viewers without H.264 decoding and for computers with no ffmpeg; a page that lost frames asks for a new key frame with `{"t":"keyframe"}`.
 - Hosted browser picture (BROWSER-15): the JPEG quality steps down (78, 64, 52, 42) while the picture costs more than 3.5 MB a second and climbs back under 1 MB a second, so moving video is lighter on a slow link and a still page stays sharp.
 - Hosted browser sound (BROWSER-14): a viewer can switch sound on; the machine then captures its own audio as Opus and sends it on the viewer socket. Muted by default, and nothing is captured while it is off. The browser image gains `pipewire`, `pipewire-pulse`, `wireplumber`, `pulseaudio-utils` and `opus-tools`.

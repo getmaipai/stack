@@ -132,8 +132,11 @@ export function readRun(layout: SelfUpdateLayout | null = selfUpdateLayout(), no
   }
   if (exit === "0") return { ...base, state: "updated", message: null };
   // The installer's own last line says what went wrong; when it also went back the old build is running again.
-  const message = lastLines(log, 2) || "The update failed and nothing was changed.";
-  return { ...base, state: /is running again|Going back/.test(log) ? "rolled_back" : "failed", message };
+  const wentBack = /is running again|Going back/.test(log);
+  // When it went back, the page says so itself; what is left to add is why (the installer's line before its own closing one).
+  const lines = log.split("\n").map((line) => line.trim()).filter(Boolean);
+  const message = wentBack ? (lines.slice(0, -1).at(-1) ?? "").replace(/\s*Going back to \S+$/, "") || null : lastLines(log, 2) || "The update failed and nothing was changed.";
+  return { ...base, state: wentBack ? "rolled_back" : "failed", message };
 }
 
 export interface SelfUpdateState {
