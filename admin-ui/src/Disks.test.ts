@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { partText } from "./Disks";
+import { partText, partTitle } from "./Disks";
 
 test("an unreadable slice says size unknown, never zero", () => {
   expect(partText({ kind: "app_backups", label: "Home backups", bytes: null, status: "not_readable" })).toBe("Home backups: size unknown, not readable");
@@ -7,10 +7,17 @@ test("an unreadable slice says size unknown, never zero", () => {
 test("a slice still being measured says so", () => {
   expect(partText({ kind: "app_data", label: "Home data", bytes: null, status: "measuring" })).toBe("Home data: measuring");
 });
-test("a partial slice is a lower bound", () => {
-  expect(partText({ kind: "app_data", label: "Home data", bytes: 2_000_000_000, status: "partial" })).toContain("at least");
+test("a partial slice shows its number plainly, rounded down, with the caveat only in the tooltip", () => {
+  const p = { kind: "app_data", label: "MaiPai Home data", bytes: 128_656_486_400, status: "partial" };
+  expect(partText(p)).toBe("MaiPai Home data 119 GB");
+  expect(partTitle(p)).toBe("partial: some subfolders could not be read");
+  expect(partText({ kind: "app_backups", label: "MaiPai Home backups", bytes: 498_900_992, status: "partial" })).toBe("MaiPai Home backups 475 MB");
 });
-test("a lower bound never rounds up: 119.8 GB counted reads as at least 119 GB", () => {
-  expect(partText({ kind: "app_data", label: "Household records", bytes: 128_656_486_400, status: "partial" })).toBe("Household records at least 119 GB");
-  expect(partText({ kind: "app_data", label: "Household records", bytes: 128_656_486_400, status: "measured" })).toBe("Household records 120 GB");
+test("a measured slice rounds as usual and has no caveat", () => {
+  const p = { kind: "app_data", label: "MaiPai Home data", bytes: 128_656_486_400, status: "measured" };
+  expect(partText(p)).toBe("MaiPai Home data 120 GB");
+  expect(partTitle(p)).toBeUndefined();
+});
+test("an unreadable slice with no number keeps its words and explains itself in the tooltip", () => {
+  expect(partTitle({ kind: "app_backups", label: "x", bytes: null, status: "not_readable" })).toBe("The Stack's user cannot read this folder.");
 });

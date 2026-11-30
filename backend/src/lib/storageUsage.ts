@@ -60,7 +60,7 @@ function declaredParts(snap: Snapshot | null, driveDev: number | null, isMain: b
     const known = rows.filter((r) => r.m.bytes !== null), bytes = known.length ? known.reduce((n, r) => n + (r.m.bytes ?? 0), 0) : null;
     const states = rows.map((r) => r.m.state);
     const status: MeasureState = states.includes("measuring") ? "measuring" : states.every((x) => x === "not_readable") ? "not_readable" : states.every((x) => x === "measured") ? "measured" : "partial";
-    parts.push({ kind: kind === "data" ? "app_data" : "app_backups", label: rows.length === 1 ? rows[0]!.f.label : `${owner.label} ${kind}`, bytes, status, items: rows.map((r) => ({ id: r.f.id, label: r.f.label, bytes: r.m.bytes ?? 0 })) });
+    parts.push({ kind: kind === "data" ? "app_data" : "app_backups", label: `${owner.label} ${kind}`, bytes, status, items: rows.map((r) => ({ id: r.f.id, label: r.f.label, bytes: r.m.bytes ?? 0 })) });
   }
   return parts;
 }

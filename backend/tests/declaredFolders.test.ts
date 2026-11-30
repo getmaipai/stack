@@ -25,7 +25,7 @@ test("a program declares its folders; quick answers instantly with 'measuring', 
   await measureDeclaredNow();
   const parts = await mainParts("quick=1");
   const data = parts.find((p) => p.kind === "app_data")!, backups = parts.find((p) => p.kind === "app_backups")!;
-  expect(data.label).toBe("Home data"); expect(backups.label).toBe("Home backups");
+  expect(data.label).toBe("MaiPai Home data"); expect(backups.label).toBe("MaiPai Home backups");
   expect(data.bytes!).toBeGreaterThanOrEqual(500_000); expect(data.bytes!).toBeLessThan(900_000);
   expect(backups.bytes!).toBeGreaterThanOrEqual(200_000); expect(backups.bytes!).toBeLessThan(600_000);
   expect(parts.find((p) => p.kind === "other")).toBeDefined();

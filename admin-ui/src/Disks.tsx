@@ -13,7 +13,15 @@ const COLORS: Record<string, string> = { models: "#3b82f6", styles: "#60a5fa", e
 export function partText(p: Part): string {
   if (p.status === "not_readable") return `${p.label}: size unknown, not readable`;
   if (p.status === "measuring" || p.bytes === null) return `${p.label}: measuring`;
-  return `${p.label} ${p.status === "partial" ? "at least " : ""}${bytes(p.bytes, p.status === "partial")}`;
+  // A partial size is shown plainly but rounded down, never up, so it stays a true lower bound; the caveat lives in the tooltip.
+  return `${p.label} ${bytes(p.bytes, p.status === "partial")}`;
+}
+
+/** The tooltip of a slice: why its number is a lower bound, or why there is none. */
+export function partTitle(p: Part): string | undefined {
+  if (p.status === "partial") return "partial: some subfolders could not be read";
+  if (p.status === "not_readable") return "The Stack's user cannot read this folder.";
+  return undefined;
 }
 
 /** Older answers carry no parts: fall back to models and everything else. */
@@ -40,7 +48,7 @@ export function DiskBars({ drives }: { drives: Drive[] }) {
                 </div>
                 <ul className="flex flex-wrap gap-x-4 gap-y-1 text-sm tabular-nums">
                   {parts.map((p) => (
-                    <li key={p.kind + p.label} data-testid={`part-${p.kind}`} className="flex items-center gap-1.5">
+                    <li key={p.kind + p.label} title={partTitle(p)} data-testid={`part-${p.kind}`} className="flex items-center gap-1.5">
                       <span aria-hidden="true" className="size-2.5 rounded-full" style={{ background: COLORS[p.kind] ?? COLORS.other }} />{partText(p)}
                     </li>
                   ))}
