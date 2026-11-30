@@ -29,7 +29,7 @@ The Stack restarts for about a minute and the page reconnects by itself. It down
 
 You will know it worked when the screen says "Updated to" the new version.
 
-An update is also shown as "Update available" next to **Stack version** in the menu and on the Overview.
+An update is also shown as "Update available" next to **Stack version** in the menu and on the Overview. A newer release also appears as a quiet "good to know" item on **Health**, and in Home under Settings, then Stack.
 
 If the screen says "This Stack was not installed by the Stack's own installer, so it cannot update itself", the Stack was placed by Home's installer or built by hand. Its owner updates it.
 

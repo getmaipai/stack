@@ -52,7 +52,7 @@ Go back. [Update, and go back](update-and-go-back.md) shows how, for an engine a
 
 ## If something else looks wrong
 
-1. Open **Health**. Each item has one button, and **Remind me tomorrow** hides it for a day. A red or amber number on **Health** in the sidebar counts what needs you.
+1. Open **Health**. Each item has one button, and **Remind me tomorrow** hides it for a day. A red or amber number on **Health** in the sidebar counts what needs you. If you use Home, the same list is in Home under Settings, then Stack.
 2. Open **Tools** and click **Run the check**. It sends one small request through each feature and says which did not answer.
 3. Ask the [Helper](helper.md).
 4. Click **Download diagnostics** on **Tools**, and attach the zip to an issue. Secrets are removed first.

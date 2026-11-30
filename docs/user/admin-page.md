@@ -112,7 +112,7 @@ What can appear here: a full disk, waiting computer updates or a restart they ne
 
 Click **Remind me tomorrow** on an item to hide it for a day. It comes back if it is still true. Serious items, such as a critical temperature, a failed download or a full disk, cannot be hidden.
 
-Home shows the same items in its Repairs list, and gets one `health.changed` event with the counts when they change.
+Home shows the same items, on the same Health page, in Home's Settings under Stack and in its Repairs list. Home gets one `health.changed` event with the counts when they change. Snoozing an item in one place snoozes it in the other.
 
 ## Updates
 
