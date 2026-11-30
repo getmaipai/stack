@@ -54508,6 +54508,20 @@
             "required": false,
             "name": "refresh",
             "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "1",
+                "true"
+              ],
+              "description": "Skip the folder walk: models from the recorded sizes, the rest as everything else. Instant."
+            },
+            "required": false,
+            "description": "Skip the folder walk: models from the recorded sizes, the rest as everything else. Instant.",
+            "name": "quick",
+            "in": "query"
           }
         ],
         "responses": {

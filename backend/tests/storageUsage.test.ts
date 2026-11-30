@@ -35,3 +35,15 @@ test("an added drive reports its models folder apart from everything else on it"
     expect(body.totals.model_bytes).toBeGreaterThanOrEqual(models.bytes);
   } finally { removeDisk(disk.id); }
 });
+
+test("quick mode answers without walking: models from recorded sizes, the rest as everything else", async () => {
+  dir = mkdtempSync(join(tmpdir(), "usage-"));
+  const disk = addDisk({ label: "Quick Test Drive", rootPath: dir, removable: true });
+  try {
+    const res = await app.request("/stack/v1/storage/usage?quick=1");
+    const body = await res.json() as Awaited<ReturnType<typeof storageUsage>>;
+    const drive = body.drives.find((d) => d.id === disk.id)!;
+    expect(drive.parts.map((p) => p.kind)).toEqual(["models", "other"]);
+    expect(drive.parts[0]!.bytes + drive.parts[1]!.bytes).toBe(drive.used_bytes);
+  } finally { removeDisk(disk.id); }
+});

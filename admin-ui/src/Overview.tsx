@@ -16,11 +16,11 @@ import type { Tone } from "./kit";
 import { roleIcon } from "./roleIcons";
 import { useRecent } from "./useHistory";
 import type { RoleGroup } from "./roleWords";
-import { ThisComputer } from "./ThisComputer";
+import { ThisComputerLine } from "./ThisComputer";
+import { Disks } from "./Disks";
 import { goodToKnow } from "./attention";
 import { StatDetails, type StatKind } from "./StatSheet";
 import { createStackClient } from "./stackClient";
-import { StackStoragePage } from "@maipai/ui/src/stack/StackStoragePage";
 import type { StackDrive, StackDriveFeature } from "@maipai/ui/src/stack/StackClient";
 
 /** The tint behind the big status card, from the status tokens only. */
@@ -139,7 +139,7 @@ export function Overview({ snap, go, serverName }: { snap: Snapshot; go: (screen
   return (
     <div className="flex flex-col gap-8">
       {snap.error && <Alert variant="destructive" role="alert"><AlertTitle>The last refresh failed</AlertTitle><AlertDescription>{snap.error} The numbers below may be a little old.</AlertDescription></Alert>}
-      <section aria-label="Status" className={`flex flex-col gap-5 rounded-3xl bg-gradient-to-br ${HERO_TINT[kind]} to-card shadow-[inset_0_0_0_1px_var(--fill-2)] p-5 sm:flex-row sm:items-center sm:justify-between sm:p-8`}>
+      <section aria-label="Status" className={`flex flex-col gap-5 rounded-3xl bg-gradient-to-br ${HERO_TINT[kind]} to-card shadow-[inset_0_0_0_1px_var(--fill-2)] p-5 sm:p-8`}>
         <div className="flex flex-col gap-2">
           <p className="flex items-center gap-3 text-2xl font-semibold tracking-tight sm:text-4xl">
             <StatusIndicator status={kind} ping={kind === "online"} />{HEALTH_HEADLINE[status.health]}
@@ -151,9 +151,8 @@ export function Overview({ snap, go, serverName }: { snap: Snapshot; go: (screen
           {n > 0 && <div><Button size="sm" variant="secondary" onClick={() => go("health")}>See {n === 1 ? "the problem" : `all ${n} problems`} and fixes</Button></div>}
           {n === 0 && good > 0 && <div><Button size="sm" variant="ghost" onClick={() => go("health")}>{good === 1 ? "1 thing is good to know" : `${good} things are good to know`}</Button></div>}
         </div>
+        <ThisComputerLine serverName={serverName} go={go} />
       </section>
-
-      <ThisComputer serverName={serverName} go={go} />
 
       <section aria-label="Live" className="grid grid-cols-2 gap-3 xl:grid-cols-3">
         <StatTile Icon={MemoryStick} label="Memory" value={`${Math.round(ratio * 100)}%`} series={recent.history?.points.map((p) => (p.total > 0 ? (p.used / p.total) * 100 : 0))} max={100} hint={`${bytes(used)} in use; how much of the computer's memory is occupied.`} onOpen={() => setDetail("memory")} />
@@ -161,9 +160,9 @@ export function Overview({ snap, go, serverName }: { snap: Snapshot; go: (screen
         <StatTile Icon={Activity} label="Requests" tone="warn" value={String(status.busy.running + status.busy.waiting)} series={recent.history?.points.map((p) => p.queue)} hint={`${status.busy.running} running, ${status.busy.waiting} waiting`} onOpen={() => setDetail("requests")} />
       </section>
 
-      <section aria-labelledby="storage-h" className="flex flex-col gap-3">
-        <SectionHeader id="storage-h" eyebrow="Storage" title="Every drive: models and everything else" />
-        <StackStoragePage client={createStackClient()} />
+      <section aria-labelledby="disk-h" className="flex flex-col gap-3">
+        <SectionHeader id="disk-h" eyebrow="Disks" title="Space on every drive" />
+        <Disks />
       </section>
 
       <section aria-labelledby="feat-h" className="flex flex-col gap-3">

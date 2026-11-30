@@ -56,7 +56,8 @@ async function mainParts(rootBytesSeen: Set<string>): Promise<{ models: number; 
   return { models, styles: 0, engines, stackData };
 }
 
-export async function computeStorageUsage(): Promise<StorageUsage> {
+/** `quick` skips every folder walk: models are the sizes the Stack recorded, and everything else is the rest of the used space, so the answer is instant even on a multi-terabyte drive. */
+export async function computeStorageUsage(quick = false): Promise<StorageUsage> {
   const drives: DriveUsage[] = [];
   for (const disk of await listDisks()) {
     const base = { id: disk.id, label: disk.label, root_path: disk.root_path, connected: disk.connected, total_bytes: disk.total_bytes, free_bytes: disk.free_bytes };
@@ -64,6 +65,11 @@ export async function computeStorageUsage(): Promise<StorageUsage> {
     const used = Math.max(0, disk.total_bytes - disk.free_bytes);
     const seen = new Set<string>();
     let models = 0, styles = 0, engines = 0, stackData = 0;
+    if (quick) {
+      const items = modelItems(disk.id); models = items.reduce((n, i) => n + i.bytes, 0);
+      drives.push({ ...base, used_bytes: used, model_bytes: models, parts: [{ kind: "models", label: "Models", bytes: models, items }, { kind: "other", label: "Everything else on this drive", bytes: Math.max(0, used - models) }] });
+      continue;
+    }
     if (disk.id === MAIN_DISK_ID) {
       const m = await mainParts(seen); models = m.models; engines = m.engines; stackData = m.stackData;
     } else {
@@ -86,7 +92,8 @@ export async function computeStorageUsage(): Promise<StorageUsage> {
 let cache: { at: number; value: StorageUsage } | null = null;
 let inflight: Promise<StorageUsage> | null = null;
 const TTL_MS = 5 * 60_000;
-export async function storageUsage(refresh = false): Promise<StorageUsage> {
+export async function storageUsage(refresh = false, quick = false): Promise<StorageUsage> {
+  if (quick) return computeStorageUsage(true);
   if (!refresh && cache && Date.now() - cache.at < TTL_MS) return cache.value;
   inflight ??= computeStorageUsage().then((value) => { cache = { at: Date.now(), value }; return value; }).finally(() => { inflight = null; });
   return inflight;

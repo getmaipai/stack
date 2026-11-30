@@ -198,3 +198,42 @@ export function ThisComputer({ serverName, go, memory }: { serverName: string; g
     </section>
   );
 }
+
+/** The whole machine in one line for the status card: its name and kind, system, cores, graphics, health and updates. */
+export function ThisComputerLine({ serverName, go }: { serverName: string; go?: (id: string) => void }) {
+  const [hw, setHw] = useState<Hardware | null>(null);
+  const [care, setCare] = useState<StackCare | null>(null);
+  const [os, setOs] = useState<StackOsUpdates | null>(null);
+  useEffect(() => {
+    let live = true;
+    const read = () => {
+      resourceApi.osUpdates().then((o) => { if (live) setOs(o); }).catch(() => undefined);
+      resourceApi.care().then((c) => { if (live) setCare(c); }).catch(() => undefined);
+      resourceApi.hardware().then((h) => { if (live) setHw(h.hardware); }).catch(() => undefined);
+    };
+    read();
+    const timer = setInterval(read, 15000);
+    return () => { live = false; clearInterval(timer); };
+  }, []);
+  if (!hw) return null;
+  const known = care != null && care.machine.kind !== "unknown";
+  const alerts = care?.alerts ?? [];
+  const updates = os ? osUpdatesLine(os) : "";
+  const pending = os?.pending.length ?? 0;
+  const gpu = hw.isAppleSilicon ? "Apple silicon graphics" : hw.cudaDevices.length === 0 ? "no graphics card" : hw.cudaDevices.map((g) => shortName(g.name)).join(", ");
+  return (
+    <div data-testid="machine-line" className="flex min-w-0 flex-col gap-1 border-t pt-4 text-sm">
+      <p className="flex flex-wrap items-center gap-x-2 gap-y-1">
+        <span className="font-semibold">{serverName || "This computer"}</span>
+        <span className="text-muted-foreground">{known ? care!.machine.summary : osWord(hw)}</span>
+        {alerts.length > 0 ? <Pill tone="bad">{alerts.length} {alerts.length === 1 ? "alert" : "alerts"}</Pill> : care ? <Pill tone="ok">All normal</Pill> : null}
+      </p>
+      <p className="text-muted-foreground">{known ? `${osWord(hw)}, ` : ""}{hw.cpuCount} processor cores, {hw.isAppleSilicon ? `${hw.unifiedMemoryGb} GB shared memory, ` : `${hw.totalRamGb} GB memory, `}{gpu}</p>
+      <p className="flex flex-wrap items-center gap-x-3 gap-y-1">
+        {updates && <span data-testid="os-line"><Pill tone={pending > 0 ? (os!.security_count > 0 ? "warn" : "primary") : "ok"}>{updates}</Pill></span>}
+        {go && updates && <button type="button" className="text-primary underline-offset-4 hover:underline" onClick={() => go("os-updates")}>{pending > 0 ? "Review updates" : "Details"}</button>}
+        {go && care && <button type="button" className="inline-flex items-center gap-1 text-primary underline-offset-4 hover:underline" onClick={() => go("hardware")}><Thermometer className="size-4" aria-hidden="true" />Temperatures and fans</button>}
+      </p>
+    </div>
+  );
+}
