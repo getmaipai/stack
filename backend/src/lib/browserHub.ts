@@ -7,7 +7,7 @@ import { settingValues } from "@/settings";
 import { memoryWatchdog } from "@/lib/memoryWatchdog";
 import { dataDir } from "@/lib/paths";
 import { browserService } from "@/lib/browserService";
-import { openBrowser, openPage } from "@/lib/browserDriver";
+import { openBrowser, openPage, preparePage } from "@/lib/browserDriver";
 import { BrowserCapture, captureSize, viewportFor, type CaptureEvents } from "@/lib/browserCapture";
 import { DisplayWatch, displayProblems, lookInMachine } from "@/lib/browserDisplay";
 import { logger } from "@/lib/log";
@@ -38,7 +38,13 @@ const SELECTION_SCRIPT = `(() => {
 })()`;
 
 /** Wraps a puppeteer page in the few calls the session rules use. Fixed scripts only: nothing from a caller runs in the page. */
-export function pageAdapter(page: Page, machine?: string, sessionId?: string): PageLike {
+export function pageAdapter(first: Page, machine?: string, sessionId?: string, prepare?: (page: Page) => Promise<void>): PageLike {
+  // The tab being shown. A new tab or popup (a sign-in window, a target=_blank link) opens at the whole screen's size, wider than the capture region, so it is adopted
+  // at once: the pane's viewport, the person's input and keys, and back to its opener when it closes.
+  let page = first;
+  const tabs: Page[] = [first];
+  let pane: { width: number; height: number } | null = null;
+  const size = async (p: Page): Promise<void> => { if (pane !== null) await p.setViewport({ ...pane, deviceScaleFactor: SCREEN_DENSITY }).catch(() => undefined); };
   const node = async (backendNodeId: number) => {
     const client = await page.createCDPSession();
     try {
@@ -51,16 +57,33 @@ export function pageAdapter(page: Page, machine?: string, sessionId?: string): P
   // The toolbar's loading light: a main-frame navigation starts it; load, a failed navigation or 30 s ends it.
   let loading = false; let loadingTimer: ReturnType<typeof setTimeout> | undefined;
   const setLoading = (on: boolean): void => { loading = on; if (loadingTimer !== undefined) clearTimeout(loadingTimer); if (on) loadingTimer = setTimeout(() => { loading = false; }, NAV_TIMEOUT_MS); };
-  page.on("request", (request) => { if (request.isNavigationRequest() && request.frame() === page.mainFrame()) setLoading(true); });
-  page.on("load", () => setLoading(false));
-  page.on("requestfailed", (request) => { if (request.isNavigationRequest() && request.frame() === page.mainFrame()) setLoading(false); });
+  const follow = (p: Page): void => {
+    p.on("request", (request) => { if (request.isNavigationRequest() && request.frame() === p.mainFrame() && p === page) setLoading(true); });
+    p.on("load", () => { if (p === page) setLoading(false); });
+    p.on("requestfailed", (request) => { if (request.isNavigationRequest() && request.frame() === p.mainFrame() && p === page) setLoading(false); });
+    p.on("close", () => {
+      const at = tabs.indexOf(p); if (at < 0) return;
+      tabs.splice(at, 1);
+      if (page !== p) return;
+      page = tabs.at(-1) ?? p; setLoading(false);
+      void size(page).then(() => page.bringToFront()).catch(() => undefined);
+    });
+  };
+  const adopt = async (child: Page): Promise<void> => {
+    tabs.push(child); page = child; follow(child); setLoading(false);
+    await Promise.all([prepare?.(child).catch(() => undefined), size(child)]);
+    await size(child); await child.bringToFront().catch(() => undefined);
+  };
+  follow(first);
+  // A link with target=_blank opens with no opener (so no popup event): every new page target is a tab to follow.
+  first.browser().on("targetcreated", (target) => { if (target.type() !== "page") return; void target.page().then((child) => { if (child !== null && !tabs.includes(child)) return adopt(child); return undefined; }).catch(() => undefined); });
   return {
     async back() { await page.goBack({ waitUntil: "domcontentloaded", timeout: NAV_TIMEOUT_MS }).catch(() => undefined); },
     async forward() { await page.goForward({ waitUntil: "domcontentloaded", timeout: NAV_TIMEOUT_MS }).catch(() => undefined); },
     async reload() { await page.reload({ waitUntil: "domcontentloaded", timeout: NAV_TIMEOUT_MS }).catch(() => undefined); },
     async stop() { const client = await page.createCDPSession(); try { await client.send("Page.stopLoading"); } finally { await client.detach().catch(() => undefined); } setLoading(false); },
     // The window is the viewer's pane in CSS pixels at the browser's own density (SCREEN_DENSITY): the capture grabs this region of the real screen at that many real pixels.
-    async resize(width, height) { await page.setViewport({ ...viewportFor(width, height), deviceScaleFactor: SCREEN_DENSITY }); },
+    async resize(width, height) { pane = viewportFor(width, height); await size(page); },
     async readout() {
       const client = await page.createCDPSession();
       try {
@@ -114,7 +137,7 @@ export function pageAdapter(page: Page, machine?: string, sessionId?: string): P
       if (cut && editable && text !== "") await page.keyboard.press("Backspace");
       return { text, editable };
     },
-    key: createKeyDriver(page.keyboard as never),
+    key: createKeyDriver({ down: (k, o) => page.keyboard.down(k as never, o), up: (k) => page.keyboard.up(k as never), sendCharacter: (t) => page.keyboard.sendCharacter(t) }),
   };
 }
 
@@ -216,7 +239,7 @@ async function startBrowserSession(req: CreateSession): Promise<{ id: string }> 
       if (state !== null) await io.importState(state);
       profileIOs.set(req.id, io);
     }
-    browserSessions.add(req.id, pageAdapter(page, service.get(req.id).machine, req.id), { confirm: req.confirm ?? "none", egress: req.egress ?? null, downloads, profile: req.profile ?? null });
+    browserSessions.add(req.id, pageAdapter(page, service.get(req.id).machine, req.id, async (extra) => { await preparePage(session.browser, extra, proxy.password); }), { confirm: req.confirm ?? "none", egress: req.egress ?? null, downloads, profile: req.profile ?? null });
     const machineName = service.get(req.id).machine;
     const watch = new DisplayWatch(req.id, () => lookInMachine(machineName), {
       log: (entry) => logger.appendLine(JSON.stringify(entry)),

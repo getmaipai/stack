@@ -98,6 +98,7 @@ browserStreamRoutes.get("/:id/stream", async (c, next) => {
   let navError: string | null = null; // the last address that would not open, in words; cleared by the next try
   let sendNow: (() => Promise<void>) | null = null;
   let capture: CaptureHandle | null = null;
+  let sizing: Promise<void> = Promise.resolve();
   let captureLog: ReturnType<typeof setInterval> | undefined;
   const stateTimer: { id?: ReturnType<typeof setInterval> } = {};
   return {
@@ -152,7 +153,11 @@ browserStreamRoutes.get("/:id/stream", async (c, next) => {
         say(JSON.stringify({ t: "clip", id: input.copy.id, text: picked?.text ?? "" }));
       }
       if (input?.control) await viewer.page[input.control]?.().catch(() => undefined);
-      if (input?.resize) { await viewer.page.resize?.(input.resize.width, input.resize.height).catch(() => undefined); capture?.resize(input.resize.width, input.resize.height); }
+      if (input?.resize) { // one at a time and in order, so the window and the picture always end on the newest size
+        const { width, height } = input.resize;
+        sizing = sizing.then(async () => { await viewer.page.resize?.(width, height).catch(() => undefined); capture?.resize(width, height); });
+        await sizing;
+      }
       if (input?.nav) {
         navError = null;
         // The site lists and the route apply at the relay as for the agent.

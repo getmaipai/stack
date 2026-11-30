@@ -58,7 +58,11 @@ export async function openBrowser(machine: string, proxy: string): Promise<Opene
 
 /** A page whose proxy sign-in is the session's strict relay token (Chromium has no way to carry it in the flag). */
 export async function openPage(browser: Browser, relayPassword: string): Promise<Page> {
-  const page = await browser.newPage();
+  return preparePage(browser, await browser.newPage(), relayPassword);
+}
+
+/** The setup every tab gets, the first and each popup after it. */
+export async function preparePage(browser: Browser, page: Page, relayPassword: string): Promise<Page> {
   await page.authenticate({ username: "", password: relayPassword });
   // The headless build names itself in its user agent; a person's browser does not. Same version, same platform, one word less.
   await page.setUserAgent((await browser.userAgent()).replace("HeadlessChrome", "Chrome")).catch(() => undefined);

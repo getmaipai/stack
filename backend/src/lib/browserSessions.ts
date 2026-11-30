@@ -54,6 +54,8 @@ export interface CaptureHandle {
   /** The pane's size in CSS pixels, so the picture is that big in real pixels. */
   resize(cssWidth: number, cssHeight: number): void;
   report(elapsedMs: number): CaptureReport;
+  /** The region being captured now, in real pixels. */
+  readonly currentSize: { width: number; height: number };
 }
 
 export type PointerInput = { type: "move" | "down" | "up" | "wheel"; x: number; y: number; button?: "left" | "right" | "middle"; dy?: number };
