@@ -4,6 +4,8 @@
 // Opus packets leave as binary viewer-socket frames: marker byte, capture time (ms, float64), the packet. Pictures start with JPEG's 0xFF.
 
 export const AUDIO_MARKER = 0x41;
+/** How long before a packet reaches this process its sound happened: the 20 ms capture buffer plus Opus's 20 ms frame. Subtracted so audio and video stamps mean the same moment. */
+export const AUDIO_PIPELINE_MS = 40;
 export const AUDIO_SINK = "maipai";
 /** Where the machine's sound server keeps its socket; the agent user can write here and nothing else sees it. */
 export const AUDIO_RUNTIME_DIR = "/tmp/run";
@@ -90,7 +92,7 @@ export function startAudioCapture(machine: string, onPacket: (frame: Uint8Array)
   const parser = new OggOpusPackets();
   let stopped = false;
   void (async () => {
-    try { for await (const chunk of child.stdout) for (const packet of parser.push(chunk)) if (!stopped) onPacket(audioFrame(Date.now(), packet)); } catch { /* the machine went away */ }
+    try { for await (const chunk of child.stdout) for (const packet of parser.push(chunk)) if (!stopped) onPacket(audioFrame(Date.now() - AUDIO_PIPELINE_MS, packet)); } catch { /* the machine went away */ }
     if (!stopped) onEnd();
   })();
   return { async stop() { stopped = true; child.kill(); await child.exited.catch(() => undefined); } };

@@ -8,8 +8,10 @@ import { existsSync } from "node:fs";
 export const VIDEO_MARKER = 0x56;
 export const VIDEO_HEADER_BYTES = 14;
 /** Target ceiling in megabits a second; motion is cheaper than the JPEG stream was (about 48) and stays under a home link. */
-export const VIDEO_MBIT = 8;
+export const VIDEO_MBIT = 6;
 const PAD_REPEATS = 8;
+/** The encoder is about three pictures behind; more than six unanswered pictures means it dropped some. */
+const MAX_PICTURES_BEHIND = 6;
 
 export function videoFrame(sequence: number, key: boolean, captureMs: number, unit: Uint8Array): Uint8Array {
   const frame = new Uint8Array(VIDEO_HEADER_BYTES + unit.length);
@@ -167,6 +169,8 @@ export class VideoFeed {
   private sequence = 0;
   private last: { jpeg: Uint8Array; width: number; height: number } | null = null;
   private runSize = "";
+  /** When each picture handed to the encoder arrived, oldest first: a unit takes the oldest, so its stamp is the picture's time, not the encoder's. */
+  private stamps: number[] = [];
   private lastRestart = -Infinity;
   active = false;
 
@@ -206,7 +210,13 @@ export class VideoFeed {
     return true;
   }
 
-  private push(jpeg: Uint8Array): void { this.lastPushAt = (this.io.now ?? Date.now)(); this.run?.push(jpeg); }
+  private push(jpeg: Uint8Array): void {
+    const at = (this.io.now ?? Date.now)();
+    this.lastPushAt = at;
+    this.stamps.push(at);
+    while (this.stamps.length > MAX_PICTURES_BEHIND) this.stamps.shift(); // pictures the encoder dropped would otherwise leave every later stamp too old
+    this.run?.push(jpeg);
+  }
 
   /** The page lost frames and needs a new key frame. */
   keyframe(): void {
@@ -222,11 +232,11 @@ export class VideoFeed {
     const id = ++this.runId;
     this.runSize = "";
     this.run = this.io.start(
-      (unit) => { if (id === this.runId) this.io.send(videoFrame(this.sequence++, unit.key, Date.now(), unit.data)); },
+      (unit) => { if (id === this.runId) this.io.send(videoFrame(this.sequence++, unit.key, this.stamps.shift() ?? (this.io.now ?? Date.now)(), unit.data)); },
       () => { if (id === this.runId) { this.run = null; this.active = false; this.io.onEnd?.(); } },
     );
     if (this.last !== null) { this.runSize = `${this.last.width}x${this.last.height}`; this.push(this.last.jpeg); }
   }
 
-  private stopRun(): void { this.cancelPending?.(); this.cancelPending = null; this.pending = null; this.runId += 1; this.run?.stop(); this.run = null; }
+  private stopRun(): void { this.stamps = []; this.cancelPending?.(); this.cancelPending = null; this.pending = null; this.runId += 1; this.run?.stop(); this.run = null; }
 }

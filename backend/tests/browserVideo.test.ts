@@ -49,21 +49,21 @@ describe("video frames", () => {
 
 describe("ffmpegArgs", () => {
   test("hardware encoder: low latency, even size, access unit delimiters, frames as they come", () => {
-    const args = ffmpegArgs("h264_videotoolbox", 8).join(" ");
+    const args = ffmpegArgs("h264_videotoolbox").join(" ");
     expect(args).toContain("-f image2pipe");
     expect(args).toContain("-use_wallclock_as_timestamps 1");
     expect(args).toContain("-c:v h264_videotoolbox");
     expect(args).toContain("-realtime 1");
     expect(args).toContain("h264_metadata=aud=insert");
     expect(args).toContain("scale=trunc(iw/2)*2:trunc(ih/2)*2");
-    expect(args).toContain("-b:v 8M");
+    expect(args).toContain("-b:v 6M");
     expect(args.endsWith("-flush_packets 1 -f h264 pipe:1")).toBe(true);
   });
   test("software encoder uses zero latency x264 with a bitrate cap", () => {
-    const args = ffmpegArgs("libx264", 8).join(" ");
+    const args = ffmpegArgs("libx264").join(" ");
     expect(args).toContain("-tune zerolatency");
     expect(args).toContain("-preset ultrafast");
-    expect(args).toContain("-maxrate 8M");
+    expect(args).toContain("-maxrate 6M");
   });
 });
 
@@ -197,5 +197,35 @@ describe("VideoFeed thinning", () => {
     expect(timers.length).toBe(1);
     time += 20; timers[0]!();
     expect(runs[0]!.map((j) => j[2])).toEqual([1, 3]);
+  });
+});
+
+describe("VideoFeed capture stamps", () => {
+  test("a unit carries the arrival time of the picture it came from, oldest picture first", () => {
+    const sent: Uint8Array[] = [];
+    const emits: Array<(u: { key: boolean; data: Uint8Array }) => void> = [];
+    let time = 5000;
+    const feed = new VideoFeed({
+      send: (f) => sent.push(f), now: () => time, minGapMs: 0,
+      start: (onUnit) => { emits.push(onUnit); return { push: () => undefined, stop: () => undefined }; },
+    });
+    feed.on();
+    feed.frame(jpeg(1), 10, 10); time += 33; feed.frame(jpeg(2), 10, 10); time += 33; feed.frame(jpeg(3), 10, 10);
+    time += 90; // the encoder is a few pictures behind
+    emits[0]!({ key: true, data: new Uint8Array([1]) });
+    emits[0]!({ key: false, data: new Uint8Array([1]) });
+    const stamps = sent.map((f) => new DataView(f.buffer).getFloat64(6));
+    expect(stamps).toEqual([5000, 5033]);
+  });
+  test("a picture the encoder never answered cannot push the stamps further and further behind", () => {
+    const sent: Uint8Array[] = [];
+    const emits: Array<(u: { key: boolean; data: Uint8Array }) => void> = [];
+    let time = 0;
+    const feed = new VideoFeed({ send: (f) => sent.push(f), now: () => time, start: (onUnit) => { emits.push(onUnit); return { push: () => undefined, stop: () => undefined }; } });
+    feed.on();
+    for (let i = 0; i < 40; i += 1) { time += 33; feed.frame(jpeg(i), 10, 10); }
+    emits[0]!({ key: true, data: new Uint8Array([1]) });
+    const stamp = new DataView(sent[0]!.buffer).getFloat64(6);
+    expect(time - stamp).toBeLessThanOrEqual(33 * 6); // at most six pictures behind the newest
   });
 });

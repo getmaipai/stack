@@ -120,7 +120,7 @@ browserStreamRoutes.get("/:id/stream", async (c, next) => {
           send: (frame) => { try { client.send(frame as Uint8Array<ArrayBuffer>); } catch { /* the viewer left */ } },
           start: (onUnit, onEnd) => startVideoEncoder(found.bin, found.encoder, onUnit, onEnd),
           onEnd: () => say(JSON.stringify({ t: "video", state: "unavailable" })),
-          minGapMs: 33, // 30 pictures a second is smooth and halves the bitrate against the screencast's 60
+          minGapMs: 28, // every second picture of the screencast's 60 a second (a 33 ms gap lost to timer jitter would sometimes skip two): 30 a second, half the bitrate
         });
         feed.on();
         say(JSON.stringify({ t: "video", state: "on" }));
