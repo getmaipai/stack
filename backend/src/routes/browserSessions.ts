@@ -5,8 +5,9 @@ import { apiRouter, errorResponses, idParamSchema } from "@maipai/core/src/opena
 import type { AppEnv } from "@/types";
 import { BrowserError } from "@/lib/browserSessions";
 import { SandboxError } from "@/lib/sandbox";
-import { browserSessions, closeBrowserSession, createBrowserSession, openProfiles, saveBrowserProfile } from "@/lib/browserHub";
+import { browserSessions, historyOwner, closeBrowserSession, createBrowserSession, openProfiles, saveBrowserProfile } from "@/lib/browserHub";
 import { deleteProfile, listProfiles } from "@/lib/browserProfiles";
+import { clearHistory, suggestAddresses } from "@/lib/browserHistory";
 
 const View = z.object({ id: z.string(), state: z.enum(["ready", "waiting_for_you", "closed"]), controller: z.enum(["agent", "person"]), confirm: z.enum(["none", "all-actions"]), egress: z.string().nullable(), resting_hosts: z.array(z.string()), address: z.string(), held: z.object({ action: z.string(), ref: z.string().nullable() }).nullable(), downloads: z.boolean(), profile: z.string().nullable() }).openapi("BrowserSession");
 const CreateBody = z.object({
@@ -49,6 +50,7 @@ const downloadFileR = createRoute({ method: "get", path: "/{id}/downloads/{downl
 const ProfileRow = z.object({ name: z.string(), bytes: z.number(), created_at: z.string(), updated_at: z.string(), in_use: z.boolean() });
 const profilesR = createRoute({ method: "get", path: "/profiles", tags: ["Browser"], summary: "Saved browser profiles (names and sizes only)", responses: { 200: json(z.object({ profiles: z.array(ProfileRow) }), "The sign-in state itself is never returned.") } });
 const profileDeleteR = createRoute({ method: "delete", path: "/profiles/{id}", tags: ["Browser"], summary: "Delete a saved profile", request: idParams, responses: { 200: json(ok, "The saved sign-in state is gone."), ...fails } });
+const suggestR = createRoute({ method: "get", path: "/{id}/suggest", tags: ["Browser"], summary: "Addresses that complete what a person is typing", request: { ...idParams, query: z.object({ q: z.string().max(200) }) }, responses: { 200: json(z.object({ suggestions: z.array(z.object({ address: z.string(), title: z.string().optional(), kind: z.enum(["visited", "site"]) })) }), "Pages this session (or its saved sign-in) visited, then common sites. Titles are page-controlled text."), ...fails } });
 const deleteR = createRoute({ method: "delete", path: "/{id}", tags: ["Browser"], summary: "Close a browser session", request: idParams, responses: { 200: json(ok, "The machine is removed."), ...fails } });
 
 type Status = 400 | 404 | 409 | 410 | 422 | 502 | 503;
@@ -72,8 +74,10 @@ browserRoutes.openapi(profilesR, (c) => { const inUse = new Set(openProfiles());
 browserRoutes.openapi(profileDeleteR, (c) => {
   const name = c.req.valid("param").id;
   if (openProfiles().includes(name)) return c.json({ error: "Another session has this profile open. Close it first." }, 409);
+  clearHistory(`profile:${name}`);
   return deleteProfile(name) ? c.json({ ok: true as const }, 200) : c.json({ error: "No saved profile has this name. List the profiles and use one of those names." }, 404);
 });
+browserRoutes.openapi(suggestR, (c) => { try { const id = c.req.valid("param").id; return c.json({ suggestions: suggestAddresses(historyOwner(id), c.req.valid("query").q) }, 200); } catch (error) { const f = failure(error); return c.json({ error: f.error }, f.status); } });
 browserRoutes.openapi(getR, (c) => { try { return c.json(browserSessions.view(c.req.valid("param").id), 200); } catch (error) { const f = failure(error); return c.json({ error: f.error }, f.status); } });
 browserRoutes.openapi(gotoR, async (c) => { try { return c.json(await browserSessions.goto(c.req.valid("param").id, c.req.valid("json").address), 200); } catch (error) { const f = failure(error); return c.json({ error: f.error }, f.status); } });
 browserRoutes.openapi(snapshotR, async (c) => { try { const { subtree } = c.req.valid("query"); return c.json(await browserSessions.snapshot(c.req.valid("param").id, subtree === undefined ? {} : { subtree }), 200); } catch (error) { const f = failure(error); return c.json({ error: f.error }, f.status); } });

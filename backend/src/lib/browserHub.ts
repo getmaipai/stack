@@ -113,6 +113,9 @@ export interface CreateSession {
 const opened = new Map<string, { close(): Promise<void>; browser: Browser }>();
 export const browserSessions = new BrowserSessions();
 
+/** Whose address history a session uses: its saved sign-in's, or (with none) its own for as long as it lives. */
+export const historyOwner = (id: string): string => { const profile = browserSessions.view(id).profile; return profile ? `profile:${profile}` : `session:${id}`; };
+
 /** When each session was last used by a person's input or an agent's call. A session nobody uses for stack.browser.idle_minutes is closed, so a forgotten tab never holds a machine. */
 const lastUsed = new Map<string, number>();
 browserSessions.onActivity = (id) => { lastUsed.set(id, Date.now()); };

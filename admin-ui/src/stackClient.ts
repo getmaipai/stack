@@ -8,7 +8,7 @@ import { decodeBrowserStreamMessage } from "@maipai/ui/src/stack/browserAudio";
 import type {
   StackAddModelBody, StackAddModelResult, StackCategoryId, StackClient, StackInstallStarted, StackLevel, StackOrderBody, StackOrderResult, StackPickBody, StackPickResult,
   StackRecommendedResult, StackRemoveBody, StackRemoveResult, StackRemoved, StackUnused, StackChoicesView, StackLicences, StackSelfUpdate, StackCare, StackOsUpdates, StackHealthItem,
-  StackBrowserDownload, StackBrowserProfile, StackBrowserSession, StackConnectionRecord, StackGatedDownload, StackEgressCheck, StackEgressPurpose, StackEgressRoute, StackEgressRule, StackLora, StackLoraHit, StackLoraInstallBody, StackLoraJob, StackLoraLocked, StackLoraPatch, StackLoraSite, StackLoraSource,
+  StackBrowserDownload, StackBrowserProfile, StackBrowserSession, StackBrowserSuggestion, StackConnectionRecord, StackGatedDownload, StackEgressCheck, StackEgressPurpose, StackEgressRoute, StackEgressRule, StackLora, StackLoraHit, StackLoraInstallBody, StackLoraJob, StackLoraLocked, StackLoraPatch, StackLoraSite, StackLoraSource,
 } from "@maipai/ui/src/stack/StackClient";
 
 const enc = encodeURIComponent;

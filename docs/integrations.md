@@ -1218,6 +1218,10 @@ the family, then builds the environment; a second call joins it. `POST /stack/v1
 `GET /stack/v1/roles` follows the service when a family is installed: `notInstalled`, `installed`, `loaded` (the worker is up), `ready` (a picture finished
 in the last hour).
 
+## Hosted browser address suggestions (2026-11-30)
+
+`GET /stack/v1/browser/sessions/{id}/suggest?q=text` returns `{ suggestions: [{ address, title?, kind: "visited" | "site" }] }`, at most 8: pages this browser visited that match `q` (most visited first), then well known sites. The Stack records an address once a page has finished loading, as `scheme://host/path` only (no query string, no fragment, which can hold tokens) with the page title and a visit count, at most 500 per list. A session opened with a saved sign-in (`profile`) keeps its list in `stack.db` (table `browser_history`) under that profile and it is deleted with the profile; any other session keeps its list in memory and it ends with the Stack process. Titles are page-controlled text and are shown, never run. Nothing leaves the machine.
+
 ## Hosted browser viewer stream (capture, 2026-11-30)
 
 `GET /stack/v1/browser/sessions/{id}/stream` is the viewer websocket. Binary frames: `0x56` video (flags byte, bit 0 = key frame; sequence uint32; capture time float64 ms; H.264 Annex B access unit) and `0x41` audio (capture time float64 ms; one 20 ms Opus packet). Both stamps are on one clock, so a client plays sound and picture against that clock (the audio context clock while sound plays). Client to Stack JSON: `{t:"video",on}`, `{t:"audio",on}`, `{t:"keyframe"}`, input and resize. Stack to client JSON: `{t:"video",state:"on"|"off"|"restart"|"unavailable",reason?}` and `{t:"audio",state:"on"|"off"|"unavailable"}`. On `restart` the client drops its decoder state and waits for the next key frame. Pictures are real-screen captures at 30 a second (cap 8 Mbit); there is no JPEG path. Home relays frames unchanged.

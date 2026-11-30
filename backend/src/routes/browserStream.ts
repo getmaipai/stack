@@ -4,7 +4,8 @@
 import { Hono } from "hono";
 import { upgradeWebSocket } from "@/routes/speech";
 import { BrowserError } from "@/lib/browserSessions";
-import { browserSessions } from "@/lib/browserHub";
+import { browserSessions, historyOwner } from "@/lib/browserHub";
+import { recordVisit } from "@/lib/browserHistory";
 import type { KeyInput, PointerInput } from "@/lib/browserSessions";
 import { tokenMatches } from "@/lib/requestGuard";
 import { HOME_TOKEN_HEADER } from "@/lib/adultView";
@@ -89,6 +90,7 @@ browserStreamRoutes.get("/:id/stream", async (c, next) => {
   const allowed = inputAuthorized({ get: (name: string) => c.req.header(name) });
   let stop: (() => Promise<void>) | null = null;
   let last = "";
+  let recorded = ""; // the last address put in the visited list: a page counts once it has finished loading
   let navError: string | null = null; // the last address that would not open, in words; cleared by the next try
   let sendNow: (() => Promise<void>) | null = null;
   let capture: CaptureHandle | null = null;
@@ -101,6 +103,8 @@ browserStreamRoutes.get("/:id/stream", async (c, next) => {
         const status = await viewer.page.readout?.().catch(() => null);
         const now = JSON.stringify({ t: "state", controller: viewer.controller(), address: viewer.page.url(), title: status?.title ?? "", loading: status?.loading ?? false, can_back: status?.canBack ?? false, can_forward: status?.canForward ?? false, error: navError });
         if (now !== last) { last = now; client.send(now); }
+        const where = viewer.page.url();
+        if (status && !status.loading && where !== recorded) { recorded = where; try { recordVisit(historyOwner(id), where, status.title ?? ""); } catch { /* suggestions are a convenience: never break the viewer */ } }
       };
       sendNow = sendState;
       void sendState();
