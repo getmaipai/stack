@@ -28,10 +28,14 @@ export interface SolverDevice {
 export interface SolverCandidate {
   id: string;
   label: string;
+  /** True when `needBytes` is a measured running peak, false when it is an estimate. */
+  measured?: boolean;
   /** Whole-process footprint at the chosen context: weights plus KV cache plus buffers. Measured when known. */
   needBytes: number;
   /** Weights alone, for the speed check. */
   weightsBytes?: number;
+  /** The model file's own size, for display: what remains of `needBytes` is context and buffers. */
+  fileBytes?: number;
   /** Higher is better. Only the order and the gaps matter. */
   quality: number;
 }
@@ -48,6 +52,8 @@ export interface SolverRole {
   cpuAllowed?: boolean;
   /** Try the processor before any graphics card (small speech and search models). */
   prefersCpu?: boolean;
+  /** The name a person sees for the feature, used in the reason lines. */
+  label?: string;
   /** Tokens per second the role must reach. Needs bandwidth on the device and weights on the model to apply. */
   speedFloorTps?: number;
   /** A model the person chose by hand: the ladder shrinks to this one model. */
@@ -72,7 +78,7 @@ export interface DeviceUse {
   /** The shared block held for on-demand roles. */
   reserveBytes: number;
   freeBytes: number;
-  segments: { role: RoleId; label: string; bytes: number; state: "resident" | "onDemand" }[];
+  segments: { role: RoleId; label: string; bytes: number; fileBytes?: number; measured?: boolean; state: "resident" | "onDemand" }[];
 }
 
 export interface Shortfall {
@@ -161,7 +167,7 @@ function useOf(devices: SolverDevice[], slots: Slot[]): DeviceUse[] {
     const here = slots.filter((slot) => slot.deviceId === device.id);
     const segments = here.map((slot) => {
       const candidate = slot.ladder[slot.rung]!;
-      return { role: slot.role.role, label: candidate.label, bytes: candidate.needBytes, state: slot.role.residency === "resident" ? ("resident" as const) : ("onDemand" as const) };
+      return { role: slot.role.role, label: candidate.label, bytes: candidate.needBytes, fileBytes: candidate.fileBytes, measured: candidate.measured, state: slot.role.residency === "resident" ? ("resident" as const) : ("onDemand" as const) };
     });
     const residentBytes = segments.filter((segment) => segment.state === "resident").reduce((sum, segment) => sum + segment.bytes, 0);
     const reserveBytes = segments.filter((segment) => segment.state === "onDemand").reduce((max, segment) => Math.max(max, segment.bytes), 0);
@@ -238,6 +244,7 @@ export function planFit(devices: SolverDevice[], roles: SolverRole[]): FitPlan {
     : full;
   if (hasExternal) for (const role of roles.filter((entry) => !entry.critical)) guaranteed.unavailable.push({ role: role.role, reason: `${role.role} needs the external device` });
   const reasons: string[] = [];
+  const nameOf = (role: RoleId): string => roles.find((entry) => entry.role === role)?.label ?? role;
 
   // A critical model smaller than it would be with no optional role ticked: name the optional role and the device.
   const optional = roles.filter((role) => !role.critical);
@@ -248,14 +255,14 @@ export function planFit(devices: SolverDevice[], roles: SolverRole[]): FitPlan {
       if (!was || was.candidateId === placement.candidateId) continue;
       const taker = full.placements.find((entry) => entry.deviceId === placement.deviceId && optional.some((role) => role.role === entry.role));
       const device = devices.find((entry) => entry.id === placement.deviceId);
-      if (taker && device) reasons.push(`${placement.role}: ${was.label} to ${placement.label}, because ${taker.role} reserves ${gb(taker.needBytes)} on ${device.name}.`);
+      if (taker && device) reasons.push(`${nameOf(placement.role)}: ${was.label} becomes ${placement.label}, because ${nameOf(taker.role)} sets aside ${gb(taker.needBytes)} on ${device.name}.`);
     }
   }
   for (const placement of full.placements) {
     const device = devices.find((entry) => entry.id === placement.deviceId);
-    if (device?.kind === "external") reasons.push(`${placement.role}: ${placement.label} runs on ${device.name} and is unavailable when it is unplugged.`);
+    if (device?.kind === "external") reasons.push(`${nameOf(placement.role)}: ${placement.label} runs on ${device.name} and stops when it is unplugged.`);
   }
-  for (const entry of guaranteed.unavailable) reasons.push(`${entry.role}: ${entry.reason}.`);
+  for (const entry of guaranteed.unavailable) reasons.push(`${nameOf(entry.role)}: ${entry.reason}.`);
   for (const entry of full.shortfalls) reasons.push(`Does not fit: ${entry.reason}. Untick a feature or add memory.`);
   return { guaranteed, full, reasons };
 }

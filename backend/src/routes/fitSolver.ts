@@ -16,7 +16,7 @@ import { probeCards } from "@/lib/gpuProbe";
 
 const Kind = z.enum(["internal", "external", "cpu"]);
 const State = z.enum(["resident", "onDemand"]);
-const Segment = z.object({ feature: z.string(), label: z.string(), bytes: z.number(), state: State });
+const Segment = z.object({ feature: z.string(), label: z.string(), bytes: z.number(), weights_bytes: z.number().nullable().describe("The model file's own size when known; the rest of `bytes` is context and buffers."), measured: z.boolean().describe("True when `bytes` is a measured running peak, false when estimated."), state: State });
 const Device = z.object({ id: z.string(), name: z.string(), kind: Kind, usable_bytes: z.number(), reserve_bytes: z.number(), free_bytes: z.number(), segments: z.array(Segment) });
 const Plan = z.object({
   ok: z.boolean().describe("False when a critical feature has no place even on its smallest model."),

@@ -28,7 +28,7 @@ test("picture generation that fits beside chat only shrinks chat, and the reason
   const plan = planFit([laptop, ram], [...critical, image(3)]);
   expect(at(plan.full, "chat")?.candidateId).toBe("chat-s");
   expect(at(plan.full, "image")).toMatchObject({ candidateId: "img-s", deviceId: "gpu0", state: "onDemand" });
-  expect(plan.reasons.some((line) => line.startsWith("chat: chat-m to chat-s") && line.includes("image reserves"))).toBe(true);
+  expect(plan.reasons.some((line) => line.startsWith("chat: chat-m becomes chat-s") && line.includes("image sets aside"))).toBe(true);
 });
 
 test("picture generation that does not fit beside the smallest chat is unavailable, never taken from chat", () => {
@@ -44,7 +44,7 @@ test("an 8 GB external card takes pictures and leaves chat alone; unplugged, pic
   expect(at(plan.full, "chat")?.candidateId).toBe("chat-m");
   expect(at(plan.guaranteed, "image")).toBeUndefined();
   expect(at(plan.guaranteed, "chat")?.candidateId).toBe("chat-m");
-  expect(plan.reasons.some((line) => line.includes("unavailable when it is unplugged"))).toBe(true);
+  expect(plan.reasons.some((line) => line.includes("stops when it is unplugged"))).toBe(true);
 });
 
 test("a 24 GB external card upgrades pictures and never moves critical roles onto it", () => {

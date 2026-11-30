@@ -12,7 +12,7 @@ export interface PlanView {
   placements: { feature: string; role: string; model: string; label: string; device_id: string; bytes: number; state: "resident" | "onDemand" }[];
   unavailable: { feature: string; reason: string }[];
   shortfalls: { feature: string; needed_bytes: number; best_free_bytes: number; reason: string }[];
-  devices: { id: string; name: string; kind: "internal" | "external" | "cpu"; usable_bytes: number; reserve_bytes: number; free_bytes: number; segments: { feature: string; label: string; bytes: number; state: "resident" | "onDemand" }[] }[];
+  devices: { id: string; name: string; kind: "internal" | "external" | "cpu"; usable_bytes: number; reserve_bytes: number; free_bytes: number; segments: { feature: string; label: string; bytes: number; weights_bytes: number | null; measured: boolean; state: "resident" | "onDemand" }[] }[];
   totals: { usable_bytes: number; used_bytes: number; reserved_bytes: number; free_bytes: number };
 }
 export interface FitView { features: string[]; guaranteed: PlanView; full: PlanView; reasons: string[]; devices_seen: { id: string; name: string; kind: string; volatile: boolean }[] }
@@ -22,7 +22,7 @@ const featureOfRole = (role: string): string => SOLVER_FEATURES.find((feature) =
 function view(result: SolveResult): PlanView {
   const devices = result.devices.map((device) => ({
     id: device.id, name: device.name, kind: device.kind, usable_bytes: device.usableBytes, reserve_bytes: device.reserveBytes, free_bytes: device.freeBytes,
-    segments: device.segments.map((segment) => ({ feature: featureOfRole(segment.role), label: segment.label, bytes: segment.bytes, state: segment.state })),
+    segments: device.segments.map((segment) => ({ feature: featureOfRole(segment.role), label: segment.label, bytes: segment.bytes, weights_bytes: segment.fileBytes ?? null, measured: segment.measured ?? false, state: segment.state })),
   }));
   const used = result.devices.reduce((sum, device) => sum + device.residentBytes, 0);
   const reserved = result.devices.reduce((sum, device) => sum + device.reserveBytes, 0);

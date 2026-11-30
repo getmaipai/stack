@@ -44801,6 +44801,15 @@
                                     "bytes": {
                                       "type": "number"
                                     },
+                                    "weights_bytes": {
+                                      "type": "number",
+                                      "nullable": true,
+                                      "description": "The model file's own size when known; the rest of `bytes` is context and buffers."
+                                    },
+                                    "measured": {
+                                      "type": "boolean",
+                                      "description": "True when `bytes` is a measured running peak, false when estimated."
+                                    },
                                     "state": {
                                       "type": "string",
                                       "enum": [
@@ -44813,6 +44822,8 @@
                                     "feature",
                                     "label",
                                     "bytes",
+                                    "weights_bytes",
+                                    "measured",
                                     "state"
                                   ]
                                 }
@@ -44998,6 +45009,15 @@
                                     "bytes": {
                                       "type": "number"
                                     },
+                                    "weights_bytes": {
+                                      "type": "number",
+                                      "nullable": true,
+                                      "description": "The model file's own size when known; the rest of `bytes` is context and buffers."
+                                    },
+                                    "measured": {
+                                      "type": "boolean",
+                                      "description": "True when `bytes` is a measured running peak, false when estimated."
+                                    },
                                     "state": {
                                       "type": "string",
                                       "enum": [
@@ -45010,6 +45030,8 @@
                                     "feature",
                                     "label",
                                     "bytes",
+                                    "weights_bytes",
+                                    "measured",
                                     "state"
                                   ]
                                 }
@@ -45316,6 +45338,15 @@
                                         "bytes": {
                                           "type": "number"
                                         },
+                                        "weights_bytes": {
+                                          "type": "number",
+                                          "nullable": true,
+                                          "description": "The model file's own size when known; the rest of `bytes` is context and buffers."
+                                        },
+                                        "measured": {
+                                          "type": "boolean",
+                                          "description": "True when `bytes` is a measured running peak, false when estimated."
+                                        },
                                         "state": {
                                           "type": "string",
                                           "enum": [
@@ -45328,6 +45359,8 @@
                                         "feature",
                                         "label",
                                         "bytes",
+                                        "weights_bytes",
+                                        "measured",
                                         "state"
                                       ]
                                     }
@@ -45513,6 +45546,15 @@
                                         "bytes": {
                                           "type": "number"
                                         },
+                                        "weights_bytes": {
+                                          "type": "number",
+                                          "nullable": true,
+                                          "description": "The model file's own size when known; the rest of `bytes` is context and buffers."
+                                        },
+                                        "measured": {
+                                          "type": "boolean",
+                                          "description": "True when `bytes` is a measured running peak, false when estimated."
+                                        },
                                         "state": {
                                           "type": "string",
                                           "enum": [
@@ -45525,6 +45567,8 @@
                                         "feature",
                                         "label",
                                         "bytes",
+                                        "weights_bytes",
+                                        "measured",
                                         "state"
                                       ]
                                     }
