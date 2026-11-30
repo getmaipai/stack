@@ -26,6 +26,8 @@ const SCREENS = [
   { id: "resources", hash: "resources", wait: 2600 }, { id: "engines", hash: "engines", wait: 1400 },
   { id: "health", hash: "health", wait: 1200 }, { id: "settings", hash: "settings", wait: 1500 }, { id: "updates", hash: "updates", wait: 1200 },
   { id: "tools", hash: "tools", wait: 1400 }, { id: "helper", hash: "helper", wait: 1500 },
+  { id: "hardware", hash: "hardware", wait: 1800 }, { id: "stack-version", hash: "stack-version", wait: 1500 },
+  { id: "os-updates", hash: "os-updates", wait: 1800 }, { id: "account", hash: "account", wait: 1200 },
   // The recommended-setup rows of AI and models: each plan row's need and room (STACK-FIT-UI-01).
   { id: "models-fit", hash: "models", wait: 2600, open: `[...document.querySelectorAll('h2,h3,[data-slot="card-title"]')].find((h) => /What the recommended setup would do/.test(h.textContent))?.scrollIntoView({ block: "start" })` },
   // The Helper slide-over, opened from the top bar on the Overview.
@@ -64,9 +66,9 @@ const login = await fetch(`${base}/stack/v1/admin/login`, { method: "POST", head
 if (!login.ok) throw new Error(`sign-in answered ${login.status}`);
 const token = /stack_admin=([^;]+)/.exec(login.headers.get("set-cookie") ?? "")?.[1];
 if (!token) throw new Error("The sign-in gave no session cookie.");
-// Seeded for real, through the settings routes: update checks on, so Settings and Updates agree.
+// Seeded for real, through the settings routes: update checks on, so Settings and Updates agree, and a demo server name so this computer's own name never shows.
 const authed = { ...headers, cookie: `stack_admin=${token}` };
-await fetch(`${base}/stack/v1/settings`, { method: "PUT", headers: authed, body: JSON.stringify({ "stack.updates.enabled": true }) }).then((r) => { if (!r.ok) throw new Error(`settings answered ${r.status}`); });
+await fetch(`${base}/stack/v1/settings`, { method: "PUT", headers: authed, body: JSON.stringify({ "stack.updates.enabled": true, "stack.admin.server_name": "Demo Stack" }) }).then((r) => { if (!r.ok) throw new Error(`settings answered ${r.status}`); });
 await fetch(`${base}/stack/v1/settings/apply`, { method: "POST", headers: authed, body: "{}" });
 const real = async (path: string): Promise<Record<string, unknown>> => (await fetch(`${base}${path}`, { headers: { cookie: `stack_admin=${token}` } })).json() as Promise<Record<string, unknown>>;
 const totalBytes = ((await real("/stack/v1/status")).memory as { total_bytes: number }).total_bytes;

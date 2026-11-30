@@ -23,21 +23,23 @@
   </picture>
 </p>
 
-- **One place to install and manage.** A single installer and admin page set up your AI engines and models, sized to your Mac's memory (16 to 128 GB).
-- **We keep it running.** The Stack watches your system and your AI, loads only what fits, and explains any problem in plain words with a one-button fix, so everything stays up and usable.
-- **One address for every app.** Your apps connect to one local address, so you can swap engines and models without changing them.
+- **One place to install and manage.** A single installer and admin page set up your AI engines and models, sized to your computer's memory (16 to 128 GB).
+- **We keep it running.** The Stack watches your system and your AI, loads only what fits, and explains any problem in plain words with a one-button fix.
+- **One address for every app.** Your apps connect to one local address, so you can swap engines and models without changing them. Other programs can use it with a key you make on the admin page.
+- **Updates you click.** The Stack tells you when a newer Stack, engine or model list exists. Update with one click, or go back. Nothing installs on its own.
+- **Care for the computer.** See temperatures, fans, graphics cards and waiting system updates. On Linux the Stack can also hold fan and power settings and install updates, but only if you switch that on.
 
-Nothing leaves your computer unless you turn on an update check or download a model. [See every feature](https://getmaipai.github.io/stack/features) or [read the docs](https://getmaipai.github.io/stack/docs).
+Nothing you ask or answer leaves your computer. The Stack checks GitHub for new releases by default, which you can turn off, and downloads the models you choose. [See every feature](https://getmaipai.github.io/stack/features) or [read the docs](https://getmaipai.github.io/stack/docs).
 
 ## Install
 
-On a Mac with Apple silicon, open Terminal and run:
+On a Mac with Apple silicon, or a Linux computer with a 64-bit Intel or AMD processor, open Terminal and run:
 
 ```bash
 curl -fsSL https://github.com/getmaipai/stack/releases/latest/download/install.sh | bash
 ```
 
-Then open `http://127.0.0.1:8770/admin/` and enter the one-time setup code the installer shows. Steps: [docs/user/install.md](docs/user/install.md). Early release (v0.1.0): macOS on Apple silicon is tested, Linux is not, Windows is not supported.
+Then open `http://127.0.0.1:8770/admin/` and enter the one-time setup code the installer shows. Steps: [docs/user/install.md](docs/user/install.md). Current release: v0.2.6. Windows is not supported.
 
 ## Documentation
 

@@ -29,6 +29,15 @@ The code works once. After you set the password, the Stack deletes the code file
 
 Open the same address and type the password. Wrong 5 times in a row, and the Stack makes you wait, up to 15 minutes. A sign-in ends after 30 minutes of no clicks, or after 12 hours.
 
+## Change the password
+
+1. Open **Account** (under Maintain).
+2. Type your current password in **Current password**.
+3. Type the new one in **New password** (at least 8 characters), and again in **Type the new password again**.
+4. Click **Change password**.
+
+You will know it worked when the page says "Password changed". Every other browser and device that was signed in is signed out. This one stays signed in. The new password must differ from the old one.
+
 ## If you forget the password
 
 Only someone at the computer can reset it. In Terminal, run:
@@ -37,7 +46,7 @@ Only someone at the computer can reset it. In Terminal, run:
 STACK_DATA_DIR=~/.maipai-stack/data ~/.maipai-stack/current/maipai-stack-darwin-arm64 admin reset
 ```
 
-This removes the admin account, signs everyone out, and writes a new setup code. Then repeat the steps above. Your features, models and settings stay as they were. On an Intel or Linux computer the file name ends differently: look in `~/.maipai-stack/current` for the name that starts with `maipai-stack-`.
+This removes the admin account, signs everyone out, and writes a new setup code. Then repeat the steps above. Your features, models and settings stay as they were. On Linux the file is `maipai-stack-linux-x64`. If yours is named differently, look in `~/.maipai-stack/current` for the name that starts with `maipai-stack-`.
 
 ## Open it from another device
 

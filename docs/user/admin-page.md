@@ -1,6 +1,6 @@
 # A tour of the admin page
 
-The admin page has ten screens. Pick one from the list on the left, or on a phone from the bar at the bottom. Press `Command` and `K` to jump to any screen by name.
+The admin page has these screens, in five groups: General, Models, Styles, Monitor and Maintain. This page covers the ones you will use most. Pick one from the list on the left, or on a phone from the bar at the bottom. Press `Command` and `K` to jump to any screen by name.
 
 The bar at the top shows the Stack's state in a few words ("Everything is running" or "Needs attention") and whether the page is getting live updates. The moon and sun button switches light and dark.
 
@@ -20,7 +20,17 @@ One password, set the first time you open the page. See [Sign in for the first t
   <img src="../images/admin/overview-desktop-light.webp" alt="Overview with status, version, uptime, memory, and one card per feature." width="720">
 </picture>
 
-The big picture: status, version, how long the Stack has been up, how much memory is in use, and one card per feature. Each card says which model is answering.
+The first screen after you sign in. It shows status, version, how long the Stack has been up, how much memory is in use, and one card per feature. Each card says which model is answering. When a newer Stack exists, "Update available" shows here too.
+
+### The server name
+
+The top of the Overview carries this Stack's name, so you can tell one Stack from another. By default it is the computer's own name. To change it, open **Settings**, switch on **Show advanced settings**, and fill in **Server name**. Leave it empty to go back to the computer's name. No restart is needed.
+
+### This computer
+
+Under the name is a **This computer** card. It says what the Stack found: the system and version, the processor cores, the memory, and the free disk. Every graphics card it detected gets its own card with its video memory, how much is in use and how busy it is, marked **Detected**. A Mac shows "Apple silicon graphics" sharing all its memory. A computer with no card says so and runs on the processor.
+
+On a laptop or a desktop with sensors, a line also shows the machine, its hottest temperatures with fan speeds, and any alerts, with links to **Hardware** and to **Computer updates** when updates wait.
 
 ## AI and models
 
@@ -39,6 +49,27 @@ One card for each feature with an on and off switch, the model it uses and its s
 </picture>
 
 A live bar of memory split by engine, then CPU, swap, waiting requests and disk used by models. Charts below show the last hour, 24 hours or 7 days. A number marked "Comfortable" means plenty of room. "Getting tight" means the Stack is starting to hold work back.
+
+## Hardware
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../images/admin/hardware-desktop-dark.webp">
+  <img src="../images/admin/hardware-desktop-light.webp" alt="Hardware screen showing a Mac that the Stack can only read, and a list of what is not available on it." width="720">
+</picture>
+
+The page for this computer's temperatures, fans and power. Reading is always on, with no setting to turn on. The page lists each sensor with its warning and critical limits where the hardware gives them, and a one-hour history for each. Alerts show at the top.
+
+What it can read or change depends on the computer:
+
+- **Mac:** a Mac gives programs no temperature or fan readings without administrator rights, so the Stack reads none and changes nothing.
+- **Linux, any computer:** temperatures and fans from the system's own sensors, where the computer exposes them.
+- **Computers with an NVIDIA card:** temperature, fan, power and load, and a power limit you can hold.
+- **MSI laptops with the msi-ec driver loaded:** fan mode, Cooler Boost and shift mode.
+- **A Razer cooling pad plugged in over USB:** its speed.
+
+Anything not available on your computer is listed under **Not available on this computer**, with the reason.
+
+Changing a fan or a power limit is off by default. To allow it, open **Settings** and switch on **Allow the Stack to change fans and power limits**. It also needs the root helper, a small separate program the installer's release carries (`hwctl/install-hwctl.sh`) that can do only those few bounded changes. Without the helper the page says it can only read. Each change holds for 15 minutes (set in Settings under **How long a hardware change holds**) and then goes back to automatic. It also ends when the Stack restarts and when any sensor reaches its critical limit. **Give back to automatic** ends it at once.
 
 ## Engines
 
@@ -66,6 +97,29 @@ A short list of problems. Each one says what is wrong, why, and has one button t
 </picture>
 
 Installed and newest versions, **Check now**, **Update**, and **Go back**. See [Update, and go back](update-and-go-back.md).
+
+## Stack version
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../images/admin/stack-version-desktop-dark.webp">
+  <img src="../images/admin/stack-version-desktop-light.webp" alt="Stack version screen on a Stack the installer did not place, saying it cannot update itself." width="720">
+</picture>
+
+Shows "Installed" and the newest release, with **Check now**, **Update to** and **Go back to**. See [Update, and go back](update-and-go-back.md).
+
+## Computer updates
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../images/admin/os-updates-desktop-dark.webp">
+  <img src="../images/admin/os-updates-desktop-light.webp" alt="Computer updates screen with a Check now button." width="720">
+</picture>
+
+The operating system's own updates: how many are waiting, how many are security updates, and whether the computer needs a restart to finish an earlier one. Reading the list is local. **Check now** refreshes it from the package mirrors or from Apple.
+
+- **Linux (Ubuntu, Debian):** the Stack can install the updates with **Install** and the number waiting. This is off by default. Switch on **Allow the Stack to install operating system updates** in Settings, and install the second root helper (`hwctl/install-osctl.sh`). The helper does two things only, refresh and upgrade. Without both, the page lists updates and nothing more.
+- **Mac:** the page lists updates only after you click **Check now**. Install them in System Settings, because they restart the Mac.
+
+The Stack never restarts the computer by itself. If a restart is needed, the page says so, and **Restart the computer** is a separate choice that works only when you have switched on "Allow restarting the computer from the admin page" in Settings.
 
 ## Settings
 
@@ -97,6 +151,15 @@ Make, see and revoke the keys other programs use to call the Stack. Each row sho
 </picture>
 
 A readiness check (one small real request through each feature), a diagnostics download, **Restart the Stack**, and **Restart the computer**. The last one is switched off until you turn on "Allow restarting the computer from the admin page" in Settings.
+
+## Account
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../images/admin/account-desktop-dark.webp">
+  <img src="../images/admin/account-desktop-light.webp" alt="Account screen with fields for the current and new admin password." width="720">
+</picture>
+
+Change the one admin password. See [Sign in for the first time](sign-in.md#change-the-password).
 
 ## On a phone
 

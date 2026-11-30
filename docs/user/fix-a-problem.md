@@ -16,6 +16,8 @@ If it does not say a running build, start the Stack, then reload the page:
 STACK_DATA_DIR=~/.maipai-stack/data ~/.maipai-stack/current/maipai-stack-darwin-arm64 start
 ```
 
+On Linux the file is `maipai-stack-linux-x64`.
+
 Still nothing? Read the last lines of `~/.maipai-stack/data/logs/stack.error.log`. If the page says it is not built, reinstall the Stack.
 
 ## If the password is wrong, or you are told to wait
@@ -25,6 +27,16 @@ Five wrong tries in a row lock sign-in for up to 15 minutes. Wait, then try agai
 ## If a feature says Not installed
 
 Open **Models**, find the feature, and click **Download** on a model. When it says "Installed", try again.
+
+## If a download says it needs a Hugging Face token
+
+Some models sit behind a licence on Hugging Face. The host refuses the file until you give it a token, so the download stops and a box opens: **This download needs a Hugging Face token**. It lists the models that are waiting.
+
+1. Click **Make a token on Hugging Face**. Sign in there, accept the model's licence on its page, and make a read token.
+2. Paste it into **Access token**.
+3. Click **Save and download**.
+
+The Stack saves the token on this computer, encrypted, uses it only for Hugging Face, and starts the waiting downloads again. You do not pick the models a second time. **Not now** closes the box and leaves the downloads stopped. If it fails again, the token may lack access to that model. Check the licence on the model's page.
 
 ## If everything is slow, or a feature will not start
 

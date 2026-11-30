@@ -46,6 +46,8 @@ Every download comes from a pinned address and is checked against a checksum bef
 
 A model that does not fit this computer's memory is refused with the reason in a sentence.
 
+A few models are gated on Hugging Face, which means the host wants an access token before it hands over the file. When that happens a box asks for one: paste the token into **Access token** and click **Save and download**. The Stack keeps the token on this computer, encrypted, and restarts the waiting downloads. The steps are in [If something is not working](fix-a-problem.md#if-a-download-says-it-needs-a-hugging-face-token).
+
 ## Use the recommended setup
 
 1. Click **Recommended setup**.

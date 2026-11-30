@@ -4,8 +4,9 @@ You install the Stack with one script. It downloads one file, checks it, starts 
 
 ## What you need
 
-- A Mac with Apple Silicon. Linux is built but not tested yet. Windows is not supported.
+- A Mac with Apple silicon, or a Linux computer with an Intel or AMD 64-bit processor. Windows is not supported.
 - [Bun](https://bun.sh), which the voice engine needs.
+- On Linux, a user account that can run `systemd --user` services. The Stack runs as that account, not as root.
 
 ## Install
 
@@ -20,7 +21,9 @@ The script downloads two files from the release: `SHA256SUMS` and the Stack's `.
 
 To install a different release, download its `install.sh` and add `--tag <release name>`.
 
-When it finishes, it prints the admin page address and where the setup code is. The address is `http://127.0.0.1:8770/admin/`.
+The script picks the build for your computer. Each release has one for the Mac (Apple silicon) and one for Linux (64-bit Intel or AMD). If your computer has none, it stops and says so before it changes anything.
+
+When it finishes, it prints the admin page address and where the setup code is. The address is `http://127.0.0.1:8770/admin/`. The Stack starts by itself when you sign in, through launchd on a Mac and `systemd --user` on Linux.
 
 Next: [sign in for the first time](sign-in.md).
 
@@ -29,6 +32,10 @@ Next: [sign in for the first time](sign-in.md).
 The Stack lives in `~/.maipai-stack`. Your data (models, settings, keys) is in `~/.maipai-stack/data`. Updating or going back never touches that folder.
 
 To use another folder or port, add `--prefix <folder>` or `--port <number>` to the command.
+
+## Later updates
+
+After the install, you update from the admin page with one click. See [Update, and go back](update-and-go-back.md). The Stack checks for new releases by itself and only tells you. It never installs one without your click.
 
 ## Make a release yourself
 
