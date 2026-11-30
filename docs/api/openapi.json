@@ -44618,6 +44618,1038 @@
         }
       }
     },
+    "/stack/v1/fit-solver/preview": {
+      "post": {
+        "tags": [
+          "Hardware"
+        ],
+        "summary": "What would run where for these ticked features (fit solver, changes nothing)",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "features": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "description": "Ticked feature ids; omit for the default suite."
+                  },
+                  "pins": {
+                    "type": "object",
+                    "additionalProperties": {
+                      "type": "string"
+                    },
+                    "description": "Feature id to the model id the person chose by hand."
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The plan with every external card attached (full) and with them removed (guaranteed).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "features": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "description": "The features the plan was made for (the default suite when none were sent)."
+                    },
+                    "guaranteed": {
+                      "type": "object",
+                      "properties": {
+                        "ok": {
+                          "type": "boolean",
+                          "description": "False when a critical feature has no place even on its smallest model."
+                        },
+                        "placements": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "feature": {
+                                "type": "string"
+                              },
+                              "role": {
+                                "type": "string"
+                              },
+                              "model": {
+                                "type": "string"
+                              },
+                              "label": {
+                                "type": "string"
+                              },
+                              "device_id": {
+                                "type": "string"
+                              },
+                              "bytes": {
+                                "type": "number"
+                              },
+                              "state": {
+                                "type": "string",
+                                "enum": [
+                                  "resident",
+                                  "onDemand"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "feature",
+                              "role",
+                              "model",
+                              "label",
+                              "device_id",
+                              "bytes",
+                              "state"
+                            ]
+                          }
+                        },
+                        "unavailable": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "feature": {
+                                "type": "string"
+                              },
+                              "reason": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "feature",
+                              "reason"
+                            ]
+                          }
+                        },
+                        "shortfalls": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "feature": {
+                                "type": "string"
+                              },
+                              "needed_bytes": {
+                                "type": "number"
+                              },
+                              "best_free_bytes": {
+                                "type": "number"
+                              },
+                              "reason": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "feature",
+                              "needed_bytes",
+                              "best_free_bytes",
+                              "reason"
+                            ]
+                          }
+                        },
+                        "devices": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "name": {
+                                "type": "string"
+                              },
+                              "kind": {
+                                "type": "string",
+                                "enum": [
+                                  "internal",
+                                  "external",
+                                  "cpu"
+                                ]
+                              },
+                              "usable_bytes": {
+                                "type": "number"
+                              },
+                              "reserve_bytes": {
+                                "type": "number"
+                              },
+                              "free_bytes": {
+                                "type": "number"
+                              },
+                              "segments": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "feature": {
+                                      "type": "string"
+                                    },
+                                    "label": {
+                                      "type": "string"
+                                    },
+                                    "bytes": {
+                                      "type": "number"
+                                    },
+                                    "state": {
+                                      "type": "string",
+                                      "enum": [
+                                        "resident",
+                                        "onDemand"
+                                      ]
+                                    }
+                                  },
+                                  "required": [
+                                    "feature",
+                                    "label",
+                                    "bytes",
+                                    "state"
+                                  ]
+                                }
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "name",
+                              "kind",
+                              "usable_bytes",
+                              "reserve_bytes",
+                              "free_bytes",
+                              "segments"
+                            ]
+                          }
+                        },
+                        "totals": {
+                          "type": "object",
+                          "properties": {
+                            "usable_bytes": {
+                              "type": "number"
+                            },
+                            "used_bytes": {
+                              "type": "number"
+                            },
+                            "reserved_bytes": {
+                              "type": "number"
+                            },
+                            "free_bytes": {
+                              "type": "number"
+                            }
+                          },
+                          "required": [
+                            "usable_bytes",
+                            "used_bytes",
+                            "reserved_bytes",
+                            "free_bytes"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "ok",
+                        "placements",
+                        "unavailable",
+                        "shortfalls",
+                        "devices",
+                        "totals"
+                      ],
+                      "description": "What keeps running with every external card unplugged."
+                    },
+                    "full": {
+                      "type": "object",
+                      "properties": {
+                        "ok": {
+                          "type": "boolean",
+                          "description": "False when a critical feature has no place even on its smallest model."
+                        },
+                        "placements": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "feature": {
+                                "type": "string"
+                              },
+                              "role": {
+                                "type": "string"
+                              },
+                              "model": {
+                                "type": "string"
+                              },
+                              "label": {
+                                "type": "string"
+                              },
+                              "device_id": {
+                                "type": "string"
+                              },
+                              "bytes": {
+                                "type": "number"
+                              },
+                              "state": {
+                                "type": "string",
+                                "enum": [
+                                  "resident",
+                                  "onDemand"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "feature",
+                              "role",
+                              "model",
+                              "label",
+                              "device_id",
+                              "bytes",
+                              "state"
+                            ]
+                          }
+                        },
+                        "unavailable": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "feature": {
+                                "type": "string"
+                              },
+                              "reason": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "feature",
+                              "reason"
+                            ]
+                          }
+                        },
+                        "shortfalls": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "feature": {
+                                "type": "string"
+                              },
+                              "needed_bytes": {
+                                "type": "number"
+                              },
+                              "best_free_bytes": {
+                                "type": "number"
+                              },
+                              "reason": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "feature",
+                              "needed_bytes",
+                              "best_free_bytes",
+                              "reason"
+                            ]
+                          }
+                        },
+                        "devices": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "name": {
+                                "type": "string"
+                              },
+                              "kind": {
+                                "type": "string",
+                                "enum": [
+                                  "internal",
+                                  "external",
+                                  "cpu"
+                                ]
+                              },
+                              "usable_bytes": {
+                                "type": "number"
+                              },
+                              "reserve_bytes": {
+                                "type": "number"
+                              },
+                              "free_bytes": {
+                                "type": "number"
+                              },
+                              "segments": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "feature": {
+                                      "type": "string"
+                                    },
+                                    "label": {
+                                      "type": "string"
+                                    },
+                                    "bytes": {
+                                      "type": "number"
+                                    },
+                                    "state": {
+                                      "type": "string",
+                                      "enum": [
+                                        "resident",
+                                        "onDemand"
+                                      ]
+                                    }
+                                  },
+                                  "required": [
+                                    "feature",
+                                    "label",
+                                    "bytes",
+                                    "state"
+                                  ]
+                                }
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "name",
+                              "kind",
+                              "usable_bytes",
+                              "reserve_bytes",
+                              "free_bytes",
+                              "segments"
+                            ]
+                          }
+                        },
+                        "totals": {
+                          "type": "object",
+                          "properties": {
+                            "usable_bytes": {
+                              "type": "number"
+                            },
+                            "used_bytes": {
+                              "type": "number"
+                            },
+                            "reserved_bytes": {
+                              "type": "number"
+                            },
+                            "free_bytes": {
+                              "type": "number"
+                            }
+                          },
+                          "required": [
+                            "usable_bytes",
+                            "used_bytes",
+                            "reserved_bytes",
+                            "free_bytes"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "ok",
+                        "placements",
+                        "unavailable",
+                        "shortfalls",
+                        "devices",
+                        "totals"
+                      ],
+                      "description": "What runs with everything plugged in."
+                    },
+                    "reasons": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "devices_seen": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "kind": {
+                            "type": "string"
+                          },
+                          "volatile": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "name",
+                          "kind",
+                          "volatile"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "features",
+                    "guaranteed",
+                    "full",
+                    "reasons",
+                    "devices_seen"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A feature id or a pinned model is not known.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/stack/v1/fit-solver/apply": {
+      "post": {
+        "tags": [
+          "Hardware"
+        ],
+        "summary": "Record the fit solver's plan as this computer's setup",
+        "description": "Stores the plan and, when this computer has a hardware profile, the standard-level model pick of every ticked feature that has a model list. Refuses a plan whose guaranteed solve does not fit.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "features": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "description": "Ticked feature ids; omit for the default suite."
+                  },
+                  "pins": {
+                    "type": "object",
+                    "additionalProperties": {
+                      "type": "string"
+                    },
+                    "description": "Feature id to the model id the person chose by hand."
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The plan is now the setup.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "applied_at": {
+                      "type": "string"
+                    },
+                    "picks_written": {
+                      "type": "number"
+                    },
+                    "plan": {
+                      "type": "object",
+                      "properties": {
+                        "features": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          },
+                          "description": "The features the plan was made for (the default suite when none were sent)."
+                        },
+                        "guaranteed": {
+                          "type": "object",
+                          "properties": {
+                            "ok": {
+                              "type": "boolean",
+                              "description": "False when a critical feature has no place even on its smallest model."
+                            },
+                            "placements": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "feature": {
+                                    "type": "string"
+                                  },
+                                  "role": {
+                                    "type": "string"
+                                  },
+                                  "model": {
+                                    "type": "string"
+                                  },
+                                  "label": {
+                                    "type": "string"
+                                  },
+                                  "device_id": {
+                                    "type": "string"
+                                  },
+                                  "bytes": {
+                                    "type": "number"
+                                  },
+                                  "state": {
+                                    "type": "string",
+                                    "enum": [
+                                      "resident",
+                                      "onDemand"
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "feature",
+                                  "role",
+                                  "model",
+                                  "label",
+                                  "device_id",
+                                  "bytes",
+                                  "state"
+                                ]
+                              }
+                            },
+                            "unavailable": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "feature": {
+                                    "type": "string"
+                                  },
+                                  "reason": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "feature",
+                                  "reason"
+                                ]
+                              }
+                            },
+                            "shortfalls": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "feature": {
+                                    "type": "string"
+                                  },
+                                  "needed_bytes": {
+                                    "type": "number"
+                                  },
+                                  "best_free_bytes": {
+                                    "type": "number"
+                                  },
+                                  "reason": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "feature",
+                                  "needed_bytes",
+                                  "best_free_bytes",
+                                  "reason"
+                                ]
+                              }
+                            },
+                            "devices": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "id": {
+                                    "type": "string"
+                                  },
+                                  "name": {
+                                    "type": "string"
+                                  },
+                                  "kind": {
+                                    "type": "string",
+                                    "enum": [
+                                      "internal",
+                                      "external",
+                                      "cpu"
+                                    ]
+                                  },
+                                  "usable_bytes": {
+                                    "type": "number"
+                                  },
+                                  "reserve_bytes": {
+                                    "type": "number"
+                                  },
+                                  "free_bytes": {
+                                    "type": "number"
+                                  },
+                                  "segments": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "object",
+                                      "properties": {
+                                        "feature": {
+                                          "type": "string"
+                                        },
+                                        "label": {
+                                          "type": "string"
+                                        },
+                                        "bytes": {
+                                          "type": "number"
+                                        },
+                                        "state": {
+                                          "type": "string",
+                                          "enum": [
+                                            "resident",
+                                            "onDemand"
+                                          ]
+                                        }
+                                      },
+                                      "required": [
+                                        "feature",
+                                        "label",
+                                        "bytes",
+                                        "state"
+                                      ]
+                                    }
+                                  }
+                                },
+                                "required": [
+                                  "id",
+                                  "name",
+                                  "kind",
+                                  "usable_bytes",
+                                  "reserve_bytes",
+                                  "free_bytes",
+                                  "segments"
+                                ]
+                              }
+                            },
+                            "totals": {
+                              "type": "object",
+                              "properties": {
+                                "usable_bytes": {
+                                  "type": "number"
+                                },
+                                "used_bytes": {
+                                  "type": "number"
+                                },
+                                "reserved_bytes": {
+                                  "type": "number"
+                                },
+                                "free_bytes": {
+                                  "type": "number"
+                                }
+                              },
+                              "required": [
+                                "usable_bytes",
+                                "used_bytes",
+                                "reserved_bytes",
+                                "free_bytes"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "ok",
+                            "placements",
+                            "unavailable",
+                            "shortfalls",
+                            "devices",
+                            "totals"
+                          ],
+                          "description": "What keeps running with every external card unplugged."
+                        },
+                        "full": {
+                          "type": "object",
+                          "properties": {
+                            "ok": {
+                              "type": "boolean",
+                              "description": "False when a critical feature has no place even on its smallest model."
+                            },
+                            "placements": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "feature": {
+                                    "type": "string"
+                                  },
+                                  "role": {
+                                    "type": "string"
+                                  },
+                                  "model": {
+                                    "type": "string"
+                                  },
+                                  "label": {
+                                    "type": "string"
+                                  },
+                                  "device_id": {
+                                    "type": "string"
+                                  },
+                                  "bytes": {
+                                    "type": "number"
+                                  },
+                                  "state": {
+                                    "type": "string",
+                                    "enum": [
+                                      "resident",
+                                      "onDemand"
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "feature",
+                                  "role",
+                                  "model",
+                                  "label",
+                                  "device_id",
+                                  "bytes",
+                                  "state"
+                                ]
+                              }
+                            },
+                            "unavailable": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "feature": {
+                                    "type": "string"
+                                  },
+                                  "reason": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "feature",
+                                  "reason"
+                                ]
+                              }
+                            },
+                            "shortfalls": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "feature": {
+                                    "type": "string"
+                                  },
+                                  "needed_bytes": {
+                                    "type": "number"
+                                  },
+                                  "best_free_bytes": {
+                                    "type": "number"
+                                  },
+                                  "reason": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "feature",
+                                  "needed_bytes",
+                                  "best_free_bytes",
+                                  "reason"
+                                ]
+                              }
+                            },
+                            "devices": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "id": {
+                                    "type": "string"
+                                  },
+                                  "name": {
+                                    "type": "string"
+                                  },
+                                  "kind": {
+                                    "type": "string",
+                                    "enum": [
+                                      "internal",
+                                      "external",
+                                      "cpu"
+                                    ]
+                                  },
+                                  "usable_bytes": {
+                                    "type": "number"
+                                  },
+                                  "reserve_bytes": {
+                                    "type": "number"
+                                  },
+                                  "free_bytes": {
+                                    "type": "number"
+                                  },
+                                  "segments": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "object",
+                                      "properties": {
+                                        "feature": {
+                                          "type": "string"
+                                        },
+                                        "label": {
+                                          "type": "string"
+                                        },
+                                        "bytes": {
+                                          "type": "number"
+                                        },
+                                        "state": {
+                                          "type": "string",
+                                          "enum": [
+                                            "resident",
+                                            "onDemand"
+                                          ]
+                                        }
+                                      },
+                                      "required": [
+                                        "feature",
+                                        "label",
+                                        "bytes",
+                                        "state"
+                                      ]
+                                    }
+                                  }
+                                },
+                                "required": [
+                                  "id",
+                                  "name",
+                                  "kind",
+                                  "usable_bytes",
+                                  "reserve_bytes",
+                                  "free_bytes",
+                                  "segments"
+                                ]
+                              }
+                            },
+                            "totals": {
+                              "type": "object",
+                              "properties": {
+                                "usable_bytes": {
+                                  "type": "number"
+                                },
+                                "used_bytes": {
+                                  "type": "number"
+                                },
+                                "reserved_bytes": {
+                                  "type": "number"
+                                },
+                                "free_bytes": {
+                                  "type": "number"
+                                }
+                              },
+                              "required": [
+                                "usable_bytes",
+                                "used_bytes",
+                                "reserved_bytes",
+                                "free_bytes"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "ok",
+                            "placements",
+                            "unavailable",
+                            "shortfalls",
+                            "devices",
+                            "totals"
+                          ],
+                          "description": "What runs with everything plugged in."
+                        },
+                        "reasons": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "devices_seen": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "name": {
+                                "type": "string"
+                              },
+                              "kind": {
+                                "type": "string"
+                              },
+                              "volatile": {
+                                "type": "boolean"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "name",
+                              "kind",
+                              "volatile"
+                            ]
+                          }
+                        }
+                      },
+                      "required": [
+                        "features",
+                        "guaranteed",
+                        "full",
+                        "reasons",
+                        "devices_seen"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "ok",
+                    "applied_at",
+                    "picks_written",
+                    "plan"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A feature id or a pinned model is not known.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The critical features do not fit this computer; untick one or add memory.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/stack/v1/warmup": {
       "get": {
         "tags": [

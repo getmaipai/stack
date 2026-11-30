@@ -246,6 +246,22 @@ own. Every route is Zod-typed and the generated `docs/api/openapi.json`
 is the reference; a row above whose path is not yet in that document is
 not built, and BACKLOG.md carries its item.
 
+## Fit solver: what runs where (FIT-SOLVER-03, 2026-11-30)
+
+Plan: [docs/plans/fit-solver-2026-11-30.md](plans/fit-solver-2026-11-30.md). The Stack reads each graphics card on its own
+(bus kind from the kernel's `removable` mark on Linux, so an external card is volatile) plus system memory, builds a model
+ladder per ticked feature from the tier rows and the catalog's measured sizes, and solves twice: with the external cards
+(`full`) and without them (`guaranteed`).
+
+- `POST /stack/v1/fit-solver/preview` with `{ features?, pins? }` changes nothing. Omit `features` for the default suite
+  (critical features that fit the internal card, never pictures). The answer holds `guaranteed` and `full`, each with
+  `placements`, `unavailable`, `shortfalls`, per-device `devices[{ id, name, kind, usable_bytes, reserve_bytes, free_bytes,
+  segments[] }]` and `totals`, plus `reasons` in plain sentences.
+- `POST /stack/v1/fit-solver/apply` takes the same body, refuses (409) a plan whose guaranteed solve does not fit, stores the
+  plan (meta key `fit.applied`) and writes the standard-level pick of each ticked feature that has a model list when this
+  computer has a hardware profile. `sizeMachine` and the tier rows stay as the fallback.
+- Events on the feed: `fit.applied`, `fit.devices_changed`, `fit.role_moved`.
+
 ## Network routes
 
 The Stack can store HTTP proxy routes and rules, test a route and resolve the route for a request. See the [network routes developer guide](dev/egress.md) for the current API and implementation limits.

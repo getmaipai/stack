@@ -31,7 +31,7 @@ export function emitGovernorWindow(data: { state: "open" | "closed"; owner: stri
 }
 
 /** STACK-WATCH-01: the media watch events (`watch.episode`, `watch.checked`). Like the Max window signal they ride the same transient feed while the spec's event list (pinned) does not yet name them; Home reads them by id. */
-export function emitWatchEvent(id: "watch.episode" | "watch.checked" | "stack.update_available", data: Record<string, unknown>): void {
+export function emitWatchEvent(id: "watch.episode" | "watch.checked" | "stack.update_available" | "fit.applied" | "fit.devices_changed" | "fit.role_moved", data: Record<string, unknown>): void {
   const envelope = { id, data, at: new Date().toISOString(), seq: nextSeq++ } as unknown as EventEnvelope;
   ring.push(envelope);
   if (ring.length > RING_SIZE) ring.shift();

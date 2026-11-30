@@ -1,6 +1,6 @@
 # Fit solver: templates generated from the hardware (plan, 2026-11-30)
 
-Status: plan, not built. Proposed by Jesse in chat on 2026-11-30 after the Stack first ran on a Linux laptop with an
+Status: phases 1 to 3 built (solver, per-card probe, preview and apply routes); 4 and 5 follow. Proposed by Jesse in chat on 2026-11-30 after the Stack first ran on a Linux laptop with an
 8 GB laptop GPU, 32 GB of RAM and an optional 8 GB eGPU. Both cards are NVIDIA.
 
 ## Goal
