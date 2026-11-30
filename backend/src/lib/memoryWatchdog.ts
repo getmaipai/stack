@@ -333,6 +333,8 @@ export class MemoryWatchdog {
   private survivorsStopped = 0;
   private unaccountedSince: number | null = null;
   private unaccountedRaised = false;
+  private reconciled = false;
+  private unaccountedReconciled = false;
   private lastSurvivorAt: number | null = null;
   private idleGivenBack = false;
   private criticalJudgeDone = false;
@@ -408,6 +410,8 @@ export class MemoryWatchdog {
     try {
       __sampleDiskForTests();
       const sample = this.sampler.sample();
+      // A restart loses the in-memory "I raised it" flags while the health row stays open, so the first tick closes any memory alert whose condition is gone (memory-low sat open for six weeks this way).
+      if (!this.reconciled) { this.reconciled = true; if (!sample.degraded && memoryLevel() === "normal" && !this.itemRaised) { resolveHealth("memory-low"); resolveHealth("memory-critical"); } }
       const swapouts = swapoutsOf(sample);
       const swapoutsRose = swapouts !== null && this.previousSwapouts !== null && swapouts > this.previousSwapouts;
       if (swapouts !== null) this.previousSwapouts = swapouts;
@@ -776,7 +780,7 @@ export class MemoryWatchdog {
         logger.appendLine(JSON.stringify({ event: "memory.unaccounted", bytes, unregistered_count: report.stack.unregistered.count, unregistered_bytes: report.stack.unregistered.bytes, largest_unregistered: biggest ?? null }));
         raise({ code: "memory-unaccounted", severity: "warning", title: "MaiPai is using more memory than its models account for", text: `${gb(bytes)} GB is unaccounted for, with ${report.stack.unregistered.count} unregistered helper processes. Idle helpers were unloaded.`, cause: biggest ? `The Stack process tree uses more memory than loaded models account for. The largest process the Stack did not start itself is ${biggest.name} (pid ${biggest.pid}, ${gb(biggest.bytes)} GB).` : "The Stack process tree uses more memory than loaded models account for. No single unregistered process stands out: the loaded engines themselves grew past their measured peaks.", fix: { label: "Restart engine", action: "restart_engine" } });
       }
-    } else { this.unaccountedSince = null; if (bytes < 2 * GB && this.unaccountedRaised) { resolveHealth("memory-unaccounted"); this.unaccountedRaised = false; } }
+    } else { this.unaccountedSince = null; if (bytes < 2 * GB && (this.unaccountedRaised || !this.unaccountedReconciled)) { resolveHealth("memory-unaccounted"); this.unaccountedRaised = false; this.unaccountedReconciled = true; } }
   }
 
   /** A light view for resource history: Stack process bytes by name, no folder walk. `rolePids` names the engine process each role runs, so its bytes (the process and everything below it) can be told apart by role. */

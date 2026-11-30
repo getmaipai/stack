@@ -883,6 +883,17 @@ test("unaccounted Stack memory unloads once after two minutes and resolves below
   await dog.tick(); expect(listHealth().map((item) => item.code)).not.toContain("memory-unaccounted");
 });
 
+test("a memory alert left open by an earlier run closes on the first tick when memory is normal", async () => {
+  const { raise } = await import("@/lib/health");
+  raise({ code: "memory-low", severity: "warning", title: "Memory is low", text: "Old.", cause: "Old." });
+  raise({ code: "memory-unaccounted", severity: "warning", title: "Old", text: "Old.", cause: "Old." });
+  const dog = new MemoryWatchdog({ sampler: fakeSampler([row({ pid: 500, ppid: 1, rssBytes: GB })]), actions: fakeActions(), now: () => 1_000_000, ownPid: 500, kill: () => {}, commandOf: () => null });
+  await dog.tick();
+  const open = listHealth().map((item) => item.code);
+  expect(open).not.toContain("memory-low");
+  expect(open).not.toContain("memory-unaccounted");
+});
+
 // ---- parsing, the route, shutdown, the live numbers ----
 
 test("etime and the process table parse", () => {

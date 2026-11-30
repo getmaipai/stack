@@ -2186,6 +2186,8 @@ export async function getProcess(requested: RoleId, modelId?: string): Promise<R
       current.status = { kind: started.kind, state: "ready", reason: null, identity: started.identity, postLoadCheck: current.status.postLoadCheck, contextLength: started.contextLength ?? null, slots: started.slots ?? null, contextScope: started.contextScope ?? null };
       emit({ id: "engine.state", data: { engine: role, state: "ready" } });
       emitRoleState(role, "ready");
+      // The engine started and passed its post-load identity check: a "needs attention" row left by an older failed start is stale, so close it now instead of waiting for the next manual check.
+      resolveHealth(`check-role.${role}`);
       return started;
     }).catch((error) => {
       if (generation === current.generation) {
