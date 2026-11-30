@@ -11,7 +11,7 @@ import { mediaWatchEpisodes, mediaWatches } from "@/db/schema";
 import { emitWatchEvent } from "@/lib/events";
 import { cancelJob, getJob, submitJob, type Job } from "@/lib/jobs";
 import { logger } from "@/lib/log";
-import { fetchFeedText, getSegments, SEGMENTS_JOB_KIND } from "@/segments/service/service";
+import { fetchFeedText, getSegments, SEGMENTS_JOB_KIND, storedCopyPath } from "@/segments/service/service";
 import { settingIntent } from "@/settings";
 import { newestFirst, normaliseFeedUrl, parseFeed, type FeedItem } from "./feed";
 
@@ -382,7 +382,9 @@ export function retryEpisode(id: string, guid: string): RetryOutcome {
   const episode = episodeRow(id, guid);
   if (!episode) return { ok: false, code: "no_episode" };
   // A failed episode is tried again, and so is one the Stack left aside as older than the newest few: a person asked for that one, so it runs now.
-  if (episode.state !== "failed" && episode.state !== "skipped") return { ok: false, code: "not_failed" };
+  // A ready episode whose stored audio was removed to make room is unusable (Home needs the exact bytes): running it again downloads the file and stores it.
+  const evicted = episode.state === "ready" && !!episode.fileSha256 && storedCopyPath(episode.fileSha256) === null;
+  if (episode.state !== "failed" && episode.state !== "skipped" && !evicted) return { ok: false, code: "not_failed" };
   writeEpisode({ id, feedUrl: row.feedUrl }, guid, { state: "queued", percent: null, reason: null });
   pumpEpisodes();
   return { ok: true, episode: toEpisode(episodeRow(id, guid)!) };

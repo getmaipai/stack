@@ -1,12 +1,14 @@
 // STACK-WATCH-01: the scheduler, the poll, the episode pipeline and the events, with a scripted feed fetch, a scripted `media.segments` runner
 // on the real idle lane, and a clock the test moves. No network, no engines.
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from "bun:test";
+import { mkdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { eq } from "drizzle-orm";
 import { db } from "@/db";
 import { mediaSegments, mediaWatchEpisodes, mediaWatches } from "@/db/schema";
 import { __resetEventsForTests, eventsAfter } from "@/lib/events";
 import { __resetJobsForTests, getJob, registerJobRunner, type Job, type JobProgress } from "@/lib/jobs";
-import { SEGMENTS_JOB_KIND } from "@/segments/service/service";
+import { SEGMENTS_JOB_KIND, segmentMediaStoreDirForTests } from "@/segments/service/service";
 import { __resetSettingsForTests, updateSettings } from "@/settings";
 import { __resetWatchesForTests, __trackedForTests, AUTO_RETRY_AFTER_MS, backoffMs, DETAIL_NEWEST, checkWatchNow, deleteWatch, listWatches, mirrorJobs, registerWatch, releaseTrackedWork, resumeWatches, retryEpisode, setWatchDepsForTests, stageOf, updateWatch, watchDetail, watchPollsSettled, watchTick } from "./service";
 
@@ -242,6 +244,9 @@ describe("an episode's pipeline", () => {
     const started = retryEpisode(watch.id, "ep2");
     expect(started.ok).toBe(true);
     await until(() => episodeOf(watch.id, "ep2").state === "ready", "ready");
+    // The finished episode still has its stored audio, so it stays refused.
+    const sha = episodeOf(watch.id, "ep2").fileSha256!; const dir = segmentMediaStoreDirForTests(); mkdirSync(dir, { recursive: true });
+    const file = join(dir, `${sha}.audio`); writeFileSync(file, "audio"); db.update(mediaSegments).set({ sourcePath: file }).where(eq(mediaSegments.fileSha256, sha)).run();
     expect(retryEpisode(watch.id, "ep2")).toEqual({ ok: false, code: "not_failed" });
   });
   it("fails an episode with the job's reason and a Try again fix, and a retry runs it again", async () => {

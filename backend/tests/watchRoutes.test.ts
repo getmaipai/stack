@@ -1,6 +1,6 @@
 // STACK-WATCH-01: the watch routes and the stored-copy route, through the app, with the scheduler's feed fetch scripted.
 import { afterEach, beforeEach, expect, test } from "bun:test";
-import { writeFileSync } from "node:fs";
+import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { app } from "@/app";
 import { db } from "@/db";
@@ -104,6 +104,23 @@ test("POST /watches/{id}/episodes/retry refuses an episode that has not failed a
   const retried = await call("POST", `/watches/${watch.id}/episodes/retry`, { guid: "g1" });
   expect(retried.status).toBe(200);
   expect((await retried.json() as { episode: { state: string; reason: string | null; fix: unknown } }).episode).toMatchObject({ reason: null, fix: null });
+});
+
+test("POST /watches/{id}/episodes/retry requeues a ready episode whose stored audio was removed, and still refuses one that has its file", async () => {
+  const { watch } = await (await call("POST", "/watches", { feedUrl: FEED })).json() as { watch: { id: string } };
+  await watchTick();
+  const sha = "a".repeat(64);
+  const dir = segmentMediaStoreDirForTests(); mkdirSync(dir, { recursive: true });
+  const file = join(dir, `${sha}.audio`); writeFileSync(file, "audio");
+  const record = { fileSha256: sha, segments: [], hlc: "0" };
+  db.insert(mediaSegments).values({ fileSha256: sha, pipelineVersion: "x", recordJson: JSON.stringify(record), sourcePath: file, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() } as never).run();
+  const { mediaWatchEpisodes } = await import("@/db/schema");
+  db.update(mediaWatchEpisodes).set({ state: "ready", fileSha256: sha }).run();
+  expect((await call("POST", `/watches/${watch.id}/episodes/retry`, { guid: "g1" })).status).toBe(409);
+  rmSync(file);
+  const retried = await call("POST", `/watches/${watch.id}/episodes/retry`, { guid: "g1" });
+  expect(retried.status).toBe(200);
+  expect((await retried.json() as { episode: { state: string } }).episode.state).not.toBe("ready");
 });
 
 test("DELETE /watches/{id} forgets the watch and answers 404 the second time", async () => {
