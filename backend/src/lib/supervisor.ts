@@ -1781,7 +1781,20 @@ export async function healStart(requested: RoleId): Promise<{ ok: true } | { ok:
   }
 }
 
+/** SAFE-RELAUNCH-01: a llama-server role (not coding) whose engine died before becoming healthy is started once more on settings that cannot be the cause: one slot, and a window of at most SAFE_RELAUNCH_WINDOW_TOKENS. Memory and Metal failures are not retried: their own sentences say what to do. */
+export const SAFE_RELAUNCH_WINDOW_TOKENS = 4096;
+export function shouldSafeRelaunch(role: RoleId, reason: string): boolean {
+  return role !== HEAVY_ROLE && engineForRole(role) === "llama-server" && reason.startsWith("Engine exited before becoming healthy");
+}
 async function startSpawnedProcess(role: RoleId, modelId?: string): Promise<RoleProcess> {
+  try { return await startSpawnedProcessOnce(role, modelId, false); } catch (error) {
+    if (!(error instanceof EngineUnavailableError) || !shouldSafeRelaunch(role, error.reason)) throw error;
+    logger.appendLine(JSON.stringify({ event: "engine.safe-relaunch", role, cause: error.reason.slice(0, 400), at: new Date().toISOString() }));
+    return await startSpawnedProcessOnce(role, modelId, true);
+  }
+}
+
+async function startSpawnedProcessOnce(role: RoleId, modelId: string | undefined, safe: boolean): Promise<RoleProcess> {
   if (!SPAWNABLE_ROLES.includes(role)) throw new EngineUnavailableError(`No engine can be started for ${role} on this machine yet.`);
   const model = modelId ? selectableModel(role, modelId) : selectedModel(role);
   if (!engineInstalledFor(role)) {
@@ -1807,8 +1820,9 @@ async function startSpawnedProcess(role: RoleId, modelId?: string): Promise<Role
   const codingWindow = coding ? (onSplash ? { contextLength: splashContext, dryRunPeakBytes: splashEstimate } : await codingContextFor(model, coding.contextLength)) : null;
   const ownContext = coding ? codingWindow!.contextLength : role === "helper" ? HELPER_CONTEXT_TOKENS : declaredLaunchContext(model);
   const declaredContextLength = ownContext ?? (onChatSplash ? settingValues()["stack.engines.chat.context_length"] as number : launchConfig.context_length);
-  const slots = coding ? coding.slots : ownContext !== null ? 1 : engineForRole(role) === "llama-server" && configuredRoleSlots(role) === null ? (await roleSlotChoice(role, model)).slots : roleSlots(role);
-  const contextLength = capChatWindow(role, typeof declaredContextLength === "number" && declaredContextLength > 0 ? declaredContextLength : engineForRole(role) === "omlx" ? omlxContextLength(model, launchConfig) : await contextForLaunch(model, { ...launchConfig, contextLength: 0 }, slots, gpuLayersFor(role)));
+  const slots = safe ? 1 : coding ? coding.slots : ownContext !== null ? 1 : engineForRole(role) === "llama-server" && configuredRoleSlots(role) === null ? (await roleSlotChoice(role, model)).slots : roleSlots(role);
+  const safeWindow = safe ? Math.max(512, Math.min(SAFE_RELAUNCH_WINDOW_TOKENS, model.modelPath?.endsWith(".gguf") ? (await readGgufFacts(model.modelPath, { allowLocalFile: true }).catch(() => null))?.contextLength || SAFE_RELAUNCH_WINDOW_TOKENS : SAFE_RELAUNCH_WINDOW_TOKENS)) : null;
+  const contextLength = safeWindow ?? capChatWindow(role, typeof declaredContextLength === "number" && declaredContextLength > 0 ? declaredContextLength : engineForRole(role) === "omlx" ? omlxContextLength(model, launchConfig) : await contextForLaunch(model, { ...launchConfig, contextLength: 0 }, slots, gpuLayersFor(role)));
   // The voice engine starts offline; what it may need beyond the pins
   // (the gated cloning weights, with a token and cloning turned on) the
   // Stack fetches first, once. A fetch that fails never stops the start:

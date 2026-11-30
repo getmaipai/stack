@@ -181,3 +181,13 @@ test("auto slots keep at least 2,048 tokens each, so the 2,048-token embed model
   expect(autoSlotCeiling(40960)).toBe(20);
   expect(autoSlotCeiling(0)).toBeGreaterThan(8);
 });
+
+test("a llama-server role that dies before health is relaunched once on safe settings; memory, Metal and coding failures are not", async () => {
+  const { shouldSafeRelaunch } = await import("@/lib/supervisor");
+  const died = "Engine exited before becoming healthy (code 1): n_batch and n_ubatch cannot both be zero";
+  expect(shouldSafeRelaunch("embed", died)).toBe(true);
+  expect(shouldSafeRelaunch("judge", died)).toBe(true);
+  expect(shouldSafeRelaunch("embed", "The computer ran out of memory while the engine was loading. Close big apps")).toBe(false);
+  expect(shouldSafeRelaunch("tts", died)).toBe(false);
+  expect(shouldSafeRelaunch("coding" as never, died)).toBe(false);
+});
