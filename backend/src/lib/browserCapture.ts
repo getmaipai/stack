@@ -19,7 +19,7 @@ export const CAPTURE_MBIT = 8;
  * heard-and-displayed moment (tests/browserCaptureReal.test.ts, Apple container VM, 2 CPUs): the click's first packet was stamped 58 ms (median) before the
  * first picture that showed the flash; the picture is up to one frame (16.7 ms on average) late and the packet 10 ms early in its 20 ms, so the stamps lead by about 31 ms.
  */
-export const AUDIO_ALIGN_MS = 31;
+export const AUDIO_ALIGN_MS = 51;
 
 export function videoFrame(sequence: number, key: boolean, captureMs: number, unit: Uint8Array): Uint8Array {
   const frame = new Uint8Array(VIDEO_HEADER_BYTES + unit.length);

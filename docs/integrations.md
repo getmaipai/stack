@@ -1217,3 +1217,7 @@ limits, negative_prompt, idle_unload_s, memory, worker, environment, install } }
 the family, then builds the environment; a second call joins it. `POST /stack/v1/engines/image-gen/install` builds only the environment. The `image` role in
 `GET /stack/v1/roles` follows the service when a family is installed: `notInstalled`, `installed`, `loaded` (the worker is up), `ready` (a picture finished
 in the last hour).
+
+## Hosted browser viewer stream (capture, 2026-11-30)
+
+`GET /stack/v1/browser/sessions/{id}/stream` is the viewer websocket. Binary frames: `0x56` video (flags byte, bit 0 = key frame; sequence uint32; capture time float64 ms; H.264 Annex B access unit) and `0x41` audio (capture time float64 ms; one 20 ms Opus packet). Both stamps are on one clock, so a client plays sound and picture against that clock (the audio context clock while sound plays). Client to Stack JSON: `{t:"video",on}`, `{t:"audio",on}`, `{t:"keyframe"}`, input and resize. Stack to client JSON: `{t:"video",state:"on"|"off"|"restart"|"unavailable",reason?}` and `{t:"audio",state:"on"|"off"|"unavailable"}`. On `restart` the client drops its decoder state and waits for the next key frame. Pictures are real-screen captures at 30 a second (cap 8 Mbit); there is no JPEG path. Home relays frames unchanged.

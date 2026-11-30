@@ -3024,3 +3024,15 @@ with one self-contained page on every path (so no health check passes early) and
 the real service starts, so open pages keep polling through the gap. No bun, or an older build without the files, means no page and no
 failure. The same two files live in `getmaipai/home` at `scripts/lib/install-progress/`, where Home's installer uses them on Home's port
 for the minutes it spends building; keep them identical. Tests: `backend/tests/installProgress.test.ts`.
+
+# Hosted browser capture (real screen, 2026-11-30)
+
+The hosted browser's picture and sound are one capture, not a screencast. The old path (DevTools screencast JPEGs, a host x264 encoder, a quality governor, a separate sound capture) was the cause of choppy, out-of-step playback: JPEG pictures arrive when the page paints, sound runs on its own clock, and the two were glued together afterwards. It is removed; there is one implementation.
+
+- **The machine runs a real screen.** Headful Chromium (kiosk) on Xvfb, 2000x1334, density 1.25. A pane resize sets the viewport and the capture region is the pane times 1.25 (`lib/browserMachine.ts`, `lib/browserCapture.ts`).
+- **One ffmpeg in the machine** reads `x11grab` and the PipeWire pulse monitor, encodes x264 (zerolatency, 30 pictures a second, 8 Mbit cap) and Opus (20 ms), and writes MPEG-TS to stdout. Stack demuxes it (`lib/mpegTs.ts`), so picture and sound share one clock. `CaptureFeed` stamps frames with that clock; `AUDIO_ALIGN_MS = 51` is the measured sound-to-picture constant (flash-and-click test: the sound stamps 46 ms ahead of the flash without it).
+- **Wire format unchanged**: `0x56` video frames, `0x41` Opus frames. New JSON states: `{t:"video",state:"restart"}` (the encoder restarted; the page resets its decoder and waits for a key frame) and `{t:"video",state:"unavailable",reason}`.
+- **The page** (`commons/ui`, browser viewer) uses a master clock: the audio context clock while sound plays, the wall clock otherwise. A hidden tab keeps decoding, holds the newest picture and repaints on return.
+- **Image.** `Containerfile.browser` lists `xvfb` and `ffmpeg`; the hub's `maipai-browser` image must be rebuilt at ship.
+
+Measured 2026-11-30 on the Studio (real machine, 2 CPUs, 1600x1000 pane, 58 s each): `clip.webm` 30.0 pictures/s, capture-clock gap p95 33.3 ms (max 33), 8.0 Mbit, guest CPU 25%; `clip60.webm` 30.0 pictures/s, gap p95 33.3 ms, 8.0 Mbit, guest CPU 41%; picture against sound median +2 ms, worst 29 ms over 14 flashes (flash-and-click page). (Real machine, `tests/browserCaptureReal.test.ts`, `STACK_REAL_BROWSER=1`; numbers in BACKLOG BROWSER-16). Take over typing and clicking is covered by the second test in that file. The arrival gap at Stack is bursty (about 85 ms p95, the container exec pipe batches); the page's jitter buffer absorbs it, the capture-clock gap is what the viewer sees.

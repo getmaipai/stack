@@ -1,4 +1,4 @@
-// BROWSER-04a: GET /stack/v1/browser/sessions/{id}/stream, the viewer's websocket. Pictures go out as binary JPEG frames (newest only),
+// BROWSER-04a: GET /stack/v1/browser/sessions/{id}/stream, the viewer's websocket. Pictures and sound go out as binary frames (H.264 marker 0x56, Opus marker 0x41, one capture clock),
 // state as small JSON text frames; a person's pointer and keys come in as JSON text frames and are passed to the page only while the
 // person holds control. Keys are never stored or logged. A browser page from another origin may not open it.
 import { Hono } from "hono";
