@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { StackChoiceCategory } from "@maipai/ui/src/stack/StackClient";
-import { Moon, Sun, LayoutDashboard, HeartPulse, Cpu, Gauge, Search, LogOut, RotateCw, Boxes, SlidersHorizontal, CircleArrowUp, Wrench, Sparkles, Ellipsis, Layers, ToggleRight, Palette as PaletteIcon, KeyRound, Globe } from "lucide-react";
+import { Moon, Sun, LayoutDashboard, HeartPulse, Cpu, Gauge, Search, LogOut, RotateCw, Boxes, SlidersHorizontal, CircleArrowUp, Wrench, Sparkles, Ellipsis, Layers, ToggleRight, Palette as PaletteIcon, KeyRound, Globe, UserCog } from "lucide-react";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@maipai/ui/src/ui/sheet";
 import { Button } from "@maipai/ui/src/ui/button";
 import { Status, StatusIndicator } from "@maipai/ui/src/ui/status";
@@ -17,6 +17,7 @@ import { ModelsScreen, useStackClient } from "./ModelsScreen";
 import { StylesScreen } from "./StylesScreen";
 import { BrowserScreen } from "./BrowserScreen";
 import { SettingsScreen } from "./SettingsScreen";
+import { AccountScreen } from "./AccountScreen";
 import { ConnectionsScreen } from "./ConnectionsScreen";
 import { Updates } from "./Updates";
 import { Tools } from "./Tools";
@@ -36,7 +37,7 @@ import type { MenuScreen } from "./menu";
 type Screen = string;
 interface NavItem extends MenuScreen { Icon: typeof LayoutDashboard; group: string; more: boolean }
 /** Icons and the phone bar's four main places are presentation only; labels, questions and grouping come from the shared spec (`./menu`). */
-const ICONS: Record<string, typeof LayoutDashboard> = { overview: LayoutDashboard, models: Boxes, styles: PaletteIcon, browser: Globe, modes: ToggleRight, health: HeartPulse, helper: Sparkles, resources: Gauge, engines: Cpu, updates: CircleArrowUp, settings: SlidersHorizontal, tools: Wrench, connections: KeyRound };
+const ICONS: Record<string, typeof LayoutDashboard> = { overview: LayoutDashboard, models: Boxes, styles: PaletteIcon, browser: Globe, modes: ToggleRight, health: HeartPulse, helper: Sparkles, resources: Gauge, engines: Cpu, updates: CircleArrowUp, settings: SlidersHorizontal, tools: Wrench, connections: KeyRound, account: UserCog };
 const PRIMARY_IDS = ["overview", "models", "health", "helper"];
 const GROUPS = MENU.map((g) => ({ ...g, order: g.screens.map((s) => s.id) }));
 const NAV: NavItem[] = [...MENU.flatMap((g) => g.screens.map((s) => ({ ...s, Icon: ICONS[s.id] ?? LayoutDashboard, group: g.id, more: !PRIMARY_IDS.includes(s.id) })))];
@@ -179,6 +180,7 @@ function Signed({ onSignedOut }: { onSignedOut: () => void }) {
                         {screen === "helper" && <Helper />}
             {screen === "modes" && <Modes notify={notify} />}
             {screen === "connections" && <ConnectionsScreen client={stackClient} notify={notify} />}
+            {screen === "account" && <AccountScreen client={stackClient} />}
             {screen === "tools" && <Tools roleLabels={roleLabels} notify={notify} />}
           </div>
         </main>

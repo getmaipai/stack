@@ -156,3 +156,13 @@ test("saved sign-ins and downloads go to the browser routes; a file arrives as b
   await expect(client.browser!.saveDownload!("s-1", "d-1")).rejects.toThrow("Only a person may copy");
   globalThis.fetch = real;
 });
+
+test("changing the admin password is one POST with the CSRF header, and a wrong current password keeps the Stack's sentence", async () => {
+  await createStackClient().account!.changePassword("old-password", "new-password");
+  expect(sent[0]).toMatchObject({ method: "POST", path: "/stack/v1/admin/password", body: { current: "old-password", new: "new-password" }, headers: { "x-stack-admin": "1" } });
+  answer = () => ({ status: 401, json: { error: "The current password is wrong. Check it and try again.", code: "wrong_password" } });
+  const refused = await createStackClient().account!.changePassword("bad", "new-password").catch((e) => e);
+  expect(refused).toBeInstanceOf(StackClientError);
+  expect(refused.code).toBe("wrong_password");
+  expect(refused.message).toBe("The current password is wrong. Check it and try again.");
+});

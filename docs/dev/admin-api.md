@@ -18,7 +18,7 @@ The listener is loopback only. When the setting `stack.admin.tailscale` is on (d
 | `POST /stack/v1/admin/setup` | First run. Body `{ code, password }`. The code is the one in `<data>/admin-setup-code` (mode 0600, also in the log). Password at least 8 characters, stored as an argon2id hash. 5 tries per hour. Deletes the code file. |
 | `POST /stack/v1/admin/login` | Body `{ password }`. Sets `stack_admin` (HttpOnly, SameSite=Strict, Path=/). 5 wrong tries in 15 minutes answers 429 with `retry_after`. |
 | `POST /stack/v1/admin/logout` | Ends the session. |
-| `POST /stack/v1/admin/password` | Body `{ current, new }`. Ends every other session. |
+| `POST /stack/v1/admin/password` | Body `{ current, new }` (new at least 8 characters). Ends every other session. The admin page's Account screen (the shared `StackAccountPage` from `@maipai/ui`, menu entry `account` in `spec/stack/screens.json`) calls it. |
 | `GET /stack/v1/admin/session` | `{ signed_in, expires_at }` or 401. A session lasts 12 hours at most and ends after 30 idle minutes. |
 
 There is no read that says whether an admin exists: the page tries to sign in and switches to setup on the 409 `no_admin`. Reset is local only: `maipai-stack admin reset` (with `STACK_DATA_DIR` set) removes the account and every session and writes a new setup code. Every setup, sign-in and failure is a line in the log with time and remote address, never a password or code.
