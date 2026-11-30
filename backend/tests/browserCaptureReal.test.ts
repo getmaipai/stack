@@ -130,6 +130,13 @@ describe.skipIf(!real)("real-screen capture on a real machine", () => {
       // The picture a viewer gets for this pane is exactly 1250 by 750 real pixels (1000 by 600 CSS pixels at density 1.25).
       const handle = page.startCapture!({ send: () => undefined, soundUnavailable: () => undefined, gone: () => undefined });
       handle.resize(1000, 600);
+      // Full screen: the page reports the screen's size (a 1920 by 1080 pane), the capture follows within the machine's screen, and exit returns it to the pane.
+      await page.resize?.(1920, 1080);
+      handle.resize(1920, 1080);
+      await Bun.sleep(1500);
+      await page.resize?.(1000, 600);
+      handle.resize(1000, 600);
+      await Bun.sleep(500);
       await handle.stop();
     } finally {
       expect((await app.request("/stack/v1/browser/sessions/real-cap-2", { method: "DELETE" })).status).toBe(200);

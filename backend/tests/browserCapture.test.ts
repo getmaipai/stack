@@ -27,6 +27,13 @@ describe("viewportFor", () => {
     expect(viewportFor(5000, 5000)).toEqual({ width: 1600, height: 1067 });
     expect(viewportFor(10, 10)).toEqual({ width: 320, height: 240 });
   });
+
+  test("a full screen pane is sized to the screen, capped at what the machine's screen holds, and a pane after exit is its own size again", () => {
+    expect(viewportFor(1920, 1080)).toEqual({ width: 1600, height: 1067 });
+    expect(viewportFor(1440, 900)).toEqual({ width: 1440, height: 900 });
+    expect(viewportFor(3840, 2160)).toEqual({ width: 1600, height: 1067 });
+    expect(viewportFor(1000, 600)).toEqual({ width: 1000, height: 600 });
+  });
 });
 
 describe("captureArgs", () => {
