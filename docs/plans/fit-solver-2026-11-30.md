@@ -77,6 +77,28 @@ It copies the Models page: a kit page in `commons/ui` `src/stack/` that takes a 
 admin and Home mount the same component. Home gets no screen, record or forwarder. A tick, untick or pin calls one
 preview route that returns the plan without applying it, and one apply route. Both live under `/stack/v1/*`.
 
+## Recommended setup shows the memory allocation (Jesse, 2026-11-30)
+
+The "Recommended setup" panel (`commons/ui` `src/stack/StackRecommended.tsx`, on the Models page) lists what would change
+("Chat Standard: will use Qwen3 8B"). It gains the memory picture the solver produced, so a person sees why each choice
+fits. The panel is extended, not duplicated: the solver replaces the tier lookup behind it, and the change list stays.
+
+1. **Per device.** One bar for each card and for system RAM: usable size, then stacked segments for each role placed there
+   (model, context, buffer), the on-demand reserve in a hatched segment, and the free margin. Each device shows its name
+   and whether it is internal or external.
+2. **Several external cards.** Each eGPU gets its own bar, since models never split across the link. A summary line above
+   the bars gives the totals across all devices (used, reserved, free) and says "pooled memory is not shared across
+   cards" when the cards differ. Internal cards are the one case where a model may span two devices, and that bar pair is
+   drawn joined.
+3. **Each change row names its device.** "Chat Standard: Qwen3 8B on the laptop GPU, 6.4 of 7.2 GB". Hovering a segment
+   shows the cost split into weights, context and buffer.
+4. **Guaranteed and bonus.** A toggle switches between "with everything plugged in" and "if the external cards are
+   removed", driven by the two solves, so a person sees what survives an unplug.
+5. **Live.** Ticking a feature or pinning a model re-requests the preview route and animates the bars. A reason line
+   explains any model that moved to a smaller one.
+6. **Data.** The preview route returns, per device, `{ id, name, kind, usableBytes, segments[] }` plus the totals, so
+   Home and Stack admin draw the same view from one definition. The shape goes in `commons/spec` first.
+
 ## Phases
 
 1. **Pure solver** in `backend/src/lib/`, with fixture tests: laptop only, laptop plus 8 GB eGPU, laptop plus 24 GB
@@ -86,7 +108,8 @@ preview route that returns the plan without applying it, and one apply route. Bo
 3. **Routes.** Preview and apply, Zod-typed, in the generated OpenAPI. `sizeMachine` and the tier rows are kept as a
    fallback for machines with no per-device reading, then removed once the solver covers every machine in the tests.
 4. **Hot-plug watcher** and the drain, move and report path.
-5. **Kit page and `screens.json` entry.**
+5. **Kit page.** Extend `StackRecommended` with the allocation bars (section above). No new `screens.json` entry is
+   needed, since it lives on the Models page.
 6. **Real-hardware check** on the MSI laptop, unplugged and plugged, with the plan compared against measured peaks.
 
 ## Open questions
