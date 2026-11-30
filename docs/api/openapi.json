@@ -24994,7 +24994,7 @@
         "tags": [
           "Media watches"
         ],
-        "summary": "Try a failed episode again, or start one that was left aside",
+        "summary": "Try a failed episode again, start one that was left aside, or fetch again a finished one whose stored audio was removed",
         "parameters": [
           {
             "schema": {
