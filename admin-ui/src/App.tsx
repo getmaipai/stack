@@ -19,6 +19,7 @@ import { BrowserScreen } from "./BrowserScreen";
 import { UpdateNotice, useUpdateAvailable } from "./updateNotice";
 import { StackSelfUpdate } from "@maipai/ui/src/stack/StackSelfUpdate";
 import { StackOsUpdatesPage } from "@maipai/ui/src/stack/StackOsUpdatesPage";
+import { StackHealthPage } from "@maipai/ui/src/stack/StackHealthPage";
 import { StackHardwarePage } from "@maipai/ui/src/stack/StackHardwarePage";
 import { SettingsScreen } from "./SettingsScreen";
 import { AccountScreen } from "./AccountScreen";
@@ -30,7 +31,7 @@ import { Helper } from "./Helper";
 import { HelperProvider } from "./helperChat";
 import { HelperPanel } from "./HelperPanel";
 import { HELPER_SHORTCUT } from "./helperText";
-import { Engines, Health, healthKind, healthWord, roleWord } from "./screens";
+import { Engines, healthKind, healthWord, roleWord } from "./screens";
 import { goodToKnow, needsAttention } from "./attention";
 import { IconChip, Pill } from "./kit";
 import { roleIcon } from "./roleIcons";
@@ -189,7 +190,7 @@ function Signed({ onSignedOut, serverName }: { onSignedOut: () => void; serverNa
           <div key={screen} className="animate-in fade-in slide-in-from-bottom-2 duration-300 motion-reduce:animate-none">
             {screen === "overview" && <><UpdateNotice available={updateAvailable} go={(id) => go(id)} /><Overview snap={snap} go={(id) => go(id)} serverName={serverName} /></>}
             {screen === "resources" && <Resources changed={snap.status} go={(id) => go(id)} />}
-            {screen === "health" && <Health snap={snap} refresh={refresh} notify={notify} />}
+            {screen === "health" && <StackHealthPage client={stackClient} onOpenScreen={(id) => { window.location.hash = `/${id}`; }} />}
             {screen === "engines" && <Engines snap={snap} refresh={refresh} notify={notify} />}
             {screen === "models" && <ModelsScreen client={stackClient} snap={snap} refresh={refresh} notify={notify} go={go} />}
             {screen === "styles" && <StylesScreen client={stackClient} />}

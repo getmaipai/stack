@@ -1,17 +1,14 @@
 import { useEffect, useMemo, useState } from "react";
 import { EmptyState, List, ListRow, ListSkeleton, Pill, SectionHeader } from "./kit";
-import type { Tone } from "./kit";
-import { Cpu, Info, OctagonAlert, TriangleAlert, CircleAlert, PartyPopper } from "lucide-react";
+import { Cpu } from "lucide-react";
 import { Button } from "@maipai/ui/src/ui/button";
 import type { StatusKind } from "@maipai/ui/src/ui/status";
 import { ChevronDown } from "lucide-react";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@maipai/ui/src/ui/collapsible";
 import { Alert, AlertDescription, AlertTitle } from "@maipai/ui/src/ui/alert";
 import { ApiError, api } from "./api";
-import type { Engine, HealthItem, Role } from "./api";
+import type { Engine, Role } from "./api";
 import type { Snapshot } from "./live";
-import { ago } from "./format";
-import { goodToKnow, needsAttention } from "./attention";
 
 export type Notify = (message: string) => void;
 
@@ -39,60 +36,6 @@ function Loading() { return <ListSkeleton rows={4} />; }
 function Problem({ message }: { message: string }) {
   return <Alert variant="destructive" role="alert"><AlertTitle>The Stack is not answering</AlertTitle><AlertDescription>{message} This page keeps trying by itself.</AlertDescription></Alert>;
 }
-const SEVERITY: Record<HealthItem["severity"], { word: string; tone: Tone }> = {
-  critical: { word: "Critical", tone: "bad" }, error: { word: "Error", tone: "bad" }, warning: { word: "Warning", tone: "warn" }, info: { word: "Good to know", tone: "muted" },
-};
-
-export function Health({ snap, refresh, notify }: { snap: Snapshot; refresh: () => void; notify: Notify }) {
-  const [busy, setBusy] = useState<string | null>(null);
-  if (!snap.loaded) return <Loading />;
-  if (!snap.health) return <Problem message={snap.error ?? "No answer yet."} />;
-  async function run(item: HealthItem, what: "fix" | "snooze") {
-    if (what === "fix" && item.fix?.action === "open_screen" && item.fix.screen) { window.location.hash = `/${item.fix.screen}`; return; }
-    setBusy(item.code);
-    try {
-      if (what === "snooze") { await api.snooze(item.code); notify("Hidden for a day. It comes back if it is still true."); }
-      else { const result = await api.fix(item.code); notify(result.result || (result.ok ? "Fixed." : "That fix did not work.")); }
-    } catch (e) {
-      notify(e instanceof ApiError ? e.message : "That could not run. Try again.");
-    } finally {
-      setBusy(null);
-      refresh();
-    }
-  }
-  const needs = needsAttention(snap.health), info = goodToKnow(snap.health);
-  if (needs.length === 0 && info.length === 0) {
-    return <EmptyState Icon={PartyPopper} tone="ok" title="All clear" text="Nothing needs you right now. This updates by itself." />;
-  }
-  const rows = (items: HealthItem[], quiet: boolean) => items.map((item) => (
-    <ListRow key={item.code}
-      Icon={quiet ? Info : item.severity === "critical" ? OctagonAlert : item.severity === "error" ? CircleAlert : TriangleAlert} tone={quiet ? "muted" : item.severity === "warning" ? "warn" : "bad"}
-      title={item.title} pills={<Pill tone={SEVERITY[item.severity].tone}>{SEVERITY[item.severity].word}</Pill>}
-      detail={item.text}
-      extra={<span className="mt-1 block text-xs text-muted-foreground">{item.cause} Open since {ago(item.since)}.</span>}
-      actions={<>
-        {item.fix && <Button size="sm" variant={quiet ? "secondary" : "default"} disabled={busy === item.code} onClick={() => { void run(item, "fix"); }}>{busy === item.code ? "Working" : item.fix.label}</Button>}
-        {item.snoozable && <Button size="sm" variant="ghost" disabled={busy === item.code} onClick={() => { void run(item, "snooze"); }}>Remind me tomorrow</Button>}
-      </>} />
-  ));
-  return (
-    <div className="flex flex-col gap-8">
-      {needs.length > 0 ? (
-        <section aria-labelledby="problems-h" className="flex flex-col gap-3">
-          <SectionHeader id="problems-h" title="Needs attention" count={needs.length} description="Each one says what is wrong and offers one fix." />
-          <List label="Needs attention">{rows(needs, false)}</List>
-        </section>
-      ) : <EmptyState Icon={PartyPopper} tone="ok" title="Nothing needs you" text="Everything below is only good to know." />}
-      {info.length > 0 && (
-        <section aria-labelledby="info-h" className="flex flex-col gap-3">
-          <SectionHeader id="info-h" title="Good to know" count={info.length} description="Nothing is wrong. These are here so you do not miss them." />
-          <List label="Good to know">{rows(info, true)}</List>
-        </section>
-      )}
-    </div>
-  );
-}
-
 function engineKind(e: Engine): StatusKind {
   if (!e.installed) return "offline";
   if (e.running) return "online";

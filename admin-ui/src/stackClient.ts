@@ -7,7 +7,7 @@ import { StackClientError } from "@maipai/ui/src/stack/StackClient";
 import { decodeBrowserStreamMessage } from "@maipai/ui/src/stack/browserAudio";
 import type {
   StackAddModelBody, StackAddModelResult, StackCategoryId, StackClient, StackInstallStarted, StackLevel, StackOrderBody, StackOrderResult, StackPickBody, StackPickResult,
-  StackRecommendedResult, StackRemoveBody, StackRemoveResult, StackRemoved, StackUnused, StackChoicesView, StackLicences, StackSelfUpdate, StackCare, StackOsUpdates,
+  StackRecommendedResult, StackRemoveBody, StackRemoveResult, StackRemoved, StackUnused, StackChoicesView, StackLicences, StackSelfUpdate, StackCare, StackOsUpdates, StackHealthItem,
   StackBrowserDownload, StackBrowserProfile, StackBrowserSession, StackConnectionRecord, StackGatedDownload, StackEgressCheck, StackEgressPurpose, StackEgressRoute, StackEgressRule, StackLora, StackLoraHit, StackLoraInstallBody, StackLoraJob, StackLoraLocked, StackLoraPatch, StackLoraSite, StackLoraSource,
 } from "@maipai/ui/src/stack/StackClient";
 
@@ -55,6 +55,11 @@ export function createStackClient(onWrite?: () => void): AdminStackClient {
     licences: {
       read: () => run(() => call<StackLicences>("GET", "/stack/v1/licences")),
       accept: () => run(async () => wrote(await call<StackLicences>("POST", "/stack/v1/licences", {}))),
+    },
+    health: {
+      read: () => run(async () => (await call<{ health: StackHealthItem[] }>("GET", "/stack/v1/health")).health),
+      fix: (code: string) => run(async () => wrote(await call<{ ok: boolean; result: string }>("POST", `/stack/v1/health/${enc(code)}/fix`, {}))),
+      snooze: (code: string) => run(async () => { await call("POST", `/stack/v1/health/${enc(code)}/snooze`, {}); wrote(undefined); }),
     },
     osUpdates: {
       read: () => run(() => call<StackOsUpdates>("GET", "/stack/v1/os-updates")),

@@ -73,6 +73,7 @@ external device, a warning-level sensor. Never snoozable: critical sensors, fan 
 
 ## Follow-ups
 
-- Move the Health page into a `commons/ui` kit page (`StackHealthPage`, `screens.json` already lists `health`) so Home mounts the same
-  component; it needs a ui release and the Home mount.
+- Done 2026-11-30: the Health page is the kit page `StackHealthPage` (`commons/ui` 0.5.840, `screens.json` names it, spec 0.1.514). The Stack admin
+  mounts it (`admin-ui/src/App.tsx`, over `StackClient.health`); Home mounts the same page over `/api/stack/health` in Settings, Stack, General
+  (inline under the status line) and Monitor. The admin change needs the next Stack release (0.3.2); not cut here.
 - Version: this is a feature, so the next release is 0.3.0 (0.2.8 if Jesse prefers patch numbers). Not cut here.
