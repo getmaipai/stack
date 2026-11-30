@@ -13,8 +13,8 @@
   },
   "dependencies": {
     "@lingui/core": "6.6.0",
-    "@maipai/spec": "file:../../commons-tags/spec-spec-v0.1.509/spec",
-    "@maipai/ui": "file:../../commons-tags/ui-ui-v0.5.833/ui",
+    "@maipai/spec": "file:../../commons-tags/spec-spec-v0.1.510/spec",
+    "@maipai/ui": "file:../../commons-tags/ui-ui-v0.5.834/ui",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "cmdk": "^1.1.1",

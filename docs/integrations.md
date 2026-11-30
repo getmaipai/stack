@@ -257,6 +257,17 @@ sidecar (`backend/src/search/ddgs_sidecar.py`) and restarts it when it dies. `st
 address itself (the Stack carries no searches and logs no words). A failed build or a service that keeps stopping is the health item
 `search.ddgs` whose fix `retry_download` restarts the attempt; `POST /stack/v1/search/retry` does the same. Adults-only gates stay in Home.
 
+## Operating system updates (OS-UPDATES-01)
+
+`GET /stack/v1/os-updates` reports `supported` (with a plain `reason` when not), the `provider`, `pending` updates (`name`, `from`, `to`, `security`),
+`security_count`, `reboot_required` and its reasons, `can_apply` and `apply_blocked` (why not), `reboot_allowed` and the last `run`. It is a local
+read: Linux runs `apt-get -s upgrade` and reads `/var/run/reboot-required`; macOS has no local read, so its list stays empty until `POST /check`
+(`softwareupdate -l`, which asks Apple). `POST /check` on Linux asks the root helper to run `apt-get update`. `POST /apply` needs the setting
+`stack.osupdates.apply` (403 without) and the root helper `maipai-osctl` (`refresh` and `upgrade` only, no arguments, no reboot; installed with
+`hwctl/install-osctl.sh`), answers 202 and runs in the background. Applying is never offered on macOS. The Stack never restarts the computer by itself;
+the existing `POST /stack/v1/admin/host/reboot` (needs `stack.admin.allow_reboot`) is the person's separate choice. `GET /history` keeps the last 20 runs.
+Plan: [plans/os-updates-2026-11-30.md](plans/os-updates-2026-11-30.md).
+
 ## Hardware care (HW-CARE-01)
 
 `GET /stack/v1/care` returns what this computer is (`machine`: laptop, desktop, server or Mac, and whether a graphics card sits behind

@@ -41,6 +41,8 @@ export interface CareEnv {
   list(path: string): string[];
   exists(path: string): boolean;
   realpath(path: string): string | null;
+  /** Last change time in ms since the epoch, or null. */
+  mtime(path: string): number | null;
 }
 
 export interface Provider {

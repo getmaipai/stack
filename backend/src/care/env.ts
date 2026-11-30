@@ -1,6 +1,6 @@
 // The real CareEnv, and the swap tests use. The root helper is `sudo -n /usr/local/sbin/maipai-hwctl <verb> <args...>`.
 import { execFile } from "node:child_process";
-import { existsSync, readdirSync, readFileSync, realpathSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { join } from "node:path";
 import type { CareEnv } from "./types";
 
@@ -26,6 +26,7 @@ export function realEnv(root = "/"): CareEnv {
     readText: (path) => { try { return readFileSync(p(path), "utf8"); } catch { return null; } },
     list: (path) => { try { return readdirSync(p(path)).sort(); } catch { return []; } },
     exists: (path) => existsSync(p(path)),
+    mtime: (path) => { try { return statSync(p(path)).mtimeMs; } catch { return null; } },
     realpath: (path) => { try { return realpathSync(p(path)); } catch { return null; } },
   };
 }

@@ -222,4 +222,13 @@ export const PRIVACY_ROWS: PrivacyRow[] = [
     setting: "stack.engines.tts.hf_token",
     hosts: ["huggingface.co"],
   },
+  {
+    id: "os-update-list",
+    what: "Refreshing the list of operating system updates",
+    when: "Only when a signed-in admin clicks Check now on the Computer updates page. On Linux the computer's own package manager (apt-get update, run by a root helper) asks the mirrors the computer is already set to use; on a Mac, softwareupdate asks Apple. Reading the list the computer already has sends nothing",
+    carries: "What the package manager or Apple's tool itself sends, which the Stack neither sees nor adds to; the Stack adds no identifier",
+    receiver: "The package mirrors configured on this computer, or Apple's software update service",
+    setting: null,
+    hosts: [],
+  },
 ];

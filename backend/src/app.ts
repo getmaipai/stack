@@ -24,6 +24,7 @@ import { checkRoutes } from "@/routes/check";
 import { updatesRoutes } from "@/routes/updates";
 import { selfUpdateRoutes } from "@/routes/selfUpdate";
 import { careRoutes } from "@/routes/care";
+import { osUpdatesRoutes } from "@/routes/osUpdates";
 import { eventsRoutes } from "@/routes/events";
 import { hardwareRoutes } from "@/routes/hardware";
 import { tiersRoutes } from "@/routes/tiers";
@@ -203,6 +204,7 @@ app.route("/stack/v1/check", checkRoutes);
 app.route("/stack/v1/updates", updatesRoutes);
 app.route("/stack/v1/self-update", selfUpdateRoutes);
 app.route("/stack/v1/care", careRoutes);
+app.route("/stack/v1/os-updates", osUpdatesRoutes);
 // STACK-LORAS-01: before the root-mounted components routes, whose `/{id}/install` would otherwise catch /loras/install.
 app.route("/stack/v1/loras", lorasRoutes);
 app.route("/stack/v1", eventsRoutes);

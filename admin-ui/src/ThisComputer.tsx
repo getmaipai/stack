@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Cpu, Gpu, Laptop, Server, Thermometer } from "lucide-react";
-import type { StackCare, StackCareSensor } from "@maipai/ui/src/stack/StackClient";
+import { osUpdatesLine } from "@maipai/ui/src/stack/StackOsUpdatesPage";
+import type { StackCare, StackCareSensor, StackOsUpdates } from "@maipai/ui/src/stack/StackClient";
 import { bytes } from "./format";
 import { IconChip, Pill, SectionHeader } from "./kit";
 import { resourceApi } from "./resourceApi";
@@ -37,10 +38,12 @@ const tone = (s: StackCareSensor): "ok" | "warn" | "bad" => (s.critical_at != nu
 export function ThisComputer({ serverName, go }: { serverName: string; go?: (id: string) => void }) {
   const [hw, setHw] = useState<Hardware | null>(null);
   const [care, setCare] = useState<StackCare | null>(null);
+  const [os, setOs] = useState<StackOsUpdates | null>(null);
   const [failed, setFailed] = useState(false);
   useEffect(() => {
     let live = true;
     const read = () => {
+      resourceApi.osUpdates().then((o) => { if (live) setOs(o); }).catch(() => undefined);
       resourceApi.care().then((c) => { if (live) setCare(c); }).catch(() => undefined);
       return resourceApi.hardware().then((h) => { if (live) { setHw(h.hardware); setFailed(false); } }).catch(() => { if (live) setFailed(true); });
     };
@@ -66,6 +69,7 @@ export function ThisComputer({ serverName, go }: { serverName: string; go?: (id:
                   ))}
                   {care.alerts.length > 0 && <Pill tone="bad">{care.alerts.length} {care.alerts.length === 1 ? "alert" : "alerts"}</Pill>}
                 </div>
+                {os && osUpdatesLine(os) && <p className="mt-2 text-sm" data-testid="os-line">{go ? <button type="button" className="text-primary underline-offset-4 hover:underline" onClick={() => go("os-updates")}>{osUpdatesLine(os)}</button> : osUpdatesLine(os)}</p>}
               </div>
               {go && <button type="button" className="inline-flex shrink-0 items-center gap-1 text-sm text-primary underline-offset-4 hover:underline" onClick={() => go("hardware")}><Thermometer className="size-4" aria-hidden="true" />Hardware</button>}
             </div>

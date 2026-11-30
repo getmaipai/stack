@@ -180,8 +180,10 @@ because every request reaches the Stack through Home.
 
 ## Privacy
 
-Loopback only. The Stack's outbound endpoints (the opt-in update check
-against the Catalog index, model and engine downloads) are declared as
+Loopback only. The Stack's outbound endpoints (the update check against
+the Catalog index and the release pages, on by default, off in Settings, and
+it only notifies: nothing installs without a click; Owner-approved: 2026-11-29;
+model and engine downloads) are declared as
 data on `GET /stack/v1/privacy` and listed in
 [docs/integrations.md](docs/integrations.md); Home's privacy page
 renders them. Adding or changing an outbound endpoint updates the route,

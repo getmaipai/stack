@@ -2,7 +2,7 @@
   "openapi": "3.0.0",
   "info": {
     "title": "MaiPai Stack API",
-    "version": "0.2.5"
+    "version": "0.2.6"
   },
   "components": {
     "schemas": {
@@ -28284,6 +28284,599 @@
                   "required": [
                     "error",
                     "code"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/stack/v1/os-updates": {
+      "get": {
+        "tags": [
+          "OS updates"
+        ],
+        "summary": "Pending operating system updates, restart needed, last run",
+        "description": "A local read of the package manager's own state; sends nothing. On macOS the list is empty until Check now.",
+        "responses": {
+          "200": {
+            "description": "The state.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "supported": {
+                      "type": "boolean"
+                    },
+                    "reason": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "provider": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "checked": {
+                      "type": "boolean"
+                    },
+                    "checked_at": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "list_refreshed_at": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "pending": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "name": {
+                            "type": "string"
+                          },
+                          "from": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "to": {
+                            "type": "string"
+                          },
+                          "security": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "name",
+                          "from",
+                          "to",
+                          "security"
+                        ]
+                      }
+                    },
+                    "security_count": {
+                      "type": "number"
+                    },
+                    "reboot_required": {
+                      "type": "boolean"
+                    },
+                    "reboot_reasons": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "can_apply": {
+                      "type": "boolean"
+                    },
+                    "apply_blocked": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "apply_setting": {
+                      "type": "string"
+                    },
+                    "reboot_allowed": {
+                      "type": "boolean"
+                    },
+                    "run": {
+                      "type": "object",
+                      "properties": {
+                        "state": {
+                          "type": "string",
+                          "enum": [
+                            "idle",
+                            "running",
+                            "done",
+                            "failed"
+                          ]
+                        },
+                        "action": {
+                          "type": "string",
+                          "nullable": true,
+                          "enum": [
+                            "check",
+                            "apply",
+                            null
+                          ]
+                        },
+                        "started_at": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "finished_at": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "message": {
+                          "type": "string",
+                          "nullable": true
+                        }
+                      },
+                      "required": [
+                        "state",
+                        "action",
+                        "started_at",
+                        "finished_at",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "supported",
+                    "reason",
+                    "provider",
+                    "checked",
+                    "checked_at",
+                    "list_refreshed_at",
+                    "pending",
+                    "security_count",
+                    "reboot_required",
+                    "reboot_reasons",
+                    "can_apply",
+                    "apply_blocked",
+                    "apply_setting",
+                    "reboot_allowed",
+                    "run"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/stack/v1/os-updates/check": {
+      "post": {
+        "tags": [
+          "OS updates"
+        ],
+        "summary": "Refresh the update list now",
+        "description": "Linux: the root helper runs apt-get update against the computer's own mirrors. macOS: softwareupdate -l asks Apple. Installs nothing.",
+        "responses": {
+          "200": {
+            "description": "The state after the check.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "supported": {
+                      "type": "boolean"
+                    },
+                    "reason": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "provider": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "checked": {
+                      "type": "boolean"
+                    },
+                    "checked_at": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "list_refreshed_at": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "pending": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "name": {
+                            "type": "string"
+                          },
+                          "from": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "to": {
+                            "type": "string"
+                          },
+                          "security": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "name",
+                          "from",
+                          "to",
+                          "security"
+                        ]
+                      }
+                    },
+                    "security_count": {
+                      "type": "number"
+                    },
+                    "reboot_required": {
+                      "type": "boolean"
+                    },
+                    "reboot_reasons": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "can_apply": {
+                      "type": "boolean"
+                    },
+                    "apply_blocked": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "apply_setting": {
+                      "type": "string"
+                    },
+                    "reboot_allowed": {
+                      "type": "boolean"
+                    },
+                    "run": {
+                      "type": "object",
+                      "properties": {
+                        "state": {
+                          "type": "string",
+                          "enum": [
+                            "idle",
+                            "running",
+                            "done",
+                            "failed"
+                          ]
+                        },
+                        "action": {
+                          "type": "string",
+                          "nullable": true,
+                          "enum": [
+                            "check",
+                            "apply",
+                            null
+                          ]
+                        },
+                        "started_at": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "finished_at": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "message": {
+                          "type": "string",
+                          "nullable": true
+                        }
+                      },
+                      "required": [
+                        "state",
+                        "action",
+                        "started_at",
+                        "finished_at",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "supported",
+                    "reason",
+                    "provider",
+                    "checked",
+                    "checked_at",
+                    "list_refreshed_at",
+                    "pending",
+                    "security_count",
+                    "reboot_required",
+                    "reboot_reasons",
+                    "can_apply",
+                    "apply_blocked",
+                    "apply_setting",
+                    "reboot_allowed",
+                    "run"
+                  ]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Not available here, or a run is going.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error",
+                    "code"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/stack/v1/os-updates/apply": {
+      "post": {
+        "tags": [
+          "OS updates"
+        ],
+        "summary": "Install the pending updates",
+        "description": "Needs `stack.osupdates.apply` and the root helper. Answers 202 at once and runs in the background; poll `GET /`. Never restarts the computer.",
+        "responses": {
+          "202": {
+            "description": "Started.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "supported": {
+                      "type": "boolean"
+                    },
+                    "reason": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "provider": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "checked": {
+                      "type": "boolean"
+                    },
+                    "checked_at": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "list_refreshed_at": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "pending": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "name": {
+                            "type": "string"
+                          },
+                          "from": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "to": {
+                            "type": "string"
+                          },
+                          "security": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "name",
+                          "from",
+                          "to",
+                          "security"
+                        ]
+                      }
+                    },
+                    "security_count": {
+                      "type": "number"
+                    },
+                    "reboot_required": {
+                      "type": "boolean"
+                    },
+                    "reboot_reasons": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "can_apply": {
+                      "type": "boolean"
+                    },
+                    "apply_blocked": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "apply_setting": {
+                      "type": "string"
+                    },
+                    "reboot_allowed": {
+                      "type": "boolean"
+                    },
+                    "run": {
+                      "type": "object",
+                      "properties": {
+                        "state": {
+                          "type": "string",
+                          "enum": [
+                            "idle",
+                            "running",
+                            "done",
+                            "failed"
+                          ]
+                        },
+                        "action": {
+                          "type": "string",
+                          "nullable": true,
+                          "enum": [
+                            "check",
+                            "apply",
+                            null
+                          ]
+                        },
+                        "started_at": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "finished_at": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "message": {
+                          "type": "string",
+                          "nullable": true
+                        }
+                      },
+                      "required": [
+                        "state",
+                        "action",
+                        "started_at",
+                        "finished_at",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "supported",
+                    "reason",
+                    "provider",
+                    "checked",
+                    "checked_at",
+                    "list_refreshed_at",
+                    "pending",
+                    "security_count",
+                    "reboot_required",
+                    "reboot_reasons",
+                    "can_apply",
+                    "apply_blocked",
+                    "apply_setting",
+                    "reboot_allowed",
+                    "run"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Applying is off in Settings.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error",
+                    "code"
+                  ]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Not available here, blocked, or a run is going.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error",
+                    "code"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/stack/v1/os-updates/history": {
+      "get": {
+        "tags": [
+          "OS updates"
+        ],
+        "summary": "The last 20 checks and installs",
+        "responses": {
+          "200": {
+            "description": "Newest first.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "entries": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "at": {
+                            "type": "string"
+                          },
+                          "action": {
+                            "type": "string",
+                            "enum": [
+                              "check",
+                              "apply"
+                            ]
+                          },
+                          "ok": {
+                            "type": "boolean"
+                          },
+                          "pending_before": {
+                            "type": "number"
+                          },
+                          "message": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "at",
+                          "action",
+                          "ok",
+                          "pending_before",
+                          "message"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "entries"
                   ]
                 }
               }
