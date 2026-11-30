@@ -73,7 +73,9 @@ test("login sets a cookie with HttpOnly, SameSite=Strict, Path=/, no Secure over
   expect(forwarded.headers.get("set-cookie")).toContain("Secure");
   const session = await fetch(`${base}/stack/v1/admin/session`, { headers: { cookie: `stack_admin=${token}` } });
   expect(session.status).toBe(200);
-  expect((await body(session)).signed_in).toBe(true);
+  const signedIn = await body(session);
+  expect(signedIn.signed_in).toBe(true);
+  expect(String(signedIn.server_name).length).toBeGreaterThan(0);
   expect((await fetch(`${base}/stack/v1/admin/session`)).status).toBe(401);
 });
 

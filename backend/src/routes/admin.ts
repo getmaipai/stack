@@ -11,6 +11,8 @@ import { AdminError, changePassword, login, logout, setupAdmin, validateSession 
 import { adminCookie, ADMIN_COOKIE } from "@/lib/adminGuard";
 import { dataDir } from "@/lib/paths";
 import { logger } from "@/lib/log";
+import { hostname } from "node:os";
+import { settingValues } from "@/settings";
 
 const SESSION_COOKIE_MAX_AGE = 12 * 60 * 60;
 const Fail = z.object({ error: z.string(), code: z.string(), retry_after: z.number().int().optional() });
@@ -45,7 +47,7 @@ const passwordRoute = createRoute({
 const sessionRoute = createRoute({
   method: "get", path: "/session", tags: ["Admin"], summary: "Who am I: the current sign-in and when it ends",
   responses: {
-    200: { content: { "application/json": { schema: z.object({ signed_in: z.literal(true), expires_at: z.string() }) } }, description: "Signed in; `expires_at` is the absolute 12-hour limit." },
+    200: { content: { "application/json": { schema: z.object({ signed_in: z.literal(true), expires_at: z.string(), server_name: z.string() }) } }, description: "Signed in; `expires_at` is the absolute 12-hour limit; `server_name` is the setting `stack.admin.server_name`, or this computer's own name when it is empty (only a signed-in admin sees it)." },
     401: { content: { "application/json": { schema: Fail } }, description: "Not signed in." },
   },
 });
@@ -140,5 +142,6 @@ adminRoutes.openapi(sessionRoute, async (c) => {
   const token = adminCookie(c.req.raw);
   const session = token ? await validateSession(token) : null;
   if (!session) return c.json({ error: "You are not signed in. Sign in with the admin password.", code: "invalid_session" }, 401);
-  return c.json({ signed_in: true as const, expires_at: new Date(session.expiresAt).toISOString() }, 200);
+  const named = String(settingValues()["stack.admin.server_name"] ?? "").trim();
+  return c.json({ signed_in: true as const, expires_at: new Date(session.expiresAt).toISOString(), server_name: named || hostname().split(".")[0] || "this computer" }, 200);
 });

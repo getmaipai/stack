@@ -2,7 +2,7 @@
   "openapi": "3.0.0",
   "info": {
     "title": "MaiPai Stack API",
-    "version": "0.2.1"
+    "version": "0.2.2"
   },
   "components": {
     "schemas": {
@@ -33668,7 +33668,7 @@
         "summary": "Who am I: the current sign-in and when it ends",
         "responses": {
           "200": {
-            "description": "Signed in; `expires_at` is the absolute 12-hour limit.",
+            "description": "Signed in; `expires_at` is the absolute 12-hour limit; `server_name` is the setting `stack.admin.server_name`, or this computer's own name when it is empty (only a signed-in admin sees it).",
             "content": {
               "application/json": {
                 "schema": {
@@ -33682,11 +33682,15 @@
                     },
                     "expires_at": {
                       "type": "string"
+                    },
+                    "server_name": {
+                      "type": "string"
                     }
                   },
                   "required": [
                     "signed_in",
-                    "expires_at"
+                    "expires_at",
+                    "server_name"
                   ]
                 }
               }

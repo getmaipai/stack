@@ -58,15 +58,17 @@ function screenFromHash(): Screen {
 
 export function App() {
   const [auth, setAuth] = useState<"checking" | "out" | "in">("checking");
+  const [serverName, setServerName] = useState("");
+  const signedIn = useCallback(() => { api.session().then((s) => { setServerName(s.server_name); document.title = `${s.server_name} · MaiPai Stack admin`; }).catch(() => undefined); setAuth("in"); }, []);
   useEffect(() => {
-    api.session().then(() => setAuth("in")).catch(() => setAuth("out"));
+    api.session().then((s) => { setServerName(s.server_name); document.title = `${s.server_name} · MaiPai Stack admin`; setAuth("in"); }).catch(() => setAuth("out"));
   }, []);
   if (auth === "checking") return <div className="flex min-h-dvh flex-col items-center justify-center gap-3 text-sm text-muted-foreground" role="status"><span className="animate-pulse"><IconChip Icon={Layers} size="lg" /></span>Connecting to the Stack</div>;
-  if (auth === "out") return <><Login onSignedIn={() => setAuth("in")} /><Toaster /></>;
-  return <Signed onSignedOut={() => setAuth("out")} />;
+  if (auth === "out") return <><Login onSignedIn={signedIn} /><Toaster /></>;
+  return <Signed serverName={serverName} onSignedOut={() => setAuth("out")} />;
 }
 
-function Signed({ onSignedOut }: { onSignedOut: () => void }) {
+function Signed({ onSignedOut, serverName }: { onSignedOut: () => void; serverName: string }) {
   const { snap, refresh } = useLive(onSignedOut);
   const { dark, toggle } = useTheme();
   const [screen, setScreen] = useState<Screen>(screenFromHash);
@@ -129,12 +131,13 @@ function Signed({ onSignedOut }: { onSignedOut: () => void }) {
       <nav aria-label="Main" className="hidden w-60 shrink-0 flex-col gap-1 overflow-y-auto border-e bg-sidebar p-4 text-sidebar-foreground md:sticky md:top-0 md:flex md:h-dvh md:self-start">
         <div className="flex items-center gap-3 px-2 pb-2 pt-1">
           <IconChip Icon={Layers} size="md" />
-          <div className="min-w-0 leading-tight"><p className="font-semibold tracking-tight">MaiPai Stack</p><p className="text-xs text-muted-foreground">Admin</p></div>
+          <div className="min-w-0 leading-tight"><p className="break-words font-semibold tracking-tight" title={serverName}>{serverName || "MaiPai Stack"}</p><p className="text-xs text-muted-foreground">MaiPai Stack admin</p></div>
         </div>
+        <div className="flex flex-col gap-0.5">{NAV.filter((n) => n.id === "overview").map(navButton)}</div>
         {GROUPS.map((g) => (
           <div key={g.id} role="group" aria-label={g.label} className="flex flex-col gap-0.5">
             <p className="nav-label" aria-hidden="true">{g.label}</p>
-            {NAV.filter((n) => n.group === g.id).map(navButton)}
+            {NAV.filter((n) => n.group === g.id && n.id !== "overview").map(navButton)}
           </div>
         ))}
       </nav>

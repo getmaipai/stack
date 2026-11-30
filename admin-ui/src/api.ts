@@ -113,7 +113,7 @@ export interface AppKeyRecord {
 }
 
 export const api = {
-  session: () => call<{ signed_in: true; expires_at: string }>("GET", "/stack/v1/admin/session"),
+  session: () => call<{ signed_in: true; expires_at: string; server_name: string }>("GET", "/stack/v1/admin/session"),
   setup: (code: string, password: string) => call<{ ok: true }>("POST", "/stack/v1/admin/setup", { code, password }),
   changePassword: (current: string, next: string) => call<{ ok: true }>("POST", "/stack/v1/admin/password", { current, new: next }),
   login: (password: string) => call<{ ok: true }>("POST", "/stack/v1/admin/login", { password }),
