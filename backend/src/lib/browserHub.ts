@@ -84,7 +84,7 @@ export function pageAdapter(page: Page, machine?: string): PageLike {
     async press(key) { await page.keyboard.press(key as never); },
     async scroll(dy) { await page.mouse.wheel({ deltaY: dy }); },
     close: () => page.close(),
-    async startScreencast(onFrame) {
+    async startScreencast(onFrame, videoOn) {
       const client = await page.createCDPSession();
       const governor = new QualityGovernor();
       let bytes = 0;
@@ -98,7 +98,7 @@ export function pageAdapter(page: Page, machine?: string): PageLike {
       });
       await start(governor.quality);
       // BROWSER-15: heavy moving pictures step the quality down, still pages climb back to sharp.
-      const timer = setInterval(() => { const next = governor.sample(bytes); bytes = 0; if (next !== null) void client.send("Page.stopScreencast").catch(() => undefined).then(() => start(next)).catch(() => undefined); }, 1000);
+      const timer = setInterval(() => { const next = governor.sample(videoOn?.() === true ? 0 : bytes); bytes = 0; if (next !== null) void client.send("Page.stopScreencast").catch(() => undefined).then(() => start(next)).catch(() => undefined); }, 1000);
       return async () => { clearInterval(timer); await client.send("Page.stopScreencast").catch(() => undefined); await client.detach().catch(() => undefined); };
     },
     ...(machine === undefined ? {} : { startAudio: (onFrame: (frame: Uint8Array) => void, onEnd: () => void) => startAudioCapture(machine, onFrame, onEnd) }),

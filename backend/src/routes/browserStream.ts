@@ -10,6 +10,7 @@ import { tokenMatches } from "@/lib/requestGuard";
 import { HOME_TOKEN_HEADER } from "@/lib/adultView";
 import { ADMIN_COOKIE } from "@/lib/adminGuard";
 import { validateSession } from "@/lib/adminAuth";
+import { VideoFeed, startVideoEncoder, videoEncoderAvailable } from "@/lib/browserVideo";
 
 /** Loopback or the same host as the request: a page from anywhere else (a site the browser itself visited) is refused. */
 export function originAllowed(origin: string | undefined, host: string | undefined): boolean {
@@ -41,7 +42,7 @@ export function addressFrom(text: string): string | null {
   } catch { return null; }
 }
 
-export function parseInput(text: string): { pointer?: PointerInput; key?: KeyInput; nav?: string; control?: "back" | "forward" | "reload" | "stop"; resize?: { width: number; height: number; scale: number }; audio?: boolean } | null {
+export function parseInput(text: string): { pointer?: PointerInput; key?: KeyInput; nav?: string; control?: "back" | "forward" | "reload" | "stop"; resize?: { width: number; height: number; scale: number }; audio?: boolean; video?: boolean; keyframe?: boolean } | null {
   let raw: Record<string, unknown>;
   try { raw = JSON.parse(text) as Record<string, unknown>; } catch { return null; }
   if (raw.t === "pointer" && typeof raw.type === "string" && POINTER.has(raw.type)) {
@@ -54,6 +55,8 @@ export function parseInput(text: string): { pointer?: PointerInput; key?: KeyInp
   if (raw.t === "nav" && typeof raw.url === "string") { const nav = addressFrom(raw.url); if (nav !== null) return { nav }; }
   if (typeof raw.t === "string" && CONTROLS.has(raw.t)) return { control: raw.t as "back" | "forward" | "reload" | "stop" };
   if (raw.t === "audio" && typeof raw.on === "boolean") return { audio: raw.on };
+  if (raw.t === "video" && typeof raw.on === "boolean") return { video: raw.on };
+  if (raw.t === "keyframe") return { keyframe: true };
   if (raw.t === "resize" && typeof raw.width === "number" && typeof raw.height === "number" && Number.isFinite(raw.width) && Number.isFinite(raw.height)) return { resize: { width: raw.width, height: raw.height, scale: typeof raw.scale === "number" && Number.isFinite(raw.scale) ? Math.max(1, Math.min(2, raw.scale)) : 1 } };
   return null;
 }
@@ -88,6 +91,8 @@ browserStreamRoutes.get("/:id/stream", async (c, next) => {
   let navError: string | null = null; // the last address that would not open, in words; cleared by the next try
   let audio: { stop(): Promise<void> } | null = null;
   let sendNow: (() => Promise<void>) | null = null;
+  let feed: VideoFeed | null = null;
+  let startFeed: ((on: boolean) => Promise<void>) | null = null;
   const stateTimer: { id?: ReturnType<typeof setInterval> } = {};
   return {
     async onOpen(_event, client) {
@@ -100,12 +105,34 @@ browserStreamRoutes.get("/:id/stream", async (c, next) => {
       sendNow = sendState;
       void sendState();
       stateTimer.id = setInterval(() => { void sendState(); }, 400);
-      stop = await viewer.page.startScreencast((jpeg) => { client.send(jpeg as Uint8Array<ArrayBuffer>); });
+      const say = (text: string): void => { try { client.send(text); } catch { /* the viewer left */ } };
+      const wantsVideo = (): boolean => feed !== null && feed.active;
+      // Video is opt-in per viewer ({t:"video",on:true}); until then, and whenever it is not available, pictures go out as JPEG as before.
+      stop = await viewer.page.startScreencast((jpeg, width, height) => {
+        if (feed?.frame(jpeg, width, height)) return;
+        client.send(jpeg as Uint8Array<ArrayBuffer>);
+      }, wantsVideo);
+      startFeed = async (on: boolean): Promise<void> => {
+        if (!on) { feed?.off(); say(JSON.stringify({ t: "video", state: "off" })); return; }
+        const found = await videoEncoderAvailable();
+        if (found === null) { say(JSON.stringify({ t: "video", state: "unavailable" })); return; }
+        feed ??= new VideoFeed({
+          send: (frame) => { try { client.send(frame as Uint8Array<ArrayBuffer>); } catch { /* the viewer left */ } },
+          start: (onUnit, onEnd) => startVideoEncoder(found.bin, found.encoder, onUnit, onEnd),
+          onEnd: () => say(JSON.stringify({ t: "video", state: "unavailable" })),
+          minGapMs: 33, // 30 pictures a second is smooth and halves the bitrate against the screencast's 60
+        });
+        feed.on();
+        say(JSON.stringify({ t: "video", state: "on" }));
+      };
     },
     async onMessage(event, client) {
       if (typeof event.data !== "string") return;
       const viewer = browserSessions.viewer(id);
-      const wanted = parseInput(event.data)?.audio;
+      const parsed = parseInput(event.data);
+      if (parsed?.video !== undefined) { await startFeed?.(parsed.video); return; } // like sound: any viewer may switch it
+      if (parsed?.keyframe) { feed?.keyframe(); return; }
+      const wanted = parsed?.audio;
       if (wanted !== undefined) { // Sound is listening, not driving: any viewer may switch it, whoever holds control.
         await audio?.stop().catch(() => undefined); audio = null;
         const say = (state: "on" | "off" | "unavailable"): void => { try { client.send(JSON.stringify({ t: "audio", state })); } catch { /* the viewer left */ } };
@@ -130,6 +157,7 @@ browserStreamRoutes.get("/:id/stream", async (c, next) => {
     },
     async onClose() {
       if (stateTimer.id !== undefined) clearInterval(stateTimer.id);
+      feed?.off();
       await stop?.().catch(() => undefined);
       await audio?.stop().catch(() => undefined);
       audio = null;

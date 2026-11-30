@@ -122,7 +122,8 @@ that reason, the way the search sidecar does.
 - **Stream.** `GET /stack/v1/browser/sessions/{id}/stream` is a websocket behind the same
   authentication as every control route. Phase 1 uses the DevTools screencast: picture frames
   out, pointer and key events back. No audio. Smoother video and audio would need WebRTC
-  streaming (the Neko or Kasm approach); that is a later option.
+  streaming (the Neko or Kasm approach); that is a later option. Since 2026-11-29 (BROWSER-16) a viewer that can decode H.264 gets video
+  instead of JPEG on the same socket (`docs/BACKLOG.md`); sound has its own frames.
 - **Nothing kept.** Frames and key presses pass through memory only. They are never written
   to disk or to a log, in the Stack or in Home's relay.
 - **Layout.** A top bar with the page's address as text and Back, Reload and Stop. A banner
