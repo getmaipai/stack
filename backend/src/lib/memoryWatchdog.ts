@@ -762,15 +762,19 @@ export class MemoryWatchdog {
 
   private checkUnaccounted(): void {
     const report = this.report();
-    const bytes = report.stack.unaccounted_bytes;
+    // The Stack's own process (its database, caches and KV bookkeeping) is a standing baseline, not a leak: only memory above it counts.
+    const ownBytes = this.rows.find((row) => row.pid === this.ownPid)?.rssBytes ?? 0;
+    const bytes = Math.max(0, report.stack.unaccounted_bytes - ownBytes);
+    const registered = ownedPids();
+    const biggest = report.stack.processes.filter((row) => row.pid !== this.ownPid && !registered.has(row.pid))[0];
     const now = this.now();
     if (bytes > 4 * GB) {
       this.unaccountedSince ??= now;
       if (!this.unaccountedRaised && now - this.unaccountedSince >= 2 * 60_000) {
         this.unaccountedRaised = true;
         void this.actions.unloadIdleWorkers();
-        logger.appendLine(JSON.stringify({ event: "memory.unaccounted", bytes, unregistered_count: report.stack.unregistered.count, unregistered_bytes: report.stack.unregistered.bytes }));
-        raise({ code: "memory-unaccounted", severity: "warning", title: "MaiPai is using more memory than its models account for", text: `${gb(bytes)} GB is unaccounted for, with ${report.stack.unregistered.count} unregistered helper processes. Idle helpers were unloaded.`, cause: "The Stack process tree uses more memory than loaded models account for.", fix: { label: "Restart engine", action: "restart_engine" } });
+        logger.appendLine(JSON.stringify({ event: "memory.unaccounted", bytes, unregistered_count: report.stack.unregistered.count, unregistered_bytes: report.stack.unregistered.bytes, largest_unregistered: biggest ?? null }));
+        raise({ code: "memory-unaccounted", severity: "warning", title: "MaiPai is using more memory than its models account for", text: `${gb(bytes)} GB is unaccounted for, with ${report.stack.unregistered.count} unregistered helper processes. Idle helpers were unloaded.`, cause: biggest ? `The Stack process tree uses more memory than loaded models account for. The largest process the Stack did not start itself is ${biggest.name} (pid ${biggest.pid}, ${gb(biggest.bytes)} GB).` : "The Stack process tree uses more memory than loaded models account for. No single unregistered process stands out: the loaded engines themselves grew past their measured peaks.", fix: { label: "Restart engine", action: "restart_engine" } });
       }
     } else { this.unaccountedSince = null; if (bytes < 2 * GB && this.unaccountedRaised) { resolveHealth("memory-unaccounted"); this.unaccountedRaised = false; } }
   }

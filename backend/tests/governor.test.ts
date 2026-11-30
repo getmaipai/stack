@@ -743,11 +743,23 @@ test("admission-refused-repeatedly still raises after three refusals of the same
   ]) });
   stops.push(stop);
   await Bun.sleep(5);
-  await admit({ id: "refuse-me", kind: "resident", class: "warm", requestedBytes: 2 * GB });
-  await admit({ id: "refuse-me", kind: "resident", class: "warm", requestedBytes: 2 * GB });
+  for (let attempt = 0; attempt < 2; attempt++) { await admit({ id: "refuse-me", kind: "resident", class: "warm", requestedBytes: 2 * GB }); withdraw("refuse-me"); }
   const third = await admit({ id: "refuse-me", kind: "resident", class: "warm", requestedBytes: 2 * GB });
   expect(third).toMatchObject({ queued: true, position: 1 });
-  expect(listHealth().find((entry) => entry.code === "admission-refused-repeatedly")).toMatchObject({ severity: "warning", title: "Work is waiting for memory" });
+  const alert = listHealth().find((entry) => entry.code === "admission-refused-repeatedly");
+  expect(alert).toMatchObject({ severity: "warning", title: "Work is waiting for memory" });
+  // The alert says why, not only that the budget is full.
+  expect(alert?.cause).toContain("Memory pressure is warn");
+});
+
+test("the queue's own retries of one waiting request are not new refusals, so the alert stays closed", async () => {
+  const stop = startGovernor({ pid: 1, pollMs: 25, memoryReader: scriptedMemoryReader([
+    { totalBytes: 64 * GB, freeBytes: 8 * GB, availablePercent: 12, pressure: "warn", degraded: false },
+  ]) });
+  stops.push(stop);
+  await Bun.sleep(5);
+  for (let attempt = 0; attempt < 5; attempt++) await admit({ id: "patient", kind: "resident", class: "warm", requestedBytes: 2 * GB });
+  expect(listHealth().map((entry) => entry.code)).not.toContain("admission-refused-repeatedly");
 });
 
 test("a release during a degraded read keeps the head queued with its promise pending, and the next good read admits it", async () => {

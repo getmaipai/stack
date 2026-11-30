@@ -634,6 +634,13 @@ function usesFlexBand(request: GovernorRequest, peakBytes: number): boolean {
 export type AdmissionGate = (request: GovernorRequest, peakBytes: number) => { ok: true } | { ok: false; reason: string };
 let admissionGate: AdmissionGate | null = null;
 export function setAdmissionGate(gate: AdmissionGate | null): void { admissionGate = gate; }
+/** Why a request is waiting, in the words the person sees: the same reasons the decision log gives, so an alert never says only "cannot admit". */
+function waitReasonFor(request: GovernorRequest): string {
+  const gatedNow = gateVerdict(request, peakFor(request).bytes);
+  return windowHolds(request) ? "A Max job is waiting for the computer." : heldByCodingMode(request) ? "The large coding mode is holding this work." : !gatedNow.ok ? gatedNow.reason : pressure !== "normal" ? `Memory pressure is ${pressure}.` : "The current memory budget cannot admit the request.";
+}
+/** A request that has waited this long raises the memory-wait alert even if it was only ever refused once. */
+const LONG_WAIT_ALERT_MS = 60_000;
 export function gateVerdict(request: GovernorRequest, peakBytes: number): { ok: true } | { ok: false; reason: string } { return admissionGate ? admissionGate(request, peakBytes) : { ok: true }; }
 
 /** Whether the Max window keeps this request out. While a Max job is open nothing but the owner and reserved items starts; while it only drains, a generator that is not Boost or Max may still start by fit (QUEUE-FIT-01), and the backfill guard stops that once the Max job has waited too long. */
@@ -752,9 +759,11 @@ export async function admit(request: GovernorRequest): Promise<GovernorHandle | 
   const closedByBackfill = fits && passed.some((waiting) => agedOut(waiting));
   if (closedByBackfill || !fits) {
     for (let index = queue.length - 1; index >= 0; index--) if (queue[index]!.settled) queue.splice(index, 1);
-    const refusals = (refusalCounts.get(request.id) ?? 0) + 1;
+    // One refusal per request that starts waiting: the queue's own retries of a request already waiting are not new refusals (they tripped the alert within seconds).
+    const alreadyWaiting = queue.some((row) => !row.settled && row.request.id === request.id);
+    const refusals = (refusalCounts.get(request.id) ?? 0) + (alreadyWaiting ? 0 : 1);
     refusalCounts.set(request.id, refusals);
-    if (refusals >= 3) raise({ code: "admission-refused-repeatedly", severity: "warning", title: "Work is waiting for memory", text: `The governor has deferred ${request.id} repeatedly.`, cause: "The current memory budget cannot admit the request.", fix: { label: "Free memory", action: "free_memory" } });
+    if (refusals >= 3) raise({ code: "admission-refused-repeatedly", severity: "warning", title: "Work is waiting for memory", text: `The governor has deferred ${request.id} repeatedly. ${waitReasonFor(request)}`, cause: waitReasonFor(request), fix: { label: "Free memory", action: "free_memory" } });
     const requestIsReserved = requestClass(request) === "reserved";
     const waitingNonReserved = queue.filter((entry) => !entry.settled && requestClass(entry.request) !== "reserved").length;
     const waitingReserved = queue.filter((entry) => !entry.settled && requestClass(entry.request) === "reserved").length;
@@ -1028,6 +1037,11 @@ export function startGovernor(options: StartGovernorOptions): () => void {
     }
     memoryReadingDegraded = false;
     lastDegradedProbeError = null;
+    // A request nobody is waiting on any more no longer counts: drop its refusals and close the alert when no waiting request has been refused 3 times.
+    for (const id of [...refusalCounts.keys()]) if (!queue.some((row) => !row.settled && row.request.id === id)) refusalCounts.delete(id);
+    const longWaiter = queue.find((row) => !row.settled && Date.now() - row.queuedAt >= LONG_WAIT_ALERT_MS);
+    if (longWaiter) raise({ code: "admission-refused-repeatedly", severity: "warning", title: "Work is waiting for memory", text: `${longWaiter.request.id} has waited over a minute. ${waitReasonFor(longWaiter.request)}`, cause: waitReasonFor(longWaiter.request), fix: { label: "Free memory", action: "free_memory" } });
+    else if (![...refusalCounts.values()].some((count) => count >= 3)) resolveHealth("admission-refused-repeatedly");
     resolveHealth("memory-reading-unavailable");
     totalMemoryBytes = options.totalMemory?.() ?? reading.totalBytes;
     freeMemoryBytes = options.freeMemory?.() ?? reading.freeBytes;

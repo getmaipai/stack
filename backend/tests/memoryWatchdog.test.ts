@@ -868,13 +868,14 @@ test("unaccounted Stack memory unloads once after two minutes and resolves below
   { const { logsDir: dir } = await import("@/lib/paths"); const { rmSync } = await import("node:fs"); rmSync(join(dir, "stack.log"), { force: true }); }
   __setGovernorTuningForTestsOnly({ totalMemoryBytes: TOTAL, freeMemoryBytes: 80 * GB, tier: "p128" });
   await admit({ id: "chat", kind: "resident", class: "reserved", measuredPeakBytes: 6 * GB, requestedBytes: 6 * GB });
-  const sampler = fakeSampler([row({ pid: 500, ppid: 1, rssBytes: 6 * GB }), row({ pid: 620, ppid: 500, ageSeconds: 120, rssBytes: 6 * GB })]);
+  const sampler = fakeSampler([row({ pid: 500, ppid: 1, rssBytes: 6 * GB }), row({ pid: 620, ppid: 500, ageSeconds: 120, rssBytes: 12 * GB })]);
   const actions = fakeActions(); let clock = 1_000_000;
   const dog = new MemoryWatchdog({ sampler, actions, now: () => clock, ownPid: 500, kill: () => {}, commandOf: () => null });
-  await dog.tick(); expect(dog.report().stack.unaccounted_bytes).toBe(6 * GB);
+  await dog.tick(); expect(dog.report().stack.unaccounted_bytes).toBe(12 * GB);
   clock += 120_000; await dog.tick(); await dog.tick();
   expect(actions.log.filter((line) => line === "unload-idle")).toHaveLength(1);
   expect(listHealth().map((item) => item.code)).toContain("memory-unaccounted");
+  expect(listHealth().find((item) => item.code === "memory-unaccounted")?.cause).toContain("pid 620");
   const { logsDir } = await import("@/lib/paths");
   const unaccountedLines = readFileSync(join(logsDir, "stack.log"), "utf8").split("\n").filter(Boolean).flatMap((line) => { try { return [JSON.parse(line) as Record<string, unknown>]; } catch { return []; } }).filter((line) => line.event === "memory.unaccounted");
   expect(unaccountedLines).toHaveLength(1);
