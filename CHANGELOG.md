@@ -9,6 +9,10 @@ is published yet. This file tracks what either picks up.
 
 ## [Unreleased]
 
+### Changed
+
+- Admin page: pages use the full window width (up to 90 rem) instead of a centred 64 rem column, and the scrollbar sits at the window edge.
+
 ### Added
 
 - Operating system updates (OS-UPDATES-01): the Stack lists the computer's pending updates (Linux apt with the security count and the restart-needed flag; macOS Software Update on request), with Check now, Apply and a one-line summary on the Overview. `GET /stack/v1/os-updates`, `POST .../check`, `POST .../apply`, `GET .../history`. Reading is local; Check now uses the package manager's own mirrors or Apple (a privacy row); Apply needs `stack.osupdates.apply` (off by default) and the narrow root helper `maipai-osctl` (`hwctl/install-osctl.sh` in the build; two verbs, no reboot) and never restarts the computer. macOS lists only: updates there restart the Mac, so they are installed in System Settings. Release v0.2.6, with the Hugging Face token prompt for gated downloads. Plan: docs/plans/os-updates-2026-11-30.md.

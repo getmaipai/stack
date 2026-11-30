@@ -173,7 +173,8 @@ function Signed({ onSignedOut, serverName }: { onSignedOut: () => void; serverNa
             <Button variant="ghost" size="icon-sm" onClick={() => { void signOut(); }} aria-label="Sign out"><LogOut aria-hidden="true" /></Button>
           </div>
         </header>
-        <main id="main-scroll" className="mx-auto min-h-0 w-full max-w-5xl flex-1 overflow-y-auto overscroll-contain px-4 py-8 md:px-8 md:py-10">
+        <main id="main-scroll" className="min-h-0 w-full flex-1 overflow-y-auto overscroll-contain px-4 py-8 md:px-8 md:py-10">
+          <div className="mx-auto w-full max-w-[90rem]">
           {/* The AI and models and Styles pages (@maipai/ui) write their own titles, so the shell does not repeat them. */}
           {screen !== "models" && screen !== "styles" && (
             <div className="mb-8 flex flex-col gap-2">
@@ -201,6 +202,7 @@ function Signed({ onSignedOut, serverName }: { onSignedOut: () => void; serverNa
             {screen === "account" && <AccountScreen client={stackClient} />}
             {screen === "tools" && <Tools roleLabels={roleLabels} notify={notify} />}
           </div>
+        </div>
         </main>
       </div>
       <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-10 flex border-t bg-background/80 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl md:hidden">
