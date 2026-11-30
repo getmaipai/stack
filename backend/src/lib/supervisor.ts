@@ -1,3 +1,4 @@
+import { assignmentEnv } from "@/lib/fitAssignment";
 import { beginStallWatch, failStalled, findStalled, stallLimitMs, type StallWatchHandle } from "@/lib/stallWatch";
 import { AsyncLocalStorage } from "node:async_hooks";
 // The per-role supervisor: one process per role binding, three kinds
@@ -1911,7 +1912,7 @@ async function startSpawnedProcessOnce(role: RoleId, modelId: string | undefined
   }
   const spawnEngine = () => {
     try {
-      return Bun.spawn(plan.command, { stdout: "ignore", stderr: "pipe", stdin: plan.stdin, env: { ...(plan.env ?? { ...process.env, HF_HUB_CACHE: hfHubRoot }), ...(plan.apiKey ? { LLAMA_API_KEY: plan.apiKey, SPLASH_API_KEY: plan.apiKey, [ENGINE_KEY_ENV]: plan.apiKey } : {}) } });
+      return Bun.spawn(plan.command, { stdout: "ignore", stderr: "pipe", stdin: plan.stdin, env: { ...(plan.env ?? { ...process.env, HF_HUB_CACHE: hfHubRoot }), ...assignmentEnv(role), ...(plan.apiKey ? { LLAMA_API_KEY: plan.apiKey, SPLASH_API_KEY: plan.apiKey, [ENGINE_KEY_ENV]: plan.apiKey } : {}) } });
     } catch (error) {
       // A binary that will not even start (a truncated or wrong-arch file)
       // is the same failure as a crash before health, said in one sentence.
@@ -2382,6 +2383,7 @@ export type RetireCause =
   | "memory-watchdog"
   | "memory-ceiling"
   | "maintenance-restart"
+  | "device-change"
   | "canary-request"
   | "tier-reduced-enter"
   | "tier-reduced-leave"

@@ -27,6 +27,7 @@ import { ensureChatEngineAssets } from "@/lib/chatEngineAssets";
 import { STACK_MODELS, STACK_STEMS_MODELS, STACK_VOICE_CONVERT_MODELS } from "@/lib/modelCatalog";
 import { startSelfHeal } from "@/lib/selfHeal";
 import { startCare } from "@/care/registry";
+import { startFitWatch } from "@/lib/fitWatch";
 import { startAttention } from "@/lib/attention";
 import { registerDefaultProviders } from "@/lib/attentionProviders";
 import { checkSelfUpdate } from "@/lib/selfUpdate";
@@ -168,6 +169,7 @@ async function serve(): Promise<void> {
   const stopMemoryWatchdog = startMemoryWatchdog();
   const stopResourceHistory = startResourceHistory();
   // HW-CARE-01: temperatures and fans every 10 s; any hold a crash left behind is given back first.
+  const stopFitWatch = await startFitWatch();
   const stopCare = startCare();
   // NEEDS-ATTENTION-01: every source that can make the Stack say "needs attention", read once a minute.
   registerDefaultProviders();
@@ -208,6 +210,7 @@ async function serve(): Promise<void> {
     stopMemoryWatchdog();
     stopResourceHistory();
     stopCare();
+    stopFitWatch();
     stopAttention();
     stopVolumeWatch();
     clearInterval(idle);

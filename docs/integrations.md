@@ -260,7 +260,11 @@ ladder per ticked feature from the tier rows and the catalog's measured sizes, a
 - `POST /stack/v1/fit-solver/apply` takes the same body, refuses (409) a plan whose guaranteed solve does not fit, stores the
   plan (meta key `fit.applied`) and writes the standard-level pick of each ticked feature that has a model list when this
   computer has a hardware profile. `sizeMachine` and the tier rows stay as the fallback.
-- Events on the feed: `fit.applied`, `fit.devices_changed`, `fit.role_moved`.
+- Events on the feed: `fit.applied`; `fit.devices_changed` (`added`, `removed`, `guaranteed_ok`); `fit.role_moved` (`feature`,
+  `role`, `from`, `to` as `{ device_id, model }` or null, and a plain `reason`).
+- Hot-plug: the daemon checks the cards every 5 seconds. When the list changes and a plan was applied, it re-plans, pins each
+  moved role to its card (`CUDA_VISIBLE_DEVICES` set to the card's driver identity, empty for the processor) and recycles it
+  between requests. Critical features sit on internal devices, so an unplug never restarts them.
 
 ## Network routes
 

@@ -23,6 +23,8 @@ export interface GpuCard {
   index: number;
   name: string;
   busId: string | null;
+  /** The driver's card identity (`GPU-...`). Unlike an index it survives another card being unplugged, so engines are pinned by it. */
+  uuid: string | null;
   totalBytes: number;
   /** Memory the driver holds back for itself, as `nvidia-smi` reports it. */
   reservedBytes: number;
@@ -72,7 +74,7 @@ function readPci(busId: string): PciFacts | null {
   } catch { return null; }
 }
 
-/** Parse `nvidia-smi --query-gpu=index,name,pci.bus_id,memory.total,memory.used,memory.reserved,display_active --format=csv,noheader,nounits`. */
+/** Parse `nvidia-smi --query-gpu=index,name,pci.bus_id,memory.total,memory.used,memory.reserved,display_active,uuid --format=csv,noheader,nounits`. */
 export function parseCards(csv: string, pci: (busId: string) => PciFacts | null = process.platform === "linux" ? readPci : () => null): GpuCard[] {
   return csv.trim().split("\n").flatMap((line): GpuCard[] => {
     const p = line.split(",").map((part) => part.trim());
@@ -84,7 +86,7 @@ export function parseCards(csv: string, pci: (busId: string) => PciFacts | null 
     const { kind, bus } = classifyBus(busId ? pci(busId) : null);
     const num = (value: string | undefined): number => { const n = parseInt(value ?? "", 10); return Number.isNaN(n) ? 0 : n * MIB; };
     return [{
-      id: busId ? busId.toLowerCase() : `gpu${index}`, index, name: p[1] ?? `GPU ${index}`, busId,
+      id: busId ? busId.toLowerCase() : `gpu${index}`, index, name: p[1] ?? `GPU ${index}`, busId, uuid: p[7] && p[7] !== "N/A" ? p[7] : null,
       totalBytes: totalMiB * MIB, usedBytes: num(p[4]), reservedBytes: num(p[5]),
       displayActive: /^enabled$/i.test(p[6] ?? ""), kind, bus, volatile: kind === "external",
     }];
@@ -93,7 +95,7 @@ export function parseCards(csv: string, pci: (busId: string) => PciFacts | null 
 
 export async function probeCards(): Promise<GpuCard[]> {
   try {
-    const { stdout } = await execFileAsync("nvidia-smi", ["--query-gpu=index,name,pci.bus_id,memory.total,memory.used,memory.reserved,display_active", "--format=csv,noheader,nounits"], { timeout: 8_000 });
+    const { stdout } = await execFileAsync("nvidia-smi", ["--query-gpu=index,name,pci.bus_id,memory.total,memory.used,memory.reserved,display_active,uuid", "--format=csv,noheader,nounits"], { timeout: 8_000 });
     return parseCards(stdout);
   } catch { return []; }
 }

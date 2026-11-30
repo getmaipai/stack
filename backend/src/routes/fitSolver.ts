@@ -11,6 +11,8 @@ import { featureById, SOLVER_FEATURES } from "@/lib/fitRoles";
 import { planForThisComputer, type FitView } from "@/lib/fitSolverRun";
 import { readPicks, withPick, writePicks } from "@/lib/choicesStore";
 import { emitWatchEvent } from "@/lib/events";
+import { fitWatcher } from "@/lib/fitWatch";
+import { probeCards } from "@/lib/gpuProbe";
 
 const Kind = z.enum(["internal", "external", "cpu"]);
 const State = z.enum(["resident", "onDemand"]);
@@ -99,6 +101,7 @@ fitSolverRoutes.openapi(apply, async (c) => {
   if (written) writePicks(picks);
   const appliedAt = new Date().toISOString();
   writeApplied({ applied_at: appliedAt, features: plan.features, pins: body.pins ?? {}, plan });
+  fitWatcher()?.remember(plan, await probeCards());
   emitWatchEvent("fit.applied", { features: plan.features });
   return c.json({ ok: true as const, applied_at: appliedAt, picks_written: written, plan }, 200);
 });
