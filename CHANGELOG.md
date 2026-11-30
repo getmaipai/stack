@@ -9,6 +9,12 @@ is published yet. This file tracks what either picks up.
 
 ## [Unreleased]
 
+### 0.3.2
+
+- Needs attention: Home's Settings and the Stack's Health page show the same list through the shared kit page (commons ui 0.5.845, spec 0.1.514).
+- Hosted browser: address suggestions from the visited list and common sites.
+- Watches: a ready episode whose audio was removed to make room can be retried, and one episode the feed no longer lists can be added from the sent enclosure address and title.
+
 ### 0.3.1
 
 - Admin Overview: the This computer area is a grid of separate cards instead of one card with a strip: the machine (cores and alerts), a memory ring, disk free, one card per graphics card (External badge, video memory, temperature and fan bars), temperatures and fans for the processor and cooling, and system updates. A card with no data is left out.
