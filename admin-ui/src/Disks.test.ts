@@ -10,3 +10,7 @@ test("a slice still being measured says so", () => {
 test("a partial slice is a lower bound", () => {
   expect(partText({ kind: "app_data", label: "Home data", bytes: 2_000_000_000, status: "partial" })).toContain("at least");
 });
+test("a lower bound never rounds up: 119.8 GB counted reads as at least 119 GB", () => {
+  expect(partText({ kind: "app_data", label: "Household records", bytes: 128_656_486_400, status: "partial" })).toBe("Household records at least 119 GB");
+  expect(partText({ kind: "app_data", label: "Household records", bytes: 128_656_486_400, status: "measured" })).toBe("Household records 120 GB");
+});

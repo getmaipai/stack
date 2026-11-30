@@ -1,9 +1,10 @@
-export function bytes(n: number): string {
+/** `floor` is for a lower bound ("at least ..."): the shown number never rounds up past what was counted. */
+export function bytes(n: number, floor = false): string {
   if (!Number.isFinite(n) || n < 0) return "unknown";
   const units = ["B", "KB", "MB", "GB", "TB"];
   let value = n, i = 0;
   while (value >= 1024 && i < units.length - 1) { value /= 1024; i++; }
-  return `${value >= 10 || i === 0 ? Math.round(value) : value.toFixed(1)} ${units[i]}`;
+  return `${value >= 10 || i === 0 ? (floor ? Math.floor(value) : Math.round(value)) : floor ? (Math.floor(value * 10) / 10).toFixed(1) : value.toFixed(1)} ${units[i]}`;
 }
 export function uptime(seconds: number): string {
   const s = Math.floor(seconds);

@@ -13,7 +13,7 @@ const COLORS: Record<string, string> = { models: "#3b82f6", styles: "#60a5fa", e
 export function partText(p: Part): string {
   if (p.status === "not_readable") return `${p.label}: size unknown, not readable`;
   if (p.status === "measuring" || p.bytes === null) return `${p.label}: measuring`;
-  return `${p.label} ${p.status === "partial" ? "at least " : ""}${bytes(p.bytes)}`;
+  return `${p.label} ${p.status === "partial" ? "at least " : ""}${bytes(p.bytes, p.status === "partial")}`;
 }
 
 /** Older answers carry no parts: fall back to models and everything else. */
