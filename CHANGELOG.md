@@ -9,9 +9,15 @@ is published yet. This file tracks what either picks up.
 
 ## [Unreleased]
 
+### Added
+
+- Needs attention registry (NEEDS-ATTENTION-01): disk space, OS updates and restarts, newer Stack, engines and models, stuck downloads, pending settings, Tailscale, network routes and hardware care (alerts, stopped fan, missing eGPU) now feed the Health list, the Overview headline, the sidebar pill and the `health.changed` event. Severity `info` is a quiet "good to know"; `POST /stack/v1/health/{code}/snooze` hides a snoozable item for a day. Plan: `docs/plans/needs-attention-2026-11-30.md`.
+
 ### Changed
 
 - Admin Overview: the This computer area is one compact card (machine line, one row per processor and graphics card with its temperature and fan, then the updates line and a link to Hardware) instead of several cards.
+- A warning now counts as needing attention in the headline (it used to need an error).
+
 - Admin page: pages use the full window width (up to 90 rem) instead of a centred 64 rem column, and the scrollbar sits at the window edge.
 
 ### Added

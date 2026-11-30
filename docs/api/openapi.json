@@ -25111,7 +25111,8 @@
                             "enum": [
                               "critical",
                               "error",
-                              "warning"
+                              "warning",
+                              "info"
                             ]
                           },
                           "title": {
@@ -25130,6 +25131,9 @@
                             "type": "string",
                             "minLength": 1
                           },
+                          "snoozable": {
+                            "type": "boolean"
+                          },
                           "fix": {
                             "type": "object",
                             "properties": {
@@ -25145,8 +25149,13 @@
                                   "retry_download",
                                   "rollback_update",
                                   "reinstall_engine",
-                                  "reinstall_model"
+                                  "reinstall_model",
+                                  "open_screen"
                                 ]
+                              },
+                              "screen": {
+                                "type": "string",
+                                "minLength": 1
                               }
                             },
                             "required": [
@@ -25171,6 +25180,57 @@
                   "required": [
                     "health"
                   ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/stack/v1/health/{code}/snooze": {
+      "post": {
+        "tags": [
+          "Health"
+        ],
+        "summary": "Hide a snoozable item for a day",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "code",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Hidden for a day; it returns by itself if the condition is still there.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    }
+                  },
+                  "required": [
+                    "ok"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Unknown item or it cannot be snoozed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
                 }
               }
             }

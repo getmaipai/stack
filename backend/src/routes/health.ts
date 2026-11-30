@@ -5,6 +5,7 @@ import { componentIdOfFailureCode, startComponentInstall } from "@/lib/component
 import { apiRouter, ErrorSchema, idParamSchema } from "@maipai/core/src/openapi";
 import type { AppEnv } from "@/types";
 import { ignore, list as listHealth, resolve } from "@/lib/health";
+import { snoozeAttention, sweepAttention, withSnooze } from "@/lib/attention";
 import { chatEngine, getProcess, restartRole, runningEngine, stopRole, unloadAllRoles } from "@/lib/supervisor";
 import { ENGINE_BINARIES, engineRole, selectEngineBinary } from "@/lib/engineCatalog";
 import { rollbackEngine, currentEngine, engineOfFailedSwap, previousEngine } from "@/updates/engines";
@@ -21,6 +22,7 @@ export function installedText(name: string): string {
   return `The ${ENGINE_FRIENDLY_NAMES[name] ?? name} was installed.`;
 }
 
+const snoozeRoute = createRoute({ method: "post", path: "/{code}/snooze", tags: ["Health"], summary: "Hide a snoozable item for a day", request: { params: idParamSchema("code") }, responses: { 200: { content: { "application/json": { schema: z.object({ ok: z.literal(true) }) } }, description: "Hidden for a day; it returns by itself if the condition is still there." }, 404: { content: { "application/json": { schema: ErrorSchema } }, description: "Unknown item or it cannot be snoozed." } } });
 const listRoute = createRoute({ method: "get", path: "/", tags: ["Health"], summary: "Active health items", responses: { 200: { content: { "application/json": { schema: z.object({ health: z.array(HealthItemSchema) }) } }, description: "Open problems, each with at most one fix." } } });
 const fixRoute = createRoute({ method: "post", path: "/{code}/fix", tags: ["Health"], summary: "Run a health item's fix", request: { params: idParamSchema("code") }, responses: { 200: { content: { "application/json": { schema: z.object({ ok: z.boolean(), result: z.string() }) } }, description: "What the fix did." }, 404: { content: { "application/json": { schema: ErrorSchema } }, description: "Unknown item or no fix." } } });
 const actionRoute = (action: "resolve" | "ignore") => createRoute({ method: "post", path: `/{code}/${action}`, tags: ["Health"], summary: `${action[0]!.toUpperCase()}${action.slice(1)} a health item`, request: { params: idParamSchema("code") }, responses: { 200: { content: { "application/json": { schema: z.object({ ok: z.literal(true) }) } }, description: "Done." }, 404: { content: { "application/json": { schema: ErrorSchema } }, description: "Unknown item." } } });
@@ -90,6 +92,7 @@ export async function runFix(code: string): Promise<{ ok: boolean; result: strin
 }
 
 export const healthRoutes = apiRouter<AppEnv>();
-healthRoutes.openapi(listRoute, (c) => c.json({ health: listHealth() }, 200));
+healthRoutes.openapi(listRoute, async (c) => { await sweepAttention(); return c.json({ health: withSnooze(listHealth()) }, 200); });
+healthRoutes.openapi(snoozeRoute, (c) => snoozeAttention(c.req.valid("param").code) ? c.json({ ok: true as const }, 200) : c.json({ error: "Unknown item, or it cannot be snoozed." }, 404));
 healthRoutes.openapi(fixRoute, async (c) => { const result = await runFix(c.req.valid("param").code); return result ? c.json(result, 200) : c.json({ error: "Unknown health item or no fix." }, 404); });
 for (const action of ["resolve", "ignore"] as const) healthRoutes.openapi(actionRoute(action), (c) => { const code = c.req.valid("param").code; return (action === "resolve" ? resolve(code) : ignore(code)) ? c.json({ ok: true as const }, 200) : c.json({ error: "Unknown health item" }, 404); });

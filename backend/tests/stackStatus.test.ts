@@ -8,11 +8,14 @@ import { __resetStackStatusForTests, __setStatusHardwareForTests, stackStatus } 
 import { __setUpdateInProgressForTests, updateInProgress, swapEngine } from "@/updates/engines";
 import { StackStatus } from "@maipai/spec/stack/ts/stack-status.js";
 import type { HardwareInfo } from "@/lib/hardware";
+import { __setAttentionProvidersForTests } from "@/lib/attention";
+import { diskProvider } from "@/lib/attentionProviders";
 
 const GB = 1_000_000_000;
 const hw = (over: Partial<HardwareInfo> = {}): HardwareInfo => ({ platform: "darwin", arch: "arm64", totalRamGb: 128, cpuCount: 16, isAppleSilicon: true, unifiedMemoryGb: 128, cudaDevices: [], freeDiskBytes: 1500 * GB, totalDiskBytes: 2000 * GB, osVersion: "test", ...over });
 
 beforeEach(() => {
+  __setAttentionProvidersForTests([diskProvider()]);
   __resetHealthForTests(); __resetJobsForTests(); __resetGovernorForTests();
   __setGovernorTuningForTestsOnly({ totalMemoryBytes: 128 * GB, freeMemoryBytes: 80 * GB, tier: "p128" });
   __resetMemoryStateForTests(); __resetStackStatusForTests(); __setStatusHardwareForTests(null); __setUpdateInProgressForTests(null);
@@ -42,10 +45,10 @@ describe("STACK-STATUS-01", () => {
     expect((await stackStatus(hw())).problems).toEqual([]);
   });
 
-  test("maps component failures and leaves warnings healthy", async () => {
+  test("maps component failures; a warning needs attention too", async () => {
     raise({ code: "component-install-failed.z-image-turbo", severity: "warning", title: "Z-Image-Turbo could not be installed", text: "The download or setup of Z-Image-Turbo did not finish.", cause: "network", fix: { label: "Try again", action: "retry_download" } });
     const result = await stackStatus(hw()); expect(result.problems).toHaveLength(1);
-    expect(result.problems[0]).toMatchObject({ part_id: "z-image-turbo", fix: "Try again" }); expect(result.health).toBe("ok");
+    expect(result.problems[0]).toMatchObject({ part_id: "z-image-turbo", fix: "Try again" }); expect(result.health).toBe("degraded");
   });
 
   test("update state wins over a stopped chat and clears after a failed swap", async () => {

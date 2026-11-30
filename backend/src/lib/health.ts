@@ -4,15 +4,17 @@ import { health } from "@/db/schema";
 import { emit } from "@/lib/events";
 import { HealthItem as HealthItemSchema, type HealthFixAction } from "@maipai/spec/stack/ts/health-item.js";
 
-export const HEALTH_SEVERITIES = ["critical", "error", "warning"] as const;
+export const HEALTH_SEVERITIES = ["critical", "error", "warning", "info"] as const;
 export type HealthSeverity = typeof HEALTH_SEVERITIES[number];
-export interface HealthFix { label: string; action: HealthFixAction; }
+export interface HealthFix { label: string; action: HealthFixAction; screen?: string; }
 export interface HealthItem { code: string; severity: HealthSeverity; title: string; text: string; since: string; cause: string; fix?: HealthFix; }
 export type HealthInput = Omit<HealthItem, "since"> & { since?: string };
 
 function parseFix(value: string | null): HealthFix | undefined { try { const parsed = value ? JSON.parse(value) as HealthFix : undefined; return parsed?.label && parsed.action ? parsed : undefined; } catch { return undefined; } }
 function toItem(row: typeof health.$inferSelect): HealthItem { const fix = parseFix(row.fix); return { code: row.code, severity: row.severity as HealthSeverity, title: row.title, text: row.text, since: row.since, cause: row.cause, ...(fix ? { fix } : {}) }; }
-function changed(code: string): void { const row = db.select({ code: health.code, severity: health.severity, title: health.title, resolvedAt: health.resolvedAt, ignoredAt: health.ignoredAt }).from(health).where(eq(health.code, code)).get(); emit({ id: "health.changed", data: { code, title: row?.title ?? code, severity: row?.severity ?? "warning", open: !!row && row.resolvedAt === null && row.ignoredAt === null } }); }
+/** Needs attention = every open item that is not `info`. The one definition every surface (headline, pill, event) counts with. */
+export function attentionCounts(): { needs: number; info: number } { const open = list(); const info = open.filter((item) => item.severity === "info").length; return { needs: open.length - info, info }; }
+function changed(code: string): void { const row = db.select({ code: health.code, severity: health.severity, title: health.title, resolvedAt: health.resolvedAt, ignoredAt: health.ignoredAt }).from(health).where(eq(health.code, code)).get(); emit({ id: "health.changed", data: { code, title: row?.title ?? code, severity: row?.severity ?? "warning", open: !!row && row.resolvedAt === null && row.ignoredAt === null, ...attentionCounts() } }); }
 
 // A producer sometimes hands over an engine's own words, which can be
 // empty; the spec requires a sentence in each of these, so a blank one

@@ -63,6 +63,11 @@ export function patchRoles(real: { roles: Json[] }): Json {
 const PROBLEMS = [
   { code: "engine.update_waiting.llama-server", severity: "warning", title: "Chat has a newer engine waiting", text: "llama-server b12601 is installed. Chat is still running b12589 until the engine restarts.", cause: "An update was applied while chat was busy, so the Stack waited.", since: 40 * MIN, fix: { label: "Restart llama-server", action: "restart_engine" } },
   { code: "model.missing.flux2-klein-4b", severity: "warning", title: "The picture model is only half downloaded", text: "Pictures will start working as soon as the model finishes downloading.", cause: "The download was paused when the computer went to sleep.", since: 6 * HOUR, fix: { label: "Resume the download", action: "resume_install" } },
+  { code: "care.device-missing.gpu1", severity: "error", title: "External graphics card is not connected", text: "External graphics card was here before and is gone. Check its cable and power; the Stack cannot use it until it is back.", cause: "The device no longer shows up on the bus it was found on.", since: 12 * MIN, snoozable: true, fix: { label: "Open Hardware", action: "open_screen", screen: "hardware" } },
+];
+const INFO = [
+  { code: "os-updates.available", severity: "info", title: "Computer updates are available", text: "12 updates are ready to install on this computer.", cause: "The operating system lists updates that are not installed.", since: 2 * DAY, snoozable: true, fix: { label: "Open Computer updates", action: "open_screen", screen: "os-updates" } },
+  { code: "stack-release.available", severity: "info", title: "A newer Stack is available", text: "Stack v0.2.8 is out; this one is v0.2.7.", cause: "The update check found a newer release.", since: 5 * HOUR, snoozable: true, fix: { label: "Open Stack version", action: "open_screen", screen: "stack-version" } },
 ];
 
 export function patchStatus(real: Json): Json {
@@ -74,7 +79,7 @@ export function patchStatus(real: Json): Json {
     problems: PROBLEMS.map((p) => ({ code: p.code, part_id: null, plain: p.title, fix: p.fix.label, since: iso(p.since) })),
   };
 }
-export const healthDemo = (): Json => ({ health: PROBLEMS.map((p) => ({ ...p, since: iso(p.since) })) });
+export const healthDemo = (): Json => ({ health: [...PROBLEMS, ...INFO].map((p) => ({ ...p, since: iso(p.since) })) });
 export const healthzDemo = (real: Json): Json => ({ ...real, version: "0.1.0", uptimeSeconds: 3 * DAY / 1000 + 4 * HOUR / 1000 });
 
 // ---- Engines, logs, updates ------------------------------------------------

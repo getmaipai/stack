@@ -4,23 +4,25 @@ import { listJobs } from "@/lib/jobs";
 import { getGovernorStatus } from "@/lib/governor";
 import { memoryLevel } from "@/lib/memoryState";
 import { partDef } from "@/lib/partDefs";
-import { componentIdOfFailureCode, DISK_MARGIN_BYTES } from "@/lib/components";
+import { componentIdOfFailureCode } from "@/lib/components";
+import { sweepAttention } from "@/lib/attention";
 import { detectHardware, type HardwareInfo } from "@/lib/hardware";
 import { ROLE_IDS, type RoleId } from "@/roles";
 import { selectedModel } from "@/lib/supervisor";
 import { updateInProgress } from "@/updates/engines";
 
 const NO_FIX = "The Stack is watching this; nothing to press yet.";
-let diskFirstSeen: string | null = null;
 let hardwareOverride: HardwareInfo | null = null;
-export function __resetStackStatusForTests(): void { diskFirstSeen = null; }
+export function __resetStackStatusForTests(): void {}
 export function __setStatusHardwareForTests(hw: HardwareInfo | null): void { hardwareOverride = hw; }
 
 export async function stackStatus(hw?: HardwareInfo): Promise<StackStatusType> {
   const hardware = hw ?? hardwareOverride ?? await detectHardware();
   const governor = getGovernorStatus();
   const jobs = listJobs();
-  const healthItems = listHealth();
+  // Every source (disk, updates, hardware care, downloads, routes...) is read first so the headline, the pill and the Health list agree.
+  await sweepAttention({ hardware: async () => hardware });
+  const healthItems = listHealth().filter((item) => item.severity !== "info");
   const pressure = memoryLevel();
   const jobRows = jobs.slice(0, 50).map((job) => {
     const model = typeof job.input?.model === "string" ? job.input.model : null;
@@ -50,14 +52,8 @@ export async function stackStatus(hw?: HardwareInfo): Promise<StackStatusType> {
     }
     return { code: item.code, part_id: partId, plain: item.text?.trim() ? item.text : item.title, fix: item.fix?.label ?? NO_FIX, since: item.since };
   });
-  if (typeof hardware.freeDiskBytes === "number" && hardware.freeDiskBytes < DISK_MARGIN_BYTES) {
-    diskFirstSeen ??= new Date().toISOString();
-    const freeGb = Math.round(hardware.freeDiskBytes / 1_000_000_000);
-    problems.push({ code: "disk-full", part_id: null, plain: `The disk is nearly full: about ${freeGb} GB free. Downloads and new pictures will fail.`, fix: "Free space on this disk, or remove a part you do not use from Settings.", since: diskFirstSeen });
-  } else diskFirstSeen = null;
   const down = healthItems.some((item) => ["engine.crashed.chat", "managed-host-offline.chat", "post-load-check-failed.chat"].includes(item.code));
-  const hasError = healthItems.some((item) => item.severity === "error" || item.severity === "critical");
-  const health = updateInProgress() ? "updating" : down ? "down" : hasError || pressure === "critical" || problems.some((item) => item.code === "disk-full") ? "degraded" : "ok";
+    const health = updateInProgress() ? "updating" : down ? "down" : healthItems.length > 0 || pressure === "critical" ? "degraded" : "ok";
   return StackStatus.parse({
     health,
     busy: { running: jobRows.filter((job) => job.state === "running").length, waiting: jobRows.filter((job) => job.state === "waiting").length + governor.queue.length },

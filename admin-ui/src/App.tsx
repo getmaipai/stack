@@ -31,6 +31,7 @@ import { HelperProvider } from "./helperChat";
 import { HelperPanel } from "./HelperPanel";
 import { HELPER_SHORTCUT } from "./helperText";
 import { Engines, Health, healthKind, healthWord, roleWord } from "./screens";
+import { goodToKnow, needsAttention } from "./attention";
 import { IconChip, Pill } from "./kit";
 import { roleIcon } from "./roleIcons";
 import { setFeatureRows, useFeatureRows } from "./featureRows";
@@ -123,13 +124,15 @@ function Signed({ onSignedOut, serverName }: { onSignedOut: () => void; serverNa
 
   const roleLabels = useMemo(() => Object.fromEntries((snap.roles ?? []).map((r) => [r.id, r.label])), [snap.roles]);
   const health = snap.status?.health;
-  const problems = snap.health?.length ?? 0;
+  const problems = needsAttention(snap.health ?? []).length;
+  const goodNews = goodToKnow(snap.health ?? []).length;
   const current = NAV.find((n) => n.id === screen) ?? NAV[0]!;
   const navButton = ({ id, label, Icon }: NavItem) => (
     <Button key={id} variant={screen === id ? "secondary" : "ghost"} className="nav-item h-10 justify-start gap-3 rounded-xl px-3" aria-current={screen === id ? "page" : undefined} onClick={() => go(id)}>
       <Icon aria-hidden="true" />{label}
       {id === "stack-version" && updateAvailable && <Pill tone="warn" className="ms-auto"><span className="sr-only">Update available: </span>{updateAvailable}</Pill>}
-      {id === "health" && problems > 0 && <Pill tone="warn" className="ms-auto"><span className="sr-only">Problems: </span>{problems}</Pill>}
+      {id === "health" && problems > 0 && <Pill tone="warn" className="ms-auto"><span className="sr-only">Needs attention: </span>{problems}</Pill>}
+      {id === "health" && problems === 0 && goodNews > 0 && <Pill tone="muted" className="ms-auto"><span className="sr-only">Good to know: </span>{goodNews}</Pill>}
     </Button>
   );
   return (

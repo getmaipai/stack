@@ -27,6 +27,8 @@ import { ensureChatEngineAssets } from "@/lib/chatEngineAssets";
 import { STACK_MODELS, STACK_STEMS_MODELS, STACK_VOICE_CONVERT_MODELS } from "@/lib/modelCatalog";
 import { startSelfHeal } from "@/lib/selfHeal";
 import { startCare } from "@/care/registry";
+import { startAttention } from "@/lib/attention";
+import { registerDefaultProviders } from "@/lib/attentionProviders";
 import { checkSelfUpdate } from "@/lib/selfUpdate";
 import { startManagedPythonWatch } from "@/lib/managedPython";
 import { ddgsSupervisor } from "@/search/ddgsSidecar";
@@ -167,6 +169,9 @@ async function serve(): Promise<void> {
   const stopResourceHistory = startResourceHistory();
   // HW-CARE-01: temperatures and fans every 10 s; any hold a crash left behind is given back first.
   const stopCare = startCare();
+  // NEEDS-ATTENTION-01: every source that can make the Stack say "needs attention", read once a minute.
+  registerDefaultProviders();
+  const stopAttention = startAttention();
   // Clips an earlier run left half-made are removed and old results swept; the video worker itself starts on the first clip and exits after ten idle minutes.
   // Songs: half-made work removed and old results swept; the music worker starts on the first song and exits after five idle minutes.
   // The same for pictures (IMGGEN-STACK-02): half-made work removed, old results swept; the picture worker starts on the first request and exits after ten idle minutes.
@@ -203,6 +208,7 @@ async function serve(): Promise<void> {
     stopMemoryWatchdog();
     stopResourceHistory();
     stopCare();
+    stopAttention();
     stopVolumeWatch();
     clearInterval(idle);
     clearInterval(sweeps);

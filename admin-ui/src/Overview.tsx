@@ -18,6 +18,7 @@ import { roleIcon } from "./roleIcons";
 import { useRecent } from "./useHistory";
 import type { RoleGroup } from "./roleWords";
 import { ThisComputer } from "./ThisComputer";
+import { goodToKnow } from "./attention";
 import { StatDetails, type StatKind } from "./StatSheet";
 import { modelsHint } from "./statDetails";
 import { createStackClient } from "./stackClient";
@@ -136,6 +137,7 @@ export function Overview({ snap, go, serverName }: { snap: Snapshot; go: (screen
   const grouped = { working: roles.filter((r) => roleGroup(r) === "working"), broken: roles.filter((r) => roleGroup(r) === "broken"), off: roles.filter((r) => roleGroup(r) === "off") };
   const active = [...grouped.broken, ...grouped.working];
   const n = status.problems.length;
+  const good = goodToKnow(snap.health ?? []).length;
   return (
     <div className="flex flex-col gap-8">
       {snap.error && <Alert variant="destructive" role="alert"><AlertTitle>The last refresh failed</AlertTitle><AlertDescription>{snap.error} The numbers below may be a little old.</AlertDescription></Alert>}
@@ -149,6 +151,7 @@ export function Overview({ snap, go, serverName }: { snap: Snapshot; go: (screen
             {status.busy.running + status.busy.waiting > 0 ? ` ${status.busy.running} busy now, ${status.busy.waiting} waiting.` : ""}
           </p>
           {n > 0 && <div><Button size="sm" variant="secondary" onClick={() => go("health")}>See {n === 1 ? "the problem" : `all ${n} problems`} and fixes</Button></div>}
+          {n === 0 && good > 0 && <div><Button size="sm" variant="ghost" onClick={() => go("health")}>{good === 1 ? "1 thing is good to know" : `${good} things are good to know`}</Button></div>}
         </div>
         <div className="flex items-center gap-4 border-t pt-4 sm:border-t-0 sm:pt-0">
           <ProgressRing value={ratio} size={80} strokeWidth={9} label="Memory in use" tone="primary">

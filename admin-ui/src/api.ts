@@ -27,8 +27,8 @@ export interface Status {
   problems: Problem[];
 }
 export interface HealthItem {
-  code: string; severity: "critical" | "error" | "warning"; title: string; text: string; since: string; cause: string;
-  fix?: { label: string; action: string };
+  code: string; severity: "critical" | "error" | "warning" | "info"; title: string; text: string; since: string; cause: string; snoozable?: boolean;
+  fix?: { label: string; action: string; screen?: string };
 }
 export interface Engine {
   id: string; name: string; label: string; installed: boolean; matchesThisMachine: boolean; running: string | null;
@@ -125,6 +125,7 @@ export const api = {
   codingSelfTest: () => call<{ accepted: true }>("POST", "/stack/v1/coding/mode/self-test", {}),
   roles: () => call<{ roles: Role[] }>("GET", "/stack/v1/roles"),
   health: () => call<{ health: HealthItem[] }>("GET", "/stack/v1/health"),
+  snooze: (code: string) => call<{ ok: true }>("POST", `/stack/v1/health/${encodeURIComponent(code)}/snooze`),
   fix: (code: string) => call<{ ok: boolean; result: string }>("POST", `/stack/v1/health/${encodeURIComponent(code)}/fix`),
   engines: () => call<{ engines: Engine[] }>("GET", "/stack/v1/engines"),
   restartEngine: (name: string) => call<{ ok: boolean; reason?: string }>("POST", `/stack/v1/engines/${encodeURIComponent(name)}/restart`),
