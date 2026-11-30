@@ -167,3 +167,15 @@ test("changing the admin password is one POST with the CSRF header, and a wrong 
   expect(refused.code).toBe("wrong_password");
   expect(refused.message).toBe("The current password is wrong. Check it and try again.");
 });
+
+test("address suggestions with no session yet use the session-less route and can name a saved sign-in", async () => {
+  const client = createStackClient();
+  await client.browser!.suggest!(null, "you");
+  await client.browser!.suggest!(null, "rec", "home accounts");
+  await client.browser!.suggest!("s-1", "rec", "ignored");
+  expect(sent.map((s) => `${s.method} ${s.path}`)).toEqual([
+    "GET /stack/v1/browser/sessions/suggest?q=you",
+    "GET /stack/v1/browser/sessions/suggest?q=rec&profile=home%20accounts",
+    "GET /stack/v1/browser/sessions/s-1/suggest?q=rec",
+  ]);
+});
