@@ -57,7 +57,8 @@ export interface CaptureHandle {
 }
 
 export type PointerInput = { type: "move" | "down" | "up" | "wheel"; x: number; y: number; button?: "left" | "right" | "middle"; dy?: number };
-export type KeyInput = { type: "down" | "up" | "char"; key: string; text?: string };
+/** `mods` is the held modifiers as bits: alt 1, ctrl 2, meta 4, shift 8 (the CDP numbering). */
+export type KeyInput = { type: "down" | "up" | "char"; key: string; text?: string; mods?: number };
 
 export type Controller = "agent" | "person";
 export type SessionState = "ready" | "waiting_for_you" | "closed";

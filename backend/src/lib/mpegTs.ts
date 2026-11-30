@@ -54,13 +54,17 @@ const join = (parts: Uint8Array[]): Uint8Array => {
 
 interface Assembly { parts: Uint8Array[]; started: boolean; size: number; want: number | null }
 
+/** The zero point of a set of streams that share one clock (the picture's run and the sound's run): the first stamp any of them showed. */
+export class TsOrigin { raw: number | null = null }
+
 export class TsDemuxer {
+  constructor(private readonly origin: TsOrigin = new TsOrigin()) {}
   private buffer: Uint8Array = new Uint8Array(0);
   private pmtPid: number | null = null;
   private videoPid: number | null = null;
   private audioPid: number | null = null;
   private readonly assembling = new Map<number, Assembly>();
-  private readonly last = new Map<number, { raw: number; wraps: number }>();
+  private readonly last = new Map<number, { raw: number; abs: number }>();
 
   push(chunk: Uint8Array): TsUnit[] {
     this.buffer = this.buffer.length === 0 ? chunk : join([this.buffer, chunk]);
@@ -132,12 +136,15 @@ export class TsDemuxer {
     }
   }
 
+  /** Stamps are 33 bits of 90 kHz ticks and wrap about every 26 hours; each is placed by its circular distance from the last one of its stream (or, for a stream's first, from the shared origin). */
   private unroll(pid: number, raw: number): number {
+    if (this.origin.raw === null) this.origin.raw = raw;
     const prev = this.last.get(pid);
-    let wraps = prev?.wraps ?? 0;
-    if (prev !== undefined && raw < prev.raw - WRAP / 2) wraps += 1;
-    this.last.set(pid, { raw, wraps });
-    return raw + wraps * WRAP;
+    const from = prev?.raw ?? this.origin.raw;
+    let diff = (raw - from) % WRAP; if (diff >= WRAP / 2) diff -= WRAP; else if (diff < -WRAP / 2) diff += WRAP;
+    const abs = (prev?.abs ?? 0) + diff;
+    this.last.set(pid, { raw, abs });
+    return abs;
   }
 
   private finish(pid: number, assembly: Assembly, out: TsUnit[]): void {

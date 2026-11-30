@@ -54,7 +54,7 @@ export function parseInput(text: string): { pointer?: PointerInput; key?: KeyInp
     return { pointer: { type: raw.type as PointerInput["type"], x: num(raw.x), y: num(raw.y), button, dy: num(raw.dy) } };
   }
   if (raw.t === "key" && typeof raw.type === "string" && KEY.has(raw.type) && typeof raw.key === "string" && raw.key.length <= 40) {
-    return { key: { type: raw.type as KeyInput["type"], key: raw.key, ...(typeof raw.text === "string" && raw.text.length <= 8 ? { text: raw.text } : {}) } };
+    return { key: { type: raw.type as KeyInput["type"], key: raw.key, ...(typeof raw.text === "string" && raw.text.length <= 8 ? { text: raw.text } : {}), ...(typeof raw.mods === "number" && Number.isInteger(raw.mods) && raw.mods > 0 && raw.mods <= 15 ? { mods: raw.mods } : {}) } };
   }
   if (raw.t === "paste" && typeof raw.text === "string" && raw.text.length > 0 && raw.text.length <= CLIP_MAX_CHARS) return { paste: raw.text };
   if ((raw.t === "copy" || raw.t === "cut") && typeof raw.id === "number" && Number.isSafeInteger(raw.id)) return { copy: { cut: raw.t === "cut", id: raw.id } };

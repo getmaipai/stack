@@ -36,7 +36,19 @@ const DELTA = [0, 0, 0, 1, 0x09, 0x30, 0, 0, 0, 1, 0x41, 7];
 const NEXT = (c: { n: number }, ms: number): number[] => packets(0x100, pes(0xe0, ms, DELTA, false), c); // a unit that fits one packet is closed by the next unit's start
 const opus = (packet: number[], trim = false): number[] => [0x7f, 0xe0 | (trim ? 0x10 : 0), packet.length, ...(trim ? [0, 120] : []), ...packet];
 
+import { TsOrigin } from "@/lib/mpegTs";
+
 describe("TsDemuxer", () => {
+  test("two demuxers sharing an origin put a picture and a sound stamped the same moment at the same time", () => {
+    const origin = new TsOrigin();
+    const video = new TsDemuxer(origin); const sound = new TsDemuxer(origin);
+    const c = { n: 0 }; const a = { n: 0 };
+    const v = video.push(new Uint8Array([...pat(), ...pmt(), ...packets(0x100, pes(0xe0, 5000, IDR, false), c), ...NEXT(c, 5033.333)]));
+    const au = sound.push(new Uint8Array([...pat(), ...pmt(), ...packets(0x101, pes(0xbd, 5050, opus([1, 2, 3]), true), a), ...packets(0x101, pes(0xbd, 5070, opus([4]), true), a)]));
+    expect(v[0]!.ptsMs).toBeCloseTo(0, 1);
+    expect(au[0]!.ptsMs).toBeCloseTo(50, 1);
+  });
+
   test("hands each video access unit and each Opus packet out with its own time in ms, key flag read from the IDR NAL", () => {
     const demux = new TsDemuxer();
     const c = { n: 0 }; const a = { n: 0 };
@@ -50,12 +62,12 @@ describe("TsDemuxer", () => {
     const audio = units.filter((u) => u.kind === "audio");
     expect(video.length).toBe(2); // the third is still open: its end is the next start
     expect(video[0]!.key).toBe(true);
-    expect(video[0]!.ptsMs).toBeCloseTo(1000, 1);
+    expect(video[0]!.ptsMs).toBeCloseTo(-10, 1); // times count from the first stamp any stream showed (the sound at 1010)
     expect([...video[0]!.data]).toEqual(IDR);
     expect(video[1]!.key).toBe(false);
-    expect(video[1]!.ptsMs).toBeCloseTo(1033.33, 1);
+    expect(video[1]!.ptsMs).toBeCloseTo(23.33, 1);
     expect(audio.map((u) => [...u.data])).toEqual([[1, 2, 3], [4, 5]]);
-    expect(audio[1]!.ptsMs).toBeCloseTo(1030, 1);
+    expect(audio[1]!.ptsMs).toBeCloseTo(20, 1);
   });
 
   test("a sound unit that spans packets and whose first packet carries an adaptation field is not cut short", () => {

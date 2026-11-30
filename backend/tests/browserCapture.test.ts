@@ -32,32 +32,37 @@ describe("viewportFor", () => {
 describe("captureArgs", () => {
   const joined = (a: string[]): string => a.join(" ");
   test("grabs the real screen at a constant rate with the real pointer left out, and stamps with the clock", () => {
-    const text = joined(captureArgs({ width: 2000, height: 1250 }, { audio: true }));
+    const text = joined(captureArgs({ width: 2000, height: 1250 }, { audio: false }));
     expect(text).toContain("-f x11grab");
     expect(text).toContain(`-framerate ${CAPTURE_FPS}`);
     expect(text).toContain("-video_size 2000x1250");
     expect(text).toContain("-draw_mouse 0");
     expect(text).toContain("-use_wallclock_as_timestamps 1");
     expect(text).toContain("-i :99+0,0");
-    expect(text).toContain("-fps_mode cfr");
+    expect(text).toContain("-copyts"); // the wall-clock stamp is kept, so the sound's own process shares this clock
+    expect(text).toContain("-fps_mode passthrough");
   });
-  test("one process: picture and sound go out in one stream, picture as zero-latency H.264 and sound as 20 ms Opus", () => {
-    const args = captureArgs({ width: 2000, height: 1250 }, { audio: true });
+  test("the picture run is zero-latency H.264 with no sound in it, so a muxer never holds a picture for the sound", () => {
+    const args = captureArgs({ width: 2000, height: 1250 }, { audio: false });
     const text = joined(args);
-    expect(text).toContain("-f pulse");
-    expect(text).toContain("-i maipai.monitor");
     expect(text).toContain("-tune zerolatency");
     expect(text).toContain("aud=1");
     expect(text).toContain("repeat-headers=1");
-    expect(text).toContain("-c:a libopus");
-    expect(text).toContain("-frame_duration 20");
+    expect(text).not.toContain("pulse");
+    expect(text).not.toContain("libopus");
     expect(text).toContain("-f mpegts");
     expect(args.at(-1)).toBe("pipe:1");
   });
-  test("a machine with no sound server gets picture only", () => {
-    const text = joined(captureArgs({ width: 2000, height: 1250 }, { audio: false }));
-    expect(text).not.toContain("pulse");
-    expect(text).not.toContain("libopus");
+  test("the sound run is its own process: the sound server's monitor as 20 ms Opus on the same wall clock, no picture", () => {
+    const text = joined(captureArgs({ width: 2000, height: 1250 }, { audio: true }));
+    expect(text).toContain("-f pulse");
+    expect(text).toContain("-i maipai.monitor");
+    expect(text).toContain("-c:a libopus");
+    expect(text).toContain("-frame_duration 20");
+    expect(text).toContain("-use_wallclock_as_timestamps 1");
+    expect(text).toContain("-copyts");
+    expect(text).not.toContain("x11grab");
+    expect(text).not.toContain("libx264");
   });
   test("the shell line sets the display and the sound server's folder and runs ffmpeg in place", () => {
     const line = captureCommand({ width: 2000, height: 1250 }, { audio: true });
@@ -218,13 +223,35 @@ describe("BrowserCapture", () => {
     return { runs, sent, told, capture };
   };
 
-  test("starts one run with sound, and passes its units to the viewer", () => {
+  test("starts the picture run alone, and passes its units to the viewer", () => {
     const { runs, sent, capture } = setup();
     capture.start();
     expect(runs.length).toBe(1);
-    expect(runs[0]!.audio).toBe(true);
+    expect(runs[0]!.audio).toBe(false);
     runs[0]!.onUnit(video(0, true));
     expect(sent.length).toBe(1);
+  });
+
+  test("sound is its own run, started when a viewer turns it on and stopped when it turns it off", () => {
+    const { runs, capture } = setup();
+    capture.start();
+    capture.setSound(true);
+    expect(runs.length).toBe(2);
+    expect(runs[1]!.audio).toBe(true);
+    capture.setSound(true);
+    expect(runs.length).toBe(2);
+    capture.setSound(false);
+    expect(runs[1]!.stopped).toBe(true);
+    expect(runs[0]!.stopped).toBe(false);
+  });
+
+  test("a new pane size restarts the picture run only; the sound run goes on", () => {
+    const { runs, capture } = setup();
+    capture.start(); capture.setSound(true);
+    capture.setSize({ width: 1000, height: 800 });
+    expect(runs.length).toBe(3);
+    expect(runs[0]!.stopped).toBe(true);
+    expect(runs[1]!.stopped).toBe(false);
   });
 
   test("a new pane size restarts the run at that size; the same size does nothing", () => {
@@ -247,14 +274,14 @@ describe("BrowserCapture", () => {
     expect(sent.length).toBe(0);
   });
 
-  test("a run that ends before any unit means no sound server: it starts again with the picture alone and says so once", () => {
+  test("a sound run that ends before any unit means no sound server: the picture goes on and the viewer is told once", () => {
     const { runs, told, capture } = setup();
-    capture.start();
-    runs[0]!.onEnd("Cannot connect to pulse", false);
+    capture.start(); capture.setSound(true);
+    runs[1]!.onEnd("Cannot connect to pulse", false);
     expect(runs.length).toBe(2);
-    expect(runs[1]!.audio).toBe(false);
     expect(told).toEqual(["sound"]);
     expect(capture.setSound(true)).toBe(false);
+    expect(runs.length).toBe(2);
   });
 
   test("a run that dies after working is restarted, and after more than three in 30 s the viewer is told it is gone", () => {

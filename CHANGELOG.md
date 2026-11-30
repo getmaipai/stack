@@ -11,6 +11,7 @@ is published yet. This file tracks what either picks up.
 
 ### 0.3.2
 
+- Hosted browser: Ctrl+A, undo, Shift+Arrow, Ctrl+Backspace and the Mac Cmd versions of them work, and typing is quicker (a key reaches the Stack as a picture in about 25 ms instead of 118; the sound has its own capture process, started only while sound is on).
 - Storage: the admin page has a Storage screen (the shared kit page, commons ui 0.5.852, spec 0.1.519) showing what uses each drive, from `GET /stack/v1/storage/usage`.
 - Needs attention: Home's Settings and the Stack's Health page show the same list through the shared kit page (commons ui 0.5.845, spec 0.1.514).
 - Hosted browser: address suggestions from the visited list and common sites.

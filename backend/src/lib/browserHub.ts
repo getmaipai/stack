@@ -16,6 +16,7 @@ import { BrowserError, BrowserSessions, type PageLike } from "@/lib/browserSessi
 import type { AxNode } from "@/lib/browserSnapshot";
 import { MB } from "@/lib/browserDownloads";
 import { PROFILE_NAME_MESSAGE, isProfileName, loadProfile, saveProfile } from "@/lib/browserProfiles";
+import { createKeyDriver } from "@/lib/browserKeys";
 import { profileIO, wireDownloads, type ProfileIO } from "@/lib/browserWiring";
 
 const NAV_TIMEOUT_MS = 30_000;
@@ -113,11 +114,7 @@ export function pageAdapter(page: Page, machine?: string, sessionId?: string): P
       if (cut && editable && text !== "") await page.keyboard.press("Backspace");
       return { text, editable };
     },
-    async key(e) {
-      if (e.type === "char") await page.keyboard.sendCharacter(e.text ?? e.key);
-      else if (e.type === "down") await page.keyboard.down(e.key as never, e.text === undefined ? undefined : { text: e.text });
-      else await page.keyboard.up(e.key as never);
-    },
+    key: createKeyDriver(page.keyboard as never),
   };
 }
 

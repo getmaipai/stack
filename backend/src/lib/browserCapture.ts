@@ -1,13 +1,13 @@
 // BROWSER-19: the hosted browser's picture and sound, captured from the machine's real screen. Chromium runs headful on a virtual screen (Xvfb) in the
-// machine, and ONE ffmpeg there grabs that screen at a constant 30 a second and the sound server's monitor, encodes H.264 and Opus and writes both into one
-// MPEG transport stream on one clock. This process reads the units (lib/mpegTs.ts) and sends them on the viewer socket:
+// machine, and an ffmpeg there grabs that screen at a constant 30 a second and encodes H.264; a second ffmpeg (only while a viewer has sound on) takes the sound
+// server's monitor as Opus. Each writes an MPEG transport stream, both stamped from the machine's wall clock, so they share one clock. This process reads the units (lib/mpegTs.ts) and sends them on the viewer socket:
 //   video  marker 0x56, flags (bit 0 = key), sequence (uint32), time (ms, float64), one Annex B access unit
 //   sound  marker 0x41, time (ms, float64), one Opus packet
 // The time of a unit is its presentation time from the process's clock placed on this computer's clock by one fixed offset for both kinds, so the page
 // can play them together. Chromium's own screencast (12 to 20 pictures a second, stamped on arrival, nothing painted in a hidden tab) is gone.
 import { SCREEN_DENSITY, SCREEN_DISPLAY, SCREEN_HEIGHT, SCREEN_WIDTH } from "@/lib/browserMachine";
 import { AUDIO_RUNTIME_DIR, AUDIO_SINK, audioFrame } from "@/lib/browserAudio";
-import { TsDemuxer, type TsUnit } from "@/lib/mpegTs";
+import { TsDemuxer, TsOrigin, type TsUnit } from "@/lib/mpegTs";
 
 export const VIDEO_MARKER = 0x56;
 export const VIDEO_HEADER_BYTES = 14;
@@ -15,11 +15,12 @@ export const CAPTURE_FPS = 30;
 /** Rate ceiling for the picture in megabits a second; real video at this size stays under it and a still page costs a tenth. */
 export const CAPTURE_MBIT = 8;
 /**
- * Added to every sound time so the sound and the screen that went with it line up. Measured 2026-11-30 with a page that aims a click and a flash at the same
- * heard-and-displayed moment (tests/browserCaptureReal.test.ts, Apple container VM, 2 CPUs): the click's first packet was stamped 58 ms (median) before the
- * first picture that showed the flash; the picture is up to one frame (16.7 ms on average) late and the packet 10 ms early in its 20 ms, so the stamps lead by about 31 ms.
+ * Added to every sound time so the sound and the screen that went with it line up. Measured with a page that aims a click and a flash at the same
+ * heard-and-displayed moment (tests/browserCaptureReal.test.ts, Apple container VM, 2 CPUs). With the sound in the picture's own process it was +51. Since
+ * 2026-11-30 the sound has its own process (the picture no longer waits for it), the stamps lead differently, and the same page read the click 97 ms late
+ * against the flash with +51 in place, so it is now -46.
  */
-export const AUDIO_ALIGN_MS = 51;
+export const AUDIO_ALIGN_MS = -46;
 /** A whole second of pictures this far off their stamps (more than the jitter of the pipe, which stays under 100 ms) is a step of the machine's clock. */
 export const STEP_WINDOW_MS = 1000;
 export const STEP_MS = 120;
@@ -52,22 +53,26 @@ export function viewportFor(cssWidth: number, cssHeight: number): { width: numbe
   return { width: Math.round(Math.max(320, Math.min(Math.floor(SCREEN_WIDTH / SCREEN_DENSITY), cssWidth))), height: Math.round(Math.max(240, Math.min(Math.floor(SCREEN_HEIGHT / SCREEN_DENSITY), cssHeight))) };
 }
 
-export interface CaptureOptions { audio: boolean }
+/** `audio` false is the picture's run, true the sound's run: two processes, because one muxer holds each picture until the sound beside it is ready (measured 2026-11-30: a key press reached the Stack 118 ms later with both in one process, 33 ms with the picture alone). Both stamp from the machine's wall clock and keep it (`-copyts`), so their times are on one clock without sharing a process. */
+export interface CaptureOptions { audio: boolean; /** The zero point both runs of one capture share. */ origin?: TsOrigin }
 
-/** ffmpeg's arguments inside the machine. Picture only when the machine has no sound server. */
+const OUTPUT = ["-f", "mpegts", "-muxdelay", "0", "-muxpreload", "0", "-flush_packets", "1", "-pes_payload_size", "0", "pipe:1"];
+
+/** ffmpeg's arguments inside the machine: the screen's picture, or (`audio`) the sound server's monitor. */
 export function captureArgs(size: CaptureSize, o: CaptureOptions): string[] {
   if (!Number.isInteger(size.width) || !Number.isInteger(size.height) || size.width % 2 !== 0 || size.height % 2 !== 0 || size.width < 2 || size.height < 2) {
     throw new Error("The capture size must be whole, even numbers of pixels, like 2000x1250.");
   }
-  const clock = ["-thread_queue_size", "512", "-use_wallclock_as_timestamps", "1"];
+  const clock = ["-thread_queue_size", "512", "-use_wallclock_as_timestamps", "1", "-copyts"];
+  const head = ["-hide_banner", "-loglevel", "error", "-nostdin", "-fflags", "nobuffer"];
+  if (o.audio) return [...head, ...clock, "-f", "pulse", "-i", `${AUDIO_SINK}.monitor`, "-c:a", "libopus", "-b:a", "96k", "-frame_duration", "20", "-application", "lowdelay", "-ar", "48000", "-ac", "2", ...OUTPUT];
   return [
-    "-hide_banner", "-loglevel", "error", "-nostdin", "-fflags", "nobuffer",
+    ...head,
     ...clock, "-f", "x11grab", "-draw_mouse", "0", "-framerate", String(CAPTURE_FPS), "-video_size", `${size.width}x${size.height}`, "-i", `${SCREEN_DISPLAY}+0,0`,
-    ...(o.audio ? [...clock, "-f", "pulse", "-i", `${AUDIO_SINK}.monitor`] : []),
     "-c:v", "libx264", "-preset", "ultrafast", "-tune", "zerolatency", "-pix_fmt", "yuv420p", "-g", String(CAPTURE_FPS), "-bf", "0",
     "-crf", "24", "-maxrate", `${CAPTURE_MBIT}M`, "-bufsize", `${CAPTURE_MBIT / 2}M`, "-x264-params", "aud=1:repeat-headers=1",
-    ...(o.audio ? ["-c:a", "libopus", "-b:a", "96k", "-frame_duration", "20", "-application", "lowdelay", "-ar", "48000", "-ac", "2"] : []),
-    "-fps_mode", "cfr", "-f", "mpegts", "-muxdelay", "0", "-muxpreload", "0", "-flush_packets", "1", "-pes_payload_size", "0", "pipe:1",
+    // Pictures keep the grab's own stamps (`cfr` would count from zero and invent a hundred thousand duplicates against a wall-clock stamp).
+    "-fps_mode", "passthrough", ...OUTPUT,
   ];
 }
 
@@ -106,13 +111,14 @@ export class CaptureFeed {
   restarted(): void { this.recent = []; this.earliest = 0; this.base = null; this.haveKey = false; this.lastVideoPts = null; this.count.restarts += 1; }
 
   unit(u: TsUnit): void {
-    if (this.base === null) this.base = (this.io.now ?? Date.now)() - u.ptsMs;
     if (u.kind === "audio") {
+      if (this.base === null) return; // the picture sets the offset; sound before the first picture has nothing to be placed against
       if (!this.sound) return;
       this.count.soundPackets += 1;
       this.io.send(audioFrame(this.base! + u.ptsMs + AUDIO_ALIGN_MS, u.data));
       return;
     }
+    if (this.base === null) this.base = (this.io.now ?? Date.now)() - u.ptsMs;
     if (u.key) this.haveKey = true;
     if (!this.haveKey) return;
     if (this.lastVideoPts !== null) { this.gaps.push(u.ptsMs - this.lastVideoPts); if (this.gaps.length > 1200) this.gaps.shift(); }
@@ -170,7 +176,7 @@ const CONTAINER_BIN = (): string => process.env.STACK_CONTAINER_BIN ?? "/opt/hom
  */
 export function startCaptureRun(machine: string, size: CaptureSize, o: CaptureOptions, onUnit: (u: TsUnit) => void, onEnd: (why: string, producedUnits: boolean) => void): CaptureRun {
   const child = Bun.spawn([CONTAINER_BIN(), "exec", "--user", "agent", machine, "sh", "-c", captureCommand(size, o)], { stdin: "ignore", stdout: "pipe", stderr: "pipe" });
-  const demux = new TsDemuxer();
+  const demux = new TsDemuxer(o.origin);
   let stopped = false;
   let produced = false;
   let said = "";
@@ -211,7 +217,12 @@ export class BrowserCapture {
   private run: CaptureRun | null = null;
   private runId = 0;
   private size: CaptureSize;
-  private audio = true;
+  private audio = true; // false once the machine has shown it has no sound server
+  private soundWanted = false;
+  private soundRun: CaptureRun | null = null;
+  private soundRunId = 0;
+  private soundFailures: number[] = [];
+  private readonly origin = new TsOrigin();
   private stopped = false;
   private failures: number[] = [];
   private lastUnitAt = 0;
@@ -238,7 +249,13 @@ export class BrowserCapture {
     this.failed("the picture stopped");
   }
 
-  setSound(on: boolean): boolean { this.feed.setSound(on && this.audio); return this.audio; }
+  /** Sound has its own ffmpeg, started only while a viewer has it on (a muted viewer costs nothing and never delays a picture). */
+  setSound(on: boolean): boolean {
+    this.soundWanted = on;
+    this.feed.setSound(on && this.audio);
+    if (on && this.audio && !this.stopped) this.launchSound(); else this.stopSound();
+    return this.audio;
+  }
   get soundAvailable(): boolean { return this.audio; }
   get currentSize(): CaptureSize { return this.size; }
 
@@ -258,16 +275,29 @@ export class BrowserCapture {
   private launch(): void {
     const id = ++this.runId;
     this.lastUnitAt = this.now(); this.gotUnit = false;
-    this.run = this.spawn(this.machine, this.size, { audio: this.audio }, (u) => { if (id === this.runId && !this.stopped) { this.lastUnitAt = this.now(); this.gotUnit = true; this.stallStreak = 0; this.feed.unit(u); } }, (why, produced) => { if (id === this.runId) this.ended(why, produced); });
+    this.run = this.spawn(this.machine, this.size, { audio: false, origin: this.origin }, (u) => { if (id === this.runId && !this.stopped) { this.lastUnitAt = this.now(); this.gotUnit = true; this.stallStreak = 0; this.feed.unit(u); } }, (why, produced) => { if (id === this.runId) this.ended(why, produced); });
   }
 
-  private ended(why: string, produced: boolean): void {
+  private launchSound(): void {
+    if (this.soundRun !== null) return;
+    const id = ++this.soundRunId;
+    this.soundRun = this.spawn(this.machine, this.size, { audio: true, origin: this.origin }, (u) => { if (id === this.soundRunId && !this.stopped) this.feed.unit(u); }, (_why, produced) => {
+      if (id !== this.soundRunId || this.stopped) return;
+      this.soundRun = null;
+      const at = this.now();
+      this.soundFailures = this.soundFailures.filter((t) => at - t < FAILURE_WINDOW_MS);
+      this.soundFailures.push(at);
+      if (!produced || this.soundFailures.length > MAX_FAILURES) { // never made a unit (most likely no sound server in the image) or keeps dying: sound is unavailable, the picture goes on
+        this.audio = false; this.feed.setSound(false); this.events.soundUnavailable();
+        return;
+      }
+      if (this.soundWanted) this.launchSound();
+    });
+  }
+  private stopSound(): void { this.soundRunId += 1; const run = this.soundRun; this.soundRun = null; void run?.stop().catch(() => undefined); }
+
+  private ended(why: string, _produced: boolean): void {
     if (this.stopped) return;
-    if (this.audio && !produced) { // never made a unit: most likely no sound server in the image, so try again with the picture alone
-      this.audio = false; this.feed.setSound(false); this.events.soundUnavailable();
-      this.feed.restarted(); this.launch();
-      return;
-    }
     this.failed(why);
   }
 
@@ -283,15 +313,16 @@ export class BrowserCapture {
     this.feed.restarted(); this.events.restarted?.(); this.launch();
   }
   /** The screen is reported dead: stop grabbing, but keep the viewer's capture so it can come back (BROWSER-23). */
-  async suspend(): Promise<void> { if (this.stopped) return; this.stopped = true; this.clearWatchdog(); this.runId += 1; await this.run?.stop().catch(() => undefined); this.run = null; }
+  async suspend(): Promise<void> { if (this.stopped) return; this.stopped = true; this.clearWatchdog(); this.runId += 1; this.stopSound(); await this.run?.stop().catch(() => undefined); this.run = null; }
   /** The screen is alive again: start a fresh run for a viewer that has not left. */
   revive(): void {
     if (this.explicit || !this.stopped) return;
     this.stopped = false; this.failures = []; this.stallStreak = 0;
     this.feed.restarted(); this.events.restarted?.(); this.launch();
+    if (this.soundWanted && this.audio) this.launchSound();
     this.watchdog = setInterval(() => this.checkStall(), 1000); (this.watchdog as { unref?: () => void }).unref?.();
   }
   private clearWatchdog(): void { if (this.watchdog !== null) clearInterval(this.watchdog); this.watchdog = null; }
 
-  async stop(): Promise<void> { this.explicit = true; this.stopped = true; this.clearWatchdog(); this.runId += 1; await this.run?.stop().catch(() => undefined); this.run = null; }
+  async stop(): Promise<void> { this.explicit = true; this.stopped = true; this.clearWatchdog(); this.runId += 1; this.stopSound(); await this.run?.stop().catch(() => undefined); this.run = null; }
 }
