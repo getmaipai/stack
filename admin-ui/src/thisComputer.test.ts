@@ -17,3 +17,18 @@ describe("what the Stack says it found", () => {
     expect(osWord({ ...base, platform: "win32", osVersion: "11" })).toBe("Windows 11, x64");
   });
 });
+
+describe("the laptop-and-eGPU line", () => {
+  test("the hottest temperature of each device is picked with its fan", async () => {
+    const { keyReadings } = await import("./ThisComputer");
+    const t = (id: string, device_id: string, value: number) => ({ id, device_id, kind: "temperature" as const, label: "Temperature", unit: "C", value, warn_at: null, critical_at: null });
+    const care = {
+      machine: { kind: "laptop" as const, name: "Laptop", egpu: true, summary: "Laptop with an eGPU" }, sampled_at: null, now: "", management: { allowed: false, setting: "x", lease_minutes: 15, helper_installed: false },
+      devices: [{ id: "machine", kind: "computer" as const, name: "Laptop", detail: null, parent_id: null, external: false, provider: "machine" }, { id: "gpu1", kind: "gpu" as const, name: "NVIDIA GeForce RTX 3070", detail: null, parent_id: "machine", external: true, provider: "nvidia" }],
+      sensors: [t("a", "gpu1", 25), t("b", "gpu1", 31), { id: "f", device_id: "gpu1", kind: "fan_speed" as const, label: "Fan", unit: "%", value: 35, warn_at: null, critical_at: null }], controls: [], alerts: [],
+    };
+    const rows = keyReadings(care);
+    expect(rows).toHaveLength(1);
+    expect([rows[0]!.temp.value, rows[0]!.fan?.value]).toEqual([31, 35]);
+  });
+});

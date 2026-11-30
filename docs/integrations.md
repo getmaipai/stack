@@ -249,6 +249,20 @@ sidecar (`backend/src/search/ddgs_sidecar.py`) and restarts it when it dies. `st
 address itself (the Stack carries no searches and logs no words). A failed build or a service that keeps stopping is the health item
 `search.ddgs` whose fix `retry_download` restarts the attempt; `POST /stack/v1/search/retry` does the same. Adults-only gates stay in Home.
 
+## Hardware care (HW-CARE-01)
+
+`GET /stack/v1/care` returns what this computer is (`machine`: laptop, desktop, server or Mac, and whether a graphics card sits behind
+Thunderbolt), its `devices`, `sensors` (temperature, fan speed, power, load, state; each with `warn_at` and `critical_at` where the
+hardware gives them), `controls` and current `alerts`. Readings are at most 10 seconds old. `GET /care/history?sensor=&minutes=` gives one
+sensor's last hour (kept in memory only). A control is a choice or a bounded number with an `automatic` value. `PUT /care/controls/{id}`
+`{value}` holds it until the lease ends (`stack.care.lease_minutes`, 15 by default); `DELETE` gives it back at once. A change needs the
+setting `stack.care.management` (off by default; 403 without it) and the root helper `maipai-hwctl` (built in `scripts/maipai-hwctl.sh`,
+installed with `hwctl/install-hwctl.sh` from the release; without it controls say why they are read only). A value outside the control's
+bounds is 400. Every hold ends when its lease ends, when the Stack stops, at the next start after a crash, and when any sensor reaches
+its critical limit. Providers (`backend/src/care/providers/`): `machine`, `nvidia`, `hwmon`, `msi-ec`, `razer-pad`. Adding a provider
+means one file that returns devices, sensors and controls; the routes and the Hardware screen do not change. Not built: the eGPU smart
+plug (it needs a network address and login the Stack does not hold). Plan: [plans/hardware-care-2026-11-30.md](plans/hardware-care-2026-11-30.md).
+
 ## The event feed
 
 `GET /stack/v1/events` is a server-sent stream that stays open. Each

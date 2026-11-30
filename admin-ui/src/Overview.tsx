@@ -162,7 +162,7 @@ export function Overview({ snap, go, serverName }: { snap: Snapshot; go: (screen
         </div>
       </section>
 
-      <ThisComputer serverName={serverName} />
+      <ThisComputer serverName={serverName} go={go} />
 
       <section aria-label="Live" className="grid grid-cols-2 gap-3 xl:grid-cols-4">
         <StatTile Icon={MemoryStick} label="Memory" value={`${Math.round(ratio * 100)}%`} series={recent.history?.points.map((p) => (p.total > 0 ? (p.used / p.total) * 100 : 0))} max={100} hint={`${bytes(used)} in use; how much of the computer's memory is occupied.`} onOpen={() => setDetail("memory")} />

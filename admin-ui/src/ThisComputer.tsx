@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { Cpu, Gpu, Server } from "lucide-react";
+import { Cpu, Gpu, Laptop, Server, Thermometer } from "lucide-react";
+import type { StackCare, StackCareSensor } from "@maipai/ui/src/stack/StackClient";
 import { bytes } from "./format";
 import { IconChip, Pill, SectionHeader } from "./kit";
 import { resourceApi } from "./resourceApi";
@@ -17,13 +18,32 @@ export function osWord(hw: Hardware): string {
   return `${os} ${hw.osVersion}, ${hw.arch}`;
 }
 
+/** The few readings worth a glance on the Overview: the hottest temperature of each device, with its fan beside it when it has one. */
+export function keyReadings(care: StackCare): Array<{ id: string; name: string; temp: StackCareSensor; fan: StackCareSensor | null }> {
+  const rows: Array<{ id: string; name: string; temp: StackCareSensor; fan: StackCareSensor | null }> = [];
+  for (const d of care.devices) {
+    if (d.kind === "computer") continue;
+    const own = care.sensors.filter((s) => s.device_id === d.id);
+    const temps = own.filter((s) => s.kind === "temperature" && s.value != null).sort((a, b) => (b.value ?? 0) - (a.value ?? 0));
+    if (temps.length === 0) continue;
+    rows.push({ id: d.id, name: d.name, temp: temps[0]!, fan: own.find((s) => s.kind === "fan_speed" && s.value != null) ?? null });
+  }
+  return rows.slice(0, 6);
+}
+const reading = (s: StackCareSensor): string => `${Math.round(s.value ?? 0)}${s.unit === "C" ? "°C" : s.unit}`;
+const tone = (s: StackCareSensor): "ok" | "warn" | "bad" => (s.critical_at != null && (s.value ?? 0) >= s.critical_at ? "bad" : s.warn_at != null && (s.value ?? 0) >= s.warn_at ? "warn" : "ok");
+
 /** What this Stack is running on: its name, the system, the memory and every graphics card it detected. */
-export function ThisComputer({ serverName }: { serverName: string }) {
+export function ThisComputer({ serverName, go }: { serverName: string; go?: (id: string) => void }) {
   const [hw, setHw] = useState<Hardware | null>(null);
+  const [care, setCare] = useState<StackCare | null>(null);
   const [failed, setFailed] = useState(false);
   useEffect(() => {
     let live = true;
-    const read = () => resourceApi.hardware().then((h) => { if (live) { setHw(h.hardware); setFailed(false); } }).catch(() => { if (live) setFailed(true); });
+    const read = () => {
+      resourceApi.care().then((c) => { if (live) setCare(c); }).catch(() => undefined);
+      return resourceApi.hardware().then((h) => { if (live) { setHw(h.hardware); setFailed(false); } }).catch(() => { if (live) setFailed(true); });
+    };
     void read();
     const timer = setInterval(read, 15000);
     return () => { live = false; clearInterval(timer); };
@@ -34,6 +54,22 @@ export function ThisComputer({ serverName }: { serverName: string }) {
       {failed && !hw && <p className="text-sm text-muted-foreground">The Stack could not read this computer's hardware just now. Reload the page in a moment.</p>}
       {hw && (
         <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+          {care && care.machine.kind !== "unknown" && (
+            <div className="glass flex items-start gap-3 p-4 md:col-span-2" data-testid="care-card">
+              <IconChip Icon={care.machine.kind === "laptop" ? Laptop : Server} tone="primary" size="sm" />
+              <div className="min-w-0 flex-1">
+                <p className="font-semibold">{care.machine.summary}</p>
+                <p className="break-words text-sm text-muted-foreground">{care.machine.name}</p>
+                <div className="mt-2 flex flex-wrap gap-2">
+                  {keyReadings(care).map((r) => (
+                    <Pill key={r.id} tone={tone(r.temp)}>{r.name.replace(/^NVIDIA GeForce /, "").replace(/ with Max-Q Design$/, "")}: {reading(r.temp)}{r.fan ? `, fan ${reading(r.fan)}` : ""}</Pill>
+                  ))}
+                  {care.alerts.length > 0 && <Pill tone="bad">{care.alerts.length} {care.alerts.length === 1 ? "alert" : "alerts"}</Pill>}
+                </div>
+              </div>
+              {go && <button type="button" className="inline-flex shrink-0 items-center gap-1 text-sm text-primary underline-offset-4 hover:underline" onClick={() => go("hardware")}><Thermometer className="size-4" aria-hidden="true" />Hardware</button>}
+            </div>
+          )}
           <div className="glass flex items-start gap-3 p-4">
             <IconChip Icon={Server} tone="primary" size="sm" />
             <div className="min-w-0">

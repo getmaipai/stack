@@ -54,6 +54,9 @@ rm -f "$STAGE/maipai-stack-${TAG}/install-progress/"*.test.ts
 # The installer travels inside the build too: a running Stack updates itself by running `<prefix>/install.sh update`, and the update
 # replaces that copy with the one from the release it installs.
 cp scripts/install.sh "$STAGE/maipai-stack-${TAG}/install.sh"
+# HW-CARE-01: the root helper for hardware changes travels with the build; `sudo bash <prefix>/current/hwctl/install-hwctl.sh <user>` installs it.
+mkdir -p "$STAGE/maipai-stack-${TAG}/hwctl"
+cp scripts/maipai-hwctl.sh scripts/install-hwctl.sh "$STAGE/maipai-stack-${TAG}/hwctl/"
 COPYFILE_DISABLE=1 tar -C "$STAGE" -czf "$RELEASE_DIR/$TARBALL" "maipai-stack-${TAG}"
 
 # SHA256SUMS keeps lines from other platforms' tarballs of the same tag.

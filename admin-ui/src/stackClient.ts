@@ -7,7 +7,7 @@ import { StackClientError } from "@maipai/ui/src/stack/StackClient";
 import { decodeBrowserStreamMessage } from "@maipai/ui/src/stack/browserAudio";
 import type {
   StackAddModelBody, StackAddModelResult, StackCategoryId, StackClient, StackInstallStarted, StackLevel, StackOrderBody, StackOrderResult, StackPickBody, StackPickResult,
-  StackRecommendedResult, StackRemoveBody, StackRemoveResult, StackRemoved, StackUnused, StackChoicesView, StackLicences, StackSelfUpdate,
+  StackRecommendedResult, StackRemoveBody, StackRemoveResult, StackRemoved, StackUnused, StackChoicesView, StackLicences, StackSelfUpdate, StackCare,
   StackBrowserDownload, StackBrowserProfile, StackBrowserSession, StackConnectionRecord, StackEgressCheck, StackEgressPurpose, StackEgressRoute, StackEgressRule, StackLora, StackLoraHit, StackLoraInstallBody, StackLoraJob, StackLoraLocked, StackLoraPatch, StackLoraSite, StackLoraSource,
 } from "@maipai/ui/src/stack/StackClient";
 
@@ -55,6 +55,12 @@ export function createStackClient(onWrite?: () => void): AdminStackClient {
     licences: {
       read: () => run(() => call<StackLicences>("GET", "/stack/v1/licences")),
       accept: () => run(async () => wrote(await call<StackLicences>("POST", "/stack/v1/licences", {}))),
+    },
+    care: {
+      read: () => run(() => call<StackCare>("GET", "/stack/v1/care")),
+      history: (sensor: string, minutes?: number) => run(async () => (await call<{ points: Array<{ t: string; v: number }> }>("GET", `/stack/v1/care/history?sensor=${enc(sensor)}&minutes=${minutes ?? 60}`)).points),
+      set: (id: string, value: string | number) => run(() => call<StackCare>("PUT", `/stack/v1/care/controls/${enc(id)}`, { value })),
+      revert: (id: string) => run(() => call<StackCare>("DELETE", `/stack/v1/care/controls/${enc(id)}`)),
     },
     selfUpdate: {
       read: () => run(() => call<StackSelfUpdate>("GET", "/stack/v1/self-update")),

@@ -2,7 +2,7 @@
   "openapi": "3.0.0",
   "info": {
     "title": "MaiPai Stack API",
-    "version": "0.2.3"
+    "version": "0.2.4"
   },
   "components": {
     "schemas": {
@@ -26810,6 +26810,1408 @@
           },
           "409": {
             "description": "There is no earlier build, this Stack cannot update itself, or an update is running.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error",
+                    "code"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/stack/v1/care": {
+      "get": {
+        "tags": [
+          "Hardware care"
+        ],
+        "summary": "This computer: devices, sensors, controls and alerts",
+        "description": "Readings are at most 10 seconds old. Reading never changes anything.",
+        "responses": {
+          "200": {
+            "description": "The latest readings.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "machine": {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "enum": [
+                            "laptop",
+                            "desktop",
+                            "server",
+                            "mac",
+                            "unknown"
+                          ]
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "egpu": {
+                          "type": "boolean"
+                        },
+                        "summary": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "kind",
+                        "name",
+                        "egpu",
+                        "summary"
+                      ]
+                    },
+                    "sampled_at": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "now": {
+                      "type": "string"
+                    },
+                    "management": {
+                      "type": "object",
+                      "properties": {
+                        "allowed": {
+                          "type": "boolean"
+                        },
+                        "setting": {
+                          "type": "string"
+                        },
+                        "lease_minutes": {
+                          "type": "number"
+                        },
+                        "helper_installed": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "allowed",
+                        "setting",
+                        "lease_minutes",
+                        "helper_installed"
+                      ]
+                    },
+                    "devices": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "kind": {
+                            "type": "string",
+                            "enum": [
+                              "computer",
+                              "cpu",
+                              "gpu",
+                              "fan",
+                              "disk",
+                              "network",
+                              "other"
+                            ]
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "detail": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "parent_id": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "external": {
+                            "type": "boolean"
+                          },
+                          "provider": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "kind",
+                          "name",
+                          "detail",
+                          "parent_id",
+                          "external",
+                          "provider"
+                        ]
+                      }
+                    },
+                    "sensors": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "device_id": {
+                            "type": "string"
+                          },
+                          "kind": {
+                            "type": "string",
+                            "enum": [
+                              "temperature",
+                              "fan_speed",
+                              "power",
+                              "load",
+                              "state"
+                            ]
+                          },
+                          "label": {
+                            "type": "string"
+                          },
+                          "unit": {
+                            "type": "string"
+                          },
+                          "value": {
+                            "type": "number",
+                            "nullable": true
+                          },
+                          "warn_at": {
+                            "type": "number",
+                            "nullable": true
+                          },
+                          "critical_at": {
+                            "type": "number",
+                            "nullable": true
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "device_id",
+                          "kind",
+                          "label",
+                          "unit",
+                          "value",
+                          "warn_at",
+                          "critical_at"
+                        ]
+                      }
+                    },
+                    "controls": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "device_id": {
+                            "type": "string"
+                          },
+                          "label": {
+                            "type": "string"
+                          },
+                          "help": {
+                            "type": "string"
+                          },
+                          "kind": {
+                            "type": "string",
+                            "enum": [
+                              "choice",
+                              "number"
+                            ]
+                          },
+                          "options": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "value": {
+                                  "type": "string"
+                                },
+                                "label": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "value",
+                                "label"
+                              ]
+                            }
+                          },
+                          "min": {
+                            "type": "number",
+                            "nullable": true
+                          },
+                          "max": {
+                            "type": "number",
+                            "nullable": true
+                          },
+                          "step": {
+                            "type": "number",
+                            "nullable": true
+                          },
+                          "unit": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "value": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "number"
+                              },
+                              {
+                                "nullable": true
+                              }
+                            ]
+                          },
+                          "automatic": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "number"
+                              },
+                              {
+                                "nullable": true
+                              }
+                            ]
+                          },
+                          "writable": {
+                            "type": "boolean"
+                          },
+                          "reason": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "held": {
+                            "type": "object",
+                            "nullable": true,
+                            "properties": {
+                              "since": {
+                                "type": "string"
+                              },
+                              "expires_at": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "since",
+                              "expires_at"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "device_id",
+                          "label",
+                          "help",
+                          "kind",
+                          "options",
+                          "min",
+                          "max",
+                          "step",
+                          "unit",
+                          "value",
+                          "automatic",
+                          "writable",
+                          "reason",
+                          "held"
+                        ]
+                      }
+                    },
+                    "alerts": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "sensor_id": {
+                            "type": "string"
+                          },
+                          "device_id": {
+                            "type": "string"
+                          },
+                          "level": {
+                            "type": "string",
+                            "enum": [
+                              "warning",
+                              "critical"
+                            ]
+                          },
+                          "message": {
+                            "type": "string"
+                          },
+                          "value": {
+                            "type": "number"
+                          },
+                          "limit": {
+                            "type": "number"
+                          }
+                        },
+                        "required": [
+                          "sensor_id",
+                          "device_id",
+                          "level",
+                          "message",
+                          "value",
+                          "limit"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "machine",
+                    "sampled_at",
+                    "now",
+                    "management",
+                    "devices",
+                    "sensors",
+                    "controls",
+                    "alerts"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/stack/v1/care/history": {
+      "get": {
+        "tags": [
+          "Hardware care"
+        ],
+        "summary": "One sensor's readings over the last hour",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "sensor",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 60
+            },
+            "required": false,
+            "name": "minutes",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Oldest first.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "sensor": {
+                      "type": "string"
+                    },
+                    "points": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "t": {
+                            "type": "string"
+                          },
+                          "v": {
+                            "type": "number"
+                          }
+                        },
+                        "required": [
+                          "t",
+                          "v"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "sensor",
+                    "points"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such sensor on this computer.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error",
+                    "code"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/stack/v1/care/alerts": {
+      "get": {
+        "tags": [
+          "Hardware care"
+        ],
+        "summary": "Sensors at or past a warning or critical limit",
+        "responses": {
+          "200": {
+            "description": "Empty when everything is within limits.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "alerts": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "sensor_id": {
+                            "type": "string"
+                          },
+                          "device_id": {
+                            "type": "string"
+                          },
+                          "level": {
+                            "type": "string",
+                            "enum": [
+                              "warning",
+                              "critical"
+                            ]
+                          },
+                          "message": {
+                            "type": "string"
+                          },
+                          "value": {
+                            "type": "number"
+                          },
+                          "limit": {
+                            "type": "number"
+                          }
+                        },
+                        "required": [
+                          "sensor_id",
+                          "device_id",
+                          "level",
+                          "message",
+                          "value",
+                          "limit"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "alerts"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/stack/v1/care/controls/{id}": {
+      "put": {
+        "tags": [
+          "Hardware care"
+        ],
+        "summary": "Hold a control at a value until the lease ends",
+        "description": "Needs the setting `stack.care.management`. The value must be inside the control's bounds. The hold ends by itself after `management.lease_minutes`, when the Stack stops or starts, or when any sensor reaches its critical limit; `DELETE` ends it at once.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "value": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "number"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "value"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The readings after the change.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "machine": {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "enum": [
+                            "laptop",
+                            "desktop",
+                            "server",
+                            "mac",
+                            "unknown"
+                          ]
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "egpu": {
+                          "type": "boolean"
+                        },
+                        "summary": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "kind",
+                        "name",
+                        "egpu",
+                        "summary"
+                      ]
+                    },
+                    "sampled_at": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "now": {
+                      "type": "string"
+                    },
+                    "management": {
+                      "type": "object",
+                      "properties": {
+                        "allowed": {
+                          "type": "boolean"
+                        },
+                        "setting": {
+                          "type": "string"
+                        },
+                        "lease_minutes": {
+                          "type": "number"
+                        },
+                        "helper_installed": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "allowed",
+                        "setting",
+                        "lease_minutes",
+                        "helper_installed"
+                      ]
+                    },
+                    "devices": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "kind": {
+                            "type": "string",
+                            "enum": [
+                              "computer",
+                              "cpu",
+                              "gpu",
+                              "fan",
+                              "disk",
+                              "network",
+                              "other"
+                            ]
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "detail": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "parent_id": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "external": {
+                            "type": "boolean"
+                          },
+                          "provider": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "kind",
+                          "name",
+                          "detail",
+                          "parent_id",
+                          "external",
+                          "provider"
+                        ]
+                      }
+                    },
+                    "sensors": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "device_id": {
+                            "type": "string"
+                          },
+                          "kind": {
+                            "type": "string",
+                            "enum": [
+                              "temperature",
+                              "fan_speed",
+                              "power",
+                              "load",
+                              "state"
+                            ]
+                          },
+                          "label": {
+                            "type": "string"
+                          },
+                          "unit": {
+                            "type": "string"
+                          },
+                          "value": {
+                            "type": "number",
+                            "nullable": true
+                          },
+                          "warn_at": {
+                            "type": "number",
+                            "nullable": true
+                          },
+                          "critical_at": {
+                            "type": "number",
+                            "nullable": true
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "device_id",
+                          "kind",
+                          "label",
+                          "unit",
+                          "value",
+                          "warn_at",
+                          "critical_at"
+                        ]
+                      }
+                    },
+                    "controls": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "device_id": {
+                            "type": "string"
+                          },
+                          "label": {
+                            "type": "string"
+                          },
+                          "help": {
+                            "type": "string"
+                          },
+                          "kind": {
+                            "type": "string",
+                            "enum": [
+                              "choice",
+                              "number"
+                            ]
+                          },
+                          "options": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "value": {
+                                  "type": "string"
+                                },
+                                "label": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "value",
+                                "label"
+                              ]
+                            }
+                          },
+                          "min": {
+                            "type": "number",
+                            "nullable": true
+                          },
+                          "max": {
+                            "type": "number",
+                            "nullable": true
+                          },
+                          "step": {
+                            "type": "number",
+                            "nullable": true
+                          },
+                          "unit": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "value": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "number"
+                              },
+                              {
+                                "nullable": true
+                              }
+                            ]
+                          },
+                          "automatic": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "number"
+                              },
+                              {
+                                "nullable": true
+                              }
+                            ]
+                          },
+                          "writable": {
+                            "type": "boolean"
+                          },
+                          "reason": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "held": {
+                            "type": "object",
+                            "nullable": true,
+                            "properties": {
+                              "since": {
+                                "type": "string"
+                              },
+                              "expires_at": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "since",
+                              "expires_at"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "device_id",
+                          "label",
+                          "help",
+                          "kind",
+                          "options",
+                          "min",
+                          "max",
+                          "step",
+                          "unit",
+                          "value",
+                          "automatic",
+                          "writable",
+                          "reason",
+                          "held"
+                        ]
+                      }
+                    },
+                    "alerts": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "sensor_id": {
+                            "type": "string"
+                          },
+                          "device_id": {
+                            "type": "string"
+                          },
+                          "level": {
+                            "type": "string",
+                            "enum": [
+                              "warning",
+                              "critical"
+                            ]
+                          },
+                          "message": {
+                            "type": "string"
+                          },
+                          "value": {
+                            "type": "number"
+                          },
+                          "limit": {
+                            "type": "number"
+                          }
+                        },
+                        "required": [
+                          "sensor_id",
+                          "device_id",
+                          "level",
+                          "message",
+                          "value",
+                          "limit"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "machine",
+                    "sampled_at",
+                    "now",
+                    "management",
+                    "devices",
+                    "sensors",
+                    "controls",
+                    "alerts"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The value is outside the control's bounds.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error",
+                    "code"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Hardware changes are off in Settings.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error",
+                    "code"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such control.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error",
+                    "code"
+                  ]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The control cannot be changed, or the change failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error",
+                    "code"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Hardware care"
+        ],
+        "summary": "Give a control back to automatic",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The readings after the change.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "machine": {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "enum": [
+                            "laptop",
+                            "desktop",
+                            "server",
+                            "mac",
+                            "unknown"
+                          ]
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "egpu": {
+                          "type": "boolean"
+                        },
+                        "summary": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "kind",
+                        "name",
+                        "egpu",
+                        "summary"
+                      ]
+                    },
+                    "sampled_at": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "now": {
+                      "type": "string"
+                    },
+                    "management": {
+                      "type": "object",
+                      "properties": {
+                        "allowed": {
+                          "type": "boolean"
+                        },
+                        "setting": {
+                          "type": "string"
+                        },
+                        "lease_minutes": {
+                          "type": "number"
+                        },
+                        "helper_installed": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "allowed",
+                        "setting",
+                        "lease_minutes",
+                        "helper_installed"
+                      ]
+                    },
+                    "devices": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "kind": {
+                            "type": "string",
+                            "enum": [
+                              "computer",
+                              "cpu",
+                              "gpu",
+                              "fan",
+                              "disk",
+                              "network",
+                              "other"
+                            ]
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "detail": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "parent_id": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "external": {
+                            "type": "boolean"
+                          },
+                          "provider": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "kind",
+                          "name",
+                          "detail",
+                          "parent_id",
+                          "external",
+                          "provider"
+                        ]
+                      }
+                    },
+                    "sensors": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "device_id": {
+                            "type": "string"
+                          },
+                          "kind": {
+                            "type": "string",
+                            "enum": [
+                              "temperature",
+                              "fan_speed",
+                              "power",
+                              "load",
+                              "state"
+                            ]
+                          },
+                          "label": {
+                            "type": "string"
+                          },
+                          "unit": {
+                            "type": "string"
+                          },
+                          "value": {
+                            "type": "number",
+                            "nullable": true
+                          },
+                          "warn_at": {
+                            "type": "number",
+                            "nullable": true
+                          },
+                          "critical_at": {
+                            "type": "number",
+                            "nullable": true
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "device_id",
+                          "kind",
+                          "label",
+                          "unit",
+                          "value",
+                          "warn_at",
+                          "critical_at"
+                        ]
+                      }
+                    },
+                    "controls": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "device_id": {
+                            "type": "string"
+                          },
+                          "label": {
+                            "type": "string"
+                          },
+                          "help": {
+                            "type": "string"
+                          },
+                          "kind": {
+                            "type": "string",
+                            "enum": [
+                              "choice",
+                              "number"
+                            ]
+                          },
+                          "options": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "value": {
+                                  "type": "string"
+                                },
+                                "label": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "value",
+                                "label"
+                              ]
+                            }
+                          },
+                          "min": {
+                            "type": "number",
+                            "nullable": true
+                          },
+                          "max": {
+                            "type": "number",
+                            "nullable": true
+                          },
+                          "step": {
+                            "type": "number",
+                            "nullable": true
+                          },
+                          "unit": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "value": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "number"
+                              },
+                              {
+                                "nullable": true
+                              }
+                            ]
+                          },
+                          "automatic": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "number"
+                              },
+                              {
+                                "nullable": true
+                              }
+                            ]
+                          },
+                          "writable": {
+                            "type": "boolean"
+                          },
+                          "reason": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "held": {
+                            "type": "object",
+                            "nullable": true,
+                            "properties": {
+                              "since": {
+                                "type": "string"
+                              },
+                              "expires_at": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "since",
+                              "expires_at"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "device_id",
+                          "label",
+                          "help",
+                          "kind",
+                          "options",
+                          "min",
+                          "max",
+                          "step",
+                          "unit",
+                          "value",
+                          "automatic",
+                          "writable",
+                          "reason",
+                          "held"
+                        ]
+                      }
+                    },
+                    "alerts": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "sensor_id": {
+                            "type": "string"
+                          },
+                          "device_id": {
+                            "type": "string"
+                          },
+                          "level": {
+                            "type": "string",
+                            "enum": [
+                              "warning",
+                              "critical"
+                            ]
+                          },
+                          "message": {
+                            "type": "string"
+                          },
+                          "value": {
+                            "type": "number"
+                          },
+                          "limit": {
+                            "type": "number"
+                          }
+                        },
+                        "required": [
+                          "sensor_id",
+                          "device_id",
+                          "level",
+                          "message",
+                          "value",
+                          "limit"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "machine",
+                    "sampled_at",
+                    "now",
+                    "management",
+                    "devices",
+                    "sensors",
+                    "controls",
+                    "alerts"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such control.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error",
+                    "code"
+                  ]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The control could not be given back.",
             "content": {
               "application/json": {
                 "schema": {

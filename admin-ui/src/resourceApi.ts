@@ -1,5 +1,6 @@
 // The Resources screen's reads, beside api.ts so that file stays as other screens left it.
 // Read only, same-origin, the session cookie rides along.
+import type { StackCare } from "@maipai/ui/src/stack/StackClient";
 import { ApiError } from "./api";
 import type { EngineRow, Engines, Hardware, HardwareBudget, History, Marker, Range } from "./resourceData";
 
@@ -18,6 +19,7 @@ async function get<T>(path: string): Promise<T> {
 export const resourceApi = {
   engines: () => get<Engines>("/stack/v1/resources/engines"),
   hardware: () => get<{ hardware: Hardware }>("/stack/v1/hardware"),
+  care: () => get<StackCare>("/stack/v1/care"),
   budget: () => get<HardwareBudget>("/stack/v1/hardware/budget"),
   events: (range: Range) => get<{ range: Range; events: Marker[] }>(`/stack/v1/resources/events?range=${range}`),
   /** Model names in plain words, by model id, from the components list (fetched once). */
