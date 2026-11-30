@@ -59,11 +59,15 @@ describe.skipIf(!real)("real-screen capture on a real machine", () => {
       const span = (settled.at(-1)!.at - settled[0]!.at) / 1000;
       const gapsAt = settled.slice(1).map((g, i) => g.at - settled[i]!.at);
       const gapsArrival = settled.slice(1).map((g, i) => g.arrived - settled[i]!.arrived);
+      // Delivery jitter: how late each picture arrived beyond the earliest (arrival minus capture time, less the smallest such delay), the page's jitter buffer has to cover this.
+      const base = Math.min(...settled.map((g) => g.arrived - g.at));
+      const lateBy = settled.map((g) => g.arrived - g.at - base);
+      if (process.env.STACK_DUMP !== undefined) await Bun.write(process.env.STACK_DUMP, settled.map((g, i) => `${g.at - settled[0]!.at} ${Math.round(lateBy[i]!)} ${g.size} ${g.key ? 1 : 0}`).join("\n"));
       const bytes = settled.reduce((n, g) => n + g.size, 0);
       const out = {
         clip, pane: size.join("x"), seconds: Math.round(span), pictures: settled.length, picturesPerSecond: Math.round(((settled.length - 1) / span) * 100) / 100,
         gapCaptureP50: Math.round(median(gapsAt) * 10) / 10, gapCaptureP95: Math.round(pct(gapsAt, 0.95) * 10) / 10, gapCaptureMax: Math.round(Math.max(...gapsAt)),
-        gapArrivalP95: Math.round(pct(gapsArrival, 0.95) * 10) / 10, gapArrivalMax: Math.round(Math.max(...gapsArrival)),
+        gapArrivalP95: Math.round(pct(gapsArrival, 0.95) * 10) / 10, gapArrivalMax: Math.round(Math.max(...gapsArrival)), lateP50: Math.round(median(lateBy)), lateP95: Math.round(pct(lateBy, 0.95)), lateP99: Math.round(pct(lateBy, 0.99)), lateMax: Math.round(Math.max(...lateBy)),
         mbit: Math.round(((bytes * 8) / span / 1e6) * 100) / 100, keyFrames: settled.filter((g) => g.key).length, guestCpu: cpu[0]?.trim() ?? "",
       };
       console.log(`CAPTURE ${JSON.stringify(out)}`);

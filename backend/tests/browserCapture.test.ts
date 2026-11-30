@@ -145,6 +145,16 @@ describe("CaptureFeed", () => {
     expect(feed.report(1000).unitsOut).toBe(0); // each report covers the time since the last
   });
 
+  test("the report says how late pictures arrived beyond the earliest, so a burst in the pipe shows up in the log", () => {
+    let now = 5_000;
+    const feed = new CaptureFeed({ send: () => undefined, now: () => now });
+    for (let i = 0; i < 40; i += 1) { now = 5_000 + i * 33.3333 + (i === 20 ? 400 : 0); feed.unit(video(i * 33.3333, i === 0)); }
+    const report = feed.report(1000);
+    expect(report.arrivalLateMaxMs).toBeGreaterThan(390);
+    expect(report.arrivalLateMaxMs).toBeLessThan(410);
+    expect(report.arrivalLateP95Ms).toBeLessThan(5);
+  });
+
   test("a restart of the capture starts a new count and a new clock base, and the page is told by the sequence jumping back to a key frame", () => {
     const { feed, sent } = make(1_000);
     feed.unit(video(0, true));

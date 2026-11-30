@@ -76,7 +76,7 @@ export const captureCommand = (size: CaptureSize, o: CaptureOptions): string =>
 
 const percentile = (xs: number[], q: number): number => { if (xs.length === 0) return 0; const s = [...xs].sort((a, b) => a - b); return s[Math.min(s.length - 1, Math.floor(s.length * q))]!; };
 
-export interface CaptureReport { unitsOut: number; keyUnits: number; kbps: number; picturesPerSecond: number; gapP95Ms: number; gapMaxMs: number; soundPackets: number; restarts: number }
+export interface CaptureReport { unitsOut: number; keyUnits: number; kbps: number; picturesPerSecond: number; gapP95Ms: number; gapMaxMs: number; arrivalLateP95Ms: number; arrivalLateMaxMs: number; soundPackets: number; restarts: number }
 
 /**
  * Turns a run's units into viewer-socket frames. One offset places the process's clock on this computer's clock (set from the first unit of a run), the same
@@ -89,6 +89,8 @@ export class CaptureFeed {
   private sound = false;
   private lastVideoPts: number | null = null;
   private gaps: number[] = [];
+  private late: number[] = [];
+  private earliest = Infinity; // the smallest (arrival minus capture time) of this run: what a picture arriving with nothing in its way would show
   private count = { unitsOut: 0, keyUnits: 0, bytes: 0, soundPackets: 0, restarts: 0 };
 
   constructor(private readonly io: { send(frame: Uint8Array): void; now?: () => number }) {}
@@ -96,7 +98,7 @@ export class CaptureFeed {
   setSound(on: boolean): void { this.sound = on; }
 
   /** A new ffmpeg run counts its time from zero again: the offset and the wait for a key frame start over. The sequence keeps counting so the page sees no gap. */
-  restarted(): void { this.base = null; this.haveKey = false; this.lastVideoPts = null; this.count.restarts += 1; }
+  restarted(): void { this.earliest = Infinity; this.base = null; this.haveKey = false; this.lastVideoPts = null; this.count.restarts += 1; }
 
   unit(u: TsUnit): void {
     if (this.base === null) this.base = (this.io.now ?? Date.now)() - u.ptsMs;
@@ -111,6 +113,9 @@ export class CaptureFeed {
     if (!this.haveKey) return;
     if (this.lastVideoPts !== null) { this.gaps.push(u.ptsMs - this.lastVideoPts); if (this.gaps.length > 1200) this.gaps.shift(); }
     this.lastVideoPts = u.ptsMs;
+    const behind = (this.io.now ?? Date.now)() - at;
+    this.earliest = Math.min(this.earliest, behind);
+    this.late.push(behind - this.earliest); if (this.late.length > 1200) this.late.shift();
     this.count.unitsOut += 1; this.count.bytes += u.data.length + VIDEO_HEADER_BYTES;
     if (u.key) this.count.keyUnits += 1;
     this.io.send(videoFrame(this.sequence++, u.key, at, u.data));
@@ -122,10 +127,12 @@ export class CaptureFeed {
     const out: CaptureReport = {
       unitsOut: this.count.unitsOut, keyUnits: this.count.keyUnits, kbps: Math.round((this.count.bytes * 8) / seconds / 1000),
       picturesPerSecond: Math.round((this.count.unitsOut / seconds) * 10) / 10, gapP95Ms: Math.round(percentile(this.gaps, 0.95) * 10) / 10, gapMaxMs: Math.round((this.gaps.length ? Math.max(...this.gaps) : 0) * 10) / 10,
+      arrivalLateP95Ms: Math.round(percentile(this.late, 0.95)), arrivalLateMaxMs: Math.round(this.late.length ? Math.max(...this.late) : 0),
       soundPackets: this.count.soundPackets, restarts: this.count.restarts,
     };
     this.count = { unitsOut: 0, keyUnits: 0, bytes: 0, soundPackets: 0, restarts: 0 };
     this.gaps = [];
+    this.late = [];
     return out;
   }
 }
