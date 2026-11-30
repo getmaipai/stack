@@ -25,7 +25,7 @@ describe("the laptop-and-eGPU line", () => {
     const care = {
       machine: { kind: "laptop" as const, name: "Laptop", egpu: true, summary: "Laptop with an eGPU" }, sampled_at: null, now: "", management: { allowed: false, setting: "x", lease_minutes: 15, helper_installed: false },
       devices: [{ id: "machine", kind: "computer" as const, name: "Laptop", detail: null, parent_id: null, external: false, provider: "machine" }, { id: "gpu1", kind: "gpu" as const, name: "NVIDIA GeForce RTX 3070", detail: null, parent_id: "machine", external: true, provider: "nvidia" }],
-      sensors: [t("a", "gpu1", 25), t("b", "gpu1", 31), { id: "f", device_id: "gpu1", kind: "fan_speed" as const, label: "Fan", unit: "%", value: 35, warn_at: null, critical_at: null }], controls: [], alerts: [],
+      sensors: [t("a", "gpu1", 25), t("b", "gpu1", 31), { id: "f", device_id: "gpu1", kind: "fan_speed" as const, label: "Fan", unit: "%", value: 35, warn_at: null, critical_at: null }], controls: [], alerts: [], unavailable: [],
     };
     const rows = keyReadings(care);
     expect(rows).toHaveLength(1);
