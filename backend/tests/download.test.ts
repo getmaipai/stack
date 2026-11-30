@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import { existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { downloadUrl, fetchModelFile, setDownloadHfAuth, sha256OfFile } from "@/lib/download";
+import { GatedDownloadError, downloadUrl, fetchModelFile, setDownloadHfAuth, sha256OfFile } from "@/lib/download";
 
 const CONTENT = Buffer.from("x".repeat(50_000), "utf8");
 const SHA256 = createHash("sha256").update(CONTENT).digest("hex");
@@ -201,5 +201,19 @@ describe("Hugging Face token", () => {
     point("secret-login");
     await downloadUrl(hubUrl("/plain"), dest(), { ...OK, headers: { Authorization: "Bearer caller" } });
     expect(seen[0]?.auth).toBe("Bearer caller");
+  });
+});
+
+describe("a gated file", () => {
+  test("a 403 from the model host ends at once as a gated error with a plain sentence", async () => {
+    const gate = Bun.serve({ port: 0, fetch: () => new Response(null, { status: 403 }) });
+    try {
+      setDownloadHfAuth(`${gate.url}`, "");
+      const path = dest();
+      const error = await downloadUrl(`${gate.url}x.bin`, path, { expectedSha256: SHA256 }).then(() => null, (e: unknown) => e);
+      expect(error).toBeInstanceOf(GatedDownloadError);
+      expect((error as Error).message).not.toContain("secret");
+      expect(existsSync(path)).toBe(false);
+    } finally { setDownloadHfAuth("https://huggingface.co", ""); gate.stop(true); }
   });
 });

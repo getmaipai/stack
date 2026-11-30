@@ -129,6 +129,16 @@ const MAX_ATTEMPTS = 6;
 
 export class DownloadVerificationError extends Error {}
 
+/** The model host answered 401 or 403: the file is gated and needs a (new) access token. The message is the sentence a person reads; it never holds the token or the address. */
+export class GatedDownloadError extends Error {
+  constructor(readonly host: string, readonly status: number, readonly hadToken: boolean) {
+    const site = /(^|\.)huggingface\.co$/.test(host) ? "Hugging Face" : host;
+    super(hadToken
+      ? `${site} did not accept the saved access token for this model. Check that the token may read it and that you accepted the model's terms on ${site}, or paste a different token.`
+      : `This model is gated on ${site}. Paste a ${site} access token to download it.`);
+  }
+}
+
 function fail(partPath: string, reason: string): never {
   try {
     unlinkSync(partPath);
@@ -144,6 +154,7 @@ async function downloadOnce(url: string, destPath: string, opts: DownloadOptions
   const startAt = existsSync(partPath) ? statSync(partPath).size : 0;
   const headers: Record<string, string> = { ...opts.headers, ...(startAt > 0 ? { Range: `bytes=${startAt}-` } : {}) };
   const res = await fetchModelFile(url, headers, opts.signal, opts.purpose, opts.egress);
+  if ((res.status === 401 || res.status === 403) && onModelHost(url)) throw new GatedDownloadError(hostOf(url), res.status, hfToken !== "");
   if (!res.ok && res.status !== 206) throw new Error(`GET ${url} returned ${res.status}`);
   if (startAt > 0 && res.status !== 206) {
     unlinkSync(partPath);
@@ -196,6 +207,7 @@ export async function downloadUrl(url: string, destPath: string, opts: DownloadO
     } catch (err) {
       if (err instanceof DOMException && err.name === "AbortError") throw err;
       if (opts.signal?.aborted) throw new DOMException("Cancelled", "AbortError");
+      if (err instanceof GatedDownloadError) throw err;
       if (err instanceof DownloadVerificationError) {
         if (verificationRetried) throw err;
         verificationRetried = true;
@@ -204,7 +216,7 @@ export async function downloadUrl(url: string, destPath: string, opts: DownloadO
       }
       if (attempt >= MAX_ATTEMPTS) throw err;
       const message = (err as Error).message ?? String(err);
-      if (/\b(404|403)\b/.test(message)) throw err;
+      if (/\b(404|403|401)\b/.test(message)) throw err;
       const delaySec = Math.min(5 * 2 ** (attempt - 1), 60);
       opts.onProgress?.({ completedBytes: existsSync(`${destPath}.part`) ? statSync(`${destPath}.part`).size : 0, totalBytes: opts.expectedBytes ?? 0, status: `connection interrupted, resuming in ${delaySec}s (attempt ${attempt}/${MAX_ATTEMPTS - 1}): ${message}`, itemId: basename(destPath), itemLabel: basename(destPath), itemState: "stalled" });
       await new Promise<void>((resolve) => setTimeout(resolve, delaySec * 1000));

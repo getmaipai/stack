@@ -40,6 +40,14 @@ checks run in front of every route (`backend/src/lib/requestGuard.ts`):
    (the bodies a page can send without a preflight). Reads (`GET`, health)
    stay open on loopback after checks 1 and 2.
 
+**Gated downloads (GATED-DL-01).** A model host that answers 401 or 403 means the file is gated. The install job then ends `failed` with
+`status: "needs_token"` and `result: { code: "needs_token", model, host, message }`, where `message` is the sentence to show ("This model is
+gated on Hugging Face. Paste a Hugging Face access token to download it."). `GET /stack/v1/downloads/gated` lists the installs waiting and
+whether a token is saved; `POST /stack/v1/downloads/token` with `{ "token": "..." }` writes `stack.updates.hf_token` (encrypted, sent only to
+the model host) and starts the waiting installs again, so nobody re-picks the model. Home's token or an admin session only; an app key
+cannot reach it. The token is never returned, logged or put in an error. The kit's `StackModelsPage` shows the dialog (`StackNeedsToken`)
+when the client has `downloadToken`.
+
 **App keys (APP-KEYS-01).** A program that is not Home can use the OpenAI-shaped routes with a key an admin makes on the admin page
 (Connections, App keys) or through `POST /stack/v1/app-keys`. The key looks like `mpk_` plus 43 characters and goes in the standard header,
 `Authorization: Bearer <key>`. Home's token path is unchanged: a request that carries `x-maipai-home-token` never goes through the key path.

@@ -7,6 +7,9 @@ import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { app } from "@/app";
+import { GatedDownloadError } from "@/lib/download";
+import { __resetGatedForTests, listGated } from "@/lib/gatedDownloads";
+import { settingValues } from "@/settings";
 import { diskPlanForTier, diskTotalsFor } from "@/lib/diskPlan";
 import { partDef } from "@/lib/partDefs";
 import { DISK_ROW, ComponentError, __setComponentDepsForTests, __setComponentUnitsForTests, __settleComponentInstallsForTests, componentDefs, forgetSizes, listComponents, startComponentInstall, uninstallComponent, type EnvDef, type UnitDef } from "@/lib/components";
@@ -468,4 +471,27 @@ test("SponsorSieve installed alone changes nothing about a missing speech model,
   expect(stt.model_ids).not.toContain("sponsorsieve-int8");
   expect(row.model_ids).toEqual(["sponsorsieve-int8"]);
   expect(row.download_bytes).toBe(154222984);
+});
+
+test("a gated download ends as needs_token; saving the token retries the same install and it finishes", async () => {
+  __resetGatedForTests();
+  let token = "";
+  __setComponentDepsForTests({ download: (async (url: string, dest: string, opts: never) => { if (!token) throw new GatedDownloadError("huggingface.co", 403, false); return fakeDownload(url, dest, opts); }) as never });
+  const started = await startComponentInstall("tiny-picture", hw());
+  await __settleComponentInstallsForTests();
+  const failed = getJob(started.job!)!;
+  expect(failed).toMatchObject({ state: "failed", status: "needs_token", reason: "This model is gated on Hugging Face. Paste a Hugging Face access token to download it.", result: { code: "needs_token", model: "tiny-picture", host: "huggingface.co" } });
+  const listed = await (await app.request("/stack/v1/downloads/gated")).json() as { gated: Array<{ id: string }>; has_token: boolean };
+  expect(listed.gated.map((row) => row.id)).toEqual(["tiny-picture"]);
+  expect((await app.request("/stack/v1/downloads/token", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ token: "has a space" }) })).status).toBe(400);
+  token = "hf_test_token_value";
+  const saved = await app.request("/stack/v1/downloads/token", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ token }) });
+  expect(saved.status).toBe(200);
+  const body = await saved.json() as { started: string[] };
+  expect(body.started).toEqual(["tiny-picture"]);
+  expect(JSON.stringify(body)).not.toContain(token);
+  await __settleComponentInstallsForTests();
+  expect((await listComponents(hw())).components.find((c) => c.id === "tiny-picture")?.state).toBe("installed");
+  expect(listGated()).toEqual([]);
+  expect(String(settingValues()["stack.updates.hf_token"])).toBe(token);
 });

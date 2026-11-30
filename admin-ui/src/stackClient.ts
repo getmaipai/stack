@@ -8,7 +8,7 @@ import { decodeBrowserStreamMessage } from "@maipai/ui/src/stack/browserAudio";
 import type {
   StackAddModelBody, StackAddModelResult, StackCategoryId, StackClient, StackInstallStarted, StackLevel, StackOrderBody, StackOrderResult, StackPickBody, StackPickResult,
   StackRecommendedResult, StackRemoveBody, StackRemoveResult, StackRemoved, StackUnused, StackChoicesView, StackLicences, StackSelfUpdate, StackCare,
-  StackBrowserDownload, StackBrowserProfile, StackBrowserSession, StackConnectionRecord, StackEgressCheck, StackEgressPurpose, StackEgressRoute, StackEgressRule, StackLora, StackLoraHit, StackLoraInstallBody, StackLoraJob, StackLoraLocked, StackLoraPatch, StackLoraSite, StackLoraSource,
+  StackBrowserDownload, StackBrowserProfile, StackBrowserSession, StackConnectionRecord, StackGatedDownload, StackEgressCheck, StackEgressPurpose, StackEgressRoute, StackEgressRule, StackLora, StackLoraHit, StackLoraInstallBody, StackLoraJob, StackLoraLocked, StackLoraPatch, StackLoraSite, StackLoraSource,
 } from "@maipai/ui/src/stack/StackClient";
 
 const enc = encodeURIComponent;
@@ -122,6 +122,10 @@ export function createStackClient(onWrite?: () => void): AdminStackClient {
       putRule: (body) => run(async () => wrote(await call<{ rule: StackEgressRule }>("PUT", "/stack/v1/egress/rules", body))),
       deleteRule: (match) => run(async () => wrote(await call<{ rules: StackEgressRule[] }>("DELETE", `/stack/v1/egress/rules?match=${enc(match)}`))),
       resolve: (query) => run(() => call<{ route: string; rule: "call" | "host" | "purpose" | "default"; state: string }>("GET", `/stack/v1/egress/resolve?${new URLSearchParams(query)}`)),
+    },
+    downloadToken: {
+      gated: () => run(() => call<{ gated: StackGatedDownload[]; has_token: boolean }>("GET", "/stack/v1/downloads/gated")),
+      saveToken: (token) => run(async () => wrote(await call<{ ok: true; started: string[]; failed: Array<{ id: string; error: string }> }>("POST", "/stack/v1/downloads/token", { token }))),
     },
     account: {
       changePassword: (current, next) => run(() => api.changePassword(current, next)),

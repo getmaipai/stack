@@ -38292,6 +38292,159 @@
         }
       }
     },
+    "/stack/v1/downloads/gated": {
+      "get": {
+        "tags": [
+          "Downloads"
+        ],
+        "summary": "Downloads waiting for a Hugging Face access token",
+        "responses": {
+          "200": {
+            "description": "Each refused install with the sentence to show; `has_token` says whether a token is already saved (never the token).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "gated": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "label": {
+                            "type": "string"
+                          },
+                          "host": {
+                            "type": "string"
+                          },
+                          "message": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "label",
+                          "host",
+                          "message"
+                        ]
+                      }
+                    },
+                    "has_token": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "gated",
+                    "has_token"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/stack/v1/downloads/token": {
+      "post": {
+        "tags": [
+          "Downloads"
+        ],
+        "summary": "Save the Hugging Face access token and download again",
+        "description": "Writes `stack.updates.hf_token` (stored encrypted, used only for the model host) and starts every waiting install again.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "token": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "token"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Saved; the listed installs started again.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "started": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "failed": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "error": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "error"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "ok",
+                    "started",
+                    "failed"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The token is empty or has spaces in it.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error",
+                    "code"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/stack/v1/egress/routes": {
       "get": {
         "tags": [

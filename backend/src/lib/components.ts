@@ -7,6 +7,7 @@
 // managed environment they run in. Nothing here is stored except when a
 // component was last used (`meta`); state is derived from the disk, the
 // model records and the job list, so it cannot drift.
+import { clearGated, gatedError, NEEDS_TOKEN, noteGated } from "@/lib/gatedDownloads";
 import { liveImpact } from "@/lib/relationshipsLive";
 import { existsSync, rmSync, unlinkSync } from "@/lib/fs";
 import { lstat, readdir, stat } from "node:fs/promises";
@@ -675,6 +676,7 @@ export async function startComponentInstall(id: string, hw?: HardwareInfo, conse
   const job = createJob({ kind: COMPONENT_JOB_KIND, role: unit.role, totalBytes, items, status: "downloading", input: { component: id, model: id, label: unit.label } });
   inFlight.set(id, job.id);
   failures.delete(id);
+  clearGated(id);
   const run = (async () => {
     try {
       let done = items.reduce((sum, item) => sum + (item.state === "done" ? item.completedBytes : 0), 0);
@@ -718,7 +720,9 @@ export async function startComponentInstall(id: string, hw?: HardwareInfo, conse
     } catch (error) {
       const reason = error instanceof Error ? error.message : String(error);
       const cancelled = jobSignal(job.id)?.aborted === true;
-      finishJob(job.id, { ok: false, reason });
+      const gated = gatedError(error);
+      finishJob(job.id, gated ? { ok: false, reason, status: NEEDS_TOKEN, result: { code: NEEDS_TOKEN, model: id, host: gated.host, message: reason } } : { ok: false, reason });
+      if (gated && !cancelled) noteGated(id, unit.label, gated, () => startComponentInstall(id, hw, consent));
       if (!cancelled) {
         failures.set(id, reason);
         raise({ code: COMPONENT_FAILED_CODE(id), severity: "warning", title: `${unit.label} could not be installed`, text: `The download or setup of ${unit.label} did not finish.`, cause: reason, fix: { label: "Try again", action: "retry_download" } });

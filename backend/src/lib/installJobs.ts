@@ -12,6 +12,7 @@ import { modelsRootFor } from "@/lib/disks";
 import { restartForNewChatEngine, restartForNewProjector } from "@/lib/supervisor";
 import { prepareSplashModel, splashLocalEntry } from "@/lib/splashStore";
 import { warmUp } from "@/lib/warmup";
+import { clearGated, gatedError, NEEDS_TOKEN, noteGated } from "@/lib/gatedDownloads";
 import { diskAdmission, DiskRefusalError } from "@/lib/diskState";
 import type { buildDiskPlan as BuildDiskPlan } from "@/lib/diskPlan";
 import type { PROFILE_TIERS as ProfileTiers } from "@/profiles";
@@ -42,6 +43,7 @@ export async function startModelInstall(model: Pin, role: RoleId, download?: Dow
   // One directory per model id: two pins whose URLs end in the same file name never share a path.
   const destination = join(modelsRootFor(diskId), model.id, basename(new URL(model.download.url).pathname) || `${model.id}.gguf`);
   const items = model.download.files?.map((file) => ({ id: file.path, label: file.path, completedBytes: 0, totalBytes: file.bytes, state: "queued" as const })) ?? [{ id: basename(destination), label: basename(destination), completedBytes: 0, totalBytes: model.download.approx_bytes, state: "queued" as const }];
+  clearGated(model.id);
   const job = createJob({ kind: "model.install", role, totalBytes: items.reduce((sum, item) => sum + item.totalBytes, 0), items, status: "downloading", input: { model: model.id, purpose: installPurpose(model) } });
   const done = installCatalogModel(model, { destination, download, signal: jobSignal(job.id), onProgress: (progress) => {
     const itemId = progress.itemId;
@@ -61,7 +63,12 @@ export async function startModelInstall(model: Pin, role: RoleId, download?: Dow
       if (splashLocal && onDisk(splashLocal.pin.id) && onDisk(splashLocal.draftPin.id)) await prepareSplashModel(splashLocal.pin.id).catch(() => false);
       await warmUp("model-install").catch(() => {});
     })
-    .catch((error) => { finishJob(job.id, { ok: false, reason: error instanceof Error ? error.message : String(error) }); })
+    .catch((error) => {
+      const gated = gatedError(error);
+      if (!gated) { finishJob(job.id, { ok: false, reason: error instanceof Error ? error.message : String(error) }); return; }
+      finishJob(job.id, { ok: false, reason: gated.message, status: NEEDS_TOKEN, result: { code: NEEDS_TOKEN, model: model.id, host: gated.host, message: gated.message } });
+      noteGated(model.id, model.id, gated, () => startModelInstall(model, role, download, diskId));
+    })
     .then(() => undefined);
   return { job: job.id, done };
 }
