@@ -10,18 +10,20 @@ import { listModels } from "@/lib/modelStore";
 import { volumeReadyFor } from "@/lib/volumeGuard";
 import { featureOf } from "@/lib/featureMoves";
 import { CATEGORY_DEFS } from "@/lib/choiceCategories";
+import { cachedSnapshot, deviceOf, listDeclarations, measureDeclaredNow, measureOf, type MeasureState, type Snapshot } from "@/lib/declaredFolders";
 
-export type UsageKind = "models" | "styles" | "engines" | "stack_data" | "other";
-export interface UsagePart { kind: UsageKind; label: string; bytes: number; items?: Array<{ id: string; label: string; bytes: number }> }
+export type UsageKind = "models" | "styles" | "engines" | "stack_data" | "app_data" | "app_backups" | "other";
+/** `bytes` is null (never zero) when the size is unknown: `status` says why (measuring, or not_readable), and "partial" means a lower bound. */
+export interface UsagePart { kind: UsageKind; label: string; bytes: number | null; status?: MeasureState; items?: Array<{ id: string; label: string; bytes: number }> }
 export interface DriveUsage { id: string; label: string; root_path: string; connected: boolean; total_bytes: number; free_bytes: number; used_bytes: number; model_bytes: number; parts: UsagePart[] }
 export interface StorageUsage { sampled_at: string; drives: DriveUsage[]; totals: { total_bytes: number; free_bytes: number; used_bytes: number; model_bytes: number; other_bytes: number } }
 
 /** Allocated bytes under a folder: each inode once, symlinks not followed. A folder that cannot be read counts as zero. */
-export async function folderBytes(root: string, seen: Set<string> = new Set()): Promise<number> {
+export async function folderBytes(root: string, seen: Set<string> = new Set(), denied?: { count: number }): Promise<number> {
   if (!volumeReadyFor(root)) return 0;
   let total = 0;
   const walk = async (dir: string): Promise<void> => {
-    let entries; try { entries = await readdir(dir, { withFileTypes: true }); } catch { return; }
+    let entries; try { entries = await readdir(dir, { withFileTypes: true }); } catch (error) { if (denied && (error as NodeJS.ErrnoException).code !== "ENOENT") denied.count += 1; return; }
     for (const entry of entries) {
       const path = join(dir, entry.name);
       try {
@@ -49,11 +51,18 @@ function modelItems(diskId: string): Array<{ id: string; label: string; bytes: n
   return [...byFeature.values()].sort((a, b) => b.bytes - a.bytes);
 }
 
-async function mainParts(rootBytesSeen: Set<string>): Promise<{ models: number; styles: number; engines: number; stackData: number }> {
-  const models = await folderBytes(modelsDir, rootBytesSeen);
-  const engines = await folderBytes(engineRoot, rootBytesSeen);
-  const stackData = await folderBytes(dataDir, rootBytesSeen); // models and engines were counted first, so this is the rest
-  return { models, styles: 0, engines, stackData };
+/** The slices that programs declared (MaiPai Home's data and backups) which sit on this drive, one part per owner and kind. */
+function declaredParts(snap: Snapshot | null, driveDev: number | null, isMain: boolean): UsagePart[] {
+  const parts: UsagePart[] = [];
+  for (const owner of listDeclarations()) for (const kind of ["data", "backups"] as const) {
+    const rows = owner.folders.filter((f) => f.kind === kind && (deviceOf(f.path) ?? (isMain ? driveDev : null)) === driveDev).map((f) => ({ f, m: measureOf(snap, owner.owner, f.id) }));
+    if (!rows.length) continue;
+    const known = rows.filter((r) => r.m.bytes !== null), bytes = known.length ? known.reduce((n, r) => n + (r.m.bytes ?? 0), 0) : null;
+    const states = rows.map((r) => r.m.state);
+    const status: MeasureState = states.includes("measuring") ? "measuring" : states.every((x) => x === "not_readable") ? "not_readable" : states.every((x) => x === "measured") ? "measured" : "partial";
+    parts.push({ kind: kind === "data" ? "app_data" : "app_backups", label: rows.length === 1 ? rows[0]!.f.label : `${owner.label} ${kind}`, bytes, status, items: rows.map((r) => ({ id: r.f.id, label: r.f.label, bytes: r.m.bytes ?? 0 })) });
+  }
+  return parts;
 }
 
 /** `quick` skips every folder walk: models are the sizes the Stack recorded, and everything else is the rest of the used space, so the answer is instant even on a multi-terabyte drive. */
@@ -63,24 +72,21 @@ export async function computeStorageUsage(quick = false): Promise<StorageUsage> 
     const base = { id: disk.id, label: disk.label, root_path: disk.root_path, connected: disk.connected, total_bytes: disk.total_bytes, free_bytes: disk.free_bytes };
     if (!disk.connected) { drives.push({ ...base, used_bytes: 0, model_bytes: 0, parts: [] }); continue; }
     const used = Math.max(0, disk.total_bytes - disk.free_bytes);
-    const seen = new Set<string>();
-    let models = 0, styles = 0, engines = 0, stackData = 0;
-    if (quick) {
-      const items = modelItems(disk.id); models = items.reduce((n, i) => n + i.bytes, 0);
-      drives.push({ ...base, used_bytes: used, model_bytes: models, parts: [{ kind: "models", label: "Models", bytes: models, items }, { kind: "other", label: "Everything else on this drive", bytes: Math.max(0, used - models) }] });
-      continue;
-    }
-    if (disk.id === MAIN_DISK_ID) {
-      const m = await mainParts(seen); models = m.models; engines = m.engines; stackData = m.stackData;
-    } else {
-      models = await folderBytes(join(disk.root_path, "maipai-models"), seen);
-      styles = await folderBytes(join(disk.root_path, "loras"), seen);
-    }
-    const stackTotal = models + styles + engines + stackData;
-    const parts: UsagePart[] = [{ kind: "models", label: "Models", bytes: models, items: modelItems(disk.id) }];
-    if (disk.id !== MAIN_DISK_ID) parts.push({ kind: "styles", label: "Styles", bytes: styles });
-    else parts.push({ kind: "engines", label: "Engines", bytes: engines }, { kind: "stack_data", label: "Stack data", bytes: stackData });
-    parts.push({ kind: "other", label: "Everything else on this drive", bytes: Math.max(0, used - stackTotal) });
+    const isMain = disk.id === MAIN_DISK_ID;
+    const driveDev = deviceOf(disk.root_path);
+    const snap = quick ? cachedSnapshot() : await measureDeclaredNow();
+    const parts: UsagePart[] = []; let models = 0, styles = 0, stackKnown = 0;
+    if (isMain && snap) { models = snap.stack.models; stackKnown = models + snap.stack.engines + snap.stack.stackData; }
+    else if (!isMain && !quick) {
+      const seen = new Set<string>(); models = await folderBytes(join(disk.root_path, "maipai-models"), seen); styles = await folderBytes(join(disk.root_path, "loras"), seen); stackKnown = models + styles;
+    } else { models = modelItems(disk.id).reduce((n, i) => n + i.bytes, 0); stackKnown = models; }
+    parts.push({ kind: "models", label: "Models", bytes: models, items: modelItems(disk.id) });
+    if (!isMain && !quick) parts.push({ kind: "styles", label: "Styles", bytes: styles });
+    if (isMain && snap) parts.push({ kind: "engines", label: "Engines", bytes: snap.stack.engines }, { kind: "stack_data", label: "Stack data", bytes: snap.stack.stackData });
+    const declared = declaredParts(snap, driveDev, isMain);
+    parts.push(...declared);
+    const declaredKnown = declared.reduce((n, p) => n + (p.bytes ?? 0), 0);
+    parts.push({ kind: "other", label: "Everything else on this drive", bytes: Math.max(0, used - stackKnown - declaredKnown) });
     drives.push({ ...base, used_bytes: used, model_bytes: models + styles, parts });
   }
   // One physical volume can back two entries (a folder added on the system disk); count each volume once in the totals.

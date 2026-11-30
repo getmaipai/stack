@@ -54490,6 +54490,117 @@
         }
       }
     },
+    "/stack/v1/storage/declared-folders": {
+      "put": {
+        "tags": [
+          "Declarations"
+        ],
+        "summary": "A program next to the Stack (MaiPai Home) declares its data and backup folders so the Overview can show them",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "owner": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 40
+                  },
+                  "label": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 60
+                  },
+                  "folders": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 40
+                        },
+                        "label": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 60
+                        },
+                        "path": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "kind": {
+                          "type": "string",
+                          "enum": [
+                            "data",
+                            "backups"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "label",
+                        "path",
+                        "kind"
+                      ]
+                    },
+                    "maxItems": 20
+                  }
+                },
+                "required": [
+                  "owner",
+                  "label",
+                  "folders"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Replaces everything this owner declared before; an empty folder list removes the owner. Sizes are measured in the background and appear on the usage route.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "owners": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "required": [
+                    "owners"
+                  ]
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "A path was not absolute.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/stack/v1/storage/usage": {
       "get": {
         "tags": [
@@ -54576,6 +54687,8 @@
                                     "styles",
                                     "engines",
                                     "stack_data",
+                                    "app_data",
+                                    "app_backups",
                                     "other"
                                   ]
                                 },
@@ -54583,7 +54696,18 @@
                                   "type": "string"
                                 },
                                 "bytes": {
-                                  "type": "number"
+                                  "type": "number",
+                                  "nullable": true,
+                                  "description": "Null when the size is unknown (still measuring, or the folder cannot be read); never zero for that."
+                                },
+                                "status": {
+                                  "type": "string",
+                                  "enum": [
+                                    "measuring",
+                                    "measured",
+                                    "partial",
+                                    "not_readable"
+                                  ]
                                 },
                                 "items": {
                                   "type": "array",

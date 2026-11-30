@@ -158,6 +158,6 @@ export const api = {
   revokeAppKey: (id: string) => call<AppKeyRecord>("POST", `/stack/v1/app-keys/${encodeURIComponent(id)}/revoke`, {}),
   forgetAppKey: (id: string) => call<{ ok: true }>("DELETE", `/stack/v1/app-keys/${encodeURIComponent(id)}`),
   caches: () => call<CachePlan>("GET", "/stack/v1/storage/caches"),
-  storageQuick: () => call<{ drives: Array<{ id: string; label: string; connected: boolean; total_bytes: number; free_bytes: number; used_bytes: number; model_bytes: number }> }>("GET", "/stack/v1/storage/usage?quick=1"),
+  storageQuick: () => call<{ drives: Array<{ id: string; label: string; connected: boolean; total_bytes: number; free_bytes: number; used_bytes: number; model_bytes: number; parts?: Array<{ kind: string; label: string; bytes: number | null; status?: string }> }> }>("GET", "/stack/v1/storage/usage?quick=1"),
   clearCache: (path: string) => call<{ freed_bytes: number; kept: string[]; problems: string[] }>("POST", "/stack/v1/storage/caches/clear", { path }),
 };

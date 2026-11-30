@@ -4,16 +4,28 @@ import { Skeleton } from "@maipai/ui/src/ui/skeleton";
 import { api } from "./api";
 import { bytes } from "./format";
 
-type Drive = { id: string; label: string; connected: boolean; total_bytes: number; free_bytes: number; used_bytes: number; model_bytes: number };
+type Part = { kind: string; label: string; bytes: number | null; status?: string };
+type Drive = { id: string; label: string; connected: boolean; total_bytes: number; free_bytes: number; used_bytes: number; model_bytes: number; parts?: Part[] };
 
-/** One row per drive: how big it is, and how much of it is models, everything else, and free. Reads the instant (no folder walk) answer. */
+const COLORS: Record<string, string> = { models: "#3b82f6", styles: "#60a5fa", engines: "#14b8a6", stack_data: "#8b5cf6", app_data: "#f59e0b", app_backups: "#ec4899", other: "var(--muted-foreground)" };
+
+/** What a slice says when its size is not a plain number: still measuring, not readable by the Stack, or only part of it counted. */
+export function partText(p: Part): string {
+  if (p.status === "not_readable") return `${p.label}: size unknown, not readable`;
+  if (p.status === "measuring" || p.bytes === null) return `${p.label}: measuring`;
+  return `${p.label} ${p.status === "partial" ? "at least " : ""}${bytes(p.bytes)}`;
+}
+
+/** Older answers carry no parts: fall back to models and everything else. */
+const partsOf = (d: Drive): Part[] => d.parts ?? [{ kind: "models", label: "Models", bytes: Math.min(d.model_bytes, d.used_bytes) }, { kind: "other", label: "Everything else", bytes: Math.max(0, d.used_bytes - d.model_bytes) }];
+
+/** One row per drive: how big it is and what its used space is made of (models, engines, Stack data, a program's data and backups, everything else), and free. Reads the instant (no folder walk) answer. */
 export function DiskBars({ drives }: { drives: Drive[] }) {
   return (
     <ul className="grid grid-cols-1 gap-3 lg:grid-cols-2">
       {drives.map((d) => {
         const total = d.total_bytes || 1;
-        const models = Math.min(d.model_bytes, d.used_bytes);
-        const other = Math.max(0, d.used_bytes - models);
+        const parts = partsOf(d);
         return (
           <li key={d.id} data-testid={`disk-${d.id}`} className="glass flex min-w-0 flex-col gap-2 p-4">
             <div className="flex flex-wrap items-center gap-x-2">
@@ -23,15 +35,17 @@ export function DiskBars({ drives }: { drives: Drive[] }) {
             </div>
             {d.connected ? (
               <>
-                <div className="flex h-3 w-full overflow-hidden rounded-full bg-muted" role="img" aria-label={`${d.label}: models ${bytes(models)}, everything else ${bytes(other)}, free ${bytes(d.free_bytes)}`}>
-                  <div style={{ width: `${(models / total) * 100}%`, background: "var(--chart-1)" }} />
-                  <div style={{ width: `${(other / total) * 100}%`, background: "var(--muted-foreground)" }} />
+                <div className="flex h-3 w-full overflow-hidden rounded-full bg-muted" role="img" aria-label={`${d.label}: ${parts.map(partText).join(", ")}, free ${bytes(d.free_bytes)}`}>
+                  {parts.map((p) => <div key={p.kind + p.label} style={{ width: `${((p.bytes ?? 0) / total) * 100}%`, background: COLORS[p.kind] ?? COLORS.other }} />)}
                 </div>
-                <p className="flex flex-wrap gap-x-4 gap-y-1 text-sm tabular-nums">
-                  <span className="flex items-center gap-1.5"><span aria-hidden="true" className="size-2.5 rounded-full" style={{ background: "var(--chart-1)" }} />Models {bytes(models)}</span>
-                  <span className="flex items-center gap-1.5"><span aria-hidden="true" className="size-2.5 rounded-full" style={{ background: "var(--muted-foreground)" }} />Everything else {bytes(other)}</span>
-                  <span className="text-muted-foreground">{bytes(d.free_bytes)} free</span>
-                </p>
+                <ul className="flex flex-wrap gap-x-4 gap-y-1 text-sm tabular-nums">
+                  {parts.map((p) => (
+                    <li key={p.kind + p.label} data-testid={`part-${p.kind}`} className="flex items-center gap-1.5">
+                      <span aria-hidden="true" className="size-2.5 rounded-full" style={{ background: COLORS[p.kind] ?? COLORS.other }} />{partText(p)}
+                    </li>
+                  ))}
+                  <li className="text-muted-foreground">{bytes(d.free_bytes)} free</li>
+                </ul>
               </>
             ) : <p className="text-sm text-muted-foreground">Plug it in to see what is on it.</p>}
           </li>

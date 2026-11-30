@@ -29,10 +29,10 @@ test("an added drive reports its models folder apart from everything else on it"
     const drive = body.drives.find((d) => d.id === disk.id)!;
     expect(body.drives[0]!.id).toBe("main");
     const models = drive.parts.find((p) => p.kind === "models")!, other = drive.parts.find((p) => p.kind === "other")!;
-    expect(models.bytes).toBeGreaterThanOrEqual(300_000);
-    expect(drive.model_bytes).toBe(models.bytes);
-    expect(other.bytes).toBe(Math.max(0, drive.used_bytes - models.bytes - (drive.parts.find((p) => p.kind === "styles")?.bytes ?? 0)));
-    expect(body.totals.model_bytes).toBeGreaterThanOrEqual(models.bytes);
+    expect(models.bytes!).toBeGreaterThanOrEqual(300_000);
+    expect(drive.model_bytes).toBe(models.bytes!);
+    expect(other.bytes).toBe(Math.max(0, drive.used_bytes - models.bytes! - (drive.parts.find((p) => p.kind === "styles")?.bytes ?? 0)));
+    expect(body.totals.model_bytes).toBeGreaterThanOrEqual(models.bytes!);
   } finally { removeDisk(disk.id); }
 });
 
@@ -44,6 +44,6 @@ test("quick mode answers without walking: models from recorded sizes, the rest a
     const body = await res.json() as Awaited<ReturnType<typeof storageUsage>>;
     const drive = body.drives.find((d) => d.id === disk.id)!;
     expect(drive.parts.map((p) => p.kind)).toEqual(["models", "other"]);
-    expect(drive.parts[0]!.bytes + drive.parts[1]!.bytes).toBe(drive.used_bytes);
+    expect(drive.parts[0]!.bytes! + drive.parts[1]!.bytes!).toBe(drive.used_bytes);
   } finally { removeDisk(disk.id); }
 });
