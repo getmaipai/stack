@@ -10,6 +10,7 @@ import { tokenMatches } from "@/lib/requestGuard";
 import { HOME_TOKEN_HEADER } from "@/lib/adultView";
 import { ADMIN_COOKIE } from "@/lib/adminGuard";
 import { validateSession } from "@/lib/adminAuth";
+import { logger } from "@/lib/log";
 import { VideoFeed, startVideoEncoder, videoEncoderAvailable } from "@/lib/browserVideo";
 
 /** Loopback or the same host as the request: a page from anywhere else (a site the browser itself visited) is refused. */
@@ -92,6 +93,7 @@ browserStreamRoutes.get("/:id/stream", async (c, next) => {
   let audio: { stop(): Promise<void> } | null = null;
   let sendNow: (() => Promise<void>) | null = null;
   let feed: VideoFeed | null = null;
+  let feedLog: ReturnType<typeof setInterval> | undefined;
   let startFeed: ((on: boolean) => Promise<void>) | null = null;
   const stateTimer: { id?: ReturnType<typeof setInterval> } = {};
   return {
@@ -124,6 +126,9 @@ browserStreamRoutes.get("/:id/stream", async (c, next) => {
         });
         feed.on();
         say(JSON.stringify({ t: "video", state: "on" }));
+        // One line every 5 s while video runs: pictures in, units out, restarts, data rate. Numbers only (it is how a choppy picture is traced to the encoder or the guest).
+        logger.appendLine(JSON.stringify({ event: "browser.video.start", encoder: found.encoder }));
+        if (feedLog === undefined) { let at = Date.now(); feedLog = setInterval(() => { const now = Date.now(); const report = feed?.report(now - at); at = now; if (report !== undefined && report.picturesIn + report.unitsOut > 0) logger.appendLine(JSON.stringify({ event: "browser.video", encoder: found.encoder, ...report })); }, 5000); }
       };
     },
     async onMessage(event, client) {
@@ -158,6 +163,7 @@ browserStreamRoutes.get("/:id/stream", async (c, next) => {
     async onClose() {
       if (stateTimer.id !== undefined) clearInterval(stateTimer.id);
       feed?.off();
+      if (feedLog !== undefined) clearInterval(feedLog);
       await stop?.().catch(() => undefined);
       await audio?.stop().catch(() => undefined);
       audio = null;

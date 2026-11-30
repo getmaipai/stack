@@ -246,3 +246,18 @@ describe("VideoFeed real capture time", () => {
     expect(sent.map((f) => new DataView(f.buffer).getFloat64(6))).toEqual([8900, 8910]);
   });
 });
+
+describe("VideoFeed counters", () => {
+  test("a report says how many pictures came in, how many units went out, how many restarts and the data rate, then starts over", () => {
+    const emits: Array<(u: { key: boolean; data: Uint8Array }) => void> = [];
+    let time = 0;
+    const feed = new VideoFeed({ send: () => undefined, now: () => time, start: (onUnit) => { emits.push(onUnit); return { push: () => undefined, stop: () => undefined }; } });
+    feed.on();
+    for (let i = 0; i < 10; i += 1) { time += 100; feed.frame(jpeg(i), 10, 10); }
+    emits[0]!({ key: true, data: new Uint8Array(1000) }); emits[0]!({ key: false, data: new Uint8Array(500) });
+    time += 2000; feed.keyframe();
+    const report = feed.report(5000);
+    expect(report).toEqual({ picturesIn: 10, unitsOut: 2, keyUnits: 1, restarts: 2, kbps: 2.4, picturesPerSecond: 2, unitsPerSecond: 0.4 });
+    expect(feed.report(5000)).toEqual({ picturesIn: 0, unitsOut: 0, keyUnits: 0, restarts: 0, kbps: 0, picturesPerSecond: 0, unitsPerSecond: 0 });
+  });
+});

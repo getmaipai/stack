@@ -173,6 +173,7 @@ export class VideoFeed {
   private stamps: number[] = [];
   private lastRestart = -Infinity;
   active = false;
+  private count = { picturesIn: 0, unitsOut: 0, keyUnits: 0, restarts: 0, bytes: 0 };
 
   constructor(private readonly io: {
     send(frame: Uint8Array): void;
@@ -195,6 +196,7 @@ export class VideoFeed {
   frame(jpeg: Uint8Array, width: number, height: number, captureMs?: number): boolean {
     this.last = { jpeg, width, height };
     if (!this.active) return false;
+    this.count.picturesIn += 1;
     const size = `${width}x${height}`;
     if (this.run !== null && this.runSize === "") this.runSize = size;
     if (this.run === null || size !== this.runSize) { this.restart(); return true; }
@@ -231,14 +233,23 @@ export class VideoFeed {
     this.stopRun();
     this.lastRestart = (this.io.now ?? Date.now)();
     if (!this.active) return;
+    this.count.restarts += 1;
     const id = ++this.runId;
     this.runSize = "";
     this.run = this.io.start(
-      (unit) => { if (id === this.runId) this.io.send(videoFrame(this.sequence++, unit.key, this.stamps.shift() ?? (this.io.now ?? Date.now)(), unit.data)); },
+      (unit) => { if (id === this.runId) { this.count.unitsOut += 1; this.count.bytes += unit.data.length + VIDEO_HEADER_BYTES; if (unit.key) this.count.keyUnits += 1; this.io.send(videoFrame(this.sequence++, unit.key, this.stamps.shift() ?? (this.io.now ?? Date.now)(), unit.data)); } },
       () => { if (id === this.runId) { this.run = null; this.active = false; this.io.onEnd?.(); } },
     );
     if (this.last !== null) { this.runSize = `${this.last.width}x${this.last.height}`; this.push(this.last.jpeg); }
   }
 
   private stopRun(): void { this.stamps = []; this.cancelPending?.(); this.cancelPending = null; this.pending = null; this.runId += 1; this.run?.stop(); this.run = null; }
+
+  /** What this feed did since the last call (which covered `elapsedMs`), for the Stack's log: pictures in, units out, restarts, data rate. */
+  report(elapsedMs: number): { picturesIn: number; unitsOut: number; keyUnits: number; restarts: number; kbps: number; picturesPerSecond: number; unitsPerSecond: number } {
+    const c = this.count;
+    const out = { picturesIn: c.picturesIn, unitsOut: c.unitsOut, keyUnits: c.keyUnits, restarts: c.restarts, kbps: Math.round((c.bytes * 8) / elapsedMs * 10) / 10, picturesPerSecond: Math.round((c.picturesIn / (elapsedMs / 1000)) * 10) / 10, unitsPerSecond: Math.round((c.unitsOut / (elapsedMs / 1000)) * 10) / 10 };
+    this.count = { picturesIn: 0, unitsOut: 0, keyUnits: 0, restarts: 0, bytes: 0 };
+    return out;
+  }
 }
