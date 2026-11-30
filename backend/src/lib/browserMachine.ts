@@ -26,11 +26,24 @@ export interface ChromiumOptions {
   profileDir?: string;
 }
 
-/** How Chromium starts: headless, the debugging pipe over fds 3 and 4, no first-run noise, and the relay as its proxy. */
+/** The machine's virtual screen (Xvfb) and the browser's own pixel density. The picture is a grab of this screen (BROWSER-19), so the density is real: a pane of 1600 by 1000 CSS pixels is 2000 by 1250 pixels. */
+export const SCREEN_DISPLAY = ":99";
+export const SCREEN_DENSITY = 1.25;
+export const SCREEN_WIDTH = 2000;
+export const SCREEN_HEIGHT = 1334;
+
+/** How Chromium starts: headful on the virtual screen (the capture grabs real pixels), the debugging pipe over fds 3 and 4, no first-run noise, and the relay as its proxy. */
 export const chromiumArgs = (o: ChromiumOptions): string[] => {
   if (!PROXY_PATTERN.test(o.proxy)) throw new Error(PROXY_MESSAGE);
   return [
-    "--headless=new",
+    // A real window filling the screen, no browser chrome around the page; the page is always on a screen, so nothing is ever treated as hidden or throttled.
+    "--ozone-platform=x11",
+    "--kiosk",
+    "--window-position=0,0",
+    `--window-size=${SCREEN_WIDTH},${SCREEN_HEIGHT}`,
+    "--disable-background-timer-throttling",
+    "--disable-renderer-backgrounding",
+    "--disable-backgrounding-occluded-windows",
     "--remote-debugging-pipe", // no loopback port for another process in the machine to pick up.
     "--disable-dev-shm-usage",
     `--proxy-server=http://${o.proxy}`,
@@ -49,9 +62,8 @@ export const chromiumArgs = (o: ChromiumOptions): string[] => {
     // A person using this browser is not an automation script: without these Google and similar sites answer with a challenge that never ends.
     "--disable-blink-features=AutomationControlled",
     // Scrolling: the viewer already sends steps, so Chromium's own scroll animation only adds frames nobody sees; more raster threads draw new tiles sooner.
-    // The picture: Chromium's screencast ignores a page's own pixel density, so the screen itself is set to 1.5 (sharp text, a frame 2.25 times the pixels) and the window is big enough for the largest pane.
-    "--force-device-scale-factor=1.25",
-    "--window-size=1600,1200",
+    // The picture is a grab of the real screen, so the browser's own density is the density of the picture (1.25: text stays sharp and a frame costs 1.56 times the pixels; 1.5 measured slower on the guest).
+    `--force-device-scale-factor=${SCREEN_DENSITY}`,
     "--disable-smooth-scrolling",
     "--num-raster-threads=4",
     "--lang=en-US",

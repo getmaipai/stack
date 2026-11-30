@@ -1,0 +1,231 @@
+// BROWSER-19: the hosted browser's picture and sound, captured from the machine's real screen. Chromium runs headful on a virtual screen (Xvfb) in the
+// machine, and ONE ffmpeg there grabs that screen at a constant 30 a second and the sound server's monitor, encodes H.264 and Opus and writes both into one
+// MPEG transport stream on one clock. This process reads the units (lib/mpegTs.ts) and sends them on the viewer socket:
+//   video  marker 0x56, flags (bit 0 = key), sequence (uint32), time (ms, float64), one Annex B access unit
+//   sound  marker 0x41, time (ms, float64), one Opus packet
+// The time of a unit is its presentation time from the process's clock placed on this computer's clock by one fixed offset for both kinds, so the page
+// can play them together. Chromium's own screencast (12 to 20 pictures a second, stamped on arrival, nothing painted in a hidden tab) is gone.
+import { SCREEN_DENSITY, SCREEN_DISPLAY, SCREEN_HEIGHT, SCREEN_WIDTH } from "@/lib/browserMachine";
+import { AUDIO_RUNTIME_DIR, AUDIO_SINK, audioFrame } from "@/lib/browserAudio";
+import { TsDemuxer, type TsUnit } from "@/lib/mpegTs";
+
+export const VIDEO_MARKER = 0x56;
+export const VIDEO_HEADER_BYTES = 14;
+export const CAPTURE_FPS = 30;
+/** Rate ceiling for the picture in megabits a second; real video at this size stays under it and a still page costs a tenth. */
+export const CAPTURE_MBIT = 8;
+/**
+ * Added to every sound time so the sound and the screen that went with it line up. Measured 2026-11-30 with a page that aims a click and a flash at the same
+ * heard-and-displayed moment (tests/browserCaptureReal.test.ts, Apple container VM, 2 CPUs): the click's first packet was stamped 58 ms (median) before the
+ * first picture that showed the flash; the picture is up to one frame (16.7 ms on average) late and the packet 10 ms early in its 20 ms, so the stamps lead by about 31 ms.
+ */
+export const AUDIO_ALIGN_MS = 31;
+
+export function videoFrame(sequence: number, key: boolean, captureMs: number, unit: Uint8Array): Uint8Array {
+  const frame = new Uint8Array(VIDEO_HEADER_BYTES + unit.length);
+  frame[0] = VIDEO_MARKER;
+  frame[1] = key ? 1 : 0;
+  const view = new DataView(frame.buffer);
+  view.setUint32(2, sequence >>> 0);
+  view.setFloat64(6, captureMs);
+  frame.set(unit, VIDEO_HEADER_BYTES);
+  return frame;
+}
+export const isVideoFrame = (bytes: Uint8Array): boolean => bytes.length > VIDEO_HEADER_BYTES && bytes[0] === VIDEO_MARKER;
+
+export interface CaptureSize { width: number; height: number }
+
+const even = (n: number): number => Math.max(2, Math.round(n / 2) * 2);
+
+/** The picture's size in real pixels for a pane of `cssWidth` by `cssHeight` CSS pixels at the browser's own density (even numbers: H.264 needs them), within the screen. */
+export function captureSize(cssWidth: number, cssHeight: number): CaptureSize {
+  const width = Math.min(SCREEN_WIDTH, Math.max(320, even(cssWidth * SCREEN_DENSITY)));
+  const height = Math.min(SCREEN_HEIGHT, Math.max(240, even(cssHeight * SCREEN_DENSITY)));
+  return { width, height };
+}
+
+/** The page's window in CSS pixels for a pane: the pane's size within what the screen holds (the screen is 2000 by 1334 real pixels, so 1600 by 1067 at the browser's density). */
+export function viewportFor(cssWidth: number, cssHeight: number): { width: number; height: number } {
+  return { width: Math.round(Math.max(320, Math.min(Math.floor(SCREEN_WIDTH / SCREEN_DENSITY), cssWidth))), height: Math.round(Math.max(240, Math.min(Math.floor(SCREEN_HEIGHT / SCREEN_DENSITY), cssHeight))) };
+}
+
+export interface CaptureOptions { audio: boolean }
+
+/** ffmpeg's arguments inside the machine. Picture only when the machine has no sound server. */
+export function captureArgs(size: CaptureSize, o: CaptureOptions): string[] {
+  if (!Number.isInteger(size.width) || !Number.isInteger(size.height) || size.width % 2 !== 0 || size.height % 2 !== 0 || size.width < 2 || size.height < 2) {
+    throw new Error("The capture size must be whole, even numbers of pixels, like 2000x1250.");
+  }
+  const clock = ["-thread_queue_size", "512", "-use_wallclock_as_timestamps", "1"];
+  return [
+    "-hide_banner", "-loglevel", "error", "-nostdin", "-fflags", "nobuffer",
+    ...clock, "-f", "x11grab", "-draw_mouse", "0", "-framerate", String(CAPTURE_FPS), "-video_size", `${size.width}x${size.height}`, "-i", `${SCREEN_DISPLAY}+0,0`,
+    ...(o.audio ? [...clock, "-f", "pulse", "-i", `${AUDIO_SINK}.monitor`] : []),
+    "-c:v", "libx264", "-preset", "ultrafast", "-tune", "zerolatency", "-pix_fmt", "yuv420p", "-g", String(CAPTURE_FPS), "-bf", "0",
+    "-crf", "24", "-maxrate", `${CAPTURE_MBIT}M`, "-bufsize", `${CAPTURE_MBIT / 2}M`, "-x264-params", "aud=1:repeat-headers=1",
+    ...(o.audio ? ["-c:a", "libopus", "-b:a", "96k", "-frame_duration", "20", "-application", "lowdelay", "-ar", "48000", "-ac", "2"] : []),
+    "-fps_mode", "cfr", "-f", "mpegts", "-muxdelay", "0", "-muxpreload", "0", "-flush_packets", "1", "-pes_payload_size", "0", "pipe:1",
+  ];
+}
+
+const quote = (s: string): string => `'${s.replaceAll("'", "'\\''")}'`;
+
+/** What `container exec ... sh -c` runs: the sound server's folder and the display are set, then ffmpeg replaces the shell. */
+export const captureCommand = (size: CaptureSize, o: CaptureOptions): string =>
+  `export XDG_RUNTIME_DIR=${AUDIO_RUNTIME_DIR} DISPLAY=${SCREEN_DISPLAY}; exec ffmpeg ${captureArgs(size, o).map(quote).join(" ")}`;
+
+const percentile = (xs: number[], q: number): number => { if (xs.length === 0) return 0; const s = [...xs].sort((a, b) => a - b); return s[Math.min(s.length - 1, Math.floor(s.length * q))]!; };
+
+export interface CaptureReport { unitsOut: number; keyUnits: number; kbps: number; picturesPerSecond: number; gapP95Ms: number; gapMaxMs: number; soundPackets: number; restarts: number }
+
+/**
+ * Turns a run's units into viewer-socket frames. One offset places the process's clock on this computer's clock (set from the first unit of a run), the same
+ * for picture and sound, so their distance is exactly what the process measured. Pictures wait for a key frame; sound goes out only while the viewer has it on.
+ */
+export class CaptureFeed {
+  private base: number | null = null;
+  private sequence = 0;
+  private haveKey = false;
+  private sound = false;
+  private lastVideoPts: number | null = null;
+  private gaps: number[] = [];
+  private count = { unitsOut: 0, keyUnits: 0, bytes: 0, soundPackets: 0, restarts: 0 };
+
+  constructor(private readonly io: { send(frame: Uint8Array): void; now?: () => number }) {}
+
+  setSound(on: boolean): void { this.sound = on; }
+
+  /** A new ffmpeg run counts its time from zero again: the offset and the wait for a key frame start over. The sequence keeps counting so the page sees no gap. */
+  restarted(): void { this.base = null; this.haveKey = false; this.lastVideoPts = null; this.count.restarts += 1; }
+
+  unit(u: TsUnit): void {
+    if (this.base === null) this.base = (this.io.now ?? Date.now)() - u.ptsMs;
+    const at = this.base + u.ptsMs;
+    if (u.kind === "audio") {
+      if (!this.sound) return;
+      this.count.soundPackets += 1;
+      this.io.send(audioFrame(at + AUDIO_ALIGN_MS, u.data));
+      return;
+    }
+    if (u.key) this.haveKey = true;
+    if (!this.haveKey) return;
+    if (this.lastVideoPts !== null) { this.gaps.push(u.ptsMs - this.lastVideoPts); if (this.gaps.length > 1200) this.gaps.shift(); }
+    this.lastVideoPts = u.ptsMs;
+    this.count.unitsOut += 1; this.count.bytes += u.data.length + VIDEO_HEADER_BYTES;
+    if (u.key) this.count.keyUnits += 1;
+    this.io.send(videoFrame(this.sequence++, u.key, at, u.data));
+  }
+
+  /** What this feed did since the last call (which covered `elapsedMs`), for the Stack's log. */
+  report(elapsedMs: number): CaptureReport {
+    const seconds = Math.max(0.001, elapsedMs / 1000);
+    const out: CaptureReport = {
+      unitsOut: this.count.unitsOut, keyUnits: this.count.keyUnits, kbps: Math.round((this.count.bytes * 8) / seconds / 1000),
+      picturesPerSecond: Math.round((this.count.unitsOut / seconds) * 10) / 10, gapP95Ms: Math.round(percentile(this.gaps, 0.95) * 10) / 10, gapMaxMs: Math.round((this.gaps.length ? Math.max(...this.gaps) : 0) * 10) / 10,
+      soundPackets: this.count.soundPackets, restarts: this.count.restarts,
+    };
+    this.count = { unitsOut: 0, keyUnits: 0, bytes: 0, soundPackets: 0, restarts: 0 };
+    this.gaps = [];
+    return out;
+  }
+}
+
+export interface CaptureRun { stop(): Promise<void> }
+
+const CONTAINER_BIN = (): string => process.env.STACK_CONTAINER_BIN ?? "/opt/homebrew/bin/container";
+
+/**
+ * One ffmpeg run in a machine. Each unit goes to `onUnit`; `onEnd` fires if ffmpeg dies by itself (the machine went away, the screen is not there yet,
+ * or the image has no ffmpeg), with what it said on stderr so the log can name the cause.
+ */
+export function startCaptureRun(machine: string, size: CaptureSize, o: CaptureOptions, onUnit: (u: TsUnit) => void, onEnd: (why: string, producedUnits: boolean) => void): CaptureRun {
+  const child = Bun.spawn([CONTAINER_BIN(), "exec", "--user", "agent", machine, "sh", "-c", captureCommand(size, o)], { stdin: "ignore", stdout: "pipe", stderr: "pipe" });
+  const demux = new TsDemuxer();
+  let stopped = false;
+  let produced = false;
+  let said = "";
+  void (async () => { try { for await (const chunk of child.stderr) { said = (said + new TextDecoder().decode(chunk)).slice(-400); } } catch { /* gone */ } })();
+  void (async () => {
+    try {
+      for await (const chunk of child.stdout) {
+        if (stopped) break;
+        for (const u of demux.push(chunk)) { produced = true; onUnit(u); }
+      }
+    } catch { /* the machine went away */ }
+    if (!stopped) onEnd(said.trim(), produced);
+  })();
+  return { async stop() { stopped = true; child.kill(); await child.exited.catch(() => undefined); } };
+}
+
+export interface CaptureEvents {
+  send(frame: Uint8Array): void;
+  /** The sound is not available in this machine (no sound server in the image): the viewer is told once. */
+  soundUnavailable(): void;
+  /** The capture ended for good (the machine is gone, or ffmpeg keeps dying): the viewer is told. */
+  gone(why: string): void;
+  /** A new run began at a new size or after a failure: the page starts its decoder fresh. */
+  restarted?(): void;
+}
+
+type Spawn = typeof startCaptureRun;
+const MAX_FAILURES = 3;
+const FAILURE_WINDOW_MS = 30_000;
+
+/**
+ * One viewer's capture: owns the ffmpeg run and the feed. A new pane size restarts the run (a fresh run opens with a key frame). If the machine has no sound
+ * server the run is started again with the picture alone and sound is reported unavailable. A run that dies after working is restarted, up to three times in 30 s.
+ */
+export class BrowserCapture {
+  private run: CaptureRun | null = null;
+  private runId = 0;
+  private size: CaptureSize;
+  private audio = true;
+  private stopped = false;
+  private failures: number[] = [];
+  readonly feed: CaptureFeed;
+
+  constructor(private readonly machine: string, size: CaptureSize, private readonly events: CaptureEvents, private readonly spawn: Spawn = startCaptureRun, private readonly now: () => number = Date.now) {
+    this.size = size;
+    this.feed = new CaptureFeed({ send: (f) => events.send(f), now });
+  }
+
+  start(): void { this.launch(); }
+
+  setSound(on: boolean): boolean { this.feed.setSound(on && this.audio); return this.audio; }
+  get soundAvailable(): boolean { return this.audio; }
+  get currentSize(): CaptureSize { return this.size; }
+
+  resize(cssWidth: number, cssHeight: number): void { const view = viewportFor(cssWidth, cssHeight); this.setSize(captureSize(view.width, view.height)); }
+  report(elapsedMs: number): CaptureReport { return this.feed.report(elapsedMs); }
+
+  setSize(size: CaptureSize): void {
+    if (size.width === this.size.width && size.height === this.size.height) return;
+    this.size = size;
+    if (this.stopped) return;
+    void this.run?.stop();
+    this.feed.restarted();
+    this.events.restarted?.();
+    this.launch();
+  }
+
+  private launch(): void {
+    const id = ++this.runId;
+    this.run = this.spawn(this.machine, this.size, { audio: this.audio }, (u) => { if (id === this.runId && !this.stopped) this.feed.unit(u); }, (why, produced) => { if (id === this.runId) this.ended(why, produced); });
+  }
+
+  private ended(why: string, produced: boolean): void {
+    if (this.stopped) return;
+    if (this.audio && !produced) { // never made a unit: most likely no sound server in the image, so try again with the picture alone
+      this.audio = false; this.feed.setSound(false); this.events.soundUnavailable();
+      this.feed.restarted(); this.launch();
+      return;
+    }
+    const at = this.now();
+    this.failures = this.failures.filter((t) => at - t < FAILURE_WINDOW_MS);
+    this.failures.push(at);
+    if (this.failures.length > MAX_FAILURES) { this.stopped = true; this.events.gone(why === "" ? "the capture program stopped" : why); return; }
+    this.feed.restarted(); this.events.restarted?.(); this.launch();
+  }
+
+  async stop(): Promise<void> { this.stopped = true; this.runId += 1; await this.run?.stop().catch(() => undefined); this.run = null; }
+}

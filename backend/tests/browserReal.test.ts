@@ -1,6 +1,7 @@
 // BROWSER-03: the real thing, opt-in (STACK_REAL_BROWSER=1). Needs Apple's container tool, the maipai-browser:local image and the
 // internet. Starts one machine, opens example.com through the relay, reads it, and checks a denied site and a private address.
 import { describe, expect, test } from "bun:test";
+import { VIDEO_HEADER_BYTES, VIDEO_MARKER, isVideoFrame } from "@/lib/browserCapture";
 import { app } from "@/app";
 import { updateSettings } from "@/settings";
 import { browserSessions, openedBrowserForTests } from "@/lib/browserHub";
@@ -27,13 +28,16 @@ describe.skipIf(!real)("hosted browser, real machine", () => {
       expect(went.status).toBe(200);
       const snap = (await (await call("/real-browser-1/snapshot")).json()) as { untrusted_content: { tree: string } };
       expect(snap.untrusted_content.tree).toContain("Example Domain");
-      // The viewer's picture: the screencast hands over a JPEG of the page.
-      const frame = await new Promise<Uint8Array>(async (resolve, reject) => {
-        const timer = setTimeout(() => reject(new Error("no screencast frame in 10 s")), 10_000);
-        const stop = await browserSessions.viewer("real-browser-1").page.startScreencast((jpeg) => { clearTimeout(timer); void stop().then(() => resolve(jpeg)); });
+      // The viewer's picture: the real-screen capture hands over a video unit of the page.
+      const frame = await new Promise<Uint8Array>((resolve, reject) => {
+        const timer = setTimeout(() => reject(new Error("no video unit in 15 s")), 15_000);
+        const capture = browserSessions.viewer("real-browser-1").page.startCapture!({
+          send: (unit) => { if (isVideoFrame(unit)) { clearTimeout(timer); void capture.stop().then(() => resolve(unit)); } },
+          soundUnavailable: () => undefined, gone: (why) => reject(new Error(why)),
+        });
       });
-      expect([frame[0], frame[1]]).toEqual([0xff, 0xd8]);
-      expect(frame.length).toBeGreaterThan(1000);
+      expect(frame[0]).toBe(VIDEO_MARKER);
+      expect(frame.length).toBeGreaterThan(VIDEO_HEADER_BYTES + 20);
       const denied = await post("/real-browser-1/goto", { address: "https://www.iana.org/" });
       expect(denied.status).toBe(502);
       const priv = await post("/real-browser-1/goto", { address: "http://192.168.64.1/" });

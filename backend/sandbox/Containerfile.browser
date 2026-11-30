@@ -6,9 +6,10 @@
 # components under their own licences, listed in the browser's own about:credits page.
 FROM alpine:3.22@sha256:49340b346798875b5592e5d420241f2f9cfba5f47e62ebb1446a1b34734e898f
 # pipewire with pipewire-pulse and wireplumber (Alpine 3.22 has no pulseaudio package; a null sink), pulseaudio-utils (parec, pactl) and opus-tools (opusenc) are the hosted browser sound path (BROWSER-14); they run only while a viewer has sound on.
+# xvfb (the virtual screen Chromium is drawn on) and ffmpeg (grabs that screen and the sound server's monitor into one transport stream: x264, Opus) are the hosted browser's capture path (BROWSER-19).
 # nftables, libcap-utils and bash are what sandbox-entry needs for the lock. chromium is Alpine's own build (142 in the spike).
 # font-noto keeps text readable; no setuid bit is left anywhere, so Chromium runs its own sandbox as the unprivileged user.
-RUN apk add --no-cache nftables libcap libcap-utils bash chromium=142.0.7444.59-r0 font-noto pipewire pipewire-pulse wireplumber pulseaudio-utils opus-tools \
+RUN apk add --no-cache nftables libcap libcap-utils bash chromium=142.0.7444.59-r0 font-noto pipewire pipewire-pulse wireplumber pulseaudio-utils opus-tools xvfb ffmpeg \
  && adduser -D -u 1000 agent \
  && { find / -xdev -perm /6000 -type f -exec chmod a-s {} + 2>/dev/null || true; }
 COPY sandbox-entry.sh /usr/local/sbin/sandbox-entry

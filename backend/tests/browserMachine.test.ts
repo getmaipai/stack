@@ -12,7 +12,13 @@ test("the machine name uses the browser prefix and the session id", () => {
 
 test("chromium starts with exactly the reviewed flags", () => {
   expect(chromiumArgs({ proxy: "192.0.2.1:8118" })).toEqual([
-    "--headless=new",
+    "--ozone-platform=x11",
+    "--kiosk",
+    "--window-position=0,0",
+    "--window-size=2000,1334",
+    "--disable-background-timer-throttling",
+    "--disable-renderer-backgrounding",
+    "--disable-backgrounding-occluded-windows",
     "--remote-debugging-pipe",
     "--disable-dev-shm-usage",
     "--proxy-server=http://192.0.2.1:8118",
@@ -30,7 +36,6 @@ test("chromium starts with exactly the reviewed flags", () => {
     "--password-store=basic",
     "--disable-blink-features=AutomationControlled",
     "--force-device-scale-factor=1.25",
-    "--window-size=1600,1200",
     "--disable-smooth-scrolling",
     "--num-raster-threads=4",
     "--lang=en-US",

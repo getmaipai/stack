@@ -47,7 +47,7 @@ const page = (): PageLike => ({
   async goto(url) { return { status: 200, url }; }, url: () => "https://example.com/", async title() { return "Example"; },
   async axTree() { return { role: "RootWebArea", name: "Example" }; }, async innerText() { return ""; }, async screenshotPng() { return new Uint8Array(); },
   async click() {}, async type() {}, async select() {}, async press() {}, async scroll() {}, async close() {},
-  async startScreencast() { return async () => undefined; }, async pointer() {}, async key() {},
+  async pointer() {}, async key() {},
 });
 const call = (path: string, init?: RequestInit) => app.request(`/stack/v1/browser/sessions${path}`, init);
 const post = (path: string, body: unknown) => call(path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });

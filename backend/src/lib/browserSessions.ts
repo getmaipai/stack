@@ -1,6 +1,7 @@
 // BROWSER-03c: what an agent (or the viewer) does with a hosted browser session. The machine and its relay come from
 // BrowserService, the page from browserDriver, the text view from browserSnapshot. Page content only leaves in a field
 // named `untrusted_content`; the rest of every reply is the Stack's own words.
+import type { CaptureEvents, CaptureReport } from "@/lib/browserCapture";
 import { hostMatches } from "@/egress/relay";
 import { buildSnapshot, type AxNode } from "@/lib/browserSnapshot";
 import { isDownloadId, type DownloadRecord, type Quarantine } from "@/lib/browserDownloads";
@@ -26,11 +27,8 @@ export interface PageLike {
   press(key: string): Promise<void>;
   scroll(dy: number): Promise<void>;
   close(): Promise<void>;
-  /** The viewer's picture: newest frame only, as JPEG bytes. Returns a stop function. */
-  /** `videoOn` says the viewer takes H.264 made from these pictures, so the source quality stays high instead of following the governor. */
-  startScreencast(onFrame: (jpeg: Uint8Array, width: number, height: number, captureMs: number) => void, videoOn?: () => boolean): Promise<() => Promise<void>>;
-  /** Sound, only while a viewer has it on: one capture in the machine, Opus frames out. Absent where there is no machine (tests). */
-  startAudio?(onFrame: (frame: Uint8Array) => void, onEnd: () => void): { stop(): Promise<void> };
+  /** The viewer's picture and sound (BROWSER-19): one capture of the machine's real screen, started when a viewer opens the stream. Absent where there is no machine (tests). */
+  startCapture?(events: CaptureEvents): CaptureHandle;
   /** A person's pointer and keys, in page pixels. */
   pointer(event: PointerInput): Promise<void>;
   key(event: KeyInput): Promise<void>;
@@ -43,6 +41,15 @@ export interface PageLike {
   resize?(width: number, height: number): Promise<void>;
   /** What the toolbar shows: is a page loading, can it go back or forward, and its title. */
   readout?(): Promise<{ loading: boolean; canBack: boolean; canForward: boolean; title: string }>;
+}
+
+export interface CaptureHandle {
+  stop(): Promise<void>;
+  /** Sound on or off for this viewer; says whether the machine has sound at all. */
+  setSound(on: boolean): boolean;
+  /** The pane's size in CSS pixels, so the picture is that big in real pixels. */
+  resize(cssWidth: number, cssHeight: number): void;
+  report(elapsedMs: number): CaptureReport;
 }
 
 export type PointerInput = { type: "move" | "down" | "up" | "wheel"; x: number; y: number; button?: "left" | "right" | "middle"; dy?: number };

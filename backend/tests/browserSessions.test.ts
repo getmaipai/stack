@@ -21,7 +21,7 @@ function fakePage(overrides: Partial<PageLike> & { status?: number } = {}): Page
     async press(k) { calls.push(`press ${k}`); },
     async scroll(dy) { calls.push(`scroll ${dy}`); },
     async close() { calls.push("close"); },
-  async startScreencast() { return async () => undefined; }, async pointer() {}, async key() {},
+  async pointer() {}, async key() {},
     ...overrides,
   };
 }

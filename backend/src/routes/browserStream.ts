@@ -11,7 +11,7 @@ import { HOME_TOKEN_HEADER } from "@/lib/adultView";
 import { ADMIN_COOKIE } from "@/lib/adminGuard";
 import { validateSession } from "@/lib/adminAuth";
 import { logger } from "@/lib/log";
-import { VideoFeed, startVideoEncoder, videoEncoderAvailable } from "@/lib/browserVideo";
+import type { CaptureHandle } from "@/lib/browserSessions";
 
 /** Loopback or the same host as the request: a page from anywhere else (a site the browser itself visited) is refused. */
 export function originAllowed(origin: string | undefined, host: string | undefined): boolean {
@@ -90,11 +90,9 @@ browserStreamRoutes.get("/:id/stream", async (c, next) => {
   let stop: (() => Promise<void>) | null = null;
   let last = "";
   let navError: string | null = null; // the last address that would not open, in words; cleared by the next try
-  let audio: { stop(): Promise<void> } | null = null;
   let sendNow: (() => Promise<void>) | null = null;
-  let feed: VideoFeed | null = null;
-  let feedLog: ReturnType<typeof setInterval> | undefined;
-  let startFeed: ((on: boolean) => Promise<void>) | null = null;
+  let capture: CaptureHandle | null = null;
+  let captureLog: ReturnType<typeof setInterval> | undefined;
   const stateTimer: { id?: ReturnType<typeof setInterval> } = {};
   return {
     async onOpen(_event, client) {
@@ -108,42 +106,29 @@ browserStreamRoutes.get("/:id/stream", async (c, next) => {
       void sendState();
       stateTimer.id = setInterval(() => { void sendState(); }, 400);
       const say = (text: string): void => { try { client.send(text); } catch { /* the viewer left */ } };
-      const wantsVideo = (): boolean => feed !== null && feed.active;
-      // Video is opt-in per viewer ({t:"video",on:true}); until then, and whenever it is not available, pictures go out as JPEG as before.
-      stop = await viewer.page.startScreencast((jpeg, width, height, captureMs) => {
-        if (feed?.frame(jpeg, width, height, captureMs)) return;
-        client.send(jpeg as Uint8Array<ArrayBuffer>);
-      }, wantsVideo);
-      startFeed = async (on: boolean): Promise<void> => {
-        if (!on) { feed?.off(); say(JSON.stringify({ t: "video", state: "off" })); return; }
-        const found = await videoEncoderAvailable();
-        if (found === null) { say(JSON.stringify({ t: "video", state: "unavailable" })); return; }
-        feed ??= new VideoFeed({
-          send: (frame) => { try { client.send(frame as Uint8Array<ArrayBuffer>); } catch { /* the viewer left */ } },
-          start: (onUnit, onEnd) => startVideoEncoder(found.bin, found.encoder, onUnit, onEnd),
-          onEnd: () => say(JSON.stringify({ t: "video", state: "unavailable" })),
-          minGapMs: 28, // every second picture of the screencast's 60 a second (a 33 ms gap lost to timer jitter would sometimes skip two): 30 a second, half the bitrate
-        });
-        feed.on();
-        say(JSON.stringify({ t: "video", state: "on" }));
-        // One line every 5 s while video runs: pictures in, units out, restarts, data rate. Numbers only (it is how a choppy picture is traced to the encoder or the guest).
-        logger.appendLine(JSON.stringify({ event: "browser.video.start", encoder: found.encoder }));
-        if (feedLog === undefined) { let at = Date.now(); feedLog = setInterval(() => { const now = Date.now(); const report = feed?.report(now - at); at = now; if (report !== undefined && report.picturesIn + report.unitsOut > 0) logger.appendLine(JSON.stringify({ event: "browser.video", encoder: found.encoder, ...report })); }, 5000); }
-      };
+      // One capture of the machine's real screen and sound (BROWSER-19). It starts with the viewer; a pane size restarts it, a key frame comes every second.
+      capture = viewer.page.startCapture?.({
+        send: (frame) => { try { client.send(frame as Uint8Array<ArrayBuffer>); } catch { /* the viewer left */ } },
+        soundUnavailable: () => say(JSON.stringify({ t: "audio", state: "unavailable" })),
+        gone: (why) => say(JSON.stringify({ t: "video", state: "unavailable", reason: why.slice(0, 200) })),
+        restarted: () => say(JSON.stringify({ t: "video", state: "restart" })),
+      }) ?? null;
+      if (capture === null) say(JSON.stringify({ t: "video", state: "unavailable", reason: "This session has no browser machine to capture." }));
+      // One line every 5 s: pictures, key frames, data rate and the gap between pictures as the capture clock saw them (how a choppy picture is traced to the capture or the link).
+      let at = Date.now();
+      captureLog = setInterval(() => { const now = Date.now(); const report = capture?.report(now - at); at = now; if (report !== undefined && report.unitsOut > 0) logger.appendLine(JSON.stringify({ event: "browser.capture", ...report })); }, 5000);
     },
     async onMessage(event, client) {
       if (typeof event.data !== "string") return;
       const viewer = browserSessions.viewer(id);
+      const say = (text: string): void => { try { client.send(text); } catch { /* the viewer left */ } };
       const parsed = parseInput(event.data);
-      if (parsed?.video !== undefined) { await startFeed?.(parsed.video); return; } // like sound: any viewer may switch it
-      if (parsed?.keyframe) { feed?.keyframe(); return; }
+      if (parsed?.video !== undefined) { say(JSON.stringify({ t: "video", state: capture === null ? "unavailable" : "on" })); return; } // the picture is always on while the stream is open
+      if (parsed?.keyframe) return; // a key frame comes every second by itself
       const wanted = parsed?.audio;
       if (wanted !== undefined) { // Sound is listening, not driving: any viewer may switch it, whoever holds control.
-        await audio?.stop().catch(() => undefined); audio = null;
-        const say = (state: "on" | "off" | "unavailable"): void => { try { client.send(JSON.stringify({ t: "audio", state })); } catch { /* the viewer left */ } };
-        if (!wanted) say("off");
-        else if (viewer.page.startAudio === undefined) say("unavailable");
-        else { audio = viewer.page.startAudio((frame) => { try { client.send(frame as Uint8Array<ArrayBuffer>); } catch { /* the viewer left */ } }, () => { audio = null; say("unavailable"); }); say("on"); }
+        const available = capture?.setSound(wanted) ?? false;
+        say(JSON.stringify({ t: "audio", state: !wanted ? "off" : available ? "on" : "unavailable" }));
         return;
       }
       if (viewer.controller() !== "person") return; // the agent is driving: a person watches until the session is handed to them
@@ -152,7 +137,7 @@ browserStreamRoutes.get("/:id/stream", async (c, next) => {
       if (input?.pointer) await viewer.page.pointer(input.pointer).catch(() => undefined);
       if (input?.key) await viewer.page.key(input.key).catch(() => undefined);
       if (input?.control) await viewer.page[input.control]?.().catch(() => undefined);
-      if (input?.resize) await viewer.page.resize?.(input.resize.width, input.resize.height).catch(() => undefined);
+      if (input?.resize) { await viewer.page.resize?.(input.resize.width, input.resize.height).catch(() => undefined); capture?.resize(input.resize.width, input.resize.height); }
       if (input?.nav) {
         navError = null;
         // The site lists and the route apply at the relay as for the agent.
@@ -162,11 +147,9 @@ browserStreamRoutes.get("/:id/stream", async (c, next) => {
     },
     async onClose() {
       if (stateTimer.id !== undefined) clearInterval(stateTimer.id);
-      feed?.off();
-      if (feedLog !== undefined) clearInterval(feedLog);
-      await stop?.().catch(() => undefined);
-      await audio?.stop().catch(() => undefined);
-      audio = null;
+      if (captureLog !== undefined) clearInterval(captureLog);
+      await capture?.stop().catch(() => undefined);
+      capture = null;
     },
   };
 }));

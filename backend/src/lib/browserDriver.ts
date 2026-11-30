@@ -2,7 +2,7 @@
 // carried over `container exec`: fd 3 is the exec's stdin and fd 4 its stdout, messages are JSON ending in a NUL byte.
 // puppeteer-core speaks the protocol over a custom transport (verified under Bun 2026-11-28).
 import puppeteer, { type Browser, type ConnectionTransport, type Page } from "puppeteer-core";
-import { chromiumArgs } from "@/lib/browserMachine";
+import { SCREEN_DISPLAY, SCREEN_HEIGHT, SCREEN_WIDTH, chromiumArgs } from "@/lib/browserMachine";
 import { QUARANTINE_DIR } from "@/lib/browserDownloads";
 import { soundServerCommand } from "@/lib/browserAudio";
 
@@ -24,10 +24,15 @@ export class NulFrames {
   }
 }
 
-/** The shell line run inside the machine: Chromium with fd 3 from stdin and fd 4 to stdout, its own logging moved to stderr. */
+const SOCKET = `/tmp/.X11-unix/X${SCREEN_DISPLAY.slice(1)}`;
+/** The virtual screen the browser is drawn on and the capture grabs (BROWSER-19): 24-bit colour, no network listener, up before Chromium starts. */
+export const screenCommand = (): string =>
+  `{ (Xvfb ${SCREEN_DISPLAY} -screen 0 ${SCREEN_WIDTH}x${SCREEN_HEIGHT}x24 -nolisten tcp -ac >/dev/null 2>&1 &); for i in $(seq 1 40); do [ -S ${SOCKET} ] && break; sleep 0.25; done; [ -S ${SOCKET} ]; } && export DISPLAY=${SCREEN_DISPLAY}`;
+
+/** The shell line run inside the machine: the sound server and the screen, then Chromium with fd 3 from stdin and fd 4 to stdout, its own logging moved to stderr. */
 export function chromiumCommand(proxy: string): string {
   const flags = chromiumArgs({ proxy }).map((flag) => `'${flag.replaceAll("'", "'\\''")}'`).join(" ");
-  return `mkdir -p ${QUARANTINE_DIR} && ${soundServerCommand()} && exec chromium-browser ${flags} 3<&0 4>&1 1>&2`;
+  return `mkdir -p ${QUARANTINE_DIR} && ${soundServerCommand()} && ${screenCommand()} && exec chromium-browser ${flags} 3<&0 4>&1 1>&2`;
 }
 
 export interface OpenedBrowser { browser: Browser; close(): Promise<void> }
