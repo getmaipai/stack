@@ -51,60 +51,44 @@ export function ThisComputer({ serverName, go }: { serverName: string; go?: (id:
     const timer = setInterval(read, 15000);
     return () => { live = false; clearInterval(timer); };
   }, []);
+  const readings = care ? keyReadings(care) : [];
+  const shortName = (n: string) => n.replace(/^NVIDIA GeForce /, "").replace(/ with Max-Q Design$/, "");
+  const readingFor = (name: string) => readings.find((r) => r.name === name) ?? null;
+  const gpuNames = new Set((hw?.cudaDevices ?? []).map((g) => g.name));
+  const otherReadings = readings.filter((r) => !gpuNames.has(r.name));
+  const Temp = ({ r }: { r: { temp: StackCareSensor; fan: StackCareSensor | null } | null }) => r ? <span className="flex shrink-0 items-center gap-1.5"><Pill tone={tone(r.temp)}>{reading(r.temp)}</Pill>{r.fan && <span className="text-xs text-muted-foreground">fan {reading(r.fan)}</span>}</span> : null;
+  const Row = ({ Icon, name, detail, r }: { Icon: typeof Cpu; name: string; detail: string; r: { temp: StackCareSensor; fan: StackCareSensor | null } | null }) => (
+    <li className="flex items-center gap-3 py-2">
+      <Icon className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+      <span className="min-w-0 flex-1"><span className="block truncate text-sm font-medium">{name}</span><span className="block truncate text-xs text-muted-foreground">{detail}</span></span>
+      <Temp r={r} />
+    </li>
+  );
+  const unknownMachine = !care || care.machine.kind === "unknown";
   return (
     <section aria-labelledby="pc-h" className="flex flex-col gap-3">
       <SectionHeader id="pc-h" eyebrow="This computer" title={serverName || "This computer"} />
       {failed && !hw && <p className="text-sm text-muted-foreground">The Stack could not read this computer's hardware just now. Reload the page in a moment.</p>}
       {hw && (
-        <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-          {care && care.machine.kind !== "unknown" && (
-            <div className="glass flex items-start gap-3 p-4 md:col-span-2" data-testid="care-card">
-              <IconChip Icon={care.machine.kind === "laptop" ? Laptop : Server} tone="primary" size="sm" />
-              <div className="min-w-0 flex-1">
-                <p className="font-semibold">{care.machine.summary}</p>
-                <p className="break-words text-sm text-muted-foreground">{care.machine.name}</p>
-                <div className="mt-2 flex flex-wrap gap-2">
-                  {keyReadings(care).map((r) => (
-                    <Pill key={r.id} tone={tone(r.temp)}>{r.name.replace(/^NVIDIA GeForce /, "").replace(/ with Max-Q Design$/, "")}: {reading(r.temp)}{r.fan ? `, fan ${reading(r.fan)}` : ""}</Pill>
-                  ))}
-                  {care.alerts.length > 0 && <Pill tone="bad">{care.alerts.length} {care.alerts.length === 1 ? "alert" : "alerts"}</Pill>}
-                </div>
-                {os && osUpdatesLine(os) && <p className="mt-2 text-sm" data-testid="os-line">{go ? <button type="button" className="text-primary underline-offset-4 hover:underline" onClick={() => go("os-updates")}>{osUpdatesLine(os)}</button> : osUpdatesLine(os)}</p>}
-              </div>
-              {go && <button type="button" className="inline-flex shrink-0 items-center gap-1 text-sm text-primary underline-offset-4 hover:underline" onClick={() => go("hardware")}><Thermometer className="size-4" aria-hidden="true" />Hardware</button>}
+        <div className="glass flex flex-col gap-1 p-4" data-testid="care-card">
+          <div className="flex items-start gap-3">
+            <IconChip Icon={!unknownMachine && care!.machine.kind === "laptop" ? Laptop : Server} tone="primary" size="sm" />
+            <div className="min-w-0 flex-1">
+              <p className="font-semibold">{unknownMachine ? osWord(hw) : care!.machine.summary}</p>
+              <p className="break-words text-xs text-muted-foreground">{osWord(hw)} · {hw.cpuCount} cores · {hw.isAppleSilicon ? `${hw.unifiedMemoryGb} GB shared memory` : `${hw.totalRamGb} GB memory`}{hw.totalDiskBytes ? ` · ${bytes(hw.freeDiskBytes ?? 0)} free of ${bytes(hw.totalDiskBytes)}` : ""}</p>
             </div>
-          )}
-          <div className="glass flex items-start gap-3 p-4">
-            <IconChip Icon={Server} tone="primary" size="sm" />
-            <div className="min-w-0">
-              <p className="font-semibold">{osWord(hw)}</p>
-              <p className="text-sm text-muted-foreground">{hw.cpuCount} processor cores, {hw.isAppleSilicon ? `${hw.unifiedMemoryGb} GB shared memory` : `${hw.totalRamGb} GB memory`}{hw.totalDiskBytes ? `, ${bytes(hw.freeDiskBytes ?? 0)} free of ${bytes(hw.totalDiskBytes)} disk` : ""}</p>
-            </div>
+            {care && care.alerts.length > 0 && <Pill tone="bad">{care.alerts.length} {care.alerts.length === 1 ? "alert" : "alerts"}</Pill>}
           </div>
-          {hw.cudaDevices.map((g) => (
-            <div key={g.index} className="glass flex items-start gap-3 p-4">
-              <IconChip Icon={Gpu} tone="ok" size="sm" />
-              <div className="min-w-0 flex-1">
-                <p className="break-words font-semibold">{g.name}</p>
-                <p className="text-sm text-muted-foreground">{bytes(g.vramBytes)} video memory{g.usedVramBytes != null ? `, ${bytes(g.usedVramBytes)} in use` : ""}{g.utilizationPct != null ? `, ${Math.round(g.utilizationPct)}% busy` : ""}</p>
-              </div>
-              <Pill tone="ok">Detected</Pill>
-            </div>
-          ))}
-          {hw.isAppleSilicon && (
-            <div className="glass flex items-start gap-3 p-4">
-              <IconChip Icon={Gpu} tone="ok" size="sm" />
-              <div className="min-w-0 flex-1">
-                <p className="font-semibold">Apple silicon graphics</p>
-                <p className="text-sm text-muted-foreground">Shares all {hw.unifiedMemoryGb} GB of memory with the processor.</p>
-              </div>
-              <Pill tone="ok">Detected</Pill>
-            </div>
-          )}
-          {!hw.isAppleSilicon && hw.cudaDevices.length === 0 && (
-            <div className="glass flex items-start gap-3 p-4">
-              <IconChip Icon={Cpu} tone="muted" size="sm" />
-              <p className="text-sm text-muted-foreground">{gpuSummary(hw)}</p>
+          <ul className="mt-1 divide-y divide-[var(--fill-2)] border-t border-[var(--fill-2)]" aria-label="Graphics and temperatures">
+            {otherReadings.map((r) => <Row key={r.id} Icon={Cpu} name={shortName(r.name)} detail="Processor" r={r} />)}
+            {hw.cudaDevices.map((g) => <Row key={g.index} Icon={Gpu} name={shortName(g.name)} detail={`${bytes(g.vramBytes)} video memory${g.usedVramBytes != null ? `, ${bytes(g.usedVramBytes)} in use` : ""}${g.utilizationPct != null ? `, ${Math.round(g.utilizationPct)}% busy` : ""}`} r={readingFor(g.name)} />)}
+            {hw.isAppleSilicon && <Row Icon={Gpu} name="Apple silicon graphics" detail={`Shares all ${hw.unifiedMemoryGb} GB of memory with the processor`} r={null} />}
+            {!hw.isAppleSilicon && hw.cudaDevices.length === 0 && <Row Icon={Cpu} name="No graphics card found" detail="The Stack runs on the processor" r={null} />}
+          </ul>
+          {((os && osUpdatesLine(os)) || go) && (
+            <div className="mt-1 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-t border-[var(--fill-2)] pt-2 text-sm">
+              {os && osUpdatesLine(os) ? <p data-testid="os-line">{go ? <button type="button" className="text-primary underline-offset-4 hover:underline" onClick={() => go("os-updates")}>{osUpdatesLine(os)}</button> : osUpdatesLine(os)}</p> : <span />}
+              {go && care && <button type="button" className="inline-flex items-center gap-1 text-primary underline-offset-4 hover:underline" onClick={() => go("hardware")}><Thermometer className="size-4" aria-hidden="true" />Hardware details</button>}
             </div>
           )}
         </div>

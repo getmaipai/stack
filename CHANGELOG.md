@@ -11,6 +11,7 @@ is published yet. This file tracks what either picks up.
 
 ### Changed
 
+- Admin Overview: the This computer area is one compact card (machine line, one row per processor and graphics card with its temperature and fan, then the updates line and a link to Hardware) instead of several cards.
 - Admin page: pages use the full window width (up to 90 rem) instead of a centred 64 rem column, and the scrollbar sits at the window edge.
 
 ### Added
