@@ -27,6 +27,7 @@ async function capture(id: string, seconds: number, size: [number, number]): Pro
   handle.setSound(true);
   handle.resize(size[0], size[1]);
   await Bun.sleep(seconds * 1000);
+  console.log(`REPORT ${JSON.stringify(handle.report(seconds * 1000))}`);
   await handle.stop();
   return got.filter((g) => g.at >= 0);
 }
@@ -51,9 +52,9 @@ describe.skipIf(!real)("real-screen capture on a real machine", () => {
       shot("video");
       const seconds = Number(process.env.STACK_CAPTURE_SECONDS ?? 60);
       const cpu: string[] = [];
-      const sampler = setTimeout(() => { cpu.push(exec(machine, "top -bn2 -d 3 | grep '^CPU' | tail -1")); }, 12_000);
+      const sampler = process.env.STACK_NO_CPU ? undefined : setTimeout(() => { cpu.push(exec(machine, "top -bn2 -d 3 | grep '^CPU' | tail -1")); }, 12_000);
       const got = await capture(id, seconds, size);
-      clearTimeout(sampler);
+      if (sampler) clearTimeout(sampler);
       const video = got.filter((g) => g.kind === "v");
       const settled = video.filter((g) => g.at >= video[0]!.at + 2000); // the first seconds are the encoder starting
       const span = (settled.at(-1)!.at - settled[0]!.at) / 1000;

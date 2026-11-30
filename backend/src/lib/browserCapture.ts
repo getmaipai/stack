@@ -20,6 +20,9 @@ export const CAPTURE_MBIT = 8;
  * first picture that showed the flash; the picture is up to one frame (16.7 ms on average) late and the packet 10 ms early in its 20 ms, so the stamps lead by about 31 ms.
  */
 export const AUDIO_ALIGN_MS = 51;
+/** A whole second of pictures this far off their stamps (more than the jitter of the pipe, which stays under 100 ms) is a step of the machine's clock. */
+export const STEP_WINDOW_MS = 1000;
+export const STEP_MS = 120;
 
 export function videoFrame(sequence: number, key: boolean, captureMs: number, unit: Uint8Array): Uint8Array {
   const frame = new Uint8Array(VIDEO_HEADER_BYTES + unit.length);
@@ -90,7 +93,9 @@ export class CaptureFeed {
   private lastVideoPts: number | null = null;
   private gaps: number[] = [];
   private late: number[] = [];
-  private earliest = Infinity; // the smallest (arrival minus capture time) of this run: what a picture arriving with nothing in its way would show
+  /** Arrivals of the last second: (time here, how far behind its stamp the picture came). A shift of the whole window is the machine's clock stepping, not a burst. */
+  private recent: Array<{ t: number; behind: number }> = [];
+  private earliest = 0; // the smallest `behind` since the offset was last set: what a picture arriving with nothing in its way would show
   private count = { unitsOut: 0, keyUnits: 0, bytes: 0, soundPackets: 0, restarts: 0 };
 
   constructor(private readonly io: { send(frame: Uint8Array): void; now?: () => number }) {}
@@ -98,27 +103,45 @@ export class CaptureFeed {
   setSound(on: boolean): void { this.sound = on; }
 
   /** A new ffmpeg run counts its time from zero again: the offset and the wait for a key frame start over. The sequence keeps counting so the page sees no gap. */
-  restarted(): void { this.earliest = Infinity; this.base = null; this.haveKey = false; this.lastVideoPts = null; this.count.restarts += 1; }
+  restarted(): void { this.recent = []; this.earliest = 0; this.base = null; this.haveKey = false; this.lastVideoPts = null; this.count.restarts += 1; }
 
   unit(u: TsUnit): void {
     if (this.base === null) this.base = (this.io.now ?? Date.now)() - u.ptsMs;
-    const at = this.base + u.ptsMs;
     if (u.kind === "audio") {
       if (!this.sound) return;
       this.count.soundPackets += 1;
-      this.io.send(audioFrame(at + AUDIO_ALIGN_MS, u.data));
+      this.io.send(audioFrame(this.base! + u.ptsMs + AUDIO_ALIGN_MS, u.data));
       return;
     }
     if (u.key) this.haveKey = true;
     if (!this.haveKey) return;
     if (this.lastVideoPts !== null) { this.gaps.push(u.ptsMs - this.lastVideoPts); if (this.gaps.length > 1200) this.gaps.shift(); }
     this.lastVideoPts = u.ptsMs;
-    const behind = (this.io.now ?? Date.now)() - at;
+    const t = (this.io.now ?? Date.now)();
+    const behind = this.follow(t, t - (this.base! + u.ptsMs));
     this.earliest = Math.min(this.earliest, behind);
     this.late.push(behind - this.earliest); if (this.late.length > 1200) this.late.shift();
     this.count.unitsOut += 1; this.count.bytes += u.data.length + VIDEO_HEADER_BYTES;
     if (u.key) this.count.keyUnits += 1;
-    this.io.send(videoFrame(this.sequence++, u.key, at, u.data));
+    this.io.send(videoFrame(this.sequence++, u.key, this.base! + u.ptsMs, u.data));
+  }
+
+  /**
+   * The machine's clock is stepped now and then by the container runtime's time sync (measured 2026-11-30: about 0.3 s, 32 s after the machine starts). The
+   * stamps come from that clock, so after a step every picture arrives that much later (or earlier) than its stamp, for good, and the page's buffer, sized for
+   * a burst, is short by it. When every picture of a whole second is off by more than STEP_MS the offset is taken again; a burst has early pictures in it and is left alone.
+   * Returns how far behind its stamp this picture is under the offset in force after the check.
+   */
+  private follow(t: number, behind: number): number {
+    this.recent.push({ t, behind });
+    while (this.recent.length > 0 && this.recent[0]!.t < t - STEP_WINDOW_MS) this.recent.shift();
+    if (this.recent[0]!.t > t - STEP_WINDOW_MS * 0.9) return behind;
+    const shift = Math.min(...this.recent.map((r) => r.behind));
+    if (Math.abs(shift) <= STEP_MS) return behind;
+    this.base! += shift;
+    this.recent = [];
+    this.earliest = 0;
+    return behind - shift;
   }
 
   /** What this feed did since the last call (which covered `elapsedMs`), for the Stack's log. */

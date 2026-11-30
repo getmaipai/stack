@@ -155,6 +155,44 @@ describe("CaptureFeed", () => {
     expect(report.arrivalLateP95Ms).toBeLessThan(5);
   });
 
+  // The machine's clock is stepped by the container runtime's time sync (measured 2026-11-30: -0.3 s about 32 s after the machine starts). ffmpeg stamps the
+  // pictures from that clock, so every picture after the step arrives that much later than its stamp, for good, unless the offset is taken again.
+  test("a step of the machine's clock is taken as a new offset within a second or two, so stamps follow the arrival times again", () => {
+    let now = 5_000;
+    const sent: Uint8Array[] = [];
+    const feed = new CaptureFeed({ send: (f) => sent.push(f), now: () => now });
+    const FRAME = 1000 / 30;
+    for (let i = 0; i < 1800; i += 1) {
+      // From picture 60 on, the clock stepped back 340 ms: no picture arrives for 340 ms, and the stamps go on counting by one frame.
+      now = 5_000 + i * FRAME + (i >= 60 ? 340 : 0);
+      feed.unit(video(i * FRAME, i === 0));
+    }
+    const lateOf = (k: number): number => 5_000 + k * FRAME + (k >= 60 ? 340 : 0) - at(sent[k]!);
+    expect(Math.abs(lateOf(1799))).toBeLessThan(20); // by the end the stamps are on the arrival times again
+    expect(Math.abs(lateOf(900))).toBeLessThan(20);
+    for (let k = 1; k < sent.length; k += 1) expect(at(sent[k]!)).toBeGreaterThan(at(sent[k - 1]!)); // the stamps never go backwards
+    const report = feed.report(60_000);
+    expect(report.arrivalLateP95Ms).toBeLessThan(100);
+  });
+
+  test("a clock step forward (pictures arrive earlier than their stamps) is followed the same way", () => {
+    let now = 5_000;
+    const sent: Uint8Array[] = [];
+    const feed = new CaptureFeed({ send: (f) => sent.push(f), now: () => now });
+    const FRAME = 1000 / 30;
+    for (let i = 0; i < 300; i += 1) { now = 5_000 + i * FRAME; feed.unit(video(i * FRAME + (i >= 60 ? 300 : 0), i === 0)); }
+    expect(Math.abs(5_000 + 299 * FRAME - at(sent[299]!))).toBeLessThan(20);
+  });
+
+  test("a short burst in the pipe is not taken for a clock step", () => {
+    let now = 5_000;
+    const sent: Uint8Array[] = [];
+    const feed = new CaptureFeed({ send: (f) => sent.push(f), now: () => now });
+    const FRAME = 1000 / 30;
+    for (let i = 0; i < 200; i += 1) { now = 5_000 + i * FRAME + (i >= 60 && i < 66 ? 400 : 0); feed.unit(video(i * FRAME, i === 0)); }
+    expect(at(sent[199]!) - 5_000).toBeCloseTo(199 * FRAME, 3);
+  });
+
   test("a restart of the capture starts a new count and a new clock base, and the page is told by the sequence jumping back to a key frame", () => {
     const { feed, sent } = make(1_000);
     feed.unit(video(0, true));
