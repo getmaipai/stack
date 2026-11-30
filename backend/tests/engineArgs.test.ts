@@ -191,3 +191,10 @@ test("a llama-server role that dies before health is relaunched once on safe set
   expect(shouldSafeRelaunch("tts", died)).toBe(false);
   expect(shouldSafeRelaunch("coding" as never, died)).toBe(false);
 });
+
+test("a launch that cannot work is refused with the flag named, before any process starts", async () => {
+  const { assertLaunchArgsSane } = await import("@/lib/engineArgs");
+  expect(() => assertLaunchArgsSane(["--model", "/m.gguf", "--port", "8000", "-c", "4096", "-ub", "0"])).toThrow("-ub 0");
+  expect(() => assertLaunchArgsSane(["--model", "", "--port", "8000", "-c", "4096"])).toThrow("no model file");
+  expect(() => assertLaunchArgsSane(["--model", "/m.gguf", "--port", "8000", "-c", "4096", "-ub", "1024"])).not.toThrow();
+});

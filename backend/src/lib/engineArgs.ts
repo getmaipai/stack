@@ -162,7 +162,19 @@ export function llamaServerArgs(options: LlamaServerArgsOptions): string[] {
   // STACK-SPEC-NGRAM-01: n-gram speculative decoding for chat, off unless chosen. Draft tokens come from the conversation's own text, so no second model is loaded; a pictures process (projector) and the embed and rerank roles never get it.
   const ngram = config.speculativeNgram === "simple" ? "ngram-simple" : config.speculativeNgram === "mod" ? "ngram-mod" : null;
   if (ngram && !options.embeddings && !options.reranking && !options.projectorPath && !options.onePictureSlot) args.push("--spec-type", ngram);
+  assertLaunchArgsSane(args);
   return args;
+}
+
+/** A launch that cannot work is refused here, with the flag named, instead of becoming an engine that exits with code 1 and an alert nobody can act on (the embed role's `-ub 0`, 2026-11-29). */
+export function assertLaunchArgsSane(args: string[]): void {
+  for (const flag of ["-c", "-ub", "--port"]) {
+    const at = args.indexOf(flag);
+    if (at < 0) continue;
+    const value = Number(args[at + 1]);
+    if (!Number.isInteger(value) || value < 1) throw new Error(`The engine launch has ${flag} ${args[at + 1] ?? "(missing)"}; it needs a whole number of at least 1.`);
+  }
+  if (!args.includes("--model") || !(args[args.indexOf("--model") + 1] ?? "").trim()) throw new Error("The engine launch has no model file; the model is not installed or its path was lost.");
 }
 
 export interface CodingServerArgsOptions {

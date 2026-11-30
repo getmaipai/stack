@@ -126,6 +126,12 @@ export function splashChatMemoryPlan(input: { estimateBytes: number; measuredByt
   return { capBytes, ledgerHeadroomBytes: Math.max(0, capBytes - input.estimateBytes) };
 }
 
+/** SPLASH-MEM-02 (2026-11-30): the coding engine fills memory the same way chat does. The hub's own resource history showed the coding process at 75 GB when it loaded and 83.5 GB half an hour later, still rising, while the ledger held the 74 GB estimate and the launch passed no `--max-memory`: about 9.5 GB was unaccounted and nothing bounded it. Coding now gets the same plan as chat, with headroom of 15% of its estimate (the measured growth was 13%). The launch cap and the ledger both read this one definition. */
+export const SPLASH_CODING_HEADROOM_FRACTION = 0.15;
+export function splashCodingMemoryPlan(input: { estimateBytes: number; measuredBytes: number | null }): { capBytes: number; ledgerHeadroomBytes: number } {
+  return splashChatMemoryPlan({ estimateBytes: input.estimateBytes, measuredBytes: input.measuredBytes, headroomBytes: Math.ceil(Math.max(input.estimateBytes, input.measuredBytes ?? 0) * SPLASH_CODING_HEADROOM_FRACTION) });
+}
+
 // ---- the process environment ----------------------------------------------------------
 
 /** The environment Splash starts with: the Stack's own folders for everything it writes, nothing that could send it online, nothing of the Stack's secrets. `HF_HUB_OFFLINE=1` is what the launcher's own `--offline` sets too; it is set here as well so the installer step cannot ask the Hub even if a flag were dropped. */

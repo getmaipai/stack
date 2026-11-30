@@ -341,6 +341,7 @@ macTest("the estimate the governor admitted Splash on is the weights, the draft 
   await getProcess("coding");
   const item = getGovernorStatus().loaded.find((entry) => entry.id === "coding")!;
   // No process reading under the suite's scripted memory reader, so the admitted figure is still the estimate.
-  expect(item.peakBytes).toBe(23_012_060_594);
+  // SPLASH-MEM-02: the estimate (23,012,060,594) plus 15% headroom, rounded up to whole GiB (25 GiB), the same number the launch passes as --max-memory.
+  expect(item.peakBytes).toBe(26_843_545_600);
   expect(item.measured).toBe(false);
 });
