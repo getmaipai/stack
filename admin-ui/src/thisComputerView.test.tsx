@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { renderToStaticMarkup } from "react-dom/server";
-import { ThisComputerView } from "./ThisComputer";
+import { ThisComputerView, deviceCells } from "./ThisComputer";
 import type { Hardware } from "./resourceData";
 
 const G = 1024 ** 3;
@@ -44,5 +44,20 @@ describe("This computer card", () => {
     expect(html).toContain("No graphics card found");
     expect(html).toContain('data-testid="os-line"');
     expect(html).toContain("Up to date");
+  });
+  test("devices with readings become one colored cell each, and an alert lists under Needs attention", () => {
+    const withGpuSensors = { ...care, devices: [...care.devices, dev("g0b", "gpu", "NVIDIA GeForce RTX 2070 with Max-Q Design")], sensors: [...care.sensors, { id: "t0", device_id: "g0b", kind: "temperature" as const, label: "T", unit: "C", value: 60, warn_at: 80, critical_at: null }] };
+    const cells = deviceCells(withGpuSensors);
+    expect(cells.map((c) => c.tone).sort()).toEqual(["ok", "warn"]);
+    const html = renderToStaticMarkup(<ThisComputerView hw={hw} care={withGpuSensors} os={null} />);
+    expect(html).toContain('data-testid="device-strip"');
+    expect(html).toContain("1 needs a look");
+    expect(html).toContain('data-testid="attention"');
+    expect(html).toContain("hot");
+  });
+  test("one device or none draws no strip and no attention list", () => {
+    const html = renderToStaticMarkup(<ThisComputerView hw={hw} care={null} os={null} />);
+    expect(html).not.toContain("device-strip");
+    expect(html).not.toContain('data-testid="attention"');
   });
 });

@@ -1,6 +1,6 @@
 {
   "name": "@maipai/stack-backend",
-  "version": "0.2.8",
+  "version": "0.2.9",
   "private": true,
   "description": "MaiPai Stack: the engine foundation of MaiPai Home, one loopback daemon.",
   "license": "AGPL-3.0",

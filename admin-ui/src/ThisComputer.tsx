@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
-import { Cpu, Gpu, Laptop, Monitor, Server, Thermometer } from "lucide-react";
+import { AlertTriangle, Cpu, Gpu, Laptop, Monitor, Server, Thermometer } from "lucide-react";
 import { osUpdatesLine } from "@maipai/ui/src/stack/StackOsUpdatesPage";
 import type { StackCare, StackCareSensor, StackOsUpdates } from "@maipai/ui/src/stack/StackClient";
 import { bytes } from "./format";
-import { IconChip, Meter, Pill, SectionHeader } from "./kit";
+import { Eyebrow, IconChip, Meter, Pill, SectionHeader } from "./kit";
+import type { Tone } from "./kit";
 import { resourceApi } from "./resourceApi";
 import type { Hardware } from "./resourceData";
 
@@ -60,6 +61,20 @@ function Fact({ label, value, unit, hint, meter, meterTone, meterLabel }: { labe
   );
 }
 
+const ROW = "grid items-center gap-x-4 gap-y-1.5 rounded-xl bg-[var(--fill-1)] p-3 sm:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)_6.5rem_9.5rem] sm:[&>*:last-child]:justify-self-end";
+
+/** One cell per device that reports a reading, colored by its worst state; and what to say about the ones that are not fine. */
+export function deviceCells(care: StackCare | null): Array<{ key: string; name: string; tone: "ok" | "warn" | "bad" }> {
+  const readings = care ? keyReadings(care) : [];
+  const rank = { ok: 0, warn: 1, bad: 2 } as const;
+  return readings.map((r) => {
+    const alert = care!.alerts.find((a) => a.device_id === r.id);
+    const t = tone(r.temp);
+    const level = alert ? (alert.level === "critical" ? "bad" : "warn") : "ok";
+    return { key: r.id, name: shortName(r.name), tone: rank[level] > rank[t] ? level : t };
+  });
+}
+
 /** The card itself, from data already read. Pure, so every machine shape can be shown and tested without a running Stack. */
 export function ThisComputerView({ hw, care, os, go }: { hw: Hardware; care: StackCare | null; os: StackOsUpdates | null; go?: (id: string) => void }) {
   const readings = care ? keyReadings(care) : [];
@@ -76,6 +91,12 @@ export function ThisComputerView({ hw, care, os, go }: { hw: Hardware; care: Sta
   const gpuRows: Array<{ key: string; name: string; ext: boolean; used: number | null; vram: string; busy: number | null; r: Reading | null }> = hw.cudaDevices.map((g) => ({
     key: String(g.index), name: shortName(g.name), ext: external.has(g.name), used: g.usedVramBytes != null && g.vramBytes > 0 ? g.usedVramBytes / g.vramBytes : null,
     vram: g.usedVramBytes != null ? `${bytes(g.usedVramBytes)} of ${bytes(g.vramBytes)}` : bytes(g.vramBytes), busy: g.utilizationPct ?? null, r: readingFor(g.name),
+  }));
+  const cells = deviceCells(care);
+  const hot = cells.filter((c) => c.tone !== "ok").length;
+  const stripLabel = hot === 0 ? `${cells.length} devices, all normal` : `${cells.length} devices, ${hot} ${hot === 1 ? "needs" : "need"} a look`;
+  const attention: Array<{ key: string; title: string; sub: string; chip: string; tone: Tone }> = (care?.alerts ?? []).map((a) => ({
+    key: a.sensor_id, title: a.message, sub: shortName(care!.devices.find((d) => d.id === a.device_id)?.name ?? "This computer"), chip: `${Math.round(a.value)}${care!.sensors.find((x) => x.id === a.sensor_id)?.unit === "C" ? "°C" : ""}`, tone: a.level === "critical" ? "bad" : "warn",
   }));
   return (
     <div className="glass flex flex-col gap-4 p-4 sm:p-5" data-testid="care-card">
@@ -96,35 +117,58 @@ export function ThisComputerView({ hw, care, os, go }: { hw: Hardware; care: Sta
         ) : null}
       </div>
 
+      {cells.length > 1 && (
+        <div className="flex flex-col gap-2" data-testid="device-strip">
+          <div className="flex gap-1" role="img" aria-label={stripLabel}>
+            {cells.map((c) => <span key={c.key} title={c.name} className="h-2 flex-1 rounded-sm" style={{ background: c.tone === "bad" ? "var(--status-error)" : c.tone === "warn" ? "var(--status-warning)" : "var(--status-ok)" }} />)}
+          </div>
+          <div className="flex flex-wrap items-center justify-between gap-x-3 text-[0.6875rem] uppercase tracking-wider text-muted-foreground"><span>One cell = one device</span><span>{stripLabel}</span></div>
+        </div>
+      )}
+
+      {attention.length > 0 && (
+        <div className="flex flex-col gap-1" data-testid="attention">
+          <Eyebrow>Needs attention</Eyebrow>
+          <ul className="divide-y divide-[var(--fill-2)]">
+            {attention.map((a) => (
+              <li key={a.key} className="flex items-center gap-3 py-2">
+                <IconChip Icon={a.tone === "bad" ? AlertTriangle : Thermometer} tone={a.tone} size="sm" />
+                <span className="min-w-0 flex-1"><span className="block truncate text-sm font-medium">{a.title}</span><span className="block truncate text-xs text-muted-foreground">{a.sub}</span></span>
+                <Pill tone={a.tone}>{a.chip}</Pill>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
       {(gpuRows.length > 0 || cpuReadings.length > 0 || hw.isAppleSilicon) && (
-        <ul className="flex flex-col gap-2" aria-label="Graphics and temperatures">
-          {cpuReadings.map((r) => (
-            <li key={r.id} className="flex items-center gap-3 rounded-xl bg-[var(--fill-1)] p-3">
-              <Cpu className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-              <span className="min-w-0 flex-1 truncate text-sm font-medium">{shortName(r.name)}</span>
-              <Chips r={r} />
-            </li>
-          ))}
-          {gpuRows.map((g) => (
-            <li key={g.key} className="flex flex-col gap-2 rounded-xl bg-[var(--fill-1)] p-3">
-              <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
-                <Gpu className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-                <span className="flex min-w-0 flex-1 basis-40 items-center gap-2"><span className="truncate text-sm font-medium">{g.name}</span>{g.ext && <Pill tone="primary">External</Pill>}</span>
+        <div className="flex flex-col gap-1">
+          <Eyebrow>Graphics and temperatures</Eyebrow>
+          <ul className="flex flex-col gap-2" aria-label="Graphics and temperatures">
+            {cpuReadings.map((r) => (
+              <li key={r.id} className={ROW}>
+                <span className="flex min-w-0 items-center gap-2"><Cpu className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" /><span className="truncate text-sm font-medium">{shortName(r.name)}</span></span>
+                <span className="text-xs text-muted-foreground">Processor</span>
+                <span />
+                <Chips r={r} />
+              </li>
+            ))}
+            {gpuRows.map((g) => (
+              <li key={g.key} className={ROW}>
+                <span className="flex min-w-0 items-center gap-2"><Gpu className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" /><span className="truncate text-sm font-medium">{g.name}</span>{g.ext && <Pill tone="primary">External</Pill>}</span>
+                {g.used != null ? <Meter value={g.used} tone={g.used > 0.9 ? "warn" : "primary"} label={`${g.name} video memory in use`} /> : <span />}
+                <span className="text-xs tabular-nums text-muted-foreground sm:text-end">{g.vram}{g.busy != null && <span className="block">{Math.round(g.busy)}% busy</span>}</span>
                 <Chips r={g.r} />
-              </div>
-              <div className="flex flex-col gap-1.5 sm:flex-row sm:items-center sm:gap-3">
-                <div className="min-w-0 flex-1">{g.used != null ? <Meter value={g.used} tone={g.used > 0.9 ? "warn" : "primary"} label={`${g.name} video memory in use`} /> : <span className="block h-0" />}</div>
-                <span className="shrink-0 text-xs tabular-nums text-muted-foreground">{g.vram} video memory{g.busy != null ? `, ${Math.round(g.busy)}% busy` : ""}</span>
-              </div>
-            </li>
-          ))}
-          {hw.isAppleSilicon && (
-            <li className="flex items-center gap-3 rounded-xl bg-[var(--fill-1)] p-3">
-              <Gpu className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-              <span className="min-w-0 flex-1"><span className="block truncate text-sm font-medium">Apple silicon graphics</span><span className="block text-xs text-muted-foreground">Shares all {hw.unifiedMemoryGb} GB of memory with the processor</span></span>
-            </li>
-          )}
-        </ul>
+              </li>
+            ))}
+            {hw.isAppleSilicon && (
+              <li className="flex items-center gap-3 rounded-xl bg-[var(--fill-1)] p-3">
+                <Gpu className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+                <span className="min-w-0 flex-1"><span className="block truncate text-sm font-medium">Apple silicon graphics</span><span className="block text-xs text-muted-foreground">Shares all {hw.unifiedMemoryGb} GB of memory with the processor</span></span>
+              </li>
+            )}
+          </ul>
+        </div>
       )}
       {!hw.isAppleSilicon && hw.cudaDevices.length === 0 && <p className="text-sm text-muted-foreground">No graphics card found. The Stack runs on the processor.</p>}
 
