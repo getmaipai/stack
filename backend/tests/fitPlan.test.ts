@@ -300,6 +300,11 @@ test("automatic context chooses the largest admitted size and respects the model
   expect(refused.contextTokens).toBe(8192);
 });
 
+test("a window smaller than one step never rounds down to zero tokens", async () => {
+  const result = await largestAdmittedContext({ ...base, unifiedMemory: true, deviceBudgetsBytes: [], estimate: null, modelContextTokens: 256, capBytes: 16 * 1024 ** 3, estimateAt: () => null });
+  expect(result.contextTokens).toBe(256);
+});
+
 // STACK-EMBED-02: the embed role was offline on the Stack box with "estimated
 // peak unknown against a 1.9 GB model budget". Its inputs: the nomic-bert
 // architecture (not a verified graphics-side one), an installed record whose

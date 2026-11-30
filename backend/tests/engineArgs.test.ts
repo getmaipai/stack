@@ -167,3 +167,8 @@ test("a record's pinned template variables reach the spawn as one --chat-templat
   expect(llamaServerArgs({ ...options, chatTemplateKwargs: {} })).toEqual(base);
   expect(base).not.toContain("--chat-template-kwargs");
 });
+
+// Embed went offline on the Stack box (2026-11-29): eight automatic slots left 256 tokens each, the window rounded to 0 and llama-server refused `-ub 0`.
+test("a zero context window is refused with its cause, never launched as -ub 0", () => {
+  expect(() => llamaServerArgs({ modelPath, port: 9000, config: declaredDefaults, contextLength: 0, kvCacheType: "f16", embeddings: true } as never)).toThrow(/context window of 0/);
+});

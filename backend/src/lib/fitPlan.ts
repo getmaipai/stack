@@ -260,7 +260,9 @@ export function buildFitPlan(input: PlanInput): StackFitPlanType {
 /** Select the largest context admitted by the same estimator used by the
  * fit-plan route. Unknown estimates never authorize a larger launch. */
 export async function largestAdmittedContext(input: Omit<PlanInput, "contextTokens" | "cpuEstimate"> & { modelContextTokens: number; minimumTokens?: number; stepTokens?: number; estimateAt: (contextTokens: number) => Promise<GgufEstimate | null> | GgufEstimate | null; cpuEstimateAt?: (contextTokens: number) => Promise<GgufEstimate | null> | GgufEstimate | null; memoryContextMultiplier?: number; measuredContextTokens?: number | null }): Promise<{ contextTokens: number; plan: StackFitPlanType }> {
-  const maximum = Math.max(0, Math.floor(input.modelContextTokens / 512) * 512);
+  // A small model (or a small share of one) must never round down to zero tokens: a zero window reaches llama-server as `-ub 0` and the engine refuses to start.
+  const rounded = Math.floor(input.modelContextTokens / 512) * 512;
+  const maximum = rounded > 0 ? rounded : Math.max(0, Math.floor(input.modelContextTokens));
   const minimum = input.minimumTokens ?? 8192;
   const step = input.stepTokens ?? 512;
   const { modelContextTokens: _modelContextTokens, minimumTokens: _minimumTokens, stepTokens: _stepTokens, estimateAt, cpuEstimateAt, memoryContextMultiplier: _memoryContextMultiplier, measuredContextTokens, measuredPeakBytes, ...planInput } = input;

@@ -76,6 +76,8 @@ export function llamaCacheRamMib(config: { cacheRamMb?: unknown }): number {
 
 export function llamaServerArgs(options: LlamaServerArgsOptions): string[] {
   const { config, contextLength } = options;
+  // A zero or missing window becomes `-ub 0`, which llama-server rejects ("n_batch and n_ubatch cannot both be zero"): fail here with the cause.
+  if (!(contextLength > 0)) throw new Error(`The engine was asked to start with a context window of ${contextLength} tokens; it needs at least 1.`);
   // `-c` is the context size: the ceiling every other budget is
   // measured against, and a spawn with a larger ubatch than it would
   // be rejected (hub, 2026-09-06 review).
