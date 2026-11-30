@@ -52,6 +52,15 @@ export const PRIVACY_ROWS: PrivacyRow[] = [
     hosts: ["api.github.com"],
   },
   {
+    id: "stack-release-check",
+    what: "Checking whether the Stack itself has a newer release",
+    when: "Only when update checks are switched on: at most once every 12 hours, and when the admin page or Home calls the check. Nothing is downloaded by the check; an update is a separate button, which downloads that release's build and checksum list from GitHub (github.com) and verifies the checksum before anything is unpacked",
+    carries: "One GET of the getmaipai/stack latest public release record with User-Agent: maipai-stack/<version> (<os>-<arch>), no query string or identifier; only the release tag and file names are read",
+    receiver: "GitHub's public release API (api.github.com); the update itself comes from github.com",
+    setting: "stack.updates.enabled",
+    hosts: ["api.github.com", "github.com"],
+  },
+  {
     id: "downloads",
     what: "Downloading a model, an engine build or a LoRA",
     when: "Only when Home installs one or applies an update, when an adult adds a LoRA by a Hugging Face link, or, on a Mac whose chat engine is oMLX by default (Apple silicon, 64 GB or more) with the chat engine setting on automatic or oMLX, once in the background at start to fetch the pinned MLX build of the chat model (ENGINE-MLX-01; set the engine to llama-server and nothing is fetched)",

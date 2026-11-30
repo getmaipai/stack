@@ -26294,6 +26294,545 @@
         }
       }
     },
+    "/stack/v1/self-update": {
+      "get": {
+        "tags": [
+          "Updates"
+        ],
+        "summary": "The Stack's own version: installed, available, last checked, go back",
+        "responses": {
+          "200": {
+            "description": "Starts no work and sends nothing.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "managed": {
+                      "type": "boolean"
+                    },
+                    "managed_reason": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "checks_enabled": {
+                      "type": "boolean"
+                    },
+                    "installed": {
+                      "type": "string"
+                    },
+                    "available": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "available_since": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "last_checked": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "previous": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "run": {
+                      "type": "object",
+                      "properties": {
+                        "state": {
+                          "type": "string",
+                          "enum": [
+                            "idle",
+                            "running",
+                            "updated",
+                            "rolled_back",
+                            "failed"
+                          ]
+                        },
+                        "action": {
+                          "type": "string",
+                          "nullable": true,
+                          "enum": [
+                            "update",
+                            "rollback",
+                            null
+                          ]
+                        },
+                        "from": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "to": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "started_at": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "message": {
+                          "type": "string",
+                          "nullable": true
+                        }
+                      },
+                      "required": [
+                        "state",
+                        "action",
+                        "from",
+                        "to",
+                        "started_at",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "managed",
+                    "managed_reason",
+                    "checks_enabled",
+                    "installed",
+                    "available",
+                    "available_since",
+                    "last_checked",
+                    "previous",
+                    "run"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/stack/v1/self-update/check": {
+      "post": {
+        "tags": [
+          "Updates"
+        ],
+        "summary": "Read the newest Stack release now (only when update checks are on)",
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "force": {
+                    "type": "boolean"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The state after the check. Without `force` a check made in the last 12 hours is not repeated.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "managed": {
+                      "type": "boolean"
+                    },
+                    "managed_reason": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "checks_enabled": {
+                      "type": "boolean"
+                    },
+                    "installed": {
+                      "type": "string"
+                    },
+                    "available": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "available_since": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "last_checked": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "previous": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "run": {
+                      "type": "object",
+                      "properties": {
+                        "state": {
+                          "type": "string",
+                          "enum": [
+                            "idle",
+                            "running",
+                            "updated",
+                            "rolled_back",
+                            "failed"
+                          ]
+                        },
+                        "action": {
+                          "type": "string",
+                          "nullable": true,
+                          "enum": [
+                            "update",
+                            "rollback",
+                            null
+                          ]
+                        },
+                        "from": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "to": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "started_at": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "message": {
+                          "type": "string",
+                          "nullable": true
+                        }
+                      },
+                      "required": [
+                        "state",
+                        "action",
+                        "from",
+                        "to",
+                        "started_at",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "managed",
+                    "managed_reason",
+                    "checks_enabled",
+                    "installed",
+                    "available",
+                    "available_since",
+                    "last_checked",
+                    "previous",
+                    "run"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/stack/v1/self-update/apply": {
+      "post": {
+        "tags": [
+          "Updates"
+        ],
+        "summary": "Update the Stack to the release the last check found",
+        "description": "Runs the installer's own update (download, checksum, swap, restart, health check, automatic go-back) in a process that outlives the Stack. Answers 202 at once; the Stack restarts about a minute later. Poll `GET /stack/v1/self-update` (`run.state`) or `/healthz`.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "tag": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "tag"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "The update was started.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "managed": {
+                      "type": "boolean"
+                    },
+                    "managed_reason": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "checks_enabled": {
+                      "type": "boolean"
+                    },
+                    "installed": {
+                      "type": "string"
+                    },
+                    "available": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "available_since": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "last_checked": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "previous": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "run": {
+                      "type": "object",
+                      "properties": {
+                        "state": {
+                          "type": "string",
+                          "enum": [
+                            "idle",
+                            "running",
+                            "updated",
+                            "rolled_back",
+                            "failed"
+                          ]
+                        },
+                        "action": {
+                          "type": "string",
+                          "nullable": true,
+                          "enum": [
+                            "update",
+                            "rollback",
+                            null
+                          ]
+                        },
+                        "from": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "to": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "started_at": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "message": {
+                          "type": "string",
+                          "nullable": true
+                        }
+                      },
+                      "required": [
+                        "state",
+                        "action",
+                        "from",
+                        "to",
+                        "started_at",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "managed",
+                    "managed_reason",
+                    "checks_enabled",
+                    "installed",
+                    "available",
+                    "available_since",
+                    "last_checked",
+                    "previous",
+                    "run"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The tag is not a release name, or is not the newer release this Stack found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error",
+                    "code"
+                  ]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "This Stack was not installed by its own installer, or an update is already running.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error",
+                    "code"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/stack/v1/self-update/rollback": {
+      "post": {
+        "tags": [
+          "Updates"
+        ],
+        "summary": "Go back to the build kept before the last update",
+        "responses": {
+          "202": {
+            "description": "The go-back was started.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "managed": {
+                      "type": "boolean"
+                    },
+                    "managed_reason": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "checks_enabled": {
+                      "type": "boolean"
+                    },
+                    "installed": {
+                      "type": "string"
+                    },
+                    "available": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "available_since": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "last_checked": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "previous": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "run": {
+                      "type": "object",
+                      "properties": {
+                        "state": {
+                          "type": "string",
+                          "enum": [
+                            "idle",
+                            "running",
+                            "updated",
+                            "rolled_back",
+                            "failed"
+                          ]
+                        },
+                        "action": {
+                          "type": "string",
+                          "nullable": true,
+                          "enum": [
+                            "update",
+                            "rollback",
+                            null
+                          ]
+                        },
+                        "from": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "to": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "started_at": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "message": {
+                          "type": "string",
+                          "nullable": true
+                        }
+                      },
+                      "required": [
+                        "state",
+                        "action",
+                        "from",
+                        "to",
+                        "started_at",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "managed",
+                    "managed_reason",
+                    "checks_enabled",
+                    "installed",
+                    "available",
+                    "available_since",
+                    "last_checked",
+                    "previous",
+                    "run"
+                  ]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "There is no earlier build, this Stack cannot update itself, or an update is running.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error",
+                    "code"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/stack/v1/loras": {
       "get": {
         "tags": [

@@ -7,7 +7,8 @@
 #   maipai-stack-<tag>-<platform>-<arch>.tar.gz   the build, one folder inside
 #   SHA256SUMS                                    one line per tarball
 #
-# It does NOT tag, push or publish anything. Publishing the files as a
+# One run builds the computer it runs on; SHA256SUMS merges lines from runs on other platforms (linux-x64 and darwin-arm64 are the two
+# the updater expects). It does NOT tag, push or publish anything. Publishing the files as a
 # GitHub release is the owner's call. scripts/install.sh downloads exactly
 # these two names.
 #
@@ -50,6 +51,9 @@ echo "$TAG" > "$STAGE/maipai-stack-${TAG}/VERSION"
 # The installer shows a progress page from the release it is about to start (scripts/install-progress/).
 cp -R scripts/install-progress "$STAGE/maipai-stack-${TAG}/install-progress"
 rm -f "$STAGE/maipai-stack-${TAG}/install-progress/"*.test.ts
+# The installer travels inside the build too: a running Stack updates itself by running `<prefix>/install.sh update`, and the update
+# replaces that copy with the one from the release it installs.
+cp scripts/install.sh "$STAGE/maipai-stack-${TAG}/install.sh"
 COPYFILE_DISABLE=1 tar -C "$STAGE" -czf "$RELEASE_DIR/$TARBALL" "maipai-stack-${TAG}"
 
 # SHA256SUMS keeps lines from other platforms' tarballs of the same tag.
@@ -64,3 +68,9 @@ cp scripts/install.sh "$RELEASE_DIR/install.sh"
 echo "Release files in $RELEASE_DIR (nothing tagged, pushed or published):"
 ls -l "$RELEASE_DIR/$TARBALL" "$SUMS" "$RELEASE_DIR/install.sh"
 cat "$SUMS"
+
+# A release the Stack's own updater can offer needs a build for each supported computer. One run builds the machine it runs on and
+# merges into the same SHA256SUMS, so run it once on each (RELEASE_DIR shared or copied over) and attach everything to one GitHub release.
+missing=""
+for want in linux-x64 darwin-arm64; do grep -q " maipai-stack-${TAG}-${want}.tar.gz\$" "$SUMS" || missing="$missing $want"; done
+if [ -n "$missing" ]; then echo; echo "Not yet in this release:$missing. Run this script for $TAG on a computer of that kind and merge the files before publishing (docs/dev/installer.md)."; fi

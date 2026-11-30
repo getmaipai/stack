@@ -166,6 +166,8 @@ case "$CMD" in
       die "Update to $TAG failed and $old is running again. Nothing else changed."
     fi
     prune
+    # The new release's own installer becomes the one beside the build (in place, atomically: this script is still being read).
+    if [ -f "$PREFIX/releases/$TAG/install.sh" ]; then cp "$PREFIX/releases/$TAG/install.sh" "$PREFIX/install.sh.new" && mv -f "$PREFIX/install.sh.new" "$PREFIX/install.sh" || true; fi
     echo "Updated $old to $TAG. The old build is kept for rollback."
     show_next_steps ;;
   rollback)
