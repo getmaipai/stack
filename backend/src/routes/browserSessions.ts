@@ -51,6 +51,7 @@ const ProfileRow = z.object({ name: z.string(), bytes: z.number(), created_at: z
 const profilesR = createRoute({ method: "get", path: "/profiles", tags: ["Browser"], summary: "Saved browser profiles (names and sizes only)", responses: { 200: json(z.object({ profiles: z.array(ProfileRow) }), "The sign-in state itself is never returned.") } });
 const profileDeleteR = createRoute({ method: "delete", path: "/profiles/{id}", tags: ["Browser"], summary: "Delete a saved profile", request: idParams, responses: { 200: json(ok, "The saved sign-in state is gone."), ...fails } });
 const suggestR = createRoute({ method: "get", path: "/{id}/suggest", tags: ["Browser"], summary: "Addresses that complete what a person is typing", request: { ...idParams, query: z.object({ q: z.string().max(200) }) }, responses: { 200: json(z.object({ suggestions: z.array(z.object({ address: z.string(), title: z.string().optional(), kind: z.enum(["visited", "site"]) })) }), "Pages this session (or its saved sign-in) visited, then common sites. Titles are page-controlled text."), ...fails } });
+const sitesR = createRoute({ method: "get", path: "/suggest", tags: ["Browser"], summary: "Common sites that complete what a person is typing before any session is open", request: { query: z.object({ q: z.string().max(200) }) }, responses: { 200: json(z.object({ suggestions: z.array(z.object({ address: z.string(), title: z.string().optional(), kind: z.enum(["visited", "site"]) })) }), "Common sites only: a visited list belongs to a session, and none is open yet.") } });
 const deleteR = createRoute({ method: "delete", path: "/{id}", tags: ["Browser"], summary: "Close a browser session", request: idParams, responses: { 200: json(ok, "The machine is removed."), ...fails } });
 
 type Status = 400 | 404 | 409 | 410 | 422 | 502 | 503;
@@ -77,6 +78,7 @@ browserRoutes.openapi(profileDeleteR, (c) => {
   clearHistory(`profile:${name}`);
   return deleteProfile(name) ? c.json({ ok: true as const }, 200) : c.json({ error: "No saved profile has this name. List the profiles and use one of those names." }, 404);
 });
+browserRoutes.openapi(sitesR, (c) => c.json({ suggestions: suggestAddresses(null, c.req.valid("query").q) }, 200));
 browserRoutes.openapi(suggestR, (c) => { try { const id = c.req.valid("param").id; return c.json({ suggestions: suggestAddresses(historyOwner(id), c.req.valid("query").q) }, 200); } catch (error) { const f = failure(error); return c.json({ error: f.error }, f.status); } });
 browserRoutes.openapi(getR, (c) => { try { return c.json(browserSessions.view(c.req.valid("param").id), 200); } catch (error) { const f = failure(error); return c.json({ error: f.error }, f.status); } });
 browserRoutes.openapi(gotoR, async (c) => { try { return c.json(await browserSessions.goto(c.req.valid("param").id, c.req.valid("json").address), 200); } catch (error) { const f = failure(error); return c.json({ error: f.error }, f.status); } });

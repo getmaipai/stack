@@ -60,10 +60,10 @@ export function clearHistory(owner: string): void {
 
 const bare = (address: string): string => address.replace(/^https?:\/\//, "").replace(/^www\./, "");
 
-export function suggestAddresses(owner: string, text: string, limit = 8): AddressSuggestion[] {
+export function suggestAddresses(owner: string | null, text: string, limit = 8): AddressSuggestion[] {
   const q = text.trim().toLowerCase().replace(/^https?:\/\//, "").replace(/^www\./, "");
   if (q === "") return [];
-  const rows: Array<{ address: string; title: string; visits: number; lastAt: number }> = owner.startsWith("profile:")
+  const rows: Array<{ address: string; title: string; visits: number; lastAt: number }> = owner === null ? [] : owner.startsWith("profile:")
     ? db.select().from(browserHistory).where(eq(browserHistory.profile, owner.slice(8))).all().map((r) => ({ address: r.address, title: r.title, visits: r.visits, lastAt: r.lastAt }))
     : [...(memory.get(owner) ?? new Map()).entries()].map(([address, v]) => ({ address, ...v }));
   const visited = rows

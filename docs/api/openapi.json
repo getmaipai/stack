@@ -41732,6 +41732,67 @@
         }
       }
     },
+    "/stack/v1/browser/sessions/suggest": {
+      "get": {
+        "tags": [
+          "Browser"
+        ],
+        "summary": "Common sites that complete what a person is typing before any session is open",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 200
+            },
+            "required": true,
+            "name": "q",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Common sites only: a visited list belongs to a session, and none is open yet.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "suggestions": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "address": {
+                            "type": "string"
+                          },
+                          "title": {
+                            "type": "string"
+                          },
+                          "kind": {
+                            "type": "string",
+                            "enum": [
+                              "visited",
+                              "site"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "address",
+                          "kind"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "suggestions"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/stack/v1/browser/sessions/{id}/suggest": {
       "get": {
         "tags": [

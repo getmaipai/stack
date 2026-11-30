@@ -52,3 +52,14 @@ describe("browser session routes", () => {
     expect((await call("/route-test/snapshot")).status).toBe(200);
   });
 });
+
+describe("address suggestions before a session exists", () => {
+  test("GET /suggest answers common sites with no session, so the bar helps on a blank new tab", async () => {
+    const res = await call(`/suggest?q=${encodeURIComponent("you")}`);
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as { suggestions: Array<{ address: string; kind: string }> };
+    expect(body.suggestions[0]).toMatchObject({ address: "https://www.youtube.com/", kind: "site" });
+    expect(body.suggestions.every((r) => r.kind === "site")).toBe(true);
+    expect(((await (await call("/suggest?q=")).json()) as { suggestions: unknown[] }).suggestions).toEqual([]);
+  });
+});
