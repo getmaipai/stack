@@ -9,6 +9,10 @@ is published yet. This file tracks what either picks up.
 
 ## [Unreleased]
 
+### 0.3.1
+
+- Admin Overview: the This computer area is a grid of separate cards instead of one card with a strip: the machine (cores and alerts), a memory ring, disk free, one card per graphics card (External badge, video memory, temperature and fan bars), temperatures and fans for the processor and cooling, and system updates. A card with no data is left out.
+
 Released as v0.3.0 (2026-11-30).
 
 ### Added
