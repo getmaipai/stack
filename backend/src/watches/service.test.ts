@@ -284,6 +284,22 @@ describe("an episode's pipeline", () => {
     await until(() => episodeOf(watch.id, "ep3").state === "ready", "ready once there is room");
     expect(episodeOf(watch.id, "ep3").reason).toBeNull();
   });
+  it("adds an episode the feed no longer lists from the details a person sends, and runs it like any other", async () => {
+    const watch = registerWatch({ feedUrl: FEED });
+    await watchTick();
+    await until(() => episodeOf(watch.id, "ep3").state === "ready", "newest ready");
+    expect(retryEpisode(watch.id, "gone1")).toEqual({ ok: false, code: "no_episode" });
+    expect(retryEpisode(watch.id, "gone1", { enclosureUrl: "" })).toEqual({ ok: false, code: "no_episode" });
+    scripts.set("https://cdn.example.com/gone1.mp3", finishAtOnce);
+    const added = retryEpisode(watch.id, "gone1", { enclosureUrl: "https://cdn.example.com/gone1.mp3", title: "Morbius LIVE!" });
+    expect(added.ok).toBe(true);
+    await until(() => episodeOf(watch.id, "gone1").state === "ready", "unlisted episode ready");
+    expect(episodeOf(watch.id, "gone1")).toMatchObject({ title: "Morbius LIVE!", enclosureUrl: "https://cdn.example.com/gone1.mp3" });
+    expect(episodeOf(watch.id, "gone1").fileSha256).toMatch(/^[0-9a-f]{64}$/);
+    // A listed guid keeps its own details.
+    retryEpisode(watch.id, "ep3", { enclosureUrl: "https://elsewhere.example.com/x.mp3" });
+    expect(episodeOf(watch.id, "ep3").enclosureUrl).toBe("https://cdn.example.com/ep3.mp3");
+  });
   it("lists an older episode a person asked for, although it is far outside the newest 50, and follows it to ready", async () => {
     // The live fault: a feed of 300 episodes, the asked-for one at place 200. The detail listed the newest 50 only, so the caller never saw it again.
     feedXml = feed(Array.from({ length: 80 }, (_, i) => ({ guid: `old${i}`, date: new Date(T0 - i * 86_400_000).toUTCString() })));

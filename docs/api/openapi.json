@@ -24994,7 +24994,7 @@
         "tags": [
           "Media watches"
         ],
-        "summary": "Try a failed episode again, start one that was left aside, or fetch again a finished one whose stored audio was removed",
+        "summary": "Try a failed episode again, add one the feed no longer lists when enclosureUrl is sent, start one that was left aside, or fetch again a finished one whose stored audio was removed",
         "parameters": [
           {
             "schema": {
@@ -25015,6 +25015,13 @@
                   "guid": {
                     "type": "string",
                     "minLength": 1
+                  },
+                  "enclosureUrl": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "title": {
+                    "type": "string"
                   }
                 },
                 "required": [

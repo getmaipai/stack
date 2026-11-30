@@ -374,13 +374,23 @@ export function checkWatchNow(id: string): CheckOutcome {
   return { ok: true, watch: toWatch(watchRow(id)!) };
 }
 
+/** Sort place of an episode added from a person's details: after every listed one, which keeps it out of the newest-first feed order. */
+const UNLISTED_FEED_ORDER = 1_000_000;
 export type RetryOutcome = { ok: true; episode: WatchEpisode } | { ok: false; code: "not_found" | "no_episode" | "not_failed" };
 /** Puts a failed episode back in the queue. */
-export function retryEpisode(id: string, guid: string): RetryOutcome {
+export function retryEpisode(id: string, guid: string, details: { enclosureUrl?: string; title?: string } = {}): RetryOutcome {
   const row = watchRow(id);
   if (!row) return { ok: false, code: "not_found" };
-  const episode = episodeRow(id, guid);
-  if (!episode) return { ok: false, code: "no_episode" };
+  let episode = episodeRow(id, guid);
+  if (!episode) {
+    // The feed lists only its newest episodes, so an older one a person asked for is not here. Their own details add it, and it runs like any other.
+    const url = (details.enclosureUrl ?? "").trim();
+    if (!/^https?:\/\/\S+$/i.test(url)) return { ok: false, code: "no_episode" };
+    const now = nowIso();
+    db.insert(mediaWatchEpisodes).values({ watchId: id, guid, enclosureUrl: url, title: details.title?.trim() || guid, publishedAt: null, feedOrder: UNLISTED_FEED_ORDER, state: "skipped", percent: null, fileSha256: null, reason: null, createdAt: now, updatedAt: now }).onConflictDoNothing().run();
+    episode = episodeRow(id, guid);
+    if (!episode) return { ok: false, code: "no_episode" };
+  }
   // A failed episode is tried again, and so is one the Stack left aside as older than the newest few: a person asked for that one, so it runs now.
   // A ready episode whose stored audio was removed to make room is unusable (Home needs the exact bytes): running it again downloads the file and stores it.
   const evicted = episode.state === "ready" && !!episode.fileSha256 && storedCopyPath(episode.fileSha256) === null;

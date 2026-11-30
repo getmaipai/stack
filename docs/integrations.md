@@ -440,7 +440,7 @@ scheme and host, default port and fragment dropped), so registering the same fee
 | `PATCH /stack/v1/watches/{id}` | `{ intervalMin?, enabled? }`. Switching off stops the poll, cancels the running job and puts that episode back in the queue; nothing downloads while it is off. |
 | `DELETE /stack/v1/watches/{id}` | Stops polling, cancels the running job, forgets the episode rows. Segment records and stored files, which belong to the file hash, stay. |
 | `POST /stack/v1/watches/{id}/check` | Check now. 202 `{ watch }`; while a check is already running that running state is returned and no second check starts. 409 when the watch is paused or watching is switched off. |
-| `POST /stack/v1/watches/{id}/episodes/retry` | `{ guid }`. Puts a `failed` or `skipped` episode in the queue and answers 200 `{ episode }`. 409 when it is already waiting, running or finished; 404 when the watch has no such episode. |
+| `POST /stack/v1/watches/{id}/episodes/retry` | `{ guid, enclosureUrl?, title? }`. Puts a `failed` or `skipped` episode in the queue and answers 200 `{ episode }`. When the guid is not in the watch (the feed lists only its newest episodes) and `enclosureUrl` is an http(s) address, the episode is added from those details and queued like any other. 409 when it is already waiting, running or finished; 404 when the watch has no such episode and no `enclosureUrl` was sent. |
 
 `Watch` is `{ id, feedUrl, intervalMin, enabled, lastCheckedAt, nextCheckAt, state: idle | checking | backoff, failCount, lastError, title? }`.
 `WatchEpisode` is `{ guid, enclosureUrl, title, publishedAt, state: queued | downloading | transcribing | detecting | ready | failed | skipped,
