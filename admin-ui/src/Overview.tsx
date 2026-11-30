@@ -1,9 +1,8 @@
 import { useEffect, useState } from "react";
-import { ChevronDown, Cpu, HardDrive, MemoryStick, Activity } from "lucide-react";
+import { ChevronDown, Cpu, MemoryStick, Activity } from "lucide-react";
 import { Alert, AlertDescription, AlertTitle } from "@maipai/ui/src/ui/alert";
 import { Button } from "@maipai/ui/src/ui/button";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@maipai/ui/src/ui/collapsible";
-import { ProgressRing } from "@maipai/ui/src/ui/progress-ring";
 import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@maipai/ui/src/ui/sheet";
 import { Skeleton } from "@maipai/ui/src/ui/skeleton";
 import { StatusIndicator } from "@maipai/ui/src/ui/status";
@@ -20,8 +19,8 @@ import type { RoleGroup } from "./roleWords";
 import { ThisComputer } from "./ThisComputer";
 import { goodToKnow } from "./attention";
 import { StatDetails, type StatKind } from "./StatSheet";
-import { modelsHint } from "./statDetails";
 import { createStackClient } from "./stackClient";
+import { StackStoragePage } from "@maipai/ui/src/stack/StackStoragePage";
 import type { StackDrive, StackDriveFeature } from "@maipai/ui/src/stack/StackClient";
 
 /** The tint behind the big status card, from the status tokens only. */
@@ -32,7 +31,6 @@ const HERO_TINT: Record<StatusKind, string> = {
   maintenance: "from-[color-mix(in_oklab,var(--primary)_20%,var(--card))]",
 };
 const HEALTH_HEADLINE = { ok: "Everything is running", degraded: "Something needs attention", down: "The Stack is down", updating: "Updating" } as const;
-const PRESSURE_PLAIN = { normal: "Plenty of room", warn: "Getting tight", critical: "Almost full" } as const;
 
 function groupKind(g: RoleGroup, role: Role): StatusKind {
   if (g === "broken") return "offline";
@@ -153,25 +151,19 @@ export function Overview({ snap, go, serverName }: { snap: Snapshot; go: (screen
           {n > 0 && <div><Button size="sm" variant="secondary" onClick={() => go("health")}>See {n === 1 ? "the problem" : `all ${n} problems`} and fixes</Button></div>}
           {n === 0 && good > 0 && <div><Button size="sm" variant="ghost" onClick={() => go("health")}>{good === 1 ? "1 thing is good to know" : `${good} things are good to know`}</Button></div>}
         </div>
-        <div className="flex items-center gap-4 border-t pt-4 sm:border-t-0 sm:pt-0">
-          <ProgressRing value={ratio} size={80} strokeWidth={9} label="Memory in use" tone="primary">
-            <span className="text-lg font-semibold">{Math.round(ratio * 100)}%</span>
-          </ProgressRing>
-          <div className="text-sm">
-            <p className="font-semibold">Memory</p>
-            <p className="text-muted-foreground">{PRESSURE_PLAIN[status.memory.pressure]}</p>
-            <p className="text-muted-foreground">{bytes(used)} of {bytes(status.memory.total_bytes)}</p>
-          </div>
-        </div>
       </section>
 
-      <ThisComputer serverName={serverName} go={go} memory={{ used, total: status.memory.total_bytes }} />
+      <ThisComputer serverName={serverName} go={go} />
 
-      <section aria-label="Live" className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+      <section aria-label="Live" className="grid grid-cols-2 gap-3 xl:grid-cols-3">
         <StatTile Icon={MemoryStick} label="Memory" value={`${Math.round(ratio * 100)}%`} series={recent.history?.points.map((p) => (p.total > 0 ? (p.used / p.total) * 100 : 0))} max={100} hint={`${bytes(used)} in use; how much of the computer's memory is occupied.`} onOpen={() => setDetail("memory")} />
         <StatTile Icon={Cpu} label="Processor" tone="ok" value={recent.summary?.current?.cpu == null ? "..." : `${Math.round(recent.summary.current.cpu)}%`} series={recent.history?.points.map((p) => p.cpu ?? 0)} max={100} hint="How busy the computer's processor is right now." onOpen={() => setDetail("processor")} />
         <StatTile Icon={Activity} label="Requests" tone="warn" value={String(status.busy.running + status.busy.waiting)} series={recent.history?.points.map((p) => p.queue)} hint={`${status.busy.running} running, ${status.busy.waiting} waiting`} onOpen={() => setDetail("requests")} />
-        <StatTile Icon={HardDrive} label="Models on disk" tone="muted" value={recent.summary?.current?.disk == null ? "..." : bytes(recent.summary.current.disk)} meter={recent.summary?.current?.disk ? Math.min(1, recent.summary.current.disk / (200 * 1024 ** 3)) : 0} hint={modelsHint(disks, driveFeatures) ?? "Space used by installed models and engines."} onOpen={() => setDetail("models")} />
+      </section>
+
+      <section aria-labelledby="storage-h" className="flex flex-col gap-3">
+        <SectionHeader id="storage-h" eyebrow="Storage" title="Every drive: models and everything else" />
+        <StackStoragePage client={createStackClient()} />
       </section>
 
       <section aria-labelledby="feat-h" className="flex flex-col gap-3">

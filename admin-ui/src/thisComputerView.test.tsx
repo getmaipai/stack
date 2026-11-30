@@ -27,12 +27,13 @@ describe("This computer card", () => {
     expect(html).toContain("83°C");
     expect(html).toContain("71%");
     expect(html).toContain("1 alert");
-    expect(html).toContain(">Disk<");
+    expect(html).not.toContain(">Disk<");
   });
   test("Apple silicon shows shared memory and no empty rows, no card, no external badge", () => {
     const mac = { ...hw, platform: "darwin", arch: "arm64", isAppleSilicon: true, unifiedMemoryGb: 128, cudaDevices: [] };
     const html = renderToStaticMarkup(<ThisComputerView hw={mac} care={null} os={null} />);
-    expect(html).toContain("Shared memory");
+    expect(html).not.toContain("Shared memory");
+    expect(html).toContain("Shares all 128 GB");
     expect(html).toContain("Apple silicon graphics");
     expect(html).not.toContain("External");
     expect(html).not.toContain("No graphics card");

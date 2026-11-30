@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
-import { ArrowUpCircle, Cpu, Fan, Gpu, HardDrive, Laptop, Monitor, Server, Thermometer } from "lucide-react";
+import { ArrowUpCircle, Cpu, Fan, Gpu, Laptop, Monitor, Server, Thermometer } from "lucide-react";
 import { ProgressRing } from "@maipai/ui/src/ui/progress-ring";
 import { osUpdatesLine } from "@maipai/ui/src/stack/StackOsUpdatesPage";
 import type { StackCare, StackCareSensor, StackOsUpdates } from "@maipai/ui/src/stack/StackClient";
@@ -70,7 +70,6 @@ export function ThisComputerView({ hw, care, os, go, memory }: { hw: Hardware; c
   const HeroIcon = kind === "laptop" ? Laptop : kind === "mac" || kind === "desktop" ? Monitor : Server;
   const alerts = care?.alerts ?? [];
   const external = new Set((care?.devices ?? []).filter((d) => d.external).map((d) => d.name));
-  const diskUsed = hw.totalDiskBytes ? 1 - (hw.freeDiskBytes ?? 0) / hw.totalDiskBytes : null;
   const updates = os ? osUpdatesLine(os) : "";
   const pending = os?.pending.length ?? 0;
   const updatesTone = pending > 0 ? (os!.security_count > 0 ? "warn" : "primary") : "ok";
@@ -78,7 +77,7 @@ export function ThisComputerView({ hw, care, os, go, memory }: { hw: Hardware; c
   const memRatio = memory && memory.total > 0 ? memory.used / memory.total : null;
   return (
     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4" data-testid="care-card">
-      <Card label="This computer" className="sm:col-span-2 xl:col-span-2">
+      <Card label="This computer" className={memRatio != null ? "sm:col-span-2 xl:col-span-2" : "sm:col-span-2 xl:col-span-4"}>
         <div className="flex items-center gap-3 sm:gap-4">
           <IconChip Icon={HeroIcon} tone="primary" size="lg" />
           <div className="min-w-0 flex-1">
@@ -95,7 +94,7 @@ export function ThisComputerView({ hw, care, os, go, memory }: { hw: Hardware; c
         )}
       </Card>
 
-      <Card label={hw.isAppleSilicon ? "Shared memory" : "Memory"} className="items-center text-center">
+      {memRatio != null && <Card label={hw.isAppleSilicon ? "Shared memory" : "Memory"} className="items-center text-center">
         <Caption>{hw.isAppleSilicon ? "Shared memory" : "Memory"}</Caption>
         {memRatio != null ? (
           <>
@@ -105,16 +104,7 @@ export function ThisComputerView({ hw, care, os, go, memory }: { hw: Hardware; c
         ) : (
           <p className="my-auto flex items-baseline gap-1.5"><span className="text-4xl font-semibold leading-none tabular-nums">{ramGb}</span><span className="text-sm text-muted-foreground">GB</span></p>
         )}
-      </Card>
-
-      {hw.totalDiskBytes ? (
-        <Card label="Disk">
-          <div className="flex items-center gap-2 text-muted-foreground"><HardDrive className="size-4" aria-hidden="true" /><Caption>Disk</Caption></div>
-          <p className="text-3xl font-semibold leading-none tracking-tight tabular-nums">{bytes(hw.freeDiskBytes ?? 0)}</p>
-          <Meter value={diskUsed ?? 0} tone={diskUsed != null && diskUsed > 0.9 ? "bad" : diskUsed != null && diskUsed > 0.8 ? "warn" : "primary"} label="Disk used" />
-          <p className="text-xs text-muted-foreground">free of {bytes(hw.totalDiskBytes)}</p>
-        </Card>
-      ) : null}
+      </Card>}
 
       {hw.cudaDevices.map((g) => {
         const r = readingFor(g.name);
