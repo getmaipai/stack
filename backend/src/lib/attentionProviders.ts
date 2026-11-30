@@ -15,6 +15,7 @@ import { adminAccess } from "@/lib/adminAccess";
 import { readSettings } from "@/settings";
 import { updatesState } from "@/updates/catalog";
 import { DISK_MARGIN_BYTES } from "@/lib/components";
+import { browserDisplayProvider } from "@/lib/browserDisplay";
 import { registerAttentionProvider, type AttentionProblem, type AttentionProvider } from "@/lib/attention";
 
 const open = (label: string, screen: string) => ({ label, action: "open_screen" as const, screen });
@@ -194,5 +195,5 @@ export function careProvider(view: () => CareView = realCareView, seen: SeenStor
   };
 }
 
-export const defaultProviders = (): AttentionProvider[] => [diskProvider(), osUpdatesProvider(), stackReleaseProvider(), partsUpdatesProvider(), downloadsProvider(), settingsProvider(), egressProvider(), careProvider()];
+export const defaultProviders = (): AttentionProvider[] => [diskProvider(), osUpdatesProvider(), stackReleaseProvider(), partsUpdatesProvider(), downloadsProvider(), settingsProvider(), egressProvider(), careProvider(), browserDisplayProvider()];
 export function registerDefaultProviders(): void { for (const p of defaultProviders()) registerAttentionProvider(p); }

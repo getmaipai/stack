@@ -200,6 +200,8 @@ export interface CaptureEvents {
 type Spawn = typeof startCaptureRun;
 const MAX_FAILURES = 3;
 const FAILURE_WINDOW_MS = 30_000;
+/** The capture grabs a constant 30 pictures a second even from a still page, so this long with none from a run that is alive means the run is stuck (BROWSER-23). */
+export const STALL_MS = 5000;
 
 /**
  * One viewer's capture: owns the ffmpeg run and the feed. A new pane size restarts the run (a fresh run opens with a key frame). If the machine has no sound
@@ -212,6 +214,10 @@ export class BrowserCapture {
   private audio = true;
   private stopped = false;
   private failures: number[] = [];
+  private lastUnitAt = 0;
+  private gotUnit = false;
+  private stallStreak = 0;
+  private watchdog: ReturnType<typeof setInterval> | null = null;
   readonly feed: CaptureFeed;
 
   constructor(private readonly machine: string, size: CaptureSize, private readonly events: CaptureEvents, private readonly spawn: Spawn = startCaptureRun, private readonly now: () => number = Date.now) {
@@ -219,7 +225,17 @@ export class BrowserCapture {
     this.feed = new CaptureFeed({ send: (f) => events.send(f), now });
   }
 
-  start(): void { this.launch(); }
+  start(): void { this.launch(); this.watchdog = setInterval(() => this.checkStall(), 1000); (this.watchdog as { unref?: () => void }).unref?.(); }
+
+  /** A run that is alive but has made no picture for STALL_MS is stopped and counted as a failure, so the page gets a restart (or, after three, a sentence). */
+  checkStall(): void {
+    if (this.stopped || this.run === null || this.now() - this.lastUnitAt < (this.gotUnit ? STALL_MS : STALL_MS * 3)) return;
+    const old = this.run; this.run = null; this.runId += 1;
+    void old.stop().catch(() => undefined);
+    this.stallStreak += 1;
+    if (this.stallStreak > 2) { this.failures.push(this.now(), this.now(), this.now(), this.now()); } // three restarts in a row made no picture: give up with a sentence
+    this.failed("the picture stopped");
+  }
 
   setSound(on: boolean): boolean { this.feed.setSound(on && this.audio); return this.audio; }
   get soundAvailable(): boolean { return this.audio; }
@@ -240,7 +256,8 @@ export class BrowserCapture {
 
   private launch(): void {
     const id = ++this.runId;
-    this.run = this.spawn(this.machine, this.size, { audio: this.audio }, (u) => { if (id === this.runId && !this.stopped) this.feed.unit(u); }, (why, produced) => { if (id === this.runId) this.ended(why, produced); });
+    this.lastUnitAt = this.now(); this.gotUnit = false;
+    this.run = this.spawn(this.machine, this.size, { audio: this.audio }, (u) => { if (id === this.runId && !this.stopped) { this.lastUnitAt = this.now(); this.gotUnit = true; this.stallStreak = 0; this.feed.unit(u); } }, (why, produced) => { if (id === this.runId) this.ended(why, produced); });
   }
 
   private ended(why: string, produced: boolean): void {
@@ -250,12 +267,21 @@ export class BrowserCapture {
       this.feed.restarted(); this.launch();
       return;
     }
+    this.failed(why);
+  }
+
+  private failed(why: string): void {
     const at = this.now();
     this.failures = this.failures.filter((t) => at - t < FAILURE_WINDOW_MS);
     this.failures.push(at);
-    if (this.failures.length > MAX_FAILURES) { this.stopped = true; this.events.gone(why === "" ? "the capture program stopped" : why); return; }
+    if (this.failures.length > MAX_FAILURES) {
+      this.stopped = true; this.clearWatchdog();
+      this.events.gone(`The picture of this browser stopped (${why === "" ? "the capture program stopped" : why}). Close this session and start a new one.`.slice(0, 200));
+      return;
+    }
     this.feed.restarted(); this.events.restarted?.(); this.launch();
   }
+  private clearWatchdog(): void { if (this.watchdog !== null) clearInterval(this.watchdog); this.watchdog = null; }
 
-  async stop(): Promise<void> { this.stopped = true; this.runId += 1; await this.run?.stop().catch(() => undefined); this.run = null; }
+  async stop(): Promise<void> { this.stopped = true; this.clearWatchdog(); this.runId += 1; await this.run?.stop().catch(() => undefined); this.run = null; }
 }

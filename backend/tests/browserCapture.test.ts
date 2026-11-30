@@ -263,7 +263,7 @@ describe("BrowserCapture", () => {
     for (let i = 0; i < 3; i += 1) runs.at(-1)!.onEnd("boom", true);
     expect(runs.length).toBe(4);
     runs.at(-1)!.onEnd("boom", true);
-    expect(told.at(-1)).toBe("gone:boom");
+    expect(told.at(-1)).toBe("gone:The picture of this browser stopped (boom). Close this session and start a new one.");
     expect(runs.length).toBe(4);
   });
 

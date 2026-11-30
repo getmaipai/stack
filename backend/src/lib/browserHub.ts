@@ -9,6 +9,8 @@ import { dataDir } from "@/lib/paths";
 import { browserService } from "@/lib/browserService";
 import { openBrowser, openPage } from "@/lib/browserDriver";
 import { BrowserCapture, captureSize, viewportFor, type CaptureEvents } from "@/lib/browserCapture";
+import { DisplayWatch, displayProblems, lookInMachine } from "@/lib/browserDisplay";
+import { logger } from "@/lib/log";
 import { SCREEN_DENSITY } from "@/lib/browserMachine";
 import { BrowserError, BrowserSessions, type PageLike } from "@/lib/browserSessions";
 import type { AxNode } from "@/lib/browserSnapshot";
@@ -35,7 +37,7 @@ const SELECTION_SCRIPT = `(() => {
 })()`;
 
 /** Wraps a puppeteer page in the few calls the session rules use. Fixed scripts only: nothing from a caller runs in the page. */
-export function pageAdapter(page: Page, machine?: string): PageLike {
+export function pageAdapter(page: Page, machine?: string, sessionId?: string): PageLike {
   const node = async (backendNodeId: number) => {
     const client = await page.createCDPSession();
     try {
@@ -94,7 +96,7 @@ export function pageAdapter(page: Page, machine?: string): PageLike {
     async press(key) { await page.keyboard.press(key as never); },
     async scroll(dy) { await page.mouse.wheel({ deltaY: dy }); },
     close: () => page.close(),
-    ...(machine === undefined ? {} : { startCapture: (events: CaptureEvents) => { const capture = new BrowserCapture(machine, captureSize(4000, 4000), events); capture.start(); return capture; } }),
+    ...(machine === undefined ? {} : { startCapture: (events: CaptureEvents) => { const capture = new BrowserCapture(machine, captureSize(4000, 4000), events); const dead = sessionId === undefined ? undefined : displayProblems().find((p) => p.id === sessionId); if (dead !== undefined) { events.gone(dead.why); return capture; } capture.start(); if (sessionId !== undefined) { const set = captureSets.get(sessionId) ?? new Set(); set.add({ capture, events }); captureSets.set(sessionId, set); } return capture; } }),
     async pointer(e) {
       // A press, a release and a wheel turn happen where the pointer is: put it there first, so a click never lands on a stale spot.
       if (e.type === "move") await page.mouse.move(e.x, e.y);
@@ -132,6 +134,9 @@ export interface CreateSession {
   profile?: string;
 }
 
+/** The captures of each session, so a dead screen can tell every viewer at once (BROWSER-22). */
+const captureSets = new Map<string, Set<{ capture: BrowserCapture; events: CaptureEvents }>>();
+const displayWatches = new Map<string, DisplayWatch>();
 const opened = new Map<string, { close(): Promise<void>; browser: Browser }>();
 export const browserSessions = new BrowserSessions();
 
@@ -214,7 +219,13 @@ async function startBrowserSession(req: CreateSession): Promise<{ id: string }> 
       if (state !== null) await io.importState(state);
       profileIOs.set(req.id, io);
     }
-    browserSessions.add(req.id, pageAdapter(page, service.get(req.id).machine), { confirm: req.confirm ?? "none", egress: req.egress ?? null, downloads, profile: req.profile ?? null });
+    browserSessions.add(req.id, pageAdapter(page, service.get(req.id).machine, req.id), { confirm: req.confirm ?? "none", egress: req.egress ?? null, downloads, profile: req.profile ?? null });
+    const machineName = service.get(req.id).machine;
+    const watch = new DisplayWatch(req.id, () => lookInMachine(machineName), {
+      log: (entry) => logger.appendLine(JSON.stringify(entry)),
+      dead: (why) => { for (const c of captureSets.get(req.id) ?? []) { void c.capture.stop(); c.events.gone(why); } },
+    });
+    displayWatches.set(req.id, watch); watch.start();
     lastUsed.set(req.id, Date.now()); ensureReaper();
   } catch (error) {
     await opened.get(req.id)?.close().catch(() => undefined);
@@ -241,6 +252,7 @@ export async function closeBrowserSession(id: string): Promise<void> {
   for (const [name, owner] of profileOwners) if (owner === id) profileOwners.delete(name);
   profileIOs.delete(id);
   lastUsed.delete(id);
+  displayWatches.get(id)?.stop(); displayWatches.delete(id); captureSets.delete(id);
   await browserSessions.close(id);
   await opened.get(id)?.close().catch(() => undefined);
   opened.delete(id);

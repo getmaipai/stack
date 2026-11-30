@@ -5,6 +5,7 @@ import puppeteer, { type Browser, type ConnectionTransport, type Page } from "pu
 import { SCREEN_DISPLAY, SCREEN_HEIGHT, SCREEN_WIDTH, chromiumArgs } from "@/lib/browserMachine";
 import { QUARANTINE_DIR } from "@/lib/browserDownloads";
 import { soundServerCommand } from "@/lib/browserAudio";
+import { XVFB_LOG, runningTest } from "@/lib/browserDisplay";
 
 const CONTAINER_BIN = (): string => process.env.STACK_CONTAINER_BIN ?? "/opt/homebrew/bin/container";
 
@@ -27,7 +28,7 @@ export class NulFrames {
 const SOCKET = `/tmp/.X11-unix/X${SCREEN_DISPLAY.slice(1)}`;
 /** The virtual screen the browser is drawn on and the capture grabs (BROWSER-19): 24-bit colour, no network listener, up before Chromium starts. */
 export const screenCommand = (): string =>
-  `{ (Xvfb ${SCREEN_DISPLAY} -screen 0 ${SCREEN_WIDTH}x${SCREEN_HEIGHT}x24 -nolisten tcp -ac >/dev/null 2>&1 &); for i in $(seq 1 40); do [ -S ${SOCKET} ] && break; sleep 0.25; done; [ -S ${SOCKET} ]; } && export DISPLAY=${SCREEN_DISPLAY}`;
+  `{ ${runningTest("Xvfb")} || rm -f /tmp/.X99-lock ${SOCKET}; ${runningTest("Xvfb")} || (Xvfb ${SCREEN_DISPLAY} -screen 0 ${SCREEN_WIDTH}x${SCREEN_HEIGHT}x24 -nolisten tcp -ac >>${XVFB_LOG} 2>&1 &); for i in $(seq 1 40); do [ -S ${SOCKET} ] && ${runningTest("Xvfb")} && break; sleep 0.25; done; [ -S ${SOCKET} ] && ${runningTest("Xvfb")}; } && export DISPLAY=${SCREEN_DISPLAY}`;
 
 /** The shell line run inside the machine: the sound server and the screen, then Chromium with fd 3 from stdin and fd 4 to stdout, its own logging moved to stderr. */
 export function chromiumCommand(proxy: string): string {
