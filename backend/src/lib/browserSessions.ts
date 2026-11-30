@@ -32,6 +32,10 @@ export interface PageLike {
   /** A person's pointer and keys, in page pixels. */
   pointer(event: PointerInput): Promise<void>;
   key(event: KeyInput): Promise<void>;
+  /** The person's pasted text, put into the focused field as one insertion (never typed key by key, never logged). */
+  insertText?(text: string): Promise<void>;
+  /** The page's current selection, as text; `cut` also removes it when it sits in an editable field. A password field is never read. */
+  selectedText?(cut: boolean): Promise<{ text: string; editable: boolean }>;
   /** A person's toolbar (all optional: a stand-in page may leave them out). */
   back?(): Promise<void>;
   forward?(): Promise<void>;

@@ -1,6 +1,6 @@
 // BROWSER-04a: GET /stack/v1/browser/sessions/{id}/stream, the viewer's websocket. Pictures and sound go out as binary frames (H.264 marker 0x56, Opus marker 0x41, one capture clock),
 // state as small JSON text frames; a person's pointer and keys come in as JSON text frames and are passed to the page only while the
-// person holds control. Keys are never stored or logged. A browser page from another origin may not open it.
+// person holds control. Keys and clipboard text are never stored or logged. A browser page from another origin may not open it.
 import { Hono } from "hono";
 import { upgradeWebSocket } from "@/routes/speech";
 import { BrowserError } from "@/lib/browserSessions";
@@ -29,6 +29,8 @@ const num = (v: unknown): number => (typeof v === "number" && Number.isFinite(v)
 
 const DANGEROUS_SCHEME = /^(javascript|file|chrome|chrome-error|data|about|view-source|blob|ftp|filesystem|devtools|vbscript):/i;
 const CONTROLS = new Set(["back", "forward", "reload", "stop"]);
+/** The most text one paste or one copy carries, in characters. Larger is refused, never cut: half a password or a half-pasted paragraph is worse than a clear "too long". */
+export const CLIP_MAX_CHARS = 16_000;
 
 /**
  * What a person typed in the address bar, as an address to open: a full http or https address is kept; text that looks like a site
@@ -44,7 +46,7 @@ export function addressFrom(text: string): string | null {
   } catch { return null; }
 }
 
-export function parseInput(text: string): { pointer?: PointerInput; key?: KeyInput; nav?: string; control?: "back" | "forward" | "reload" | "stop"; resize?: { width: number; height: number; scale: number }; audio?: boolean; video?: boolean; keyframe?: boolean } | null {
+export function parseInput(text: string): { pointer?: PointerInput; key?: KeyInput; nav?: string; control?: "back" | "forward" | "reload" | "stop"; resize?: { width: number; height: number; scale: number }; audio?: boolean; video?: boolean; keyframe?: boolean; paste?: string; copy?: { cut: boolean; id: number } } | null {
   let raw: Record<string, unknown>;
   try { raw = JSON.parse(text) as Record<string, unknown>; } catch { return null; }
   if (raw.t === "pointer" && typeof raw.type === "string" && POINTER.has(raw.type)) {
@@ -54,6 +56,8 @@ export function parseInput(text: string): { pointer?: PointerInput; key?: KeyInp
   if (raw.t === "key" && typeof raw.type === "string" && KEY.has(raw.type) && typeof raw.key === "string" && raw.key.length <= 40) {
     return { key: { type: raw.type as KeyInput["type"], key: raw.key, ...(typeof raw.text === "string" && raw.text.length <= 8 ? { text: raw.text } : {}) } };
   }
+  if (raw.t === "paste" && typeof raw.text === "string" && raw.text.length > 0 && raw.text.length <= CLIP_MAX_CHARS) return { paste: raw.text };
+  if ((raw.t === "copy" || raw.t === "cut") && typeof raw.id === "number" && Number.isSafeInteger(raw.id)) return { copy: { cut: raw.t === "cut", id: raw.id } };
   if (raw.t === "nav" && typeof raw.url === "string") { const nav = addressFrom(raw.url); if (nav !== null) return { nav }; }
   if (typeof raw.t === "string" && CONTROLS.has(raw.t)) return { control: raw.t as "back" | "forward" | "reload" | "stop" };
   if (raw.t === "audio" && typeof raw.on === "boolean") return { audio: raw.on };
@@ -140,6 +144,13 @@ browserStreamRoutes.get("/:id/stream", async (c, next) => {
       const input = parseInput(event.data);
       if (input?.pointer) await viewer.page.pointer(input.pointer).catch(() => undefined);
       if (input?.key) await viewer.page.key(input.key).catch(() => undefined);
+      // The clipboard bridge. The person's text goes into the focused field and the page's selection comes back to this viewer only. Neither is stored or logged,
+      // and both sit behind the person-holds-control and credential checks above, so an agent's turn can neither put text in nor read a selection out.
+      if (input?.paste !== undefined) await viewer.page.insertText?.(input.paste).catch(() => undefined);
+      if (input?.copy) {
+        const picked = await viewer.page.selectedText?.(input.copy.cut).catch(() => undefined);
+        say(JSON.stringify({ t: "clip", id: input.copy.id, text: picked?.text ?? "" }));
+      }
       if (input?.control) await viewer.page[input.control]?.().catch(() => undefined);
       if (input?.resize) { await viewer.page.resize?.(input.resize.width, input.resize.height).catch(() => undefined); capture?.resize(input.resize.width, input.resize.height); }
       if (input?.nav) {

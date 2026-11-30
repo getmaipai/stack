@@ -21,6 +21,19 @@ const NAV_TIMEOUT_MS = 30_000;
 /** A navigation that another navigation or a redirect replaced: the page moved on, so nobody should be told the address failed. */
 export const isSupersededNavigation = (message: string): boolean => /ERR_ABORTED|Navigation.*(interrupted|superseded)|frame was detached/i.test(message);
 
+/** The most text one paste or copy carries (the viewer socket's own cap, kept here so the page reader cannot exceed it). */
+const CLIP_MAX_CHARS = 16_000;
+const SELECTION_SCRIPT = `(() => {
+  const a = document.activeElement;
+  if (a && (a.tagName === "TEXTAREA" || (a.tagName === "INPUT" && a.type !== "password"))) {
+    try { const from = a.selectionStart, to = a.selectionEnd; if (from !== null && to !== null && from !== to) return { text: String(a.value).slice(from, to), editable: !a.readOnly && !a.disabled }; } catch (e) {}
+    return { text: "", editable: false };
+  }
+  if (a && a.tagName === "INPUT") return { text: "", editable: false };
+  const sel = window.getSelection();
+  return { text: sel ? String(sel) : "", editable: !!(a && a.isContentEditable) };
+})()`;
+
 /** Wraps a puppeteer page in the few calls the session rules use. Fixed scripts only: nothing from a caller runs in the page. */
 export function pageAdapter(page: Page, machine?: string): PageLike {
   const node = async (backendNodeId: number) => {
@@ -88,6 +101,15 @@ export function pageAdapter(page: Page, machine?: string): PageLike {
       else if (e.type === "down") { await page.mouse.move(e.x, e.y); await page.mouse.down({ button: e.button ?? "left" }); }
       else if (e.type === "up") { await page.mouse.move(e.x, e.y); await page.mouse.up({ button: e.button ?? "left" }); }
       else { await page.mouse.move(e.x, e.y); await page.mouse.wheel({ deltaY: e.dy ?? 0 }); }
+    },
+    async insertText(text) { await page.keyboard.sendCharacter(text); },
+    async selectedText(cut) {
+      // A fixed script: nothing from a caller runs in the page. A password field is never read; a selection inside a field is that field's own.
+      const read = (await page.evaluate(SELECTION_SCRIPT)) as { text?: unknown; editable?: unknown } | null;
+      const text = typeof read?.text === "string" ? read.text.slice(0, CLIP_MAX_CHARS) : "";
+      const editable = read?.editable === true;
+      if (cut && editable && text !== "") await page.keyboard.press("Backspace");
+      return { text, editable };
     },
     async key(e) {
       if (e.type === "char") await page.keyboard.sendCharacter(e.text ?? e.key);

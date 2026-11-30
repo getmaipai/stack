@@ -63,3 +63,18 @@ describe("address suggestions before a session exists", () => {
     expect(((await (await call("/suggest?q=")).json()) as { suggestions: unknown[] }).suggestions).toEqual([]);
   });
 });
+
+describe("address suggestions before any session is open", () => {
+  test("with no profile named it offers common sites; naming a saved profile adds the pages that profile visited", async () => {
+    const { recordVisit, clearHistory } = await import("@/lib/browserHistory");
+    recordVisit("profile:clip-suggest", "https://recipes.example.com/soup?token=abc", "Soup recipes");
+    try {
+      const plain = (await (await call("/suggest?q=you")).json()) as { suggestions: Array<{ address: string; kind: string }> };
+      expect(plain.suggestions[0]).toMatchObject({ address: "https://www.youtube.com/", kind: "site" });
+      const without = (await (await call("/suggest?q=recipes")).json()) as { suggestions: unknown[] };
+      expect(without.suggestions).toEqual([]);
+      const withProfile = (await (await call("/suggest?q=recipes&profile=clip-suggest")).json()) as { suggestions: Array<{ address: string; title?: string; kind: string }> };
+      expect(withProfile.suggestions).toEqual([{ address: "https://recipes.example.com/soup", title: "Soup recipes", kind: "visited" }]);
+    } finally { clearHistory("profile:clip-suggest"); }
+  });
+});

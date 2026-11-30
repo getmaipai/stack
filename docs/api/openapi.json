@@ -41737,7 +41737,7 @@
         "tags": [
           "Browser"
         ],
-        "summary": "Common sites that complete what a person is typing before any session is open",
+        "summary": "Addresses that complete what a person is typing before any session is open",
         "parameters": [
           {
             "schema": {
@@ -41747,11 +41747,22 @@
             "required": true,
             "name": "q",
             "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 40,
+              "description": "A saved sign-in the person is about to start from: the pages it visited come first."
+            },
+            "required": false,
+            "description": "A saved sign-in the person is about to start from: the pages it visited come first.",
+            "name": "profile",
+            "in": "query"
           }
         ],
         "responses": {
           "200": {
-            "description": "Common sites only: a visited list belongs to a session, and none is open yet.",
+            "description": "The named saved sign-in's visited pages (when one is named), then common sites. With none named, common sites only.",
             "content": {
               "application/json": {
                 "schema": {
