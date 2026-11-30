@@ -7,7 +7,7 @@ import { StackClientError } from "@maipai/ui/src/stack/StackClient";
 import { decodeBrowserStreamMessage } from "@maipai/ui/src/stack/browserAudio";
 import type {
   StackAddModelBody, StackAddModelResult, StackCategoryId, StackClient, StackInstallStarted, StackLevel, StackOrderBody, StackOrderResult, StackPickBody, StackPickResult,
-  StackRecommendedResult, StackRemoveBody, StackRemoveResult, StackRemoved, StackUnused, StackChoicesView, StackLicences, StackSelfUpdate, StackCare, StackOsUpdates, StackHealthItem,
+  StackRecommendedResult, StackRemoveBody, StackRemoveResult, StackRemoved, StackUnused, StackChoicesView, StackLicences, StackSelfUpdate, StackCare, StackOsUpdates, StackHealthItem, StackStorageUsage,
   StackBrowserDownload, StackBrowserProfile, StackBrowserSession, StackBrowserSuggestion, StackConnectionRecord, StackGatedDownload, StackEgressCheck, StackEgressPurpose, StackEgressRoute, StackEgressRule, StackLora, StackLoraHit, StackLoraInstallBody, StackLoraJob, StackLoraLocked, StackLoraPatch, StackLoraSite, StackLoraSource,
 } from "@maipai/ui/src/stack/StackClient";
 
@@ -66,6 +66,9 @@ export function createStackClient(onWrite?: () => void): AdminStackClient {
       check: () => run(() => call<StackOsUpdates>("POST", "/stack/v1/os-updates/check", {})),
       apply: () => run(() => call<StackOsUpdates>("POST", "/stack/v1/os-updates/apply", {})),
       reboot: () => run(async () => { await call("POST", "/stack/v1/admin/host/reboot", {}); }),
+    },
+    storage: {
+      usage: (refresh?: boolean) => run(() => call<StackStorageUsage>("GET", refresh ? "/stack/v1/storage/usage?refresh=1" : "/stack/v1/storage/usage")),
     },
     care: {
       read: () => run(() => call<StackCare>("GET", "/stack/v1/care")),

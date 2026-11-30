@@ -11,6 +11,7 @@ is published yet. This file tracks what either picks up.
 
 ### 0.3.2
 
+- Storage: the admin page has a Storage screen (the shared kit page, commons ui 0.5.852, spec 0.1.519) showing what uses each drive, from `GET /stack/v1/storage/usage`.
 - Needs attention: Home's Settings and the Stack's Health page show the same list through the shared kit page (commons ui 0.5.845, spec 0.1.514).
 - Hosted browser: address suggestions from the visited list and common sites.
 - Watches: a ready episode whose audio was removed to make room can be retried, and one episode the feed no longer lists can be added from the sent enclosure address and title.
