@@ -218,3 +218,15 @@ test("routes: snapshot, history, alerts, and the refusal codes", async () => {
   expect((await put("msi-ec.fan_mode", "basic")).status).toBe(200);
   expect((await app.request("/stack/v1/care/controls/msi-ec.fan_mode", { method: "DELETE" })).status).toBe(200);
 });
+
+test("a provider that finds nothing says why in plain words, on Linux and on a Mac", async () => {
+  rmSync(root, { recursive: true, force: true }); root = mkdtempSync(join(tmpdir(), "care-test-"));
+  nvidia = "";
+  __setCareEnvForTests({ ...fakeEnv(), platform: "darwin", run: async (cmd) => (cmd === "sysctl" ? { code: 0, out: "Mac15,8\n" } : { code: 127, out: "" }) });
+  await sample();
+  const o = overview();
+  expect(o.machine.kind).toBe("mac");
+  expect(o.unavailable.map((u) => u.provider)).toEqual(["nvidia", "hwmon", "msi-ec", "razer-pad"]);
+  expect(o.unavailable.find((u) => u.provider === "hwmon")?.reason).toContain("without administrator rights");
+  expect(o.sensors).toEqual([]);
+});

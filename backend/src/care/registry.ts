@@ -23,6 +23,7 @@ export const PROVIDERS: Provider[] = [machineProvider, nvidiaProvider, hwmonProv
 interface Hold { control_id: string; provider: string; to: ControlValueT; revert_to: ControlValueT | null; since: number; expires: number }
 export class CareError extends Error { constructor(readonly code: "unknown_control" | "not_allowed" | "not_writable" | "out_of_bounds" | "failed", message: string) { super(message); } }
 
+let unavailable: Array<{ provider: string; reason: string }> = [];
 let snapshot: Snapshot = { devices: [], sensors: [], controls: [] };
 let machine: Machine = { kind: "unknown", name: "This computer", egpu: false, summary: "Hardware not read yet." };
 let sampledAt: number | null = null;
@@ -65,13 +66,16 @@ function alertsFrom(sensors: Sensor[]): Alert[] {
 export async function sample(): Promise<void> {
   const env = careEnv();
   const merged: Snapshot = { devices: [], sensors: [], controls: [] };
+  const missing: Array<{ provider: string; reason: string }> = [];
   for (const provider of PROVIDERS) {
     try {
       const part = await provider.read(env);
+      if (part.devices.length === 0) missing.push({ provider: provider.id, reason: provider.why(env) });
       merged.devices.push(...part.devices); merged.sensors.push(...part.sensors); merged.controls.push(...part.controls);
     } catch { /* one broken provider never hides the others */ }
   }
   snapshot = merged;
+  unavailable = missing;
   sampledAt = now();
   machine = describeMachine(merged.devices);
   if (env.platform === "linux") machine = { ...machine, egpu: machine.egpu || externalCards(env).length > 0 };
@@ -98,7 +102,7 @@ export function overview() {
   return {
     machine, sampled_at: sampledAt ? new Date(sampledAt).toISOString() : null,
     management: { allowed: managementAllowed(), setting: "stack.care.management", lease_minutes: leaseMs() / 60_000, helper_installed: careEnv().helperInstalled() },
-    devices: snapshot.devices, sensors: snapshot.sensors, controls, alerts: alertsFrom(snapshot.sensors), now: new Date(t).toISOString(),
+    devices: snapshot.devices, sensors: snapshot.sensors, controls, alerts: alertsFrom(snapshot.sensors), unavailable, now: new Date(t).toISOString(),
   };
 }
 
@@ -185,4 +189,4 @@ export function startCare(): () => void {
   return () => { clearInterval(timer); void revertAll("the Stack stopped"); };
 }
 
-export function __resetCareForTests(): void { snapshot = { devices: [], sensors: [], controls: [] }; sampledAt = null; history.clear(); holds.clear(); now = () => Date.now(); }
+export function __resetCareForTests(): void { snapshot = { devices: [], sensors: [], controls: [] }; unavailable = []; sampledAt = null; history.clear(); holds.clear(); now = () => Date.now(); }

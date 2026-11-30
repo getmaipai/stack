@@ -36,7 +36,7 @@ export const PRIVACY_ROWS: PrivacyRow[] = [
   {
     id: "catalog-index",
     what: "Checking for engine and model updates",
-    when: "Only when Home has switched update checks on, then when Home's schedule calls the check",
+    when: "On by default; off when update checks are switched off in Settings. Then when Home's schedule calls the check",
     carries: "A GET with If-None-Match and User-Agent: maipai-stack/<version> (<os>-<arch>), no query string or identifier",
     receiver: "The Catalog's signed index on GitHub",
     setting: "stack.updates.enabled",
@@ -45,7 +45,7 @@ export const PRIVACY_ROWS: PrivacyRow[] = [
   {
     id: "engine-release-check",
     what: "Checking whether a program the Stack installs (llama.cpp, for the chat engine) has a newer release",
-    when: "Only when Home has switched update checks on: at most once every 12 hours, and when Home calls the update check. Nothing is downloaded or installed by it",
+    when: "On by default; off when update checks are switched off in Settings: at most once every 12 hours, and when Home calls the update check. Nothing is downloaded or installed by it",
     carries: "One GET of the program's latest public release record with User-Agent: maipai-stack/<version> (<os>-<arch>), no query string or identifier; only the release tag is read",
     receiver: "GitHub's public release API (api.github.com)",
     setting: "stack.updates.enabled",
@@ -54,7 +54,7 @@ export const PRIVACY_ROWS: PrivacyRow[] = [
   {
     id: "stack-release-check",
     what: "Checking whether the Stack itself has a newer release",
-    when: "Only when update checks are switched on: at most once every 12 hours, and when the admin page or Home calls the check. Nothing is downloaded by the check; an update is a separate button, which downloads that release's build and checksum list from GitHub (github.com) and verifies the checksum before anything is unpacked",
+    when: "On by default; off when update checks are switched off in Settings: at most once every 12 hours, and when the admin page or Home calls the check. Nothing is downloaded by the check; an update is a separate button, which downloads that release's build and checksum list from GitHub (github.com) and verifies the checksum before anything is unpacked",
     carries: "One GET of the getmaipai/stack latest public release record with User-Agent: maipai-stack/<version> (<os>-<arch>), no query string or identifier; only the release tag and file names are read",
     receiver: "GitHub's public release API (api.github.com); the update itself comes from github.com",
     setting: "stack.updates.enabled",

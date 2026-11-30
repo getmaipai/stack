@@ -12,6 +12,7 @@ import { db } from "@/db";
 import { meta } from "@/db/schema";
 import packageJson from "../../package.json";
 import { routedFetch } from "@/egress/bound";
+import { emitWatchEvent } from "@/lib/events";
 import { conditionalHeaders, updatesEnabled, type UpdateFetcher } from "@/updates/catalog";
 
 export const SELF_UPDATE_LATEST_URL = "https://api.github.com/repos/getmaipai/stack/releases/latest";
@@ -102,6 +103,7 @@ export async function checkSelfUpdate(options: SelfUpdateCheckOptions = {}): Pro
     if (!names.has(tarballName(tag)) || !names.has("SHA256SUMS")) { deleteKey(KEY_RECORD); return; }
     if (!isNewerTag(tag, installedTag())) { deleteKey(KEY_RECORD); return; }
     const kept = readRecord();
+    if (!kept || kept.newest !== tag) emitWatchEvent("stack.update_available", { installed: installedTag(), available: tag });
     writeKey(KEY_RECORD, JSON.stringify({ newest: tag, since: kept && kept.newest === tag ? kept.since : now.toISOString() }));
   } catch { /* Silent: the last record stays. */ }
 }

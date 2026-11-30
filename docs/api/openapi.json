@@ -2,7 +2,7 @@
   "openapi": "3.0.0",
   "info": {
     "title": "MaiPai Stack API",
-    "version": "0.2.4"
+    "version": "0.2.5"
   },
   "components": {
     "schemas": {
@@ -27173,6 +27173,24 @@
                           "limit"
                         ]
                       }
+                    },
+                    "unavailable": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "provider": {
+                            "type": "string"
+                          },
+                          "reason": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "provider",
+                          "reason"
+                        ]
+                      }
                     }
                   },
                   "required": [
@@ -27183,7 +27201,8 @@
                     "devices",
                     "sensors",
                     "controls",
-                    "alerts"
+                    "alerts",
+                    "unavailable"
                   ]
                 }
               }
@@ -27718,6 +27737,24 @@
                           "limit"
                         ]
                       }
+                    },
+                    "unavailable": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "provider": {
+                            "type": "string"
+                          },
+                          "reason": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "provider",
+                          "reason"
+                        ]
+                      }
                     }
                   },
                   "required": [
@@ -27728,7 +27765,8 @@
                     "devices",
                     "sensors",
                     "controls",
-                    "alerts"
+                    "alerts",
+                    "unavailable"
                   ]
                 }
               }
@@ -28172,6 +28210,24 @@
                           "limit"
                         ]
                       }
+                    },
+                    "unavailable": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "provider": {
+                            "type": "string"
+                          },
+                          "reason": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "provider",
+                          "reason"
+                        ]
+                      }
                     }
                   },
                   "required": [
@@ -28182,7 +28238,8 @@
                     "devices",
                     "sensors",
                     "controls",
-                    "alerts"
+                    "alerts",
+                    "unavailable"
                   ]
                 }
               }

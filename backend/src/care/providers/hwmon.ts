@@ -9,6 +9,7 @@ const milli = (text: string | null): number | null => { const n = toNumber(text)
 
 export const hwmonProvider: Provider = {
   id: "hwmon",
+  why: (env) => (env.platform === "darwin" ? "A Mac gives programs no temperature or fan readings without administrator rights, so the Stack reads none here and changes nothing." : "This computer exposes no temperature sensors the Stack can read."),
   async read(env: CareEnv): Promise<Snapshot> {
     const out: Snapshot = { devices: [], sensors: [], controls: [] };
     if (env.platform !== "linux") return out;

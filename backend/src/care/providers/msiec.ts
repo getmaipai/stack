@@ -12,6 +12,7 @@ const one = (env: CareEnv, file: string): string | null => (env.readText(`${BASE
 
 export const msiEcProvider: Provider = {
   id: "msi-ec",
+  why: () => "Fan and performance controls for MSI laptops need the msi-ec driver, which this computer does not have loaded.",
   async read(env: CareEnv): Promise<Snapshot> {
     const out: Snapshot = { devices: [], sensors: [], controls: [] };
     if (!env.exists(BASE)) return out;

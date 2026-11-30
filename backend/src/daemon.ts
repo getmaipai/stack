@@ -27,6 +27,7 @@ import { ensureChatEngineAssets } from "@/lib/chatEngineAssets";
 import { STACK_MODELS, STACK_STEMS_MODELS, STACK_VOICE_CONVERT_MODELS } from "@/lib/modelCatalog";
 import { startSelfHeal } from "@/lib/selfHeal";
 import { startCare } from "@/care/registry";
+import { checkSelfUpdate } from "@/lib/selfUpdate";
 import { startManagedPythonWatch } from "@/lib/managedPython";
 import { ddgsSupervisor } from "@/search/ddgsSidecar";
 import { imageTools } from "@/imagetools/imageTools";
@@ -180,6 +181,10 @@ async function serve(): Promise<void> {
   const releaseCheck = setInterval(() => { void checkEngineUpdates(); }, 60 * 60_000);
   (releaseCheck as unknown as { unref?: () => void }).unref?.();
   void checkEngineUpdates();
+  // The Stack's own release: a read at most every 12 hours (the check keeps that limit itself), on by default, never installs anything.
+  const selfCheck = setInterval(() => { void checkSelfUpdate(); }, 60 * 60_000);
+  (selfCheck as unknown as { unref?: () => void }).unref?.();
+  void checkSelfUpdate();
   // STACK-WATCH-01: the feeds Home registered are checked on their own schedule; an episode left mid-work by a restart goes back in the queue.
   const stopWatches = startWatchScheduler();
   const idle = setInterval(() => {
@@ -204,6 +209,7 @@ async function serve(): Promise<void> {
     stopSandboxSweeper();
     stopBrowserSweeper();
     clearInterval(releaseCheck);
+    clearInterval(selfCheck);
     stopWatches();
     stopSelfHeal();
     stopManagedPythonWatch();

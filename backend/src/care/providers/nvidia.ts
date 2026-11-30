@@ -14,6 +14,7 @@ export function pciPath(busId: string): string {
 
 export const nvidiaProvider: Provider = {
   id: "nvidia",
+  why: (env) => (env.platform === "darwin" ? "Not available on a Mac: it has no NVIDIA graphics card." : "No NVIDIA graphics card was found, or its driver is not installed."),
   async read(env: CareEnv): Promise<Snapshot> {
     const empty: Snapshot = { devices: [], sensors: [], controls: [] };
     const result = await env.run("nvidia-smi", [`--query-gpu=${FIELDS}`, "--format=csv,noheader,nounits"]);

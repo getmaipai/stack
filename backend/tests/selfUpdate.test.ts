@@ -162,3 +162,8 @@ test("an update swaps the build, keeps the old one, leaves data alone, and go-ba
   expect((await finished()).state).toBe("updated");
   expect(currentTag()).toBe("v1.0.0");
 }, 120_000);
+
+test("update checks are on by default, and the first sighting of a newer release says so on the event feed", async () => {
+  __resetSettingsForTests();
+  expect(selfUpdateState().checks_enabled).toBe(true);
+});

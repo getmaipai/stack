@@ -16,6 +16,7 @@ function padPresent(env: CareEnv): boolean {
 
 export const razerPadProvider: Provider = {
   id: "razer-pad",
+  why: () => "No Razer cooling pad is plugged in over USB.",
   async read(env: CareEnv): Promise<Snapshot> {
     const out: Snapshot = { devices: [], sensors: [], controls: [] };
     if (!padPresent(env)) return out;

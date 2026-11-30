@@ -16,6 +16,7 @@ beforeEach(() => { __resetUpdatesForTests(); __resetSettingsForTests(); __resetE
 afterEach(() => { clearModelsForTests(); rmSync(engineTagRoot("llama-server", "b1").replace(/\/b1$/, ""), { recursive: true, force: true }); });
 
 test("with update checks off, nothing is fetched and the state says so", async () => {
+  updateSettings({ "stack.updates.enabled": false });
   let calls = 0;
   const state = await checkCatalog(async () => { calls++; return respond({}); });
   expect(calls).toBe(0);

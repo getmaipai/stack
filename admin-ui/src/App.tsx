@@ -16,6 +16,7 @@ import { Resources } from "./Resources";
 import { ModelsScreen, useStackClient } from "./ModelsScreen";
 import { StylesScreen } from "./StylesScreen";
 import { BrowserScreen } from "./BrowserScreen";
+import { UpdateNotice, useUpdateAvailable } from "./updateNotice";
 import { StackSelfUpdate } from "@maipai/ui/src/stack/StackSelfUpdate";
 import { StackHardwarePage } from "@maipai/ui/src/stack/StackHardwarePage";
 import { SettingsScreen } from "./SettingsScreen";
@@ -79,6 +80,7 @@ function Signed({ onSignedOut, serverName }: { onSignedOut: () => void; serverNa
   const [moreOpen, setMoreOpen] = useState(false);
   const [helperOpen, setHelperOpen] = useState(false);
   const stackClient = useStackClient(refresh);
+  const updateAvailable = useUpdateAvailable();
   // Each feature's icon and place come from the Stack's own rows (the same GET /stack/v1/choices read), loaded once; before then the small fallback table answers.
   useFeatureRows();
   useEffect(() => {
@@ -125,6 +127,7 @@ function Signed({ onSignedOut, serverName }: { onSignedOut: () => void; serverNa
   const navButton = ({ id, label, Icon }: NavItem) => (
     <Button key={id} variant={screen === id ? "secondary" : "ghost"} className="nav-item h-10 justify-start gap-3 rounded-xl px-3" aria-current={screen === id ? "page" : undefined} onClick={() => go(id)}>
       <Icon aria-hidden="true" />{label}
+      {id === "stack-version" && updateAvailable && <Pill tone="warn" className="ms-auto"><span className="sr-only">Update available: </span>{updateAvailable}</Pill>}
       {id === "health" && problems > 0 && <Pill tone="warn" className="ms-auto"><span className="sr-only">Problems: </span>{problems}</Pill>}
     </Button>
   );
@@ -179,7 +182,7 @@ function Signed({ onSignedOut, serverName }: { onSignedOut: () => void; serverNa
             </div>
           )}
           <div key={screen} className="animate-in fade-in slide-in-from-bottom-2 duration-300 motion-reduce:animate-none">
-            {screen === "overview" && <Overview snap={snap} go={(id) => go(id)} serverName={serverName} />}
+            {screen === "overview" && <><UpdateNotice available={updateAvailable} go={(id) => go(id)} /><Overview snap={snap} go={(id) => go(id)} serverName={serverName} /></>}
             {screen === "resources" && <Resources changed={snap.status} go={(id) => go(id)} />}
             {screen === "health" && <Health snap={snap} refresh={refresh} notify={notify} />}
             {screen === "engines" && <Engines snap={snap} refresh={refresh} notify={notify} />}

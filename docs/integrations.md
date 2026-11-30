@@ -263,6 +263,11 @@ its critical limit. Providers (`backend/src/care/providers/`): `machine`, `nvidi
 means one file that returns devices, sensors and controls; the routes and the Hardware screen do not change. Not built: the eGPU smart
 plug (it needs a network address and login the Stack does not hold). Plan: [plans/hardware-care-2026-11-30.md](plans/hardware-care-2026-11-30.md).
 
+The Stack's own release notice: with update checks on (the default) the Stack looks at `getmaipai/stack` releases at most every 12 hours and, the
+first time it sees a newer one with a build for this computer, emits `stack.update_available` (`{installed, available}`) on the event feed. The
+check only notifies; `POST /stack/v1/self-update/apply` is the only thing that installs and it needs the person's click. Home shows its own
+notice from that event or from `GET /stack/v1/self-update` (`available`, `available_since`).
+
 ## The event feed
 
 `GET /stack/v1/events` is a server-sent stream that stays open. Each
@@ -450,9 +455,9 @@ own. The rows the Stack declares:
 
 | What | When it happens | What it carries | Who receives it | Setting |
 |---|---|---|---|---|
-| Checking for engine and model updates | Only when Home has switched update checks on, then when Home's schedule calls the check | A `GET` with `If-None-Match` and `User-Agent: maipai-stack/<version> (<os>-<arch>)`, no query string or identifier | The Catalog's signed index on GitHub | `stack.updates.enabled` |
-| Checking whether a program the Stack installs (llama.cpp, for the chat engine) has a newer release | Only when Home has switched update checks on: at most once every 12 hours, and when Home calls the update check. Nothing is downloaded or installed by it | One `GET` of the program's latest public release record with `User-Agent: maipai-stack/<version> (<os>-<arch>)`, no query string or identifier; only the release tag is read | GitHub's public release API (`api.github.com`) | `stack.updates.enabled` |
-| Checking whether the Stack itself has a newer release | Only when update checks are switched on: at most once every 12 hours, and when the admin page or Home calls the check. Nothing is downloaded by the check; an update is a separate button that downloads that release's build and checksum list from GitHub (`github.com`) and verifies the checksum before unpacking | One `GET` of the `getmaipai/stack` latest public release record with `User-Agent: maipai-stack/<version> (<os>-<arch>)`, no query string or identifier; only the release tag and file names are read | GitHub's public release API (`api.github.com`); the update itself comes from `github.com` | `stack.updates.enabled` |
+| Checking for engine and model updates | On by default (off when update checks are switched off in Settings), then when Home's schedule calls the check | A `GET` with `If-None-Match` and `User-Agent: maipai-stack/<version> (<os>-<arch>)`, no query string or identifier | The Catalog's signed index on GitHub | `stack.updates.enabled` |
+| Checking whether a program the Stack installs (llama.cpp, for the chat engine) has a newer release | On by default (off when update checks are switched off in Settings): at most once every 12 hours, and when Home calls the update check. Nothing is downloaded or installed by it | One `GET` of the program's latest public release record with `User-Agent: maipai-stack/<version> (<os>-<arch>)`, no query string or identifier; only the release tag is read | GitHub's public release API (`api.github.com`) | `stack.updates.enabled` |
+| Checking whether the Stack itself has a newer release | On by default (off when update checks are switched off in Settings): at most once every 12 hours, and when the admin page or Home calls the check. Nothing is downloaded by the check; an update is a separate button that downloads that release's build and checksum list from GitHub (`github.com`) and verifies the checksum before unpacking | One `GET` of the `getmaipai/stack` latest public release record with `User-Agent: maipai-stack/<version> (<os>-<arch>)`, no query string or identifier; only the release tag and file names are read | GitHub's public release API (`api.github.com`); the update itself comes from `github.com` | `stack.updates.enabled` |
 | Downloading a model or an engine build | Only when Home installs one or applies an update, or on a Mac with `stack.engines.chat.engine` set to `omlx` (an admin's choice; `auto` fetches nothing): once in the background at start, for the pinned MLX build of the chat model (ENGINE-MLX-01) | The name of the pinned file | Hugging Face or the mirror declared in `stack.updates.model_host`, and GitHub for engine archives, straight from this computer | `stack.engines.chat.engine` for the background fetch (leave it on `auto` or `llama-server` and nothing is fetched); otherwise none: an explicit action |
 | Splash chat's local prefix cache | Only while Splash chat is running; its bounded local SSD cache is emptied at every launch | Nothing leaves this computer; files stay under the Stack data directory and Splash runs offline | No network receiver | `stack.engines.chat.engine` = `splash` |
 | Downloading pinned wakeword assets for a robot | Only when Home asks the Stack to install one through a model download job | The pinned asset filename; no household or person data | GitHub releases for openWakeWord and MaiPai Bot, straight from this computer | none: an explicit action |
@@ -546,7 +551,7 @@ The Catalog's `model` packages are the Stack's model source: signed,
 with source, revision, checksum, licence and role declared, published
 as the signed index at
 `https://github.com/getmaipai/catalog/releases/latest/download/model-index.json`.
-The Stack reads it only through the opt-in update check and installs
+The Stack reads it only through the update check (on by default, off in Settings) and installs
 nothing without Home's explicit call. Engine builds are not community
 packages, so the Catalog carries them as one hand-maintained index
 (`engines/index.json`: name, upstream build tag, platform, arch, url,

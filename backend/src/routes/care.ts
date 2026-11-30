@@ -8,7 +8,7 @@ import { CareError, overview, revertControl, sample, sensorHistory, setControl }
 const Overview = z.object({
   machine: MachineSchema, sampled_at: z.string().nullable(), now: z.string(),
   management: z.object({ allowed: z.boolean(), setting: z.string(), lease_minutes: z.number(), helper_installed: z.boolean() }),
-  devices: z.array(DeviceSchema), sensors: z.array(SensorSchema), controls: z.array(ControlSchema), alerts: z.array(AlertSchema),
+  devices: z.array(DeviceSchema), sensors: z.array(SensorSchema), controls: z.array(ControlSchema), alerts: z.array(AlertSchema), unavailable: z.array(z.object({ provider: z.string(), reason: z.string() })),
 });
 const Fail = z.object({ error: z.string(), code: z.string() });
 const failure = (description: string) => ({ content: { "application/json": { schema: Fail } }, description });

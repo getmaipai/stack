@@ -17,6 +17,7 @@ export function externalCards(env: CareEnv): string[] {
 
 export const machineProvider: Provider = {
   id: "machine",
+  why: () => "The kind of computer is read from the system.",
   async read(env): Promise<Snapshot> {
     let kind: "laptop" | "desktop" | "server" | "mac" | "unknown" = "unknown";
     let name = "This computer";

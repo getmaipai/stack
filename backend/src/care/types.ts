@@ -45,6 +45,8 @@ export interface CareEnv {
 
 export interface Provider {
   id: string;
+  /** Plain words for a person: what this provider reads and changes, and why it finds nothing here. Shown when it finds nothing. */
+  why: (env: CareEnv) => string;
   /** Read everything this provider offers right now; an empty snapshot means "not on this machine". Must not throw. */
   read(env: CareEnv): Promise<Snapshot>;
   /** Apply a value already checked against the control's bounds. Resolves with an error message, or null on success. */

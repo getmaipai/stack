@@ -64,7 +64,7 @@ test("an unknown key or an out-of-range value is refused, and the route says so"
   const listed = await app.request("/stack/v1/settings");
   const body = await listed.json() as { sections: unknown[]; settings: Array<{ key: string; in_effect: unknown; pending: unknown }> };
   expect(body.sections.length).toBeGreaterThan(0);
-  expect(body.settings.find((setting) => setting.key === "stack.updates.enabled")).toMatchObject({ in_effect: false, pending: null });
+  expect(body.settings.find((setting) => setting.key === "stack.updates.enabled")).toMatchObject({ in_effect: true, pending: null });
 });
 
 test("a value stored under a pre-spec key name is renamed once, never orphaned", async () => {
