@@ -25,7 +25,7 @@ describe.skipIf(!real)("video against a real machine", () => {
     try {
       const page = browserSessions.viewer("real-video-1").page;
       await post("/real-video-1/goto", { address: "https://example.com/" });
-      await page.resize?.(1280, 720);
+      await page.resize?.(Number(process.env.STACK_VIDEO_W ?? 1280), Number(process.env.STACK_VIDEO_H ?? 720));
       const browser = openedBrowserForTests("real-video-1")!;
       const tab = (await browser.pages()).find((p) => p.url().includes("example.com"));
       expect(tab).toBeDefined();
@@ -61,12 +61,20 @@ describe.skipIf(!real)("video against a real machine", () => {
       });
       feed.on();
       const cpu0 = process.cpuUsage();
+      // The guest's own load, sampled mid-run: if Chromium's two CPUs are full, no setting downstream can make the picture steady.
+      let guestTop = "";
+      const sampler = setTimeout(() => { void (async () => {
+        const run = async (args: string[]): Promise<string> => { const p = Bun.spawn(args, { stdout: "pipe", stderr: "ignore" }); return await new Response(p.stdout).text(); };
+        const name = (await run(["/opt/homebrew/bin/container", "ls"])).split("\n").map((l) => l.split(/\s+/)[0] ?? "").find((n) => n.includes("real-video-1"));
+        if (name) guestTop = await run(["/opt/homebrew/bin/container", "exec", name, "sh", "-c", "top -bn2 -d 2 | grep '^CPU' | tail -1"]);
+      })(); }, 6000);
       const ff0 = ffmpegCpu();
       const stopVideo = await page.startScreencast((jpeg, w, h) => { arrived += 1; feed.frame(jpeg, w, h); }, () => true);
       await Bun.sleep(seconds * 1000);
       const ff1 = ffmpegCpu();
       await stopVideo(); feed.off();
       const cpu = process.cpuUsage(cpu0);
+      clearTimeout(sampler); console.log(`guest load:\n${guestTop}`);
       await stopAudio?.stop();
       lags.sort((a, b) => a - b);
       const pct = (xs: number[], q: number): number => { const sorted = [...xs].sort((a, b) => a - b); return sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * q))] ?? -1; };

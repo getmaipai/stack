@@ -28,7 +28,7 @@ export interface PageLike {
   close(): Promise<void>;
   /** The viewer's picture: newest frame only, as JPEG bytes. Returns a stop function. */
   /** `videoOn` says the viewer takes H.264 made from these pictures, so the source quality stays high instead of following the governor. */
-  startScreencast(onFrame: (jpeg: Uint8Array, width: number, height: number) => void, videoOn?: () => boolean): Promise<() => Promise<void>>;
+  startScreencast(onFrame: (jpeg: Uint8Array, width: number, height: number, captureMs: number) => void, videoOn?: () => boolean): Promise<() => Promise<void>>;
   /** Sound, only while a viewer has it on: one capture in the machine, Opus frames out. Absent where there is no machine (tests). */
   startAudio?(onFrame: (frame: Uint8Array) => void, onEnd: () => void): { stop(): Promise<void> };
   /** A person's pointer and keys, in page pixels. */

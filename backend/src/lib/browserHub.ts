@@ -9,6 +9,7 @@ import { dataDir } from "@/lib/paths";
 import { browserService } from "@/lib/browserService";
 import { openBrowser, openPage } from "@/lib/browserDriver";
 import { startAudioCapture } from "@/lib/browserAudio";
+import { OffsetFilter } from "@/lib/captureClock";
 import { QualityGovernor } from "@/lib/screencastQuality";
 import { BrowserError, BrowserSessions, type PageLike } from "@/lib/browserSessions";
 import type { AxNode } from "@/lib/browserSnapshot";
@@ -44,9 +45,9 @@ export function pageAdapter(page: Page, machine?: string): PageLike {
     async reload() { await page.reload({ waitUntil: "domcontentloaded", timeout: NAV_TIMEOUT_MS }).catch(() => undefined); },
     async stop() { const client = await page.createCDPSession(); try { await client.send("Page.stopLoading"); } finally { await client.detach().catch(() => undefined); } setLoading(false); },
     // The window is the viewer's pane in CSS pixels; the scale (1 to 2) is the viewer's screen density, so the picture is as sharp as the screen.
-    // The window is the viewer's pane in CSS pixels. The density is the browser's own (1.5, set at launch): the screencast ignores a page's override, so a per-viewer scale cannot work.
+    // The window is the viewer's pane in CSS pixels. The density is the browser's own (1.25, set at launch: at 1.5 a large pane cost the guest so much rendering that the screencast fell to 26 pictures a second, under the 30 the video needs): the screencast ignores a page's override, so a per-viewer scale cannot work.
     async resize(width, height) {
-      await page.setViewport({ width: Math.round(Math.max(320, Math.min(1600, width))), height: Math.round(Math.max(240, Math.min(1066, height))), deviceScaleFactor: 1.5 });
+      await page.setViewport({ width: Math.round(Math.max(320, Math.min(1600, width))), height: Math.round(Math.max(240, Math.min(1066, height))), deviceScaleFactor: 1.25 });
     },
     async readout() {
       const client = await page.createCDPSession();
@@ -87,6 +88,7 @@ export function pageAdapter(page: Page, machine?: string): PageLike {
     async startScreencast(onFrame, videoOn) {
       const client = await page.createCDPSession();
       const governor = new QualityGovernor();
+      const captured = new OffsetFilter(); // the guest's frame times, placed on this clock (its own clock is not ours)
       let bytes = 0;
       const start = (quality: number) => client.send("Page.startScreencast", { format: "jpeg", quality, maxWidth: 2400, maxHeight: 1600, everyNthFrame: 1 });
       // Ack at once so the browser keeps sending; only the newest frame is handed on, so a slow viewer sees old frames dropped, not queued.
@@ -94,7 +96,10 @@ export function pageAdapter(page: Page, machine?: string): PageLike {
         void client.send("Page.screencastFrameAck", { sessionId: frame.sessionId }).catch(() => undefined);
         const jpeg = Buffer.from(frame.data, "base64");
         bytes += jpeg.length;
-        onFrame(jpeg, frame.metadata.deviceWidth, frame.metadata.deviceHeight);
+        const arrived = Date.now();
+        const frameTime = typeof frame.metadata.timestamp === "number" ? frame.metadata.timestamp * 1000 : null;
+        if (frameTime !== null) captured.observe(frameTime, arrived);
+        onFrame(jpeg, frame.metadata.deviceWidth, frame.metadata.deviceHeight, frameTime === null ? arrived : captured.map(frameTime));
       });
       await start(governor.quality);
       // BROWSER-15: heavy moving pictures step the quality down, still pages climb back to sharp.

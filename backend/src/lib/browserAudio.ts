@@ -10,6 +10,8 @@ export const AUDIO_SINK = "maipai";
 /** Where the machine's sound server keeps its socket; the agent user can write here and nothing else sees it. */
 export const AUDIO_RUNTIME_DIR = "/tmp/run";
 
+import { OffsetFilter } from "@/lib/captureClock";
+
 const CONTAINER_BIN = (): string => process.env.STACK_CONTAINER_BIN ?? "/opt/homebrew/bin/container";
 
 /**
@@ -90,9 +92,12 @@ export interface AudioCapture { stop(): Promise<void> }
 export function startAudioCapture(machine: string, onPacket: (frame: Uint8Array) => void, onEnd: () => void): AudioCapture {
   const child = Bun.spawn([CONTAINER_BIN(), "exec", "--user", "agent", machine, "sh", "-c", audioCaptureCommand()], { stdin: "ignore", stdout: "pipe", stderr: "ignore" });
   const parser = new OggOpusPackets();
+  // Packets come out of the pipe in bursts of four, all read at once, so each is stamped by its count (20 ms apiece) placed on this clock by the quickest read.
+  const clock = new OffsetFilter();
+  let index = 0;
   let stopped = false;
   void (async () => {
-    try { for await (const chunk of child.stdout) for (const packet of parser.push(chunk)) if (!stopped) onPacket(audioFrame(Date.now() - AUDIO_PIPELINE_MS, packet)); } catch { /* the machine went away */ }
+    try { for await (const chunk of child.stdout) { const now = Date.now(); const packets = parser.push(chunk); for (const [k, packet] of packets.entries()) clock.observe((index + k) * 20, now); for (const packet of packets) { if (!stopped) onPacket(audioFrame(clock.map(index * 20) - AUDIO_PIPELINE_MS, packet)); index += 1; } } } catch { /* the machine went away */ }
     if (!stopped) onEnd();
   })();
   return { async stop() { stopped = true; child.kill(); await child.exited.catch(() => undefined); } };

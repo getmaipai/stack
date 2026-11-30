@@ -108,8 +108,8 @@ browserStreamRoutes.get("/:id/stream", async (c, next) => {
       const say = (text: string): void => { try { client.send(text); } catch { /* the viewer left */ } };
       const wantsVideo = (): boolean => feed !== null && feed.active;
       // Video is opt-in per viewer ({t:"video",on:true}); until then, and whenever it is not available, pictures go out as JPEG as before.
-      stop = await viewer.page.startScreencast((jpeg, width, height) => {
-        if (feed?.frame(jpeg, width, height)) return;
+      stop = await viewer.page.startScreencast((jpeg, width, height, captureMs) => {
+        if (feed?.frame(jpeg, width, height, captureMs)) return;
         client.send(jpeg as Uint8Array<ArrayBuffer>);
       }, wantsVideo);
       startFeed = async (on: boolean): Promise<void> => {

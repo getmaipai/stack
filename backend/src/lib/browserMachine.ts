@@ -50,7 +50,7 @@ export const chromiumArgs = (o: ChromiumOptions): string[] => {
     "--disable-blink-features=AutomationControlled",
     // Scrolling: the viewer already sends steps, so Chromium's own scroll animation only adds frames nobody sees; more raster threads draw new tiles sooner.
     // The picture: Chromium's screencast ignores a page's own pixel density, so the screen itself is set to 1.5 (sharp text, a frame 2.25 times the pixels) and the window is big enough for the largest pane.
-    "--force-device-scale-factor=1.5",
+    "--force-device-scale-factor=1.25",
     "--window-size=1600,1200",
     "--disable-smooth-scrolling",
     "--num-raster-threads=4",

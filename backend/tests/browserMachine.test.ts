@@ -29,7 +29,7 @@ test("chromium starts with exactly the reviewed flags", () => {
     "--metrics-recording-only",
     "--password-store=basic",
     "--disable-blink-features=AutomationControlled",
-    "--force-device-scale-factor=1.5",
+    "--force-device-scale-factor=1.25",
     "--window-size=1600,1200",
     "--disable-smooth-scrolling",
     "--num-raster-threads=4",

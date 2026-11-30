@@ -109,7 +109,7 @@ describe("VideoFeed", () => {
     expect(runs[0]!.stopped).toBe(true);
     expect(runs[1]!.pushed.length).toBe(1);
   });
-  test("a key frame request restarts the run with the last picture, at most once a second", () => {
+  test("a key frame request restarts the run with the last picture, at most every 400 ms", () => {
     const { feed, runs, tick } = fakeFeed();
     feed.on();
     feed.frame(jpeg(1), 100, 100);
@@ -117,9 +117,12 @@ describe("VideoFeed", () => {
     feed.keyframe();
     expect(runs.length).toBe(2);
     expect(runs[1]!.pushed.length).toBe(1);
-    tick(300);
+    tick(200);
     feed.keyframe();
     expect(runs.length).toBe(2);
+    tick(300);
+    feed.keyframe();
+    expect(runs.length).toBe(3);
   });
   test("units go out as numbered video frames, the numbering continuing across restarts", () => {
     const { feed, runs, sent, tick } = fakeFeed();
@@ -227,5 +230,19 @@ describe("VideoFeed capture stamps", () => {
     emits[0]!({ key: true, data: new Uint8Array([1]) });
     const stamp = new DataView(sent[0]!.buffer).getFloat64(6);
     expect(time - stamp).toBeLessThanOrEqual(33 * 6); // at most six pictures behind the newest
+  });
+});
+
+describe("VideoFeed real capture time", () => {
+  test("the stamp is the time the guest made the picture when it is known, even when the picture waited its turn", () => {
+    const sent: Uint8Array[] = []; const emits: Array<(u: { key: boolean; data: Uint8Array }) => void> = []; const timers: Array<() => void> = [];
+    let time = 9000;
+    const feed = new VideoFeed({ send: (f) => sent.push(f), now: () => time, minGapMs: 28, later: (fn) => { timers.push(fn); return () => undefined; }, start: (onUnit) => { emits.push(onUnit); return { push: () => undefined, stop: () => undefined }; } });
+    feed.on();
+    feed.frame(jpeg(1), 10, 10, 8900);
+    time += 10; feed.frame(jpeg(2), 10, 10, 8910); // held for the gap
+    time += 20; timers[0]!();
+    emits[0]!({ key: true, data: new Uint8Array([1]) }); emits[0]!({ key: false, data: new Uint8Array([1]) });
+    expect(sent.map((f) => new DataView(f.buffer).getFloat64(6))).toEqual([8900, 8910]);
   });
 });

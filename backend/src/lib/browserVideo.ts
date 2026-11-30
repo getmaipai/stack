@@ -79,8 +79,8 @@ export function ffmpegArgs(encoder: VideoEncoderName, mbit: number = VIDEO_MBIT)
   const input = ["-hide_banner", "-loglevel", "error", "-fflags", "nobuffer", "-probesize", "32", "-analyzeduration", "0", "-use_wallclock_as_timestamps", "1", "-f", "image2pipe", "-c:v", "mjpeg", "-i", "pipe:0"];
   const filter = ["-vf", "scale=trunc(iw/2)*2:trunc(ih/2)*2,format=yuv420p", "-fps_mode", "passthrough", "-enc_time_base", "1/90000"];
   const codec = encoder === "h264_videotoolbox"
-    ? ["-c:v", "h264_videotoolbox", "-realtime", "1", "-prio_speed", "1", "-bf", "0", "-profile:v", "high", "-b:v", `${mbit}M`, "-maxrate", `${mbit}M`, "-g", "90"]
-    : ["-c:v", "libx264", "-preset", "ultrafast", "-tune", "zerolatency", "-profile:v", "high", "-crf", "26", "-maxrate", `${mbit}M`, "-bufsize", `${mbit / 2}M`, "-g", "90", "-x264-params", "aud=1"];
+    ? ["-c:v", "h264_videotoolbox", "-realtime", "1", "-prio_speed", "1", "-bf", "0", "-profile:v", "high", "-b:v", `${mbit}M`, "-maxrate", `${mbit}M`, "-g", "30"]
+    : ["-c:v", "libx264", "-preset", "ultrafast", "-tune", "zerolatency", "-profile:v", "high", "-crf", "26", "-maxrate", `${mbit}M`, "-bufsize", `${mbit / 2}M`, "-g", "30", "-x264-params", "aud=1"];
   return [...input, ...filter, ...codec, "-bsf:v", "h264_metadata=aud=insert", "-flush_packets", "1", "-f", "h264", "pipe:1"];
 }
 
@@ -185,12 +185,14 @@ export class VideoFeed {
   }) {}
   private lastPushAt = -Infinity;
   private pending: Uint8Array | null = null;
+  private pendingAt: number | undefined;
   private cancelPending: (() => void) | null = null;
 
   on(): void { this.active = true; this.restart(); }
   off(): void { this.active = false; this.stopRun(); }
 
-  frame(jpeg: Uint8Array, width: number, height: number): boolean {
+  /** `captureMs` is when the picture was really made (the guest's frame time on this clock); without it, now. */
+  frame(jpeg: Uint8Array, width: number, height: number, captureMs?: number): boolean {
     this.last = { jpeg, width, height };
     if (!this.active) return false;
     const size = `${width}x${height}`;
@@ -199,21 +201,21 @@ export class VideoFeed {
     const gap = this.io.minGapMs ?? 0;
     const now = (this.io.now ?? Date.now)();
     if (gap > 0 && now - this.lastPushAt < gap) {
-      this.pending = jpeg; // the newest one waits; a still page's last picture is therefore never lost
+      this.pending = jpeg; this.pendingAt = captureMs; // the newest one waits; a still page's last picture is therefore never lost
       if (this.cancelPending === null) {
         const later = this.io.later ?? ((fn, ms) => { const t = setTimeout(fn, ms); return () => clearTimeout(t); });
-        this.cancelPending = later(() => { this.cancelPending = null; const held = this.pending; this.pending = null; if (held !== null && this.run !== null) this.push(held); }, Math.max(1, gap - (now - this.lastPushAt)));
+        this.cancelPending = later(() => { this.cancelPending = null; const held = this.pending; const heldAt = this.pendingAt; this.pending = null; if (held !== null && this.run !== null) this.push(held, heldAt); }, Math.max(1, gap - (now - this.lastPushAt)));
       }
       return true;
     }
-    this.push(jpeg);
+    this.push(jpeg, captureMs);
     return true;
   }
 
-  private push(jpeg: Uint8Array): void {
+  private push(jpeg: Uint8Array, captureMs?: number): void {
     const at = (this.io.now ?? Date.now)();
     this.lastPushAt = at;
-    this.stamps.push(at);
+    this.stamps.push(captureMs ?? at);
     while (this.stamps.length > MAX_PICTURES_BEHIND) this.stamps.shift(); // pictures the encoder dropped would otherwise leave every later stamp too old
     this.run?.push(jpeg);
   }
@@ -221,7 +223,7 @@ export class VideoFeed {
   /** The page lost frames and needs a new key frame. */
   keyframe(): void {
     const now = (this.io.now ?? Date.now)();
-    if (!this.active || now - this.lastRestart < 1000) return;
+    if (!this.active || now - this.lastRestart < 400) return;
     this.restart();
   }
 
