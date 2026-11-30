@@ -9,6 +9,7 @@ import { dataDir } from "@/lib/paths";
 import { browserService } from "@/lib/browserService";
 import { openBrowser, openPage } from "@/lib/browserDriver";
 import { startAudioCapture } from "@/lib/browserAudio";
+import { QualityGovernor } from "@/lib/screencastQuality";
 import { BrowserError, BrowserSessions, type PageLike } from "@/lib/browserSessions";
 import type { AxNode } from "@/lib/browserSnapshot";
 import { MB } from "@/lib/browserDownloads";
@@ -85,13 +86,20 @@ export function pageAdapter(page: Page, machine?: string): PageLike {
     close: () => page.close(),
     async startScreencast(onFrame) {
       const client = await page.createCDPSession();
+      const governor = new QualityGovernor();
+      let bytes = 0;
+      const start = (quality: number) => client.send("Page.startScreencast", { format: "jpeg", quality, maxWidth: 2400, maxHeight: 1600, everyNthFrame: 1 });
       // Ack at once so the browser keeps sending; only the newest frame is handed on, so a slow viewer sees old frames dropped, not queued.
       client.on("Page.screencastFrame", (frame) => {
         void client.send("Page.screencastFrameAck", { sessionId: frame.sessionId }).catch(() => undefined);
-        onFrame(Buffer.from(frame.data, "base64"), frame.metadata.deviceWidth, frame.metadata.deviceHeight);
+        const jpeg = Buffer.from(frame.data, "base64");
+        bytes += jpeg.length;
+        onFrame(jpeg, frame.metadata.deviceWidth, frame.metadata.deviceHeight);
       });
-      await client.send("Page.startScreencast", { format: "jpeg", quality: 78, maxWidth: 2400, maxHeight: 1600, everyNthFrame: 1 });
-      return async () => { await client.send("Page.stopScreencast").catch(() => undefined); await client.detach().catch(() => undefined); };
+      await start(governor.quality);
+      // BROWSER-15: heavy moving pictures step the quality down, still pages climb back to sharp.
+      const timer = setInterval(() => { const next = governor.sample(bytes); bytes = 0; if (next !== null) void client.send("Page.stopScreencast").catch(() => undefined).then(() => start(next)).catch(() => undefined); }, 1000);
+      return async () => { clearInterval(timer); await client.send("Page.stopScreencast").catch(() => undefined); await client.detach().catch(() => undefined); };
     },
     ...(machine === undefined ? {} : { startAudio: (onFrame: (frame: Uint8Array) => void, onEnd: () => void) => startAudioCapture(machine, onFrame, onEnd) }),
     async pointer(e) {
