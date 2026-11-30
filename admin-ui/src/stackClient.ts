@@ -7,7 +7,7 @@ import { StackClientError } from "@maipai/ui/src/stack/StackClient";
 import { decodeBrowserStreamMessage } from "@maipai/ui/src/stack/browserAudio";
 import type {
   StackAddModelBody, StackAddModelResult, StackCategoryId, StackClient, StackInstallStarted, StackLevel, StackOrderBody, StackOrderResult, StackPickBody, StackPickResult,
-  StackRecommendedResult, StackRemoveBody, StackRemoveResult, StackRemoved, StackUnused, StackChoicesView, StackLicences, StackSelfUpdate, StackCare, StackOsUpdates, StackHealthItem, StackStorageUsage,
+  StackFitView, StackRecommendedResult, StackRemoveBody, StackRemoveResult, StackRemoved, StackUnused, StackChoicesView, StackLicences, StackSelfUpdate, StackCare, StackOsUpdates, StackHealthItem, StackStorageUsage,
   StackBrowserDownload, StackBrowserProfile, StackBrowserSession, StackBrowserSuggestion, StackConnectionRecord, StackGatedDownload, StackEgressCheck, StackEgressPurpose, StackEgressRoute, StackEgressRule, StackLora, StackLoraHit, StackLoraInstallBody, StackLoraJob, StackLoraLocked, StackLoraPatch, StackLoraSite, StackLoraSource,
 } from "@maipai/ui/src/stack/StackClient";
 
@@ -161,6 +161,7 @@ export function createStackClient(onWrite?: () => void): AdminStackClient {
     }),
     chooseModel: (category: StackCategoryId, level: StackLevel, body: StackPickBody) => run(async () => wrote(await call<StackPickResult>("PUT", `/stack/v1/choices/${enc(category)}/${enc(level)}`, body))),
     setOrder: (category: StackCategoryId, body: StackOrderBody) => run(async () => wrote(await call<StackOrderResult>("PUT", `/stack/v1/choices/${enc(category)}/order`, body))),
+    fitSolverPreview: (body?: { features?: string[]; pins?: Record<string, string> }) => run(() => call<StackFitView>("POST", "/stack/v1/fit-solver/preview", body ?? {})),
     recommended: (dryRun: boolean) => run(async () => {
       const result = await call<StackRecommendedResult>("POST", "/stack/v1/choices/recommended", { dry_run: dryRun });
       return dryRun ? result : wrote(result);
