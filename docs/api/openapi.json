@@ -35079,6 +35079,11 @@
                             "type": "number",
                             "description": "Bytes held now by the process and its children, from the latest 5 s sample; 0 when none is read."
                           },
+                          "admitted_bytes": {
+                            "type": "number",
+                            "nullable": true,
+                            "description": "What the memory governor holds for this engine (the estimate plus headroom, or the measured peak once read); null when the engine is not in the ledger. memory_bytes above this means the engine grew past what it was admitted for."
+                          },
                           "peak_bytes_24h": {
                             "type": "number",
                             "nullable": true
@@ -35158,6 +35163,7 @@
                           "model_id",
                           "model_bytes",
                           "memory_bytes",
+                          "admitted_bytes",
                           "peak_bytes_24h",
                           "mean_bytes_24h",
                           "started_at",

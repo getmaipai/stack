@@ -53,7 +53,7 @@ test("pressure and series colors use plain words and kit tokens only", () => {
 // ---- The detail screen (2026-11-21) ----
 const size = (n: number) => `${(n / GB).toFixed(1)} GB`;
 const engine = (role: string, over: Partial<EngineRow> = {}): EngineRow => ({
-  role, label: role[0]!.toUpperCase() + role.slice(1), serves: [], state: "idle", engine: "llama-server", pid: 10, model_id: "m", model_bytes: 5 * GB, memory_bytes: 6 * GB, peak_bytes_24h: 7 * GB, mean_bytes_24h: 5 * GB,
+  role, label: role[0]!.toUpperCase() + role.slice(1), serves: [], state: "idle", engine: "llama-server", pid: 10, model_id: "m", model_bytes: 5 * GB, memory_bytes: 6 * GB, admitted_bytes: null, peak_bytes_24h: 7 * GB, mean_bytes_24h: 5 * GB,
   started_at: null, uptime_seconds: 60, restarts_24h: 0, restarts_7d: 0, last_used_at: null, idle_seconds: null, residency: "resident", memory_class: "reserved", keep_warm_minutes: null, idle_ttl_seconds: null, pinned: false, priority: 100,
   active_requests: 0, queue_position: null, tokens_per_second: null, ...over,
 });

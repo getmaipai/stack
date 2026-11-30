@@ -17,7 +17,7 @@ export type MarkerKind = "loaded" | "unloaded" | "restart" | "mode" | "problem";
 export interface Marker { t: number; kind: MarkerKind; role: string; text: string }
 export interface EngineRow {
   role: string; label: string; serves: string[]; state: "running" | "idle" | "loading" | "queued"; engine: string | null; pid: number | null;
-  model_id: string | null; model_bytes: number | null; memory_bytes: number; peak_bytes_24h: number | null; mean_bytes_24h: number | null;
+  model_id: string | null; model_bytes: number | null; memory_bytes: number; admitted_bytes?: number | null; peak_bytes_24h: number | null; mean_bytes_24h: number | null;
   started_at: string | null; uptime_seconds: number | null; restarts_24h: number; restarts_7d: number; last_used_at: string | null; idle_seconds: number | null;
   residency: "resident" | "jit"; memory_class: string; keep_warm_minutes: number | null; idle_ttl_seconds: number | null; pinned: boolean; priority: number;
   active_requests: number; queue_position: number | null; tokens_per_second: number | null;

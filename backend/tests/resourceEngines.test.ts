@@ -104,6 +104,9 @@ test("the engines route lists each role with memory, peak, restarts and the fact
   expect(chat).toMatchObject({ label: "Chat", state: "idle", residency: "resident", memory_bytes: 9 * GB, restarts_24h: 1, tokens_per_second: null });
   expect(chat.serves).toEqual(["judge", "router"]);
   expect(chat.peak_bytes_24h).toBeGreaterThanOrEqual(9 * GB);
+  // The ledger holds an admitted figure for a loaded engine and none for one that is not loaded.
+  expect(typeof chat.admitted_bytes === "number" || chat.admitted_bytes === null).toBe(true);
+  expect(body.engines.find((e) => e.role === "tts")!.admitted_bytes).toBeNull();
   expect(tts).toMatchObject({ label: "Voice out", pid: null, uptime_seconds: null, memory_bytes: 2 * GB });
   expect(body.engines[0]!.role).toBe("chat"); // biggest first
   expect(body.budget.total_bytes).toBeGreaterThan(0);

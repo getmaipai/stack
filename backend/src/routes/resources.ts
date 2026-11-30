@@ -59,6 +59,7 @@ const EngineRow = z.object({
   state: z.enum(["running", "idle", "loading", "queued"]).openapi({ description: "running: a request or session is open; idle: loaded and waiting; loading: starting; queued: waiting in the admission queue for memory." }),
   engine: z.string().nullable(), pid: z.number().nullable(), model_id: z.string().nullable(), model_bytes: z.number().nullable().openapi({ description: "Size of the model file on disk, when known." }),
   memory_bytes: z.number().openapi({ description: "Bytes held now by the process and its children, from the latest 5 s sample; 0 when none is read." }),
+  admitted_bytes: z.number().nullable().openapi({ description: "What the memory governor holds for this engine (the estimate plus headroom, or the measured peak once read); null when the engine is not in the ledger. memory_bytes above this means the engine grew past what it was admitted for." }),
   peak_bytes_24h: z.number().nullable(), mean_bytes_24h: z.number().nullable(),
   started_at: z.string().nullable(), uptime_seconds: z.number().nullable(), restarts_24h: z.number(), restarts_7d: z.number(),
   last_used_at: z.string().nullable().openapi({ description: "The last request or lease, from the memory ledger when it has one, else the last answered request." }), idle_seconds: z.number().nullable(),
@@ -100,7 +101,7 @@ export function engineRows(): z.infer<typeof EngineRow>[] {
     rows.push({
       role: id, label: def.label, serves: ROLE_IDS.filter((other) => other !== role && (ROLES[other] as { sharesModelWith?: string }).sharesModelWith === role),
       state, engine: proc?.engine ?? null, pid: proc?.pid ?? null, model_id: modelId, model_bytes: model?.sizeBytes ?? null,
-      memory_bytes: Math.round(latest?.roles?.[id] ?? 0), peak_bytes_24h: stats[id] ? Math.round(stats[id]!.peak) : null, mean_bytes_24h: stats[id] ? Math.round(stats[id]!.mean) : null,
+      memory_bytes: Math.round(latest?.roles?.[id] ?? 0), admitted_bytes: item ? Math.round(item.peakBytes) : null, peak_bytes_24h: stats[id] ? Math.round(stats[id]!.peak) : null, mean_bytes_24h: stats[id] ? Math.round(stats[id]!.mean) : null,
       started_at: proc?.startedAt ? new Date(proc.startedAt).toISOString() : null, uptime_seconds: proc?.startedAt ? Math.max(0, Math.round((now - proc.startedAt) / 1000)) : null,
       restarts_24h: restarts24[id] ?? 0, restarts_7d: restarts7[id] ?? 0,
       last_used_at: lastMs ? new Date(lastMs).toISOString() : null, idle_seconds: lastMs ? Math.max(0, Math.round((now - lastMs) / 1000)) : null,
