@@ -217,6 +217,7 @@ export class BrowserCapture {
   private lastUnitAt = 0;
   private gotUnit = false;
   private stallStreak = 0;
+  private explicit = false;
   private watchdog: ReturnType<typeof setInterval> | null = null;
   readonly feed: CaptureFeed;
 
@@ -281,7 +282,16 @@ export class BrowserCapture {
     }
     this.feed.restarted(); this.events.restarted?.(); this.launch();
   }
+  /** The screen is reported dead: stop grabbing, but keep the viewer's capture so it can come back (BROWSER-23). */
+  async suspend(): Promise<void> { if (this.stopped) return; this.stopped = true; this.clearWatchdog(); this.runId += 1; await this.run?.stop().catch(() => undefined); this.run = null; }
+  /** The screen is alive again: start a fresh run for a viewer that has not left. */
+  revive(): void {
+    if (this.explicit || !this.stopped) return;
+    this.stopped = false; this.failures = []; this.stallStreak = 0;
+    this.feed.restarted(); this.events.restarted?.(); this.launch();
+    this.watchdog = setInterval(() => this.checkStall(), 1000); (this.watchdog as { unref?: () => void }).unref?.();
+  }
   private clearWatchdog(): void { if (this.watchdog !== null) clearInterval(this.watchdog); this.watchdog = null; }
 
-  async stop(): Promise<void> { this.stopped = true; this.clearWatchdog(); this.runId += 1; await this.run?.stop().catch(() => undefined); this.run = null; }
+  async stop(): Promise<void> { this.explicit = true; this.stopped = true; this.clearWatchdog(); this.runId += 1; await this.run?.stop().catch(() => undefined); this.run = null; }
 }

@@ -21,14 +21,14 @@ describe("the probe", () => {
     expect(parseProbe("")).toBeNull(); // the machine did not answer: say nothing
   });
   test("is one short command, and a killed screen (a zombie until something collects it) does not count as running", () => {
-    expect(probeCommand()).toContain(runningTest("Xvfb")); expect(runningTest("Xvfb")).toContain("State:"); expect(probeCommand()).toContain(XVFB_LOG); });
+    expect(probeCommand()).toContain(runningTest("Xvfb")); expect(runningTest("Xvfb")).toContain("State:"); expect(runningTest("chromium")).not.toContain("pgrep"); expect(runningTest("chromium")).toContain("/comm"); expect(probeCommand()).toContain(XVFB_LOG); });
 });
 
 describe("DisplayWatch", () => {
   const make = (answers: Array<string | null>) => {
     const told: string[] = []; const logged: Array<Record<string, unknown>> = [];
     let n = 0;
-    const watch = new DisplayWatch("s1", async () => answers[Math.min(n++, answers.length - 1)] ?? null, { dead: (why) => told.push(why), log: (e) => logged.push(e) }, { intervalMs: 1_000_000, strikes: 2 });
+    const watch = new DisplayWatch("s1", async () => answers[Math.min(n++, answers.length - 1)] ?? null, { dead: (why) => told.push(why), log: (e) => logged.push(e) }, { intervalMs: 1_000_000, strikes: 2, graceMs: 0 });
     return { watch, told, logged, calls: () => n };
   };
   test("a healthy session says nothing", async () => {
@@ -64,7 +64,7 @@ describe("DisplayWatch", () => {
   });
   test("the health source lists an open problem with one fix, and nothing when there is none", async () => {
     clearDisplayProblem("s2");
-    const watch = new DisplayWatch("s2", async () => "screen=0\nbrowser=0\n", { dead: () => undefined, log: () => undefined }, { intervalMs: 1_000_000, strikes: 1 });
+    const watch = new DisplayWatch("s2", async () => "screen=0\nbrowser=0\n", { dead: () => undefined, log: () => undefined }, { intervalMs: 1_000_000, strikes: 1, graceMs: 0 });
     await watch.check();
     const found = await browserDisplayProvider().collect({ now: new Date(), hardware: async () => ({}) as never });
     expect(found.length).toBe(1);
@@ -73,6 +73,33 @@ describe("DisplayWatch", () => {
     expect(found[0]!.text).not.toContain("—");
     clearDisplayProblem("s2");
     expect(await browserDisplayProvider().collect({ now: new Date(), hardware: async () => ({}) as never })).toEqual([]);
+  });
+});
+
+describe("the watch never calls a starting or recovered browser dead (BROWSER-23 regression)", () => {
+  test("no verdict during the startup grace, however many bad looks", async () => {
+    let t = 0; const told: string[] = [];
+    const w = new DisplayWatch("g1", async () => "screen=1\nbrowser=0\n", { dead: (why) => told.push(why), log: () => undefined }, { strikes: 3, graceMs: 45_000, now: () => t });
+    for (t = 0; t < 40_000; t += 5000) await w.check();
+    expect(told).toEqual([]);
+    t = 46_000; await w.check(); await w.check(); expect(told).toEqual([]); // two bad looks are not enough
+    await w.check(); expect(told.length).toBe(1);
+    clearDisplayProblem("g1");
+  });
+  test("a browser reported dead that is alive on a later look is cleared and the viewers are told", async () => {
+    let alive = false; const told: string[] = [];
+    const w = new DisplayWatch("g2", async () => (alive ? "screen=1\nbrowser=1\n" : "screen=1\nbrowser=0\n"), { dead: () => told.push("dead"), recovered: () => told.push("recovered"), log: () => undefined }, { strikes: 2, graceMs: 0 });
+    await w.check(); await w.check(); expect(told).toEqual(["dead"]); expect(displayProblems().some((p) => p.id === "g2")).toBe(true);
+    alive = true; await w.check();
+    expect(told).toEqual(["dead", "recovered"]); expect(displayProblems().some((p) => p.id === "g2")).toBe(false);
+  });
+  test("a capture suspended by a dead screen starts again on recovery, but not one the viewer stopped", async () => {
+    const runs: Array<{ stopped: boolean }> = [];
+    const spawn = (() => { const r = { stopped: false }; runs.push(r); return { async stop() { r.stopped = true; } }; }) as never;
+    const told: string[] = [];
+    const mk = () => new BrowserCapture("m", { width: 2000, height: 1250 }, { send: () => undefined, soundUnavailable: () => undefined, gone: () => undefined, restarted: () => told.push("restarted") }, spawn);
+    const a = mk(); a.start(); await a.suspend(); expect(runs.length).toBe(1); a.revive(); expect(runs.length).toBe(2); expect(told).toContain("restarted"); await a.stop();
+    const b = mk(); b.start(); await b.stop(); b.revive(); expect(runs.length).toBe(3); // b made one run and revive did nothing
   });
 });
 

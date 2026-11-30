@@ -7,10 +7,10 @@ export const XVFB_LOG = "/tmp/xvfb.log";
 const CONTAINER_BIN = (): string => process.env.STACK_CONTAINER_BIN ?? "/opt/homebrew/bin/container";
 
 /**
- * A shell test that is true when a process of that name is running. A killed process is NOT running even though `pgrep` still lists it: the machine's first process
+ * A shell test that is true when a process of that name is running. It reads each process's own name (`pgrep -x chromium` finds nothing in this image: busybox matches the full path, measured 2026-11-30, and the first version of this probe called a healthy browser stopped). A killed process is NOT running even though `pgrep` still lists it: the machine's first process
  * is `sleep infinity`, which never collects the children that die, so a dead Xvfb stays as a zombie (measured 2026-11-30: still listed 6 s after `kill -9`).
  */
-export const runningTest = (name: string): string => `[ -n "$(for p in $(pgrep -x ${name}); do grep -q '^State:[[:space:]]*Z' /proc/$p/status 2>/dev/null || echo $p; done)" ]`;
+export const runningTest = (name: string): string => `[ -n "$(for d in /proc/[0-9]*; do [ "$(cat $d/comm 2>/dev/null)" = ${name} ] && ! grep -q '^State:[[:space:]]*Z' $d/status 2>/dev/null && echo y; done)" ]`;
 
 /** What runs inside the machine for one look. `pgrep` and `tail` are in the image's base. */
 export const probeCommand = (): string =>
@@ -36,8 +36,10 @@ export function whyDead(state: DisplayState): string {
   return `${what}, so the picture cannot come back. Close this session and start a new one.`;
 }
 
-export interface DisplayEvents { dead(why: string): void; log(entry: Record<string, unknown>): void }
-export interface DisplayOptions { intervalMs?: number; strikes?: number }
+export interface DisplayEvents { dead(why: string): void; recovered?(): void; log(entry: Record<string, unknown>): void }
+/** `graceMs`: no verdict this long after the watch starts (a machine under load can take 40 s to bring everything up). `strikes`: bad looks in a row, one `intervalMs` apart. */
+export interface DisplayOptions { intervalMs?: number; strikes?: number; graceMs?: number; now?: () => number }
+export const DISPLAY_GRACE_MS = 45_000;
 
 export async function lookInMachine(machine: string): Promise<string | null> {
   try {
@@ -52,21 +54,27 @@ export async function lookInMachine(machine: string): Promise<string | null> {
 export class DisplayWatch {
   private bad = 0;
   private reported = false;
+  private startedAt: number;
   private timer: ReturnType<typeof setInterval> | null = null;
-  constructor(private readonly id: string, private readonly look: () => Promise<string | null>, private readonly events: DisplayEvents, private readonly o: DisplayOptions = {}) {}
+  constructor(private readonly id: string, private readonly look: () => Promise<string | null>, private readonly events: DisplayEvents, private readonly o: DisplayOptions = {}) { this.startedAt = (o.now ?? Date.now)(); }
 
   start(): void { if (this.timer === null) { this.timer = setInterval(() => { void this.check(); }, this.o.intervalMs ?? 5000); (this.timer as { unref?: () => void }).unref?.(); } }
   stop(): void { if (this.timer !== null) clearInterval(this.timer); this.timer = null; clearDisplayProblem(this.id); }
   get dead(): string | null { return problems.get(this.id)?.why ?? null; }
 
   async check(): Promise<void> {
-    if (this.reported) return;
     const out = await this.look().catch(() => null);
     const state = out === null ? null : parseProbe(out);
     if (state === null) return;
-    if (state.screen && state.browser) { this.bad = 0; return; }
+    if (state.screen && state.browser) {
+      this.bad = 0;
+      if (this.reported) { this.reported = false; clearDisplayProblem(this.id); this.events.log({ event: "browser.display", session: this.id, recovered: true }); this.events.recovered?.(); }
+      return;
+    }
+    if (this.reported) return;
+    if ((this.o.now ?? Date.now)() - this.startedAt < (this.o.graceMs ?? DISPLAY_GRACE_MS)) return;
     this.bad += 1;
-    if (this.bad < (this.o.strikes ?? 2)) return;
+    if (this.bad < (this.o.strikes ?? 3)) return;
     this.reported = true;
     const why = whyDead(state);
     problems.set(this.id, { id: this.id, screen: state.screen, browser: state.browser, why, since: new Date().toISOString() });

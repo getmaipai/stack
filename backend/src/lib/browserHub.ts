@@ -223,7 +223,8 @@ async function startBrowserSession(req: CreateSession): Promise<{ id: string }> 
     const machineName = service.get(req.id).machine;
     const watch = new DisplayWatch(req.id, () => lookInMachine(machineName), {
       log: (entry) => logger.appendLine(JSON.stringify(entry)),
-      dead: (why) => { for (const c of captureSets.get(req.id) ?? []) { void c.capture.stop(); c.events.gone(why); } },
+      dead: (why) => { for (const c of captureSets.get(req.id) ?? []) { void c.capture.suspend(); c.events.gone(why); } },
+      recovered: () => { for (const c of captureSets.get(req.id) ?? []) c.capture.revive(); },
     });
     displayWatches.set(req.id, watch); watch.start();
     lastUsed.set(req.id, Date.now()); ensureReaper();

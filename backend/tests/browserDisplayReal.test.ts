@@ -31,6 +31,9 @@ describe.skipIf(!real)("the virtual screen stays up", () => {
         const sock = exec(machine, "ls -la /tmp/.X11-unix /tmp/.X99-lock 2>&1");
         const last = frames.at(-1) ?? 0;
         console.log(`ROUND ${n} frames=${frames.length} lastAgeMs=${Date.now() - last}\n${ps}\n${sock}\nXLOG:${exec(machine, "cat /tmp/xvfb.log 2>&1 | tail -5")}`);
+        const { lookInMachine, parseProbe, displayProblems } = await import("@/lib/browserDisplay");
+        expect(parseProbe((await lookInMachine(machine)) ?? "")).toMatchObject({ screen: true, browser: true }); // BROWSER-23 regression: a live Chromium is never called stopped
+        expect(displayProblems().some((p) => p.id === id)).toBe(false);
         expect(ps).toContain("Xvfb");
         expect(Date.now() - last).toBeLessThan(2000);
         handle.stop();
@@ -124,7 +127,7 @@ describe.skipIf(!real || process.env.STACK_DISPLAY_HEAVY !== "1")("a heavy page"
 });
 
 describe.skipIf(!real)("a dead screen is noticed", () => {
-  test("killing Xvfb in the machine tells the viewer in words and raises one Health item within 20 s; closing clears it", async () => {
+  test("killing Xvfb in the machine tells the viewer in words and raises one Health item within 80 s; closing clears it", async () => {
     const { displayProblems } = await import("@/lib/browserDisplay");
     updateSettings({ "stack.browser.enabled": true });
     const id = `dead-${Date.now().toString(36)}`;
@@ -136,7 +139,7 @@ describe.skipIf(!real)("a dead screen is noticed", () => {
       h.resize(1280, 800);
       await Bun.sleep(3000);
       exec(m, "pkill -9 Xvfb");
-      const until = Date.now() + 20_000;
+      const until = Date.now() + 80_000;
       while (told.length === 0 && Date.now() < until) await Bun.sleep(500);
       console.log(`DEAD told=${JSON.stringify(told)} problems=${JSON.stringify(displayProblems().map((p) => ({ id: p.id, screen: p.screen, browser: p.browser })))}`);
       expect(told.length).toBeGreaterThan(0);
@@ -144,5 +147,37 @@ describe.skipIf(!real)("a dead screen is noticed", () => {
       h.stop();
     } finally { await del(id); }
     expect(displayProblems().some((p) => p.id === id)).toBe(false);
-  }, 90_000);
+  }, 150_000);
+});
+
+describe.skipIf(!real || process.env.STACK_DISPLAY_SAMPLE !== "1")("what the probe sees while sessions start", () => {
+  test("six sessions at once, probe every 2 s for 30 s", async () => {
+    const { lookInMachine } = await import("@/lib/browserDisplay");
+    updateSettings({ "stack.browser.enabled": true });
+    const ids = [1, 2, 3, 4, 5, 6].map((n) => `samp-${Date.now().toString(36)}-${n}`);
+    const t0 = Date.now();
+    const starts = await Promise.all(ids.map(async (id) => { const r = await post("", { id, driver: "person" }); return `${id}:${r.status}@${Date.now() - t0}`; }));
+    console.log(`SAMP started ${starts.join(" ")}`);
+    try {
+      for (let k = 0; k < 15; k++) {
+        for (const id of ids) {
+          const out = await lookInMachine(browserMachineName(id));
+          if (out === null || !out.includes("screen=1\nbrowser=1")) console.log(`SAMP t=${Date.now() - t0} ${id} probe=${JSON.stringify(out?.slice(0, 60))} ps=${exec(browserMachineName(id), "ps -o pid,stat,comm | grep -i -E 'chrom|Xvfb' | head -4").replace(/\n/g, " | ")}`);
+        }
+        await Bun.sleep(2000);
+      }
+    } finally { await Promise.all(ids.map((id) => del(id))); }
+  }, 300_000);
+});
+
+describe.skipIf(!real || process.env.STACK_DISPLAY_DEBUG !== "1")("debug the browser test", () => {
+  test("one session", async () => {
+    updateSettings({ "stack.browser.enabled": true });
+    const id = `dbg-${Date.now().toString(36)}`;
+    expect((await post("", { id, driver: "person" })).status).toBe(201);
+    const m = browserMachineName(id);
+    try {
+      console.log(`DBG ${exec(m, "echo pgrep:; pgrep -x chromium; echo pgrepl:; pgrep -l chromium | head -3; echo comm:; cat /proc/7/comm; echo status:; grep '^State' /proc/7/status; echo ps:; ps -o pid,comm,args | head -8")}`);
+    } finally { await del(id); }
+  }, 60_000);
 });
