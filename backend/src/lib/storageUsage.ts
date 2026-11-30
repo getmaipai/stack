@@ -1,0 +1,94 @@
+// STORAGE-USAGE-01: what is using each drive, split into the models (and styles) the Stack downloaded, the engines,
+// the Stack's own data, and everything else on the drive. Sizes are allocated bytes found by walking each folder once
+// (hard links and symlinks counted once), cached for five minutes. A drive that is not connected is listed without sizes.
+import { lstat, readdir } from "node:fs/promises";
+import { join } from "node:path";
+import { dataDir, modelsDir } from "@/lib/paths";
+import { engineRoot } from "@/lib/store/layout";
+import { listDisks, MAIN_DISK_ID } from "@/lib/disks";
+import { listModels } from "@/lib/modelStore";
+import { volumeReadyFor } from "@/lib/volumeGuard";
+import { featureOf } from "@/lib/featureMoves";
+import { CATEGORY_DEFS } from "@/lib/choiceCategories";
+
+export type UsageKind = "models" | "styles" | "engines" | "stack_data" | "other";
+export interface UsagePart { kind: UsageKind; label: string; bytes: number; items?: Array<{ id: string; label: string; bytes: number }> }
+export interface DriveUsage { id: string; label: string; root_path: string; connected: boolean; total_bytes: number; free_bytes: number; used_bytes: number; model_bytes: number; parts: UsagePart[] }
+export interface StorageUsage { sampled_at: string; drives: DriveUsage[]; totals: { total_bytes: number; free_bytes: number; used_bytes: number; model_bytes: number; other_bytes: number } }
+
+/** Allocated bytes under a folder: each inode once, symlinks not followed. A folder that cannot be read counts as zero. */
+export async function folderBytes(root: string, seen: Set<string> = new Set()): Promise<number> {
+  if (!volumeReadyFor(root)) return 0;
+  let total = 0;
+  const walk = async (dir: string): Promise<void> => {
+    let entries; try { entries = await readdir(dir, { withFileTypes: true }); } catch { return; }
+    for (const entry of entries) {
+      const path = join(dir, entry.name);
+      try {
+        const info = await lstat(path, { bigint: false });
+        if (info.isSymbolicLink()) continue;
+        if (info.isDirectory()) { await walk(path); continue; }
+        const key = `${info.dev}:${info.ino}`;
+        if (seen.has(key)) continue;
+        seen.add(key); total += (info.blocks ?? 0) * 512 || info.size;
+      } catch { /* vanished while walking */ }
+    }
+  };
+  await walk(root);
+  return total;
+}
+
+const featureLabel = (id: string | null): { id: string; label: string } => { if (!id) return { id: "other", label: "Other models" }; return { id, label: CATEGORY_DEFS.find((def) => def.id === id)?.label ?? id }; };
+function modelItems(diskId: string): Array<{ id: string; label: string; bytes: number }> {
+  const byFeature = new Map<string, { id: string; label: string; bytes: number }>();
+  for (const model of listModels()) {
+    if ((model.diskId ?? MAIN_DISK_ID) !== diskId || !model.sizeBytes) continue;
+    const f = featureLabel(featureOf(model.id)); const row = byFeature.get(f.id) ?? { ...f, bytes: 0 };
+    row.bytes += model.sizeBytes; byFeature.set(f.id, row);
+  }
+  return [...byFeature.values()].sort((a, b) => b.bytes - a.bytes);
+}
+
+async function mainParts(rootBytesSeen: Set<string>): Promise<{ models: number; styles: number; engines: number; stackData: number }> {
+  const models = await folderBytes(modelsDir, rootBytesSeen);
+  const engines = await folderBytes(engineRoot, rootBytesSeen);
+  const stackData = await folderBytes(dataDir, rootBytesSeen); // models and engines were counted first, so this is the rest
+  return { models, styles: 0, engines, stackData };
+}
+
+export async function computeStorageUsage(): Promise<StorageUsage> {
+  const drives: DriveUsage[] = [];
+  for (const disk of await listDisks()) {
+    const base = { id: disk.id, label: disk.label, root_path: disk.root_path, connected: disk.connected, total_bytes: disk.total_bytes, free_bytes: disk.free_bytes };
+    if (!disk.connected) { drives.push({ ...base, used_bytes: 0, model_bytes: 0, parts: [] }); continue; }
+    const used = Math.max(0, disk.total_bytes - disk.free_bytes);
+    const seen = new Set<string>();
+    let models = 0, styles = 0, engines = 0, stackData = 0;
+    if (disk.id === MAIN_DISK_ID) {
+      const m = await mainParts(seen); models = m.models; engines = m.engines; stackData = m.stackData;
+    } else {
+      models = await folderBytes(join(disk.root_path, "maipai-models"), seen);
+      styles = await folderBytes(join(disk.root_path, "loras"), seen);
+    }
+    const stackTotal = models + styles + engines + stackData;
+    const parts: UsagePart[] = [{ kind: "models", label: "Models", bytes: models, items: modelItems(disk.id) }];
+    if (disk.id !== MAIN_DISK_ID) parts.push({ kind: "styles", label: "Styles", bytes: styles });
+    else parts.push({ kind: "engines", label: "Engines", bytes: engines }, { kind: "stack_data", label: "Stack data", bytes: stackData });
+    parts.push({ kind: "other", label: "Everything else on this drive", bytes: Math.max(0, used - stackTotal) });
+    drives.push({ ...base, used_bytes: used, model_bytes: models + styles, parts });
+  }
+  // One physical volume can back two entries (a folder added on the system disk); count each volume once in the totals.
+  const seenVolumes = new Set<string>(); let total = 0, free = 0, used = 0, model = 0;
+  for (const d of drives) { if (!d.connected) continue; const key = `${d.total_bytes}:${d.free_bytes}`; model += d.model_bytes; if (seenVolumes.has(key)) continue; seenVolumes.add(key); total += d.total_bytes; free += d.free_bytes; used += d.used_bytes; }
+  return { sampled_at: new Date().toISOString(), drives, totals: { total_bytes: total, free_bytes: free, used_bytes: used, model_bytes: model, other_bytes: Math.max(0, used - model) } };
+}
+
+let cache: { at: number; value: StorageUsage } | null = null;
+let inflight: Promise<StorageUsage> | null = null;
+const TTL_MS = 5 * 60_000;
+export async function storageUsage(refresh = false): Promise<StorageUsage> {
+  if (!refresh && cache && Date.now() - cache.at < TTL_MS) return cache.value;
+  inflight ??= computeStorageUsage().then((value) => { cache = { at: Date.now(), value }; return value; }).finally(() => { inflight = null; });
+  return inflight;
+}
+export function __resetStorageUsageForTests(): void { cache = null; inflight = null; }

@@ -54490,6 +54490,171 @@
         }
       }
     },
+    "/stack/v1/storage/usage": {
+      "get": {
+        "tags": [
+          "Declarations"
+        ],
+        "summary": "What uses each drive: models, styles, engines, Stack data and everything else",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "1",
+                "true"
+              ]
+            },
+            "required": false,
+            "name": "refresh",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Per-drive space use, cached five minutes; refresh=1 measures again.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "sampled_at": {
+                      "type": "string"
+                    },
+                    "drives": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "label": {
+                            "type": "string"
+                          },
+                          "root_path": {
+                            "type": "string"
+                          },
+                          "connected": {
+                            "type": "boolean"
+                          },
+                          "total_bytes": {
+                            "type": "number"
+                          },
+                          "free_bytes": {
+                            "type": "number"
+                          },
+                          "used_bytes": {
+                            "type": "number"
+                          },
+                          "model_bytes": {
+                            "type": "number"
+                          },
+                          "parts": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "kind": {
+                                  "type": "string",
+                                  "enum": [
+                                    "models",
+                                    "styles",
+                                    "engines",
+                                    "stack_data",
+                                    "other"
+                                  ]
+                                },
+                                "label": {
+                                  "type": "string"
+                                },
+                                "bytes": {
+                                  "type": "number"
+                                },
+                                "items": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "properties": {
+                                      "id": {
+                                        "type": "string"
+                                      },
+                                      "label": {
+                                        "type": "string"
+                                      },
+                                      "bytes": {
+                                        "type": "number"
+                                      }
+                                    },
+                                    "required": [
+                                      "id",
+                                      "label",
+                                      "bytes"
+                                    ]
+                                  }
+                                }
+                              },
+                              "required": [
+                                "kind",
+                                "label",
+                                "bytes"
+                              ]
+                            }
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "label",
+                          "root_path",
+                          "connected",
+                          "total_bytes",
+                          "free_bytes",
+                          "used_bytes",
+                          "model_bytes",
+                          "parts"
+                        ]
+                      }
+                    },
+                    "totals": {
+                      "type": "object",
+                      "properties": {
+                        "total_bytes": {
+                          "type": "number"
+                        },
+                        "free_bytes": {
+                          "type": "number"
+                        },
+                        "used_bytes": {
+                          "type": "number"
+                        },
+                        "model_bytes": {
+                          "type": "number"
+                        },
+                        "other_bytes": {
+                          "type": "number"
+                        }
+                      },
+                      "required": [
+                        "total_bytes",
+                        "free_bytes",
+                        "used_bytes",
+                        "model_bytes",
+                        "other_bytes"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "sampled_at",
+                    "drives",
+                    "totals"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/stack/v1/storage/caches": {
       "get": {
         "tags": [
