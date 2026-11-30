@@ -27,7 +27,7 @@ There is no read that says whether an admin exists: the page tries to sign in an
 
 | Screen | Routes |
 |---|---|
-| Overview, Health, Engines | `GET /healthz`, `GET /stack/v1/status`, `/roles`, `/health`, `/engines`, `/logs?tail=`; `POST /health/{code}/fix`, `/engines/{name}/restart`; the SSE feed `GET /stack/v1/events` |
+| Overview, Health, Engines | `GET /healthz`, `GET /stack/v1/status`, `/roles`, `/health`, `/engines`, `/logs?tail=`; `POST /health/{code}/fix`, `/health/{code}/snooze`, `/engines/{name}/restart`; the SSE feed `GET /stack/v1/events` |
 | Resources | `GET /stack/v1/resources/summary`, `/resources/history?range=1h\|24h\|7d` |
 | Features | `PUT /stack/v1/settings` with `stack.roles.<role>.enabled` and `.priority` |
 | Models | `GET /stack/v1/choices` and the writes under `/choices` ([choices](choices.md)); `POST /stack/v1/profiles/recommend`, `/profiles/apply`; `GET /models/catalog`, `/models`; `POST /models`; `DELETE /models/{id}` |

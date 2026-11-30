@@ -219,3 +219,52 @@ export function summaryDemo(total: number): Json {
     roles: PROCS.map((r) => ({ id: r.id, color_key: r.key, current_bytes: sizes[r.id] ?? 0, peak_bytes: (sizes[r.id] ?? 0) * 1.08, mean_bytes: (sizes[r.id] ?? 0) * 0.99 })),
   };
 }
+
+// ---- Laptop with an external graphics card (the "laptop" scenario) -----------
+
+export const laptopHardware = (): Json => ({
+  hardware: {
+    platform: "linux", arch: "x64", totalRamGb: 32, cpuCount: 16, isAppleSilicon: false, unifiedMemoryGb: 0,
+    cudaDevices: [
+      { index: 0, name: "NVIDIA GeForce RTX 4070 Laptop GPU", vramBytes: 8 * GB, usedVramBytes: 1.4 * GB, utilizationPct: 12 },
+      { index: 1, name: "NVIDIA GeForce RTX 4090", vramBytes: 24 * GB, usedVramBytes: 17.2 * GB, utilizationPct: 64 },
+    ],
+    freeDiskBytes: 612 * GB, totalDiskBytes: 1000 * GB, osVersion: "Ubuntu 24.04.3 LTS",
+  },
+});
+
+export const laptopCare = (): Json => {
+  const t = new Date().toISOString();
+  const s = (id: string, device_id: string, kind: string, label: string, unit: string, value: number, warn_at: number | null = null, critical_at: number | null = null) => ({ id, device_id, kind, label, unit, value, warn_at, critical_at });
+  return {
+    machine: { kind: "laptop", name: "Demo laptop", egpu: true, summary: "A laptop with an external graphics card" },
+    sampled_at: t, now: t,
+    management: { allowed: false, setting: "stack.care.management", lease_minutes: 15, helper_installed: false },
+    devices: [
+      { id: "computer", kind: "computer", name: "Demo laptop", detail: null, parent_id: null, external: false, provider: "machine" },
+      { id: "cpu", kind: "cpu", name: "Processor", detail: "16 cores", parent_id: "computer", external: false, provider: "hwmon" },
+      { id: "gpu0", kind: "gpu", name: "NVIDIA GeForce RTX 4070 Laptop GPU", detail: "8 GB", parent_id: "computer", external: false, provider: "nvidia" },
+      { id: "gpu1", kind: "gpu", name: "NVIDIA GeForce RTX 4090", detail: "24 GB, connected by Thunderbolt", parent_id: "computer", external: true, provider: "nvidia" },
+      { id: "fan1", kind: "fan", name: "Cooling fan", detail: null, parent_id: "computer", external: false, provider: "hwmon" },
+    ],
+    sensors: [
+      s("cpu.temp", "cpu", "temperature", "Processor", "C", 67, 85, 100), s("gpu0.temp", "gpu0", "temperature", "Graphics", "C", 52, 83, 92),
+      s("gpu1.temp", "gpu1", "temperature", "Graphics", "C", 71, 83, 92), s("gpu1.fan", "gpu1", "fan_speed", "Fan", "%", 58),
+      s("gpu1.power", "gpu1", "power", "Power", "W", 212), s("fan1.rpm", "fan1", "fan_speed", "Cooling fan", "rpm", 3100),
+      s("cpu.load", "cpu", "load", "Load", "%", 38),
+    ],
+    controls: [], alerts: [], unavailable: [{ provider: "razer", reason: "No Razer cooling pad is plugged in over USB." }],
+  };
+};
+
+export const laptopOsUpdates = (): Json => ({
+  supported: true, reason: null, provider: "apt", checked: true, checked_at: iso(3 * HOUR), list_refreshed_at: iso(3 * HOUR),
+  pending: [
+    { name: "linux-image-generic", from: "6.8.0-48", to: "6.8.0-50", security: true }, { name: "openssl", from: "3.0.13-0ubuntu3.4", to: "3.0.13-0ubuntu3.5", security: true },
+    { name: "curl", from: "8.5.0-2ubuntu10.5", to: "8.5.0-2ubuntu10.6", security: true }, { name: "firefox", from: "132.0", to: "133.0", security: false },
+    { name: "libreoffice-core", from: "24.2.5", to: "24.2.7", security: false },
+  ],
+  security_count: 3, reboot_required: false, reboot_reasons: [], can_apply: false, apply_blocked: "Installing updates is off. Turn it on in Settings.",
+  apply_setting: "stack.osupdates.apply", reboot_allowed: false,
+  run: { state: "idle", action: null, started_at: null, finished_at: null, message: null },
+});

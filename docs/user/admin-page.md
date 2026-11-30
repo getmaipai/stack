@@ -16,8 +16,8 @@ One password, set the first time you open the page. See [Sign in for the first t
 ## Overview
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="../images/admin/overview-desktop-dark.webp">
-  <img src="../images/admin/overview-desktop-light.webp" alt="Overview with status, version, uptime, memory, and one card per feature." width="720">
+  <source media="(prefers-color-scheme: dark)" srcset="../images/admin/overview-laptop-desktop-dark.webp">
+  <img src="../images/admin/overview-laptop-desktop-light.webp" alt="Overview of a laptop with an external graphics card: a needs-attention headline, separate cards for the machine, memory, disk, each graphics card and updates, then one card per feature." width="720">
 </picture>
 
 The first screen after you sign in. It shows status, version, how long the Stack has been up, how much memory is in use, and one card per feature. Each card says which model is answering. When a newer Stack exists, "Update available" shows here too.
@@ -28,9 +28,23 @@ The top of the Overview carries this Stack's name, so you can tell one Stack fro
 
 ### This computer
 
-Under the name is a **This computer** card. It says what the Stack found: the system and version, the processor cores, the memory, and the free disk. Every graphics card it detected gets its own card with its video memory, how much is in use and how busy it is, marked **Detected**. A Mac shows "Apple silicon graphics" sharing all its memory. A computer with no card says so and runs on the processor.
+Under the name is a group of separate cards, each showing one part of the computer. A card with nothing to show is left out.
 
-On a laptop or a desktop with sensors, a line also shows the machine, its hottest temperatures with fan speeds, and any alerts, with links to **Hardware** and to **Computer updates** when updates wait.
+- **The machine.** The system and version, the processor cores, and a chip if something needs a look.
+- **Memory.** A ring showing how much is in use. On a Mac, all memory is shared with the graphics, so one ring covers both.
+- **Disk.** A bar for the free space.
+- **One card per graphics card.** Its video memory, how much is in use and how busy it is, plus bars for temperature and fan speed when the computer reports them. A card connected from outside the computer (an eGPU) carries an **External** badge.
+- **Temperatures and fans.** The processor and the cooling, on a laptop or a desktop with sensors.
+- **System updates.** How many updates wait, with a link to **Computer updates**.
+- **Apple silicon.** On a Mac, the chip and its shared memory.
+
+A computer with no graphics card says so and runs on the processor. The cards link to **Hardware** for the details.
+
+On a wide window the page uses the full width, up to 90 rem, so the cards sit side by side. On a phone they stack.
+
+### What needs attention
+
+The headline says "Everything is running" or "Something needs attention". It counts every open item on **Health** except the quiet ones, so a warning counts too. Under it, a link such as "2 things are good to know" opens the quiet list. See [Health](#health).
 
 ## AI and models
 
@@ -53,8 +67,8 @@ A live bar of memory split by engine, then CPU, swap, waiting requests and disk 
 ## Hardware
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="../images/admin/hardware-desktop-dark.webp">
-  <img src="../images/admin/hardware-desktop-light.webp" alt="Hardware screen showing a Mac that the Stack can only read, and a list of what is not available on it." width="720">
+  <source media="(prefers-color-scheme: dark)" srcset="../images/admin/hardware-laptop-desktop-dark.webp">
+  <img src="../images/admin/hardware-laptop-desktop-light.webp" alt="Hardware screen for a laptop with an external graphics card, with temperature, fan and power readings per device." width="720">
 </picture>
 
 The page for this computer's temperatures, fans and power. Reading is always on, with no setting to turn on. The page lists each sensor with its warning and critical limits where the hardware gives them, and a one-hour history for each. Alerts show at the top.
@@ -84,10 +98,21 @@ Each installed engine with its version and a **Restart** button. The recent log 
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="../images/admin/health-desktop-dark.webp">
-  <img src="../images/admin/health-desktop-light.webp" alt="Health screen with two warnings, each with one fix button." width="720">
+  <img src="../images/admin/health-desktop-light.webp" alt="Health screen with items that need you, each with one button, and a quiet Good to know list." width="720">
 </picture>
 
-A short list of problems. Each one says what is wrong, why, and has one button to fix it. An empty list reads "No problems".
+A list of what needs you. Each item says what is wrong, why, and has one button, either a fix or a link to the screen where you finish the job. An empty list reads "All clear".
+
+Each item has a level:
+
+- **Critical** and **Error** (red) and **Warning** (amber) count as needing attention. They turn the Overview headline to "Something needs attention" and put a number on **Health** in the sidebar.
+- **Good to know** (quiet grey) is not a problem, such as a newer Stack release or an engine with a newer build. It gets a grey badge on the sidebar and its own list, and it is never counted.
+
+What can appear here: a full disk, waiting computer updates or a restart they need, a newer Stack, engines and models with newer builds, a stopped or stuck download, a setting that waits for a restart, a Tailscale address that is missing, a network route that is down, and hardware care alerts (a hot sensor, a stopped fan, an eGPU that went missing).
+
+Click **Remind me tomorrow** on an item to hide it for a day. It comes back if it is still true. Serious items, such as a critical temperature, a failed download or a full disk, cannot be hidden.
+
+Home shows the same items in its Repairs list, and gets one `health.changed` event with the counts when they change.
 
 ## Updates
 
@@ -110,8 +135,8 @@ Shows "Installed" and the newest release, with **Check now**, **Update to** and 
 ## Computer updates
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="../images/admin/os-updates-desktop-dark.webp">
-  <img src="../images/admin/os-updates-desktop-light.webp" alt="Computer updates screen with a Check now button." width="720">
+  <source media="(prefers-color-scheme: dark)" srcset="../images/admin/os-updates-laptop-desktop-dark.webp">
+  <img src="../images/admin/os-updates-laptop-desktop-light.webp" alt="Computer updates screen listing five waiting updates, three of them security updates." width="720">
 </picture>
 
 The operating system's own updates: how many are waiting, how many are security updates, and whether the computer needs a restart to finish an earlier one. Reading the list is local. **Check now** refreshes it from the package mirrors or from Apple.

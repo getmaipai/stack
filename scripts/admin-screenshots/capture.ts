@@ -22,12 +22,16 @@ const PASSWORD = "demo-admin-password-1";
 const THEME_KEY = "maipai.stack.admin.theme";
 
 const SCREENS = [
-  { id: "sign-in", hash: "", wait: 600 }, { id: "overview", hash: "overview", wait: 1200 }, { id: "models", hash: "models", wait: 2200 },
+  { id: "sign-in", hash: "", wait: 600 }, { id: "overview", hash: "overview", wait: 1200, tall: 1300 }, { id: "models", hash: "models", wait: 2200 },
   { id: "resources", hash: "resources", wait: 2600 }, { id: "engines", hash: "engines", wait: 1400 },
   { id: "health", hash: "health", wait: 1200 }, { id: "settings", hash: "settings", wait: 1500 }, { id: "updates", hash: "updates", wait: 1200 },
   { id: "tools", hash: "tools", wait: 1400 }, { id: "helper", hash: "helper", wait: 1500 },
   { id: "hardware", hash: "hardware", wait: 1800 }, { id: "stack-version", hash: "stack-version", wait: 1500 },
   { id: "os-updates", hash: "os-updates", wait: 1800 }, { id: "account", hash: "account", wait: 1200 },
+  // A laptop with an external graphics card (the "laptop" scenario replaces hardware, care and OS updates). Taller, so every card shows.
+  { id: "overview-laptop", hash: "overview", wait: 1600, scenario: "laptop", tall: 1500 },
+  { id: "hardware-laptop", hash: "hardware", wait: 2200, scenario: "laptop", tall: 1100 },
+  { id: "os-updates-laptop", hash: "os-updates", wait: 1800, scenario: "laptop" },
   // The recommended-setup rows of AI and models: each plan row's need and room (STACK-FIT-UI-01).
   { id: "models-fit", hash: "models", wait: 2600, open: `[...document.querySelectorAll('h2,h3,[data-slot="card-title"]')].find((h) => /What the recommended setup would do/.test(h.textContent))?.scrollIntoView({ block: "start" })` },
   // The Helper slide-over, opened from the top bar on the Overview.
@@ -73,6 +77,7 @@ await fetch(`${base}/stack/v1/settings/apply`, { method: "POST", headers: authed
 const real = async (path: string): Promise<Record<string, unknown>> => (await fetch(`${base}${path}`, { headers: { cookie: `stack_admin=${token}` } })).json() as Promise<Record<string, unknown>>;
 const totalBytes = ((await real("/stack/v1/status")).memory as { total_bytes: number }).total_bytes;
 
+let scenario = "";
 // What the page asks for that the demo replaces. Everything else goes to the scratch Stack.
 const overrides: Record<string, (url: URL) => Promise<unknown>> = {
   "/healthz": async () => demo.healthzDemo(await real("/healthz")),
@@ -81,6 +86,9 @@ const overrides: Record<string, (url: URL) => Promise<unknown>> = {
   "/stack/v1/health": async () => demo.healthDemo(),
   "/stack/v1/engines": async () => demo.patchEngines((await real("/stack/v1/engines")) as { engines: Record<string, unknown>[] }),
   "/stack/v1/logs": async () => demo.logsDemo(),
+  "/stack/v1/hardware": async () => (scenario === "laptop" ? demo.laptopHardware() : real("/stack/v1/hardware")),
+  "/stack/v1/care": async () => (scenario === "laptop" ? demo.laptopCare() : real("/stack/v1/care")),
+  "/stack/v1/os-updates": async () => (scenario === "laptop" ? demo.laptopOsUpdates() : real("/stack/v1/os-updates")),
   "/stack/v1/updates": async () => demo.updatesDemo(),
   "/stack/v1/models": async () => demo.modelsDemo(),
   "/stack/v1/check/latest": async () => demo.readinessDemo(),
@@ -137,8 +145,8 @@ await cdp("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-mo
 const evaluate = (expression: string) => cdp("Runtime.evaluate", { expression, awaitPromise: true, returnByValue: true });
 async function load(url: string) { await cdp("Page.navigate", { url }); await sleep(400); }
 
-async function shoot(file: string, size: (typeof SIZES)[number]) {
-  await cdp("Emulation.setDeviceMetricsOverride", { width: size.width, height: size.height, deviceScaleFactor: 1, mobile: size.mobile });
+async function shoot(file: string, size: (typeof SIZES)[number], tall?: number) {
+  await cdp("Emulation.setDeviceMetricsOverride", { width: size.width, height: tall && !size.mobile ? tall : size.height, deviceScaleFactor: 1, mobile: size.mobile });
   await sleep(300);
   const height = Number(((await evaluate("Math.ceil(document.documentElement.scrollHeight)")) as { result: { value: number } }).result.value);
   const h = Math.min(Math.max(size.height, height), size.cap);
@@ -162,13 +170,14 @@ try {
           await cdp("Network.deleteCookies", { name: "stack_admin", url: base });
           await load(`${base}/admin/`); await sleep(screen.wait);
         } else {
+          scenario = "scenario" in screen ? screen.scenario : "";
           await cdp("Network.setCookie", { name: "stack_admin", value: token, url: base, httpOnly: true, sameSite: "Strict" });
           await load(`${base}/admin/#/${screen.hash}`);
           await evaluate("location.reload()"); await sleep(screen.wait);
           if ("open" in screen && screen.open) { await evaluate(screen.open); await sleep(900); }
         }
         const file = join(outDir, `${screen.id}-${size.id}-${theme}.webp`);
-        await shoot(file, size);
+        await shoot(file, size, "tall" in screen ? screen.tall : undefined);
         count++;
         console.log(`wrote ${file}`);
       }

@@ -668,8 +668,10 @@ the real image generator is STACK-13b.
 ### Health
 
 Health is one keyed, durable list. An item has `code`, `severity`
-(`critical | error | warning`), `title`, `text`, `since`, `cause` and
-an optional `fix` with `label` and `action`. Raising a code updates the
+(`critical | error | warning | info`), `title`, `text`, `since`, `cause` and
+an optional `fix` with `label` and `action` (a Stack action, or `open_screen`
+with a `screen` id from `commons/spec/stack/screens.json`) and an optional
+`snoozable` flag. Raising a code updates the
 existing item rather than duplicating it; resolving or ignoring removes
 it from the active list; every change emits `health.changed`. Producers
 are explicit and each resolves its own code when the condition clears:
@@ -681,6 +683,20 @@ the supervisor (`engine.crashed`, `post-load-check-failed`,
 `check-fit-together`). Home shows the list, renders the fix button and
 calls `POST /stack/v1/health/{code}/fix`; the Stack runs the repair
 (restart the engine, free memory, roll back) and reports the result.
+
+Most producers are sources in the needs-attention registry
+(`backend/src/lib/attention.ts`, sources in `attentionProviders.ts`): disk
+space, OS updates and restarts, newer Stack and engine or model builds,
+stuck downloads, settings waiting for a restart, Tailscale, network routes
+and hardware care. A source returns plain problems; the registry raises
+them, resolves any item under its prefix that is no longer reported, and
+sweeps once a minute and whenever health or status is read. One rule
+everywhere: needs attention is every open item that is not `info`, and
+`info` is a quiet "good to know" that is never counted.
+`POST /stack/v1/health/{code}/snooze` hides a snoozable item for one day
+(404 when it is not snoozable). `health.changed` carries `needs` and `info`
+counts. Plan and the full condition table:
+`docs/plans/needs-attention-2026-11-30.md`.
 
 ### Readiness
 
