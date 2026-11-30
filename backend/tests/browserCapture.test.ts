@@ -1,6 +1,6 @@
 // BROWSER-19: the hosted browser's real-screen capture: sizes, the ffmpeg command, and the feed that turns one process's units into wire frames.
 import { describe, expect, test } from "bun:test";
-import { CAPTURE_FPS, CaptureFeed, captureArgs, captureCommand, captureSize, isVideoFrame, videoFrame, viewportFor, VIDEO_HEADER_BYTES, VIDEO_MARKER } from "@/lib/browserCapture";
+import { AUDIO_ALIGN_MS, CAPTURE_FPS, CaptureFeed, captureArgs, captureCommand, captureSize, isVideoFrame, videoFrame, viewportFor, VIDEO_HEADER_BYTES, VIDEO_MARKER } from "@/lib/browserCapture";
 import type { TsUnit } from "@/lib/mpegTs";
 import { audioFrame, isAudioFrame } from "@/lib/browserAudio";
 import { SCREEN_HEIGHT, SCREEN_WIDTH } from "@/lib/browserMachine";
@@ -98,7 +98,7 @@ describe("CaptureFeed", () => {
     feed.unit(audio(1010)); // arrives long after: the stamp does not care
     feed.unit(video(1033.3));
     expect(sent.length).toBe(3);
-    expect(at(sent[1]!) - at(sent[0]!)).toBeCloseTo(10, 6);
+    expect(at(sent[1]!) - at(sent[0]!)).toBeCloseTo(10 + AUDIO_ALIGN_MS, 6); // sound carries the one measured alignment constant
     expect(at(sent[2]!) - at(sent[0]!)).toBeCloseTo(33.3, 6);
   });
 
