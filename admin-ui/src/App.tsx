@@ -40,6 +40,8 @@ interface NavItem extends MenuScreen { Icon: typeof LayoutDashboard; group: stri
 /** Icons and the phone bar's four main places are presentation only; labels, questions and grouping come from the shared spec (`./menu`). */
 const ICONS: Record<string, typeof LayoutDashboard> = { overview: LayoutDashboard, models: Boxes, styles: PaletteIcon, browser: Globe, modes: ToggleRight, health: HeartPulse, helper: Sparkles, resources: Gauge, engines: Cpu, updates: CircleArrowUp, settings: SlidersHorizontal, tools: Wrench, "stack-version": PackageCheck, connections: KeyRound, account: UserCog };
 const PRIMARY_IDS = ["overview", "models", "health", "helper"];
+const REPO_URL = "https://github.com/getmaipai/stack";
+const SPONSOR_URL = "https://github.com/sponsors/getmaipai";
 const GROUPS = MENU.map((g) => ({ ...g, order: g.screens.map((s) => s.id) }));
 const NAV: NavItem[] = [...MENU.flatMap((g) => g.screens.map((s) => ({ ...s, Icon: ICONS[s.id] ?? LayoutDashboard, group: g.id, more: !PRIMARY_IDS.includes(s.id) })))];
 const groupLabel = (g: string) => GROUPS.find((x) => x.id === g)?.label ?? g;
@@ -131,7 +133,7 @@ function Signed({ onSignedOut, serverName }: { onSignedOut: () => void; serverNa
       <nav aria-label="Main" className="hidden w-60 shrink-0 flex-col gap-1 overflow-y-auto border-e bg-sidebar p-4 text-sidebar-foreground md:sticky md:top-0 md:flex md:h-dvh md:self-start">
         <div className="flex items-center gap-3 px-2 pb-2 pt-1">
           <IconChip Icon={Layers} size="md" />
-          <div className="min-w-0 leading-tight"><p className="break-words font-semibold tracking-tight" title={serverName}>{serverName || "MaiPai Stack"}</p><p className="text-xs text-muted-foreground">MaiPai Stack admin</p></div>
+          <div className="min-w-0 leading-tight"><p className="break-words text-sm font-semibold tracking-tight" title={serverName}>{serverName || "MaiPai Stack"}</p><p className="text-xs text-muted-foreground">MaiPai Stack admin</p></div>
         </div>
         <div className="flex flex-col gap-0.5">{NAV.filter((n) => n.id === "overview").map(navButton)}</div>
         {GROUPS.map((g) => (
@@ -140,6 +142,10 @@ function Signed({ onSignedOut, serverName }: { onSignedOut: () => void; serverNa
             {NAV.filter((n) => n.group === g.id && n.id !== "overview").map(navButton)}
           </div>
         ))}
+        <div className="mt-auto flex flex-col gap-1 border-t px-2 pt-3 text-xs text-muted-foreground">
+          <a className="underline-offset-2 hover:underline" href={REPO_URL} target="_blank" rel="noopener noreferrer">Source code on GitHub</a>
+          <p>The Stack is free and open source. If it is useful to you, <a className="underline underline-offset-2 hover:text-foreground" href={SPONSOR_URL} target="_blank" rel="noopener noreferrer">sponsor the project</a>.</p>
+        </div>
       </nav>
       <div className="flex min-h-0 min-w-0 flex-1 flex-col pb-24 md:pb-0">
         <header className="z-10 flex shrink-0 items-center gap-2 border-b bg-background/75 px-4 py-3 backdrop-blur-xl md:px-8">
@@ -172,7 +178,7 @@ function Signed({ onSignedOut, serverName }: { onSignedOut: () => void; serverNa
             </div>
           )}
           <div key={screen} className="animate-in fade-in slide-in-from-bottom-2 duration-300 motion-reduce:animate-none">
-            {screen === "overview" && <Overview snap={snap} go={(id) => go(id)} />}
+            {screen === "overview" && <Overview snap={snap} go={(id) => go(id)} serverName={serverName} />}
             {screen === "resources" && <Resources changed={snap.status} go={(id) => go(id)} />}
             {screen === "health" && <Health snap={snap} refresh={refresh} notify={notify} />}
             {screen === "engines" && <Engines snap={snap} refresh={refresh} notify={notify} />}

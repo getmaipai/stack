@@ -17,6 +17,7 @@ import type { Tone } from "./kit";
 import { roleIcon } from "./roleIcons";
 import { useRecent } from "./useHistory";
 import type { RoleGroup } from "./roleWords";
+import { ThisComputer } from "./ThisComputer";
 import { StatDetails, type StatKind } from "./StatSheet";
 import { modelsHint } from "./statDetails";
 import { createStackClient } from "./stackClient";
@@ -113,7 +114,7 @@ function RoleSheet({ role, onClose, go }: { role: Role | null; onClose: () => vo
   );
 }
 
-export function Overview({ snap, go }: { snap: Snapshot; go: (screen: string) => void }) {
+export function Overview({ snap, go, serverName }: { snap: Snapshot; go: (screen: string) => void; serverName: string }) {
   const [open, setOpen] = useState<Role | null>(null);
   const [detail, setDetail] = useState<StatKind | null>(null);
   const [disks, setDisks] = useState<StackDrive[] | null>(null);
@@ -160,6 +161,8 @@ export function Overview({ snap, go }: { snap: Snapshot; go: (screen: string) =>
           </div>
         </div>
       </section>
+
+      <ThisComputer serverName={serverName} />
 
       <section aria-label="Live" className="grid grid-cols-2 gap-3 xl:grid-cols-4">
         <StatTile Icon={MemoryStick} label="Memory" value={`${Math.round(ratio * 100)}%`} series={recent.history?.points.map((p) => (p.total > 0 ? (p.used / p.total) * 100 : 0))} max={100} hint={`${bytes(used)} in use; how much of the computer's memory is occupied.`} onOpen={() => setDetail("memory")} />

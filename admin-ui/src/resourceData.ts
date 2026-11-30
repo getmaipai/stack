@@ -182,3 +182,6 @@ export function shortWhy(row: EngineRow): string {
   const stay = row.pinned ? "Pinned in memory." : row.residency === "resident" ? "Stays loaded so answers start at once." : "Loads when asked, unloads when idle.";
   return `${purpose} ${stay}`;
 }
+
+export interface CudaDevice { index: number; name: string; vramBytes: number; usedVramBytes?: number; utilizationPct?: number }
+export interface Hardware { platform: string; arch: string; totalRamGb: number; cpuCount: number; isAppleSilicon: boolean; unifiedMemoryGb: number; cudaDevices: CudaDevice[]; freeDiskBytes: number | null; totalDiskBytes: number | null; osVersion: string }
