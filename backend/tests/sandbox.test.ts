@@ -323,3 +323,19 @@ test("GET /stack/v1/sandboxes/runtime answers before the id route", async () => 
   expect(res.status).toBe(200);
   expect(await res.json()).toMatchObject({ container_system: "running", image_built: false });
 });
+
+test("Containerfile: a failed apk add fails the build (no `|| true` masking, explicit missing-tools check)", () => {
+  const text = readFileSync(join(import.meta.dir, "..", "sandbox", "Containerfile"), "utf8");
+  const run = text.split(/\n(?=[A-Z]+ )/).find((b) => b.startsWith("RUN") && b.includes("apk add"));
+  expect(run).toBeDefined();
+  const joined = (run as string).replace(/\\\n/g, " ");
+  expect(joined).toContain("set -eu");
+  const stmts = joined.replace(/^RUN /, "").split(";").map((x) => x.trim()).filter(Boolean);
+  const apkAt = stmts.findIndex((x) => x.includes("apk add"));
+  const checkAt = stmts.findIndex((x) => x.includes("exit 1"));
+  expect(checkAt).toBeGreaterThan(apkAt);
+  // Nothing from the apk statement up to the check may swallow a failure.
+  for (const x of stmts.slice(apkAt, checkAt + 1)) expect(/\|\|\s*(true|:)\b|\|\|\s*:/.test(x)).toBe(false);
+  // The only allowed mask is the final setuid strip (find), never joined to apk by &&.
+  expect(joined).not.toMatch(/apk add[^;]*&&[^;]*\|\|\s*true/);
+});

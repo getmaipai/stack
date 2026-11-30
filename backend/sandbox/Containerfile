@@ -5,9 +5,14 @@ FROM alpine:3.22
 # libstdc++ and libgcc: the musl OpenCode binary links them dynamically (without them exec exits 127, found in the Home Code end-to-end run).
 # What the lock needs: nftables to load the rules, capsh (libcap-utils) to drop the rights for good, bash for capsh's shell,
 # netcat and curl for the gate probe, git for the agent's work. TODO (CODE-SANDBOX-01b, later slices): ripgrep, jq, Python, Node, Go, Rust.
-RUN apk add --no-cache nftables libcap libcap-utils bash netcat-openbsd curl git libstdc++ libgcc \
- && adduser -D -u 1000 agent \
- && find / -xdev -perm /6000 -type f -exec chmod a-s {} + 2>/dev/null || true
+RUN set -eu; \
+    apk add --no-cache nftables libcap libcap-utils bash netcat-openbsd curl git libstdc++ libgcc; \
+    adduser -D -u 1000 agent; \
+    missing=""; \
+    for t in nft capsh bash nc curl git; do command -v "$t" >/dev/null 2>&1 || missing="$missing $t"; done; \
+    for l in libstdc++.so.6 libgcc_s.so.1; do [ -e "/usr/lib/$l" ] || missing="$missing $l"; done; \
+    if [ -n "$missing" ]; then echo "image build failed: these tools are missing after apk add:$missing. Check the package names and the Alpine mirror, then rebuild." >&2; exit 1; fi; \
+    find / -xdev -perm /6000 -type f -exec chmod a-s {} + 2>/dev/null || true
 # OpenCode, pinned to one release and checked against its published sha256 (the build fails on a mismatch). The musl build matches Alpine.
 ARG TARGETARCH
 ARG OPENCODE_VERSION=1.19.6
