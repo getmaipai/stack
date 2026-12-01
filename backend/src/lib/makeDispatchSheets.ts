@@ -36,6 +36,13 @@ const TILE_VIEWS: readonly string[] = [
 ];
 
 const PANEL_TRIES = 3;
+/** Every picture an edit carries slows it (four references run past the engine's four minute limit), so a place or object panel is drawn from two of the supplied pictures: the one for this panel and the next, going round, so every supplied picture is used. A person or an animal keeps the first picture as the identity and every other one as a reference. */
+export function panelReferences(kind: Kind | undefined, references: readonly string[], index: number): string[] {
+  if ((kind !== "place" && kind !== "object") || references.length <= 2) return [...references];
+  const first = references[index % references.length]!;
+  const second = references[(index + 1) % references.length]!;
+  return [first, second];
+}
 const PANEL_RETRY_PAUSE_MS = 45_000;
 /** A panel failure worth asking again for: the computer was too busy or the engine could not take it now. A refusal of the picture itself (a plain `not_available` line about the content or inputs) is final. */
 export function panelWorthRetrying(made: { status: number; body: unknown }): boolean {
@@ -79,7 +86,7 @@ async function makePieces(job: "character_sheet" | "contact_sheet", request: { a
   const bytes = await readAll(request.references, read);
   if (!bytes) return UNREADABLE;
   const cached: PictureBytes = async (reference) => bytes.found.get(reference) ?? null;
-  const [main, ...rest] = request.references as [string, ...string[]];
+  const refs = request.references;
   const pieces: string[] = [];
   const notes: string[] = [];
   const held = new Map<string, { bytes: Uint8Array; type: string }>();
@@ -87,11 +94,12 @@ async function makePieces(job: "character_sheet" | "contact_sheet", request: { a
   // A background sheet waits as long as each panel needs (the shared GPU may be busy). A kept panel expires after a few minutes, so each is read the moment it is made.
   const send: FormForward = run ? async (path, form) => { form.set("timeout_ms", String(run.panelWaitMs)); return forward(path, form); } : forward;
   for (const [index, description] of prompts.entries()) {
-    let made = await dispatchPictureEdit({ job: "picture_edit", audience: request.audience, picture: main, description, level: request.level, ...(rest.length ? { references: rest } : {}) }, plan, cached, send);
+    const [main, ...rest] = panelReferences(request.kind, refs, index);
+    let made = await dispatchPictureEdit({ job: "picture_edit", audience: request.audience, picture: main!, description, level: request.level, ...(rest.length ? { references: rest } : {}) }, plan, cached, send);
     // A background sheet outlasts a busy computer: a panel the Stack stopped because the machine got too busy is asked for again after a pause (three tries), not the whole sheet lost.
     for (let attempt = 1; run && attempt < PANEL_TRIES && made.status !== 200 && made.status !== 202 && panelWorthRetrying(made); attempt++) {
       await run.pause(PANEL_RETRY_PAUSE_MS);
-      made = await dispatchPictureEdit({ job: "picture_edit", audience: request.audience, picture: main, description, level: request.level, ...(rest.length ? { references: rest } : {}) }, plan, cached, send);
+      made = await dispatchPictureEdit({ job: "picture_edit", audience: request.audience, picture: main!, description, level: request.level, ...(rest.length ? { references: rest } : {}) }, plan, cached, send);
     }
     if (made.status !== 200 && made.status !== 202) return made;
     const piece = made.body as { id: string; state: string; files: string[]; made_with: { notes: string[] } | null };

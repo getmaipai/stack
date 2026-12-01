@@ -4,7 +4,7 @@ import { takeResult } from "@/imagetools/imageTools";
 import golden from "./fixtures/sheet-panels-golden.json";
 import { PART_DEFS } from "@/lib/partDefs";
 import { PICTURE_UNREADABLE_LINE, WIRED_JOBS, type FormForward, type PictureBytes } from "@/lib/makeDispatch";
-import { CONTACT_SHEET_MAX_TILES, characterPanelPrompts, dispatchCharacterSheet, dispatchContactSheet } from "@/lib/makeDispatchSheets";
+import { CONTACT_SHEET_MAX_TILES, characterPanelPrompts, panelReferences, dispatchCharacterSheet, dispatchContactSheet } from "@/lib/makeDispatchSheets";
 import { __setSheetPauseForTests, getSheetJob } from "@/lib/sheetJobs";
 import { __resetPartChoicesForTests } from "@/lib/partChoices";
 import type { StackPartView } from "@maipai/spec/stack/ts/stack-part-view.js";
@@ -97,9 +97,18 @@ test("compose true refuses when the serving pack has no layout", async () => {
 
 test("extra references ride along; the first is the picture to change", async () => {
   const { calls, forward } = fakeForward();
-  const req = character({ kind: "object", references: ["data:image/png;base64,AAAA", "data:image/png;base64,BBBB", "data:image/png;base64,CCCC"] });
+  const refs = ["data:image/png;base64,AAAA", "data:image/png;base64,BBBB", "data:image/png;base64,CCCC"];
+  const req = character({ kind: "person", references: refs });
   await dispatchCharacterSheet(req, plan(req), read, forward);
   expect(calls.every((c) => c.references === 2)).toBe(true);
+});
+
+test("a place or object panel is drawn from two of the supplied pictures, going round, so no edit carries more", () => {
+  const refs = ["a", "b", "c", "d"];
+  expect(panelReferences("place", refs, 0)).toEqual(["a", "b"]);
+  expect(panelReferences("place", refs, 3)).toEqual(["d", "a"]);
+  expect(panelReferences("object", ["a", "b"], 1)).toEqual(["a", "b"]);
+  expect(panelReferences("person", refs, 2)).toEqual(refs);
 });
 
 test("each reference is read once, however many panels are made", async () => {
