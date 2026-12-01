@@ -12,7 +12,7 @@ import { BrowserCapture, captureSize, viewportFor, type CaptureEvents } from "@/
 import { DEAD_SESSION_REAP_MS, DisplayWatch, displayProblems, lookInMachine, reapWhenDead } from "@/lib/browserDisplay";
 import { logger } from "@/lib/log";
 import { SCREEN_DENSITY } from "@/lib/browserMachine";
-import { BrowserError, BrowserSessions, type PageLike } from "@/lib/browserSessions";
+import { BrowserError, BrowserSessions, hiddenElementError, type PageLike } from "@/lib/browserSessions";
 import type { AxNode } from "@/lib/browserSnapshot";
 import { MB } from "@/lib/browserDownloads";
 import { PROFILE_NAME_MESSAGE, isProfileName, loadProfile, saveProfile } from "@/lib/browserProfiles";
@@ -52,7 +52,7 @@ export function pageAdapter(first: Page, machine?: string, sessionId?: string, p
       const { model } = await client.send("DOM.getBoxModel", { backendNodeId });
       const [x1, y1, x2, y2, x3, y3, x4, y4] = model.content;
       return { client, x: (x1! + x2! + x3! + x4!) / 4, y: (y1! + y2! + y3! + y4!) / 4 };
-    } catch (error) { await client.detach().catch(() => undefined); throw error; }
+    } catch (error) { await client.detach().catch(() => undefined); throw hiddenElementError(error); }
   };
   // The toolbar's loading light: a main-frame navigation starts it; load, a failed navigation or 30 s ends it.
   let loading = false; let loadingTimer: ReturnType<typeof setTimeout> | undefined;

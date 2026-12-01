@@ -13,6 +13,13 @@ export class BrowserError extends Error {
   constructor(readonly code: BrowserErrorCode, message: string, readonly status: number) { super(message); }
 }
 
+/** An element with no box (hidden, collapsed or off the page) cannot be clicked or typed into: say so in words, as a 409 the agent can act on, never an unexpected failure. */
+export function hiddenElementError(error: unknown): unknown {
+  const text = error instanceof Error ? error.message : "";
+  if (/box model|not visible|no (content )?quads|could not find node|node.*detached/i.test(text)) return new BrowserError("stale_ref", "That element is not visible on the page right now (hidden or collapsed). Take a new snapshot, scroll to it or open the menu that holds it, and use a visible element.", 409);
+  return error;
+}
+
 /** The few puppeteer calls this layer uses, so tests can stand in for a real page. */
 export interface PageLike {
   goto(url: string): Promise<{ status: number; url: string }>;

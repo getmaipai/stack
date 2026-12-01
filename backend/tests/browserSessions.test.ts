@@ -108,3 +108,13 @@ describe("browser memory admission", () => {
     expect(s.view("b").egress).toBeNull();
   });
 });
+
+test("an element with no box is reported as a 409 in words, and other errors pass through", async () => {
+  const { hiddenElementError, BrowserError } = await import("@/lib/browserSessions");
+  const hidden = hiddenElementError(new Error("Could not compute box model."));
+  expect(hidden).toBeInstanceOf(BrowserError);
+  expect((hidden as InstanceType<typeof BrowserError>).status).toBe(409);
+  expect((hidden as Error).message).toContain("not visible");
+  const other = new Error("the pipe closed");
+  expect(hiddenElementError(other)).toBe(other);
+});
