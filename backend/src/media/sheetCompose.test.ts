@@ -22,8 +22,8 @@ test("sheet slots and ffmpeg arguments match the goldens", () => {
   const filter = args[args.indexOf("-filter_complex") + 1]!;
   expect(filter.startsWith("color=c=white:s=12x4[base];")).toBe(true);
   for (const [i, slot] of slots.entries()) {
-    expect(filter).toContain(`[${i}:v]scale=${slot.width}:${slot.height}:force_original_aspect_ratio=decrease,pad=${slot.width}:${slot.height}:(ow-iw)/2:(oh-ih)/2:color=white[p${i}]`);
-    expect(filter).toContain(`[p${i}]overlay=${slot.x}:${slot.y}[b${i}]`);
+    expect(filter).toContain(`[${i}:v]scale=${slot.width}:${slot.height}:force_original_aspect_ratio=decrease[p${i}]`);
+    expect(filter).toContain(`[p${i}]overlay=${slot.x}+(${slot.width}-w)/2:${slot.y}+(${slot.height}-h)/2[b${i}]`);
   }
 });
 
