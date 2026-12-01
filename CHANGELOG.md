@@ -11,6 +11,8 @@ is published yet. This file tracks what either picks up.
 
 ### Next release
 
+- Memory for AI on the AI and models page is one row per graphics card and one sentence; system memory and the rest sit behind "Details" (pins `@maipai/ui` 0.5.869).
+
 - The AI and models page is simpler: the Memory for AI card shows one sentence and one bar, the per-card detail and "runs on" rows are folded behind "Details", and "Setup for this computer" moves under "More" (pins `@maipai/ui` 0.5.865).
 
 ### 0.3.5
