@@ -16,6 +16,7 @@ import { StackClipDialogue } from "@maipai/spec/stack/ts/stack-make.js";
 import { JobFailure } from "@/lib/jobs";
 import { decodeWave } from "@/speech/audio";
 import { resolveReadable } from "./paths";
+import { CameraKind, RealismSpec, realismChecks } from "./verifyRealism";
 import { probeFile, type ProbeResult } from "./probe";
 import type { Runner } from "./run";
 
@@ -32,6 +33,10 @@ export const VerifyShot = z.object({
   dialogue: StackClipDialogue.optional(),
   /** Sound expected in this shot. Default: true when there is a line, false otherwise. */
   sound: z.boolean().optional(),
+  /** Camera motion this shot should show (item 8): still, handheld or any. Checked only when the caller declares realism. */
+  camera: CameraKind.optional(),
+  /** How the picture joins the shot before it: a hard cut (default) or a blend. Only hard cuts are looked for. */
+  join: z.enum(["cut", "blend"]).optional(),
 }).strict().refine((shot) => shot.end_s > shot.start_s, "A shot's end must be after its start.");
 export const VerifyInput = z.object({
   path: z.string().min(1).max(4096),
@@ -45,6 +50,8 @@ export const VerifyInput = z.object({
     has_video: z.boolean().optional(),
     has_audio: z.boolean().optional(),
     audio_channels: z.number().int().min(1).max(8).optional(),
+    /** What the film's type profile declares about its finished sound and picture; nothing here runs unless it is sent. */
+    realism: RealismSpec.optional(),
   }).strict().default({ shots: [] }),
   /** Home's CLIP_RULES numbers for the black and frozen checks; absent keys take the defaults below. */
   rules: z.object({ blackLuma: z.number().min(0).max(255), blackSeconds: z.number().min(0.04).max(30), frozenDiff: z.number().min(0).max(255), frozenSeconds: z.number().min(0.04).max(60) }).partial().strict().default({}),
@@ -360,6 +367,7 @@ export async function verifyFile(rawInput: VerifyInput, deps: VerifyDeps): Promi
         }
       }
     }
+    if (exp.realism) await realismChecks({ path, duration, hasVideo: probe.has_video, hasAudio: probe.has_audio, shots: shots.map((x) => ({ id: x.id, start_s: x.start_s, end_s: x.end_s, ...(x.camera ? { camera: x.camera } : {}), ...(x.join ? { join: x.join } : {}) })), spec: exp.realism, run: deps.run, ffmpeg: deps.ffmpeg, signal: deps.signal, work, add, incomplete, tick });
   } finally { rmSync(work, { recursive: true, force: true }); }
 
   const failed = checks.some((c) => c.status === "fail");
