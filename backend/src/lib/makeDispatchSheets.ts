@@ -42,7 +42,8 @@ export async function readPiece(file: string, read: PictureBytes): Promise<{ byt
   if (kept) return { bytes: kept.png, type: "image/png" };
   return read(file);
 }
-const PANEL_TRIES = 3;
+/** A background sheet is patient: the picture engine is often away for a while (a coding session holds the machine, the computer is busy), so a panel is asked for again once a minute for up to 45 minutes before the sheet gives up. */
+const PANEL_TRIES_BACKGROUND = 45;
 /** Every picture an edit carries slows it (four references run past the engine's four minute limit), so a place or object panel is drawn from two of the supplied pictures: the one for this panel and the next, going round, so every supplied picture is used. A person or an animal keeps the first picture as the identity and every other one as a reference. */
 export function panelReferences(kind: Kind | undefined, references: readonly string[], index: number): string[] {
   if ((kind !== "place" && kind !== "object") || references.length <= 2) return [...references];
@@ -50,12 +51,12 @@ export function panelReferences(kind: Kind | undefined, references: readonly str
   const second = references[(index + 1) % references.length]!;
   return [first, second];
 }
-const PANEL_RETRY_PAUSE_MS = 45_000;
+const PANEL_RETRY_PAUSE_MS = 60_000;
 /** A panel failure worth asking again for: the computer was too busy or the engine could not take it now. A refusal of the picture itself (a plain `not_available` line about the content or inputs) is final. */
 export function panelWorthRetrying(made: { status: number; body: unknown }): boolean {
   if (made.status >= 500) return true;
   const text = JSON.stringify(made.body ?? "").toLowerCase();
-  return /too busy|busy|start again|try again|too long|timeout|mode_change|cancel/.test(text);
+  return /too busy|busy|start again|try again|too long|timeout|mode_change|cancel|unavailable|not ready|coding|resting|waiting/.test(text);
 }
 
 const SUBJECT_WORDS: Readonly<Record<Kind, string>> = { person: "person", pet: "animal", object: "object", place: "place" };
@@ -104,7 +105,7 @@ async function makePieces(job: "character_sheet" | "contact_sheet", request: { a
     const [main, ...rest] = panelReferences(request.kind, refs, index);
     let made = await dispatchPictureEdit({ job: "picture_edit", audience: request.audience, picture: main!, description, level: request.level, ...(rest.length ? { references: rest } : {}) }, plan, cached, send);
     // A background sheet outlasts a busy computer: a panel the Stack stopped because the machine got too busy is asked for again after a pause (three tries), not the whole sheet lost.
-    for (let attempt = 1; run && attempt < PANEL_TRIES && made.status !== 200 && made.status !== 202 && panelWorthRetrying(made); attempt++) {
+    for (let attempt = 1; run && attempt < PANEL_TRIES_BACKGROUND && made.status !== 200 && made.status !== 202 && panelWorthRetrying(made); attempt++) {
       await run.pause(PANEL_RETRY_PAUSE_MS);
       made = await dispatchPictureEdit({ job: "picture_edit", audience: request.audience, picture: main!, description, level: request.level, ...(rest.length ? { references: rest } : {}) }, plan, cached, send);
     }
@@ -181,6 +182,7 @@ function startSheet(job: "character_sheet" | "contact_sheet", plan: Planned, cou
       const end = await runner(run);
       if (end.status === 200) return end.body as StackMakeResult;
       const line = (end.body as { line?: string } | null)?.line;
+      console.error("[sheet] background sheet failed:", end.status, JSON.stringify(end.body ?? "").slice(0, 600));
       return { ...sheetResult(job, run.id, "running", 0, line || "The sheet could not be finished. Try again.", [], plan, []), state: "failed" } as StackMakeResult;
     },
   );
