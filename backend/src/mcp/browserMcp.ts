@@ -9,6 +9,8 @@ if (!key.startsWith("mpk_")) {
 
 const stack = (process.env.MAIPAI_STACK_URL ?? "http://127.0.0.1:8770").replace(/\/+$/, "");
 const sessionsPath = "/stack/v1/browser/sessions";
+// A new session's first page can fail once while its network settles (seen live as net::ERR_NETWORK_CHANGED), so the first open retries.
+const RETRY_MS = Number(process.env.MAIPAI_MCP_RETRY_MS ?? 1500);
 
 type ToolResult = { content: Array<Record<string, string>>; isError?: boolean };
 const asText = (text: string): ToolResult => ({ content: [{ type: "text", text }] });
@@ -41,8 +43,12 @@ async function callTool(name: string, args: Record<string, any>): Promise<ToolRe
       if (!created.ok) return asError(await errorText(created));
       const session = (await created.json()) as { id: string };
       if (typeof args.url !== "string") return asText(JSON.stringify(session));
-      const gone = await ask(`${sessionsPath}/${session.id}/goto`, "POST", { address: args.url });
-      if (!gone.ok) return asError(await errorText(gone));
+      let gone = await ask(`${sessionsPath}/${session.id}/goto`, "POST", { address: args.url });
+      for (let tries = 0; !gone.ok && gone.status === 502 && tries < 2; tries += 1) {
+        await Bun.sleep(RETRY_MS);
+        gone = await ask(`${sessionsPath}/${session.id}/goto`, "POST", { address: args.url });
+      }
+      if (!gone.ok) return asError(`${await errorText(gone)} The session ${session.id} is open; retry browser_goto on it or close it with browser_close.`);
       return asText(JSON.stringify(await gone.json()));
     }
     const routes: Record<string, () => Promise<Response>> = {

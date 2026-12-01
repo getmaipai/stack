@@ -5,6 +5,8 @@ const ENTRY = new URL("../src/mcp/browserMcp.ts", import.meta.url).pathname;
 const seen: Array<{ method: string; path: string; auth: string | null; body: string }> = [];
 let fake: ReturnType<typeof Bun.serve>;
 let url = "";
+let gotos = 0;
+let flaky = false;
 
 beforeAll(() => {
   fake = Bun.serve({
@@ -16,7 +18,7 @@ beforeAll(() => {
       if (path.endsWith("/screenshot")) return new Response(new Uint8Array([137, 80, 78, 71]), { headers: { "content-type": "image/png" } });
       if (path.endsWith("/snapshot")) return Response.json({ tree: "[e1] link Home" });
       if (request.method === "POST" && path === "/stack/v1/browser/sessions") return Response.json({ id: "person-abc12345", address: "about:blank" }, { status: 201 });
-      if (path.endsWith("/goto")) return Response.json({ address: "https://example.com/" });
+      if (path.endsWith("/goto")) { gotos += 1; if (request.headers.get("x-flaky") !== null || (flaky && gotos === 1)) return Response.json({ error: "The page did not load (net::ERR_NETWORK_CHANGED)." }, { status: 502 }); return Response.json({ address: "https://example.com/" }); }
       return Response.json({ sessions: [] });
     },
   });
@@ -105,4 +107,14 @@ test("nothing but protocol is written to stdout", async () => {
     const reply = await p.next();
     expect(reply.jsonrpc).toBe("2.0");
   } finally { p.child.kill(); }
+});
+
+test("a first page that fails once while the network settles is retried, and a lasting failure names the open session", async () => {
+  seen.length = 0; gotos = 0; flaky = true;
+  const p = start({ MAIPAI_STACK_APP_KEY: KEY, MAIPAI_MCP_RETRY_MS: "10" });
+  try {
+    const opened = await p.call(1, "browser_open", { url: "https://example.com/" });
+    expect(opened.result.isError).not.toBe(true);
+    expect(seen.filter((s) => s.path.endsWith("/goto")).length).toBe(2);
+  } finally { flaky = false; p.child.kill(); }
 });
