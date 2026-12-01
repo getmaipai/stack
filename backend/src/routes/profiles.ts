@@ -2,6 +2,7 @@
 // recommended and the shipped templates; `apply` writes the role enable and priority settings (the same ones as ADMIN-04, audited like
 // every admin action) and starts the pinned installs the plan lacks as ordinary model install jobs. Home and the admin page both call these
 // and never choose a tier themselves.
+import { probeCards, type GpuCard } from "@/lib/gpuProbe";
 import { createRoute, z } from "@hono/zod-openapi";
 import { apiRouter, ErrorSchema } from "@maipai/core/src/openapi";
 import type { AppEnv } from "@/types";
@@ -27,7 +28,7 @@ const PlanRoleSchema = z.object({
 });
 const PlanSchema = z.object({
   tier: TierId, chat_model: z.string(),
-  budget: z.object({ total_bytes: z.number(), os_reserve_bytes: z.number(), working_margin_bytes: z.number(), resident_cap_bytes: z.number(), resident_bytes: z.number(), room_bytes: z.number(), tight: z.boolean() }),
+  budget: z.object({ total_bytes: z.number(), os_reserve_bytes: z.number(), working_margin_bytes: z.number(), resident_cap_bytes: z.number(), devices: z.array(z.object({ name: z.string(), kind: z.enum(["internal", "external", "cpu"]), usable_bytes: z.number() })).optional(), resident_bytes: z.number(), room_bytes: z.number(), tight: z.boolean() }),
   roles: z.array(PlanRoleSchema), notes: z.array(z.string()),
 });
 const SavedSchema = z.object({ mode: Mode, tier: z.string().nullable(), memory_gb: z.number(), at: z.string() });
@@ -69,8 +70,9 @@ const applyRoute = createRoute({
 });
 
 /** Seams a test replaces: the hardware probe and the install starter. */
-export const profileDeps: { probe: () => Promise<HardwareInfo>; install: typeof startModelInstall } = { probe: detectHardware, install: startModelInstall };
+export const profileDeps: { cards: () => Promise<GpuCard[]>; probe: () => Promise<HardwareInfo>; install: typeof startModelInstall } = { cards: probeCards, probe: detectHardware, install: startModelInstall };
 export function __setProfileDepsForTests(next: Partial<typeof profileDeps> | null): void {
+  profileDeps.cards = next?.cards ?? probeCards;
   profileDeps.probe = next?.probe ?? detectHardware;
   profileDeps.install = next?.install ?? startModelInstall;
   if (!next) clearChoiceForTests();
@@ -80,7 +82,8 @@ export const profilesRoutes = apiRouter<AppEnv>();
 profilesRoutes.openapi(recommendRoute, async (c) => {
   const body = c.req.valid("json");
   const hardware = await profileDeps.probe();
-  const result = recommend({ hardware, overrideGb: body.vram_gb ?? null, ...withChoices(storedSwitches(), body.roles) });
+  const cards = await profileDeps.cards();
+  const result = recommend({ hardware, ...(cards.length ? { cards } : {}), overrideGb: body.vram_gb ?? null, ...withChoices(storedSwitches(), body.roles) });
   const saved = readChoice();
   return c.json({ ...result, saved, replan: replanNeeded(saved, result.memory.gb) }, 200);
 });

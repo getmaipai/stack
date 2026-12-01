@@ -7,6 +7,8 @@
 // ladder from tiers.ts, the OS reserve and working margins from the
 // governor's rules. The hardware probe is an argument, so tests inject it.
 import { GovernorRules } from "@/lib/governor";
+import { cardBudget, solverDevices, type GpuCard } from "@/lib/gpuProbe";
+import type { SolverDevice } from "@/lib/fitSolver";
 import { sizeMachine, PROFILE_MODEL_BINDINGS, PROFILE_TIERS, type ProfileTier } from "@/profiles";
 import type { HardwareInfo, MemorySource } from "@/lib/hardware";
 import { STACK_MODELS } from "@/lib/modelCatalog";
@@ -58,6 +60,8 @@ export interface PlanBudget {
   working_margin_bytes: number;
   /** What resident models may fill: total minus the OS reserve. */
   resident_cap_bytes: number;
+  /** Discrete graphics only: the memory devices models are placed on, each with its own budget (no OS reserve applies to a card). */
+  devices?: Array<{ name: string; kind: "internal" | "external" | "cpu"; usable_bytes: number }>;
   resident_bytes: number;
   /** What is left for on-demand work after the resident set (the governor's room). */
   room_bytes: number;
@@ -75,6 +79,8 @@ export interface ProfilePlan {
 export interface PlannerInput {
   hardware: HardwareInfo;
   overrideGb?: number | null;
+  /** Probed graphics cards (kind, driver reserve, display); without them each CUDA device counts as one internal card. */
+  cards?: GpuCard[];
   /** Roles the person turned off; every other role is on. */
   disabled?: Iterable<RoleId>;
   priority?: Partial<Record<RoleId, number>>;
@@ -141,9 +147,12 @@ export function planFor(input: PlannerInput, options: PlanOptions = { upgrade: t
   const tier = options.tier ? PROFILE_TIERS.find((item) => item.id === options.tier) ?? size.tier : size.tier;
   if (!tier || !size.tier) return null;
   const totalBytes = Math.round(size.memoryGb * GIB);
-  const osReserve = GovernorRules.osMarginBytes;
-  const margin = workingMarginBytes(tier.id);
-  const residentCap = Math.max(0, totalBytes - osReserve);
+  // Discrete graphics memory is not shared with the operating system: no OS reserve. Each card has its own budget (driver and display reserve, 1 GiB margin) and models are placed card by card; the system-memory pool keeps its own reserve.
+  const discrete = size.source === "graphics";
+  const pools: SolverDevice[] = discrete ? solverDevices(input.hardware, input.cards ?? input.hardware.cudaDevices.map((d, i): GpuCard => ({ id: `gpu${i}`, index: i, name: d.name, busId: null, uuid: null, totalBytes: d.vramBytes, reservedBytes: 0, usedBytes: 0, displayActive: false, kind: "internal", bus: "unknown", volatile: false }))) : [];
+  const osReserve = discrete ? 0 : GovernorRules.osMarginBytes;
+  const margin = discrete ? 0 : workingMarginBytes(tier.id);
+  const residentCap = discrete ? pools.reduce((sum, pool) => sum + pool.usableBytes, 0) : Math.max(0, totalBytes - osReserve);
   const disabled = new Set<RoleId>(input.disabled ?? []);
   const priorityOf = (role: RoleId): number => input.priority?.[role] ?? defaultRolePriority(role);
   const bindings = PROFILE_MODEL_BINDINGS[tier.id] ?? {};
@@ -154,6 +163,7 @@ export function planFor(input: PlannerInput, options: PlanOptions = { upgrade: t
 
   // Resident set: the tier's template roles the person left on. The template is the shipped, known-to-run floor, so it is kept even when the estimates read tight.
   let resident = 0;
+  const otherResident: number[] = [];
   // The resident chat model is the tier table's Standard pick, as the voice below is (the owner's 128 GB lineup puts the 35B there, 2026-11-25); the binding stands in when the table has none.
   const chatId = resolveTier({ category: PRIMARY_ROLE, tier: "standard", profile: tier.id, roomBytes: Number.MAX_SAFE_INTEGER })?.model ?? bindings.chat ?? PROFILE_MODEL_BINDINGS[SMALLEST_PROFILE]!.chat!;
   let chat = candidatePeak(chatId, input.measuredPeaks) ?? { bytes: 7 * GB, basis: "estimated" as Basis };
@@ -171,11 +181,23 @@ export function planFor(input: PlannerInput, options: PlanOptions = { upgrade: t
     const own = need(role);
     if (share && own.model === null) { row(role, { state: "shared", fit: "fits", reason: `Shares the ${ROLES[share].label.toLowerCase()} model; no extra memory.` }); return; }
     resident += own.bytes;
+    if (role !== PRIMARY_ROLE) otherResident.push(own.bytes);
     row(role, { state: "resident", model: own.model, peak_bytes: own.bytes, basis: own.basis, fit: "fits", reason: `Stays loaded, about ${gb1(own.bytes)} GB${own.basis === "estimated" ? " (estimated, not measured here)" : ""}.` });
   };
   for (const role of residentRoles) addResident(role);
   // Embeddings load on demand on the small tiers; everywhere the Stack plans them resident when the room allows, as the tier does from p32.
-  const roomAfter = (): number => Math.max(0, Math.min(totalBytes - osReserve - resident, totalBytes - resident - margin));
+  // Discrete: resident models sit on an internal card or in system memory (largest first, most free room first, cards before system memory); a generator needs room on one card, so the room is the most free on any card.
+  const cardRoom = (): number => {
+    const free = pools.map((pool) => ({ pool, free: pool.usableBytes }));
+    const chatBytes = Math.max(0, resident - otherResident.reduce((a, b) => a + b, 0));
+    for (const bytes of [chatBytes, ...otherResident].sort((a, b) => b - a)) {
+      const homes = free.filter((item) => item.pool.kind !== "external" && item.free >= bytes).sort((a, b) => (a.pool.kind === "cpu" ? 1 : 0) - (b.pool.kind === "cpu" ? 1 : 0) || b.free - a.free);
+      const home = homes[0] ?? free.filter((item) => item.pool.kind === "external" && item.free >= bytes).sort((a, b) => b.free - a.free)[0];
+      if (home) home.free -= bytes;
+    }
+    return Math.max(0, ...free.filter((item) => item.pool.kind !== "cpu").map((item) => item.free));
+  };
+  const roomAfter = (): number => discrete ? cardRoom() : Math.max(0, Math.min(totalBytes - osReserve - resident, totalBytes - resident - margin));
 
   // Upgrades (Custom recommended only): the chat model, while it leaves headroom and every generator the tier offers still has a slot.
   const generatorRoles = GENERATORS.filter(({ role }) => !disabled.has(role) && (tier.onDemand.includes(role) || tier.resident.includes(role)));
@@ -224,7 +246,7 @@ export function planFor(input: PlannerInput, options: PlanOptions = { upgrade: t
   }
 
   const roles = ROLE_IDS.map((role) => rows.get(role)!).sort((a, b) => a.priority - b.priority || ROLE_IDS.indexOf(a.role) - ROLE_IDS.indexOf(b.role));
-  const budget: PlanBudget = { total_bytes: totalBytes, os_reserve_bytes: osReserve, working_margin_bytes: margin, resident_cap_bytes: residentCap, resident_bytes: Math.round(resident), room_bytes: Math.round(room), tight: resident > residentCap };
+  const budget: PlanBudget = { total_bytes: totalBytes, os_reserve_bytes: osReserve, working_margin_bytes: margin, resident_cap_bytes: residentCap, ...(discrete ? { devices: pools.map((pool) => ({ name: pool.name, kind: pool.kind, usable_bytes: pool.usableBytes })) } : {}), resident_bytes: Math.round(resident), room_bytes: Math.round(room), tight: resident > residentCap };
   return { tier: tier.id, chat_model: chosenChat, budget, roles, notes: upgradeNotes };
 }
 
@@ -232,7 +254,10 @@ export function planFor(input: PlannerInput, options: PlanOptions = { upgrade: t
 export function explainPlan(plan: ProfilePlan, memoryGb: number): string[] {
   const why: string[] = [];
   const b = plan.budget;
-  why.push(`${memoryGb} GB of memory, less ${gb1(b.os_reserve_bytes)} GB kept for the computer, leaves ${gb1(b.resident_cap_bytes)} GB for models.`);
+  if (b.devices) {
+    const cards = b.devices.filter((d) => d.kind !== "cpu");
+    why.push(`${cards.length === 1 ? "The graphics card holds" : `The ${cards.length} graphics cards hold`} models on ${cards.length === 1 ? "its" : "their"} own memory (${cards.map((d) => `${gb1(d.usable_bytes)} GB usable`).join(" and ")}); nothing is kept back for the computer, and each model sits on one card.`);
+  } else why.push(`${memoryGb} GB of memory, less ${gb1(b.os_reserve_bytes)} GB kept for the computer, leaves ${gb1(b.resident_cap_bytes)} GB for models.`);
   why.push(`The resident models (${plan.roles.filter((r) => r.state === "resident").map((r) => r.role).join(", ")}) take about ${gb1(b.resident_bytes)} GB, which leaves ${gb1(b.room_bytes)} GB for pictures, video, music and coding.`);
   if (b.tight) why.push("The resident models are estimated a little over the budget; the shipped setup for this size is kept and the numbers are estimates until measured here.");
   const chat = plan.roles.find((r) => r.role === PRIMARY_ROLE);
@@ -258,5 +283,6 @@ export function recommend(input: PlannerInput): Recommendation {
   const top = size.tier ? templates.find((row) => row.tier === size.tier!.id)! : null;
   const matched = top && top.match ? { tier: top.tier, quality: "good" as const, reason: `Matches the ${top.min_gb} GB setup: ${size.memoryGb} GB is within ${MATCH_PERCENT} percent of its ${top.min_gb} GB floor${top.tier === "p16" && size.memoryGb > 20 ? " (the 16 GB setup is built for computers up to 24 GB)" : ""}.` } : null;
   const plan = planFor(input);
+  if (matched && size.source === "graphics" && input.hardware.cudaDevices.length > 1) matched.reason = `Matches the ${top!.min_gb} GB setup: ${input.hardware.cudaDevices.length} graphics cards (${input.hardware.cudaDevices.map((d) => `${Math.round(d.vramBytes / GIB)} GB`).join(" + ")}) clear its floor; each model still has to fit on one card.`;
   return { memory, matched, custom_recommended: plan ? { plan, why: explainPlan(plan, size.memoryGb) } : null, templates };
 }

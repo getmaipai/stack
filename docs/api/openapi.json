@@ -32707,6 +32707,33 @@
                                 "resident_cap_bytes": {
                                   "type": "number"
                                 },
+                                "devices": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "properties": {
+                                      "name": {
+                                        "type": "string"
+                                      },
+                                      "kind": {
+                                        "type": "string",
+                                        "enum": [
+                                          "internal",
+                                          "external",
+                                          "cpu"
+                                        ]
+                                      },
+                                      "usable_bytes": {
+                                        "type": "number"
+                                      }
+                                    },
+                                    "required": [
+                                      "name",
+                                      "kind",
+                                      "usable_bytes"
+                                    ]
+                                  }
+                                },
                                 "resident_bytes": {
                                   "type": "number"
                                 },
@@ -33163,6 +33190,33 @@
                             },
                             "resident_cap_bytes": {
                               "type": "number"
+                            },
+                            "devices": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "name": {
+                                    "type": "string"
+                                  },
+                                  "kind": {
+                                    "type": "string",
+                                    "enum": [
+                                      "internal",
+                                      "external",
+                                      "cpu"
+                                    ]
+                                  },
+                                  "usable_bytes": {
+                                    "type": "number"
+                                  }
+                                },
+                                "required": [
+                                  "name",
+                                  "kind",
+                                  "usable_bytes"
+                                ]
+                              }
                             },
                             "resident_bytes": {
                               "type": "number"

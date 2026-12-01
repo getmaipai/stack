@@ -1,6 +1,7 @@
 // ADMIN-05: applying a profile (the writes behind `POST /stack/v1/profiles/apply`), kept in one place so the choices route
 // (`POST /stack/v1/choices/recommended`) applies the recommended setup through the very same code: role enable and priority go through the
 // ADMIN-04 settings, audited, and the plan's missing pinned models start as ordinary install jobs.
+import type { GpuCard } from "@/lib/gpuProbe";
 import type { HardwareInfo } from "@/lib/hardware";
 import { PROFILE_TIERS, PROFILE_MODEL_BINDINGS } from "@/profiles";
 import { planFor, recommend, type PlannerInput, type ProfileMode, type ProfilePlan } from "@/lib/profilePlanner";
@@ -23,7 +24,7 @@ export interface ApplyInput {
   vram_gb?: number;
   plan?: { roles: RoleChoiceInput[] };
 }
-export interface ApplyDeps { probe: () => Promise<HardwareInfo>; install: typeof startModelInstall }
+export interface ApplyDeps { cards?: () => Promise<GpuCard[]>; probe: () => Promise<HardwareInfo>; install: typeof startModelInstall }
 export interface ApplyBodyOut {
   mode: ProfileMode; tier: ProfilePlan["tier"]; plan: ProfilePlan;
   settings: Record<string, boolean | number | string>;
@@ -48,7 +49,8 @@ export function withChoices(base: Pick<PlannerInput, "disabled" | "priority">, r
 
 export async function applyProfile(body: ApplyInput, deps: ApplyDeps, source: ActionSource, remote: string): Promise<ApplyOutcome> {
   const hardware = await deps.probe();
-  const base: PlannerInput = { hardware, overrideGb: body.vram_gb ?? null };
+  const cards = deps.cards ? await deps.cards() : [];
+  const base: PlannerInput = { hardware, ...(cards.length ? { cards } : {}), overrideGb: body.vram_gb ?? null };
   const result = recommend(base);
   if (!result.custom_recommended) return { ok: false, status: 409, error: "This computer's memory is below 16 GB, the least the Stack can run chat and voice on. Nothing was changed." };
   const cleared = PROFILE_TIERS.filter((tier) => result.templates.find((row) => row.tier === tier.id)?.cleared);

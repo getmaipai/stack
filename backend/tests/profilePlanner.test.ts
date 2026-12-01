@@ -120,3 +120,37 @@ test("every role reason is a plain sentence and the why list names the budget", 
   expect(result.custom_recommended!.why[0]).toContain("48 GB");
   expect(result.custom_recommended!.why.join(" ")).not.toContain(String.fromCharCode(0x2014));
 });
+
+// Laptop report 2026-11-30: 8 GB internal card + 8 GB eGPU, 32 GB RAM, no unified memory. Discrete cards carry no OS reserve; each card has its own budget.
+const laptopHw: HardwareInfo = { platform: "win32", arch: "x64", totalRamGb: 32, cpuCount: 16, isAppleSilicon: false, unifiedMemoryGb: 0, cudaDevices: [{ index: 0, name: "RTX 2070 Super", vramBytes: 8 * 1_073_741_824 }, { index: 1, name: "External RTX", vramBytes: 8 * 1_073_741_824 }], freeDiskBytes: 1e12, osVersion: "test" };
+const laptopCards = [
+  { id: "0000:01:00.0", index: 0, name: "RTX 2070 Super", busId: "0000:01:00.0", uuid: "GPU-a", totalBytes: 8 * 1_073_741_824, reservedBytes: 0.3 * 1_073_741_824, usedBytes: 0, displayActive: true, kind: "internal" as const, bus: "pcie" as const, volatile: false },
+  { id: "0000:3f:00.0", index: 1, name: "External RTX", busId: "0000:3f:00.0", uuid: "GPU-b", totalBytes: 8 * 1_073_741_824, reservedBytes: 0.3 * 1_073_741_824, usedBytes: 0, displayActive: false, kind: "external" as const, bus: "thunderbolt" as const, volatile: true },
+];
+
+test("two discrete 8 GB cards: no OS reserve, every resident role fits, pictures get the external card", () => {
+  const result = recommend({ hardware: laptopHw, cards: laptopCards });
+  const plan = result.custom_recommended!.plan;
+  expect(plan.budget.os_reserve_bytes).toBe(0);
+  expect(plan.budget.tight).toBe(false);
+  const state = (role: string) => plan.roles.find((r) => r.role === role)!;
+  for (const role of ["chat", "tts", "stt"]) expect(state(role)).toMatchObject({ state: "resident", fit: "fits" });
+  // The 16 GB setup loads embeddings on demand; here they fit (they were "0.7 GB over") and so does the wake word.
+  expect(state("embed")).toMatchObject({ state: "on_demand", fit: "fits" });
+  expect(state("wakeword").fit).toBe("fits");
+  expect(state("image")).toMatchObject({ state: "on_demand" });
+  expect(state("image").fit).not.toBe("refused");
+  // Room for a picture is one card's free memory, never the 16 GB sum.
+  expect(plan.budget.room_bytes).toBeGreaterThan(5 * 1_073_741_824);
+  expect(plan.budget.room_bytes).toBeLessThan(8 * 1_073_741_824);
+  const why = result.custom_recommended!.why.join(" ");
+  expect(why).not.toContain("kept for the computer");
+  expect(why).toContain("2 graphics cards");
+  expect(result.matched?.reason ?? "").not.toMatch(/within 25 percent|16 GB is/);
+});
+
+test("discrete graphics without probed cards still carry no OS reserve", () => {
+  const plan = recommend({ hardware: laptopHw }).custom_recommended!.plan;
+  expect(plan.budget.os_reserve_bytes).toBe(0);
+  expect(plan.budget.devices?.filter((d) => d.kind !== "cpu")).toHaveLength(2);
+});

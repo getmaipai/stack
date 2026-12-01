@@ -2,6 +2,7 @@
 // and the writes behind it. Home and the Stack's own admin page are two views over this. Nothing here knows a person: who may use a
 // level stays in Home. The stores are the ones that already exist (choicesStore.ts beside partChoices.ts and the settings); the
 // candidates, fit decisions and recommended picks are the tier table's (tiers.ts) and the profile planner's.
+import { probeCards, type GpuCard } from "@/lib/gpuProbe";
 import { folderImpacts } from "@/lib/relationshipsLive";
 import type { StackPartView } from "@maipai/spec/stack/ts/stack-part-view.js";
 import { detectHardware, type HardwareInfo } from "@/lib/hardware";
@@ -83,13 +84,14 @@ export function __setChoicesDepsForTests(next: Partial<ChoicesDeps> | null): voi
 
 interface PoolEntry { id: string; kind: "shipped" | "added"; family: string | null; vetting: string | null; row: TierCandidate | null; added: AddedModel | null }
 interface State {
-  hardware: HardwareInfo; profile: ProfileTier | null; memoryGb: number; room: number; reducedFreed: number;
+  hardware: HardwareInfo; cards: GpuCard[]; profile: ProfileTier | null; memoryGb: number; room: number; reducedFreed: number;
   parts: Map<string, StackPartView>; pins: Map<string, { pin: CatalogModelLike | undefined; summary: string | null }>; picks: Picks; partChoices: Choices; added: Record<string, AddedModel>;
   lists: Map<TierCategory, ReturnType<typeof tierCandidateLists>>;
 }
 
 export async function loadState(): Promise<State> {
   const hardware = await choicesDeps.probe();
+  const cards = await probeCards();
   const sized = sizeMachine(hardware);
   const profile = sized.tier;
   const parts = new Map((await choicesDeps.parts(hardware)).map((part) => [part.id, part] as const));
@@ -99,7 +101,7 @@ export async function loadState(): Promise<State> {
   const reducedFreed = reducedRoomBytes();
   const lists = new Map<TierCategory, ReturnType<typeof tierCandidateLists>>();
   if (profile) for (const def of CATEGORY_DEFS) if (def.tierCategory) lists.set(def.tierCategory, tierCandidateLists(def.tierCategory, profile.id, room, reducedFreed));
-  return { hardware, profile, memoryGb: sized.memoryGb, room, reducedFreed, parts, pins, picks: readPicks(), partChoices: readPartChoices(), added: readAddedModels(), lists };
+  return { hardware, cards, profile, memoryGb: sized.memoryGb, room, reducedFreed, parts, pins, picks: readPicks(), partChoices: readPartChoices(), added: readAddedModels(), lists };
 }
 
 /** The resolver's inputs from a read's own state, so the page and the role view decide from the same stores. */
@@ -304,7 +306,7 @@ function stepsForRole(role: RoleId): ReturnType<typeof stepsFromState> {
 }
 
 function buildCategories(state: State): Category[] {
-  const planned = recommend({ hardware: state.hardware, disabled: ROLE_IDS.filter((role) => isRoleDisabled(role)), priority: Object.fromEntries(ROLE_IDS.map((role) => [role, rolePriorityOf(role)])) }).custom_recommended?.plan ?? null;
+  const planned = recommend({ hardware: state.hardware, ...(state.cards.length ? { cards: state.cards } : {}), disabled: ROLE_IDS.filter((role) => isRoleDisabled(role)), priority: Object.fromEntries(ROLE_IDS.map((role) => [role, rolePriorityOf(role)])) }).custom_recommended?.plan ?? null;
   return CATEGORY_DEFS.map((def): Category => {
     const pool = poolOf(state, def);
     // First pass: which candidates a level offers at all (a candidate no level offers is ordered and switched off here but never chosen).
@@ -571,7 +573,7 @@ export async function applyRecommended(dryRun: boolean, source: ActionSource, re
   let installs: RecommendedDone["installs"] = [];
   let skipped: RecommendedDone["skipped"] = [];
   if (!dryRun) {
-    const outcome: ApplyOutcome = await applyProfile({ mode: "custom_recommended" }, { probe: async () => state.hardware, install: choicesDeps.installPin }, source, remote);
+    const outcome: ApplyOutcome = await applyProfile({ mode: "custom_recommended" }, { cards: async () => state.cards, probe: async () => state.hardware, install: choicesDeps.installPin }, source, remote);
     if (!outcome.ok) return refuse(outcome.status === 400 ? 400 : 409, "profile_apply_refused", outcome.error);
     roles = outcome.body.settings; installs = [...outcome.body.installs]; skipped = [...outcome.body.skipped];
   }
