@@ -68,7 +68,7 @@ test("a canary request and reply leave no text in the isolated Stack data folder
     for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
       const path = `${dir}/${entry.name}`;
       if (entry.isDirectory()) pending.push(path);
-      else contents.push(fs.readFileSync(path, "utf8"));
+      else if (entry.isFile()) contents.push(fs.readFileSync(path, "utf8")); // links and directories behind links hold no stored text (a shared data folder can carry them from other tests)
     }
   }
   expect(contents.join("\n")).not.toContain(canary);
