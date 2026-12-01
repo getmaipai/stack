@@ -16,8 +16,9 @@ const wrapCaption = (text: string): string => { const words = text.split(/\s+/),
 const XFADE_NAME: Record<string, string> = { dissolve: "fade", speckle: "dissolve" };
 export const TRANSITION_KINDS = ["fade", "dissolve", "speckle", "wipeleft", "wiperight", "wipeup", "wipedown", "slideleft", "slideright", "slideup", "slidedown", "circleopen", "circleclose", "radial", "smoothleft", "smoothright", "fadeblack", "fadewhite", "zoomin", "pixelize"] as const;
 export const FILM_LOOK_PRESETS = ["70s_color", "noir", "teal_orange", "bleach_bypass", "technicolor", "faded_vintage", "cool_thriller", "night"] as const;
+export const CAPTURE_LOOK_PRESETS = ["phone", "security_cam", "camcorder_tape", "broadcast", "cinema_film", "drawn_on_twos"] as const;
 export const LETTERBOX_RATIOS = ["2.39:1", "2:1", "1.85:1", "1.33:1"] as const;
-export const EDIT_OPS = ["trim", "concat", "mute", "frame", "audio_overlay", "fade", "crossfade", "gain", "reframe", "grade", "film_look", "letterbox", "speed", "speed_ramp", "reverse", "freeze", "loop", "kenburns", "fps_boost", "flip", "rotate", "sharpen", "denoise", "ripple", "upscale", "pip", "captions", "transition", "title_card", "credits", "cutout", "spatial_sound"] as const;
+export const EDIT_OPS = ["trim", "concat", "mute", "frame", "audio_overlay", "fade", "crossfade", "gain", "reframe", "grade", "film_look", "capture_look", "letterbox", "speed", "speed_ramp", "reverse", "freeze", "loop", "kenburns", "fps_boost", "flip", "rotate", "sharpen", "denoise", "ripple", "upscale", "pip", "captions", "transition", "title_card", "credits", "cutout", "spatial_sound"] as const;
 export const MIN_CROSSFADE_S = 0.3;
 export const MAX_CROSSFADE_S = 1.0;
 export const MAX_CROSSFADE_CLIPS = 6;
@@ -62,6 +63,8 @@ const ReframeOp = z.object({ op: z.literal("reframe"), aspect: z.enum(["9:16", "
 const GradeOp = z.object({ op: z.literal("grade"), brightness: z.number().min(-1).max(1).optional(), contrast: z.number().min(-1).max(1).optional(), saturation: z.number().min(-1).max(1).optional(), warmth: z.number().min(-1).max(1).optional(), grain: z.number().min(0).max(1).optional(), vignette: z.number().min(0).max(1).optional() }).strict()
   .refine((op) => Object.entries(op).some(([key, value]) => key !== "op" && value !== undefined && value !== 0), { path: ["brightness"], message: "needs at least one value above or below 0" });
 const FilmLookOp = z.object({ op: z.literal("film_look"), preset: z.enum(FILM_LOOK_PRESETS), strength: z.number().min(0.2).max(1).default(1) }).strict();
+/** Camera device finish over the joined picture. `label` is the burned camera name (security camera) and `clock_start_s` the Unix time the running clock starts at (security camera, tape date stamp). Text is generic by design: no brand, station or platform marks. */
+const CaptureLookOp = z.object({ op: z.literal("capture_look"), preset: z.enum(CAPTURE_LOOK_PRESETS), label: z.string().max(40).optional(), clock_start_s: z.number().min(0).max(4_102_444_800).optional() }).strict();
 const LetterboxOp = z.object({ op: z.literal("letterbox"), ratio: z.enum(LETTERBOX_RATIOS) }).strict();
 const SpeedOp = z.object({ op: z.literal("speed"), factor: z.number().min(0.25).max(4) }).strict();
 const SpeedRampOp = z.object({ op: z.literal("speed_ramp"), from_factor: z.number().min(0.25).max(4), to_factor: z.number().min(0.25).max(4), at_s: Seconds, over_s: z.number().min(0.3).max(10) }).strict();
@@ -102,7 +105,7 @@ const CutoutOp = z.object({ op: z.literal("cutout"), background: z.union([z.enum
 /** SPATIAL-03: direction (and optionally a 5.1 sibling file) for the clip's own sound. The positions are found inside the job, never taken from the request. */
 const SpatialSoundOp = z.object({ op: z.literal("spatial_sound"), surround: z.boolean().optional(), side: z.enum(["left", "right"]).optional() }).strict();
 
-export const EditOp = z.union([TrimOp, ConcatOp, MuteOp, FrameOp, AudioOverlayOp, FadeOp, CrossfadeOp, GainOp, ReframeOp, GradeOp, FilmLookOp, LetterboxOp, SpeedOp, SpeedRampOp, ReverseOp, FreezeOp, LoopOp, KenBurnsOp, FpsBoostOp, FlipOp, RotateOp, SharpenOp, DenoiseOp, RippleOp, UpscaleOp, PipOp, CaptionsOp, TransitionOp, TitleCardOp, CreditsOp, CutoutOp, SpatialSoundOp]);
+export const EditOp = z.union([TrimOp, ConcatOp, MuteOp, FrameOp, AudioOverlayOp, FadeOp, CrossfadeOp, GainOp, ReframeOp, GradeOp, FilmLookOp, CaptureLookOp, LetterboxOp, SpeedOp, SpeedRampOp, ReverseOp, FreezeOp, LoopOp, KenBurnsOp, FpsBoostOp, FlipOp, RotateOp, SharpenOp, DenoiseOp, RippleOp, UpscaleOp, PipOp, CaptionsOp, TransitionOp, TitleCardOp, CreditsOp, CutoutOp, SpatialSoundOp]);
 export type EditOp = z.infer<typeof EditOp>;
 
 export const EditInput = z.object({
@@ -132,6 +135,10 @@ export function editInputProblem(input: unknown): string | null {
       if (name === "film_look") {
         const preset = (raw.ops[i] as { preset?: unknown } | null)?.preset;
         if (typeof preset !== "string" || !(FILM_LOOK_PRESETS as readonly string[]).includes(preset)) return `Step ${i + 1} asks for film look ${JSON.stringify(preset ?? null)}. The film looks it knows are ${FILM_LOOK_PRESETS.join(", ")}.`;
+      }
+      if (name === "capture_look") {
+        const preset = (raw.ops[i] as { preset?: unknown } | null)?.preset;
+        if (typeof preset !== "string" || !(CAPTURE_LOOK_PRESETS as readonly string[]).includes(preset)) return `Step ${i + 1} asks for capture look ${JSON.stringify(preset ?? null)}. The capture looks it knows are ${CAPTURE_LOOK_PRESETS.join(", ")}.`;
       }
       if (name === "letterbox") {
         const ratio = (raw.ops[i] as { ratio?: unknown } | null)?.ratio;
@@ -499,6 +506,49 @@ export function filmLookArgs(ffmpeg: string, clip: Clip, out: string, op: Extrac
     ? `[0:v:0]split=2[original][source];[source]${filmFilters[op.preset]},split=2[base][hot];[hot]gblur=sigma=12[soft];[base][soft]blend=c0_mode=screen:c0_opacity=${op.preset === "70s_color" ? "0.16" : "0.04"}:c1_opacity=0:c2_opacity=0[graded];[original][graded]blend=all_expr='A*(1-${num(op.strength)})+B*${num(op.strength)}'[v]`
     : `${graph};[original][graded0]blend=all_expr='A*(1-${num(op.strength)})+B*${num(op.strength)}'[v]`;
   return [...BASE(ffmpeg), "-i", clip.path, "-map_metadata", "0", "-filter_complex", fixedGraph, "-map", "[v]", "-map", "0:a:0?", "-sn", "-dn", ...ENCODE_V, ...(clip.probe.has_audio ? ["-c:a", "copy"] : []), ...FASTSTART, out];
+}
+
+/** Letters, digits, spaces and dashes only, upper case, 24 characters: a camera name never carries filter syntax, and stays generic. */
+export function cameraName(label: string | undefined): string { return (label ?? "CAM 1").replace(/[^A-Za-z0-9 -]+/g, " ").replace(/\s+/g, " ").trim().toUpperCase().slice(0, 24) || "CAM 1"; }
+const evenDown = (value: number): number => Math.max(2, Math.floor(value / 2) * 2);
+/** The one-line text burned in a corner: real text through drawtext, a running clock from `%{pts:gmtime}`. */
+function burned(font: string, text: string, size: string, pos: string, colour = "white"): string {
+  return `drawtext=fontfile='${drawTextEscape(font)}':text='${filterEscape(text)}':fontsize=${size}:fontcolor=${colour}:borderw=2:bordercolor=black@0.7:${pos}`;
+}
+const clockText = (start: number, format: string): string => `%{pts\\:gmtime\\:${Math.round(start)}\\:${format}}`;
+/** Device finishes (B2.5). Picture graph, audio chain and the encode quality per preset; the preset decides the frame rate and the frame shape. */
+export function captureLookArgs(ffmpeg: string, clip: Clip, out: string, op: Extract<EditOp, { op: "capture_look" }>, font: string): string[] {
+  const video = videoOf(clip.probe); const width = evenDown(video?.width ?? 1280), height = evenDown(video?.height ?? 720);
+  const srcFps = video?.fps && video.fps > 0 ? Math.round(video.fps) : 24;
+  const start = op.clock_start_s ?? Math.floor(Date.now() / 1000);
+  const size = (div: number) => String(Math.max(10, Math.round(height / div)));
+  let picture: string; let audio: string | null; let crf = "20";
+  switch (op.preset) {
+    case "phone":
+      picture = `fps=30,crop=w=iw*0.975:h=ih*0.975:x='(iw-ow)/2+sin(t*1.9)*iw*0.011':y='(ih-oh)/2+sin(t*1.3+1)*ih*0.011',scale=${width}:${height}:flags=bicubic,unsharp=5:5:0.5:5:5:0,eq=saturation=1.1:contrast=1.04,noise=alls=3:allf=t`;
+      audio = "highpass=f=110,lowpass=f=9000,acompressor=threshold=-24dB:ratio=3:attack=15:release=250,volume=1.4"; crf = "24"; break;
+    case "security_cam":
+      picture = `fps=15,lenscorrection=k1=-0.18:k2=-0.04,eq=saturation=0.15:contrast=0.9:brightness=0.02:gamma=1.05,scale=${evenDown(width / 2)}:${evenDown(height / 2)}:flags=bilinear,scale=${width}:${height}:flags=neighbor,noise=alls=14:allf=t,${burned(font, cameraName(op.label), size(22), "x=w*0.03:y=h*0.04")},${burned(font, "CLOCK", size(22), "x=w*0.03:y=h-text_h-h*0.04").replace("text='CLOCK'", `text='${clockText(start, "%F %T")}'`)}`;
+      audio = "highpass=f=250,lowpass=f=3800,acompressor=threshold=-26dB:ratio=5:attack=10:release=200,volume=1.6"; crf = "32"; break;
+    case "camcorder_tape": {
+      const cropW = evenDown(height * 4 / 3);
+      picture = `fps=30,crop=${cropW}:${height}:(iw-${cropW})/2:0,scale=${evenDown(cropW / 2)}:${evenDown(height / 2)}:flags=bilinear,scale=${cropW}:${height}:flags=bicubic,chromashift=crh=4:cbh=-4,eq=saturation=1.2:contrast=0.92:brightness=0.02,noise=alls=16:allf=t,${burned(font, "CLOCK", size(22), "x=w-text_w-w*0.04:y=h-text_h-h*0.05", "0xFFB347").replace("text='CLOCK'", `text='${clockText(start, "%b %d %Y")}'`)}`;
+      audio = "highpass=f=90,lowpass=f=8500,acompressor=threshold=-22dB:ratio=3:attack=20:release=300"; crf = "28"; break;
+    }
+    case "broadcast":
+      picture = `fps=30,eq=contrast=1.1:brightness=0.03:saturation=1.15,unsharp=5:5:0.7:5:5:0`;
+      audio = "highpass=f=70,acompressor=threshold=-20dB:ratio=4:attack=10:release=150,alimiter=limit=0.9"; break;
+    case "cinema_film":
+      picture = `split=2[a][b];[b]gblur=sigma=14[g];[a][g]blend=all_mode=screen:all_opacity=0.12,vignette=angle=0.6,noise=alls=7:allf=t+u`;
+      audio = null; break;
+    case "drawn_on_twos":
+      picture = `fps=12,fps=${srcFps}`;
+      audio = null; break;
+  }
+  const hasAudio = clip.probe.has_audio;
+  const args = [...BASE(ffmpeg), "-i", clip.path, "-map_metadata", "0", "-filter_complex", `[0:v:0]${picture}[v]`, "-map", "[v]", "-map", "0:a:0?", "-sn", "-dn", ...ENCODE_V.map((value, at, all) => all[at - 1] === "-crf" ? crf : value)];
+  if (hasAudio) args.push(...(audio ? ["-af", audio, ...ENCODE_A] : ["-c:a", "copy"]));
+  return [...args, ...FASTSTART, out];
 }
 function ratioValue(ratio: (typeof LETTERBOX_RATIOS)[number]): number { const [w, h] = ratio.split(":").map(Number); return w! / h!; }
 export function letterboxArgs(ffmpeg: string, clip: Clip, out: string, op: Extract<EditOp, { op: "letterbox" }>): string[] {

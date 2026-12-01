@@ -14,7 +14,7 @@ import { probeFile, type ProbeResult } from "./probe";
 import { idleArgv, spawnRunner, type Runner, type RunResult } from "./run";
 import { defaultToolbox, MediaToolError, type MediaToolbox } from "./tools";
 import { mkdirSync } from "@/lib/fs";
-import { concatCompatible, concatCopyArgs, concatEncodeArgs, concatListLine, crossfadeArgs, transitionArgs, crossfadeMinLength, concatMembers, EditInput, editInputProblem, fadeArgs, frameArgs, gainArgs, hasKeyframeAt, keyframeArgs, MAX_EDIT_SECONDS, muteArgs, overlayArgs, trimArgs, reframeArgs, gradeArgs, filmLookArgs, letterboxArgs, speedArgs, speedRampArgs, reverseArgs, reverseDurationProblem, freezeArgs, loopArgs, kenBurnsArgs, fpsBoostArgs, flipArgs, rotateArgs, sharpenArgs, denoiseArgs, rippleArgs, pipArgs, captionsArgs, titleCardArgs, creditsArgs, creditsLayout, intermediateArgs, audioMatchesVideo, loopPassSeconds, type Clip } from "./editOps";
+import { concatCompatible, concatCopyArgs, concatEncodeArgs, concatListLine, crossfadeArgs, transitionArgs, crossfadeMinLength, concatMembers, EditInput, editInputProblem, fadeArgs, frameArgs, gainArgs, hasKeyframeAt, keyframeArgs, MAX_EDIT_SECONDS, muteArgs, overlayArgs, trimArgs, reframeArgs, gradeArgs, filmLookArgs, captureLookArgs, letterboxArgs, speedArgs, speedRampArgs, reverseArgs, reverseDurationProblem, freezeArgs, loopArgs, kenBurnsArgs, fpsBoostArgs, flipArgs, rotateArgs, sharpenArgs, denoiseArgs, rippleArgs, pipArgs, captionsArgs, titleCardArgs, creditsArgs, creditsLayout, intermediateArgs, audioMatchesVideo, loopPassSeconds, type Clip } from "./editOps";
 import { SPATIAL_LINES } from "./spatialRender";
 import { spatialFailure, spatialSoundClip, type SpatialOutcome } from "./spatialSound";
 import { cutoutClip, CUTOUT_FAILED, CUTOUT_MODEL_MISSING, CUTOUT_NO_MEMORY, CUTOUT_NO_SUBJECT } from "./cutout";
@@ -882,6 +882,11 @@ async function runEdit(job: Job, signal: AbortSignal, progress: JobProgress): Pr
         needsVideo("grade"); args = gradeArgs(ffmpeg, clip, target, op);
       } else if (op.op === "film_look") {
         needsVideo("film_look"); args = filmLookArgs(ffmpeg, clip, target, op);
+      } else if (op.op === "capture_look") {
+        needsVideo("capture_look");
+        const font = ["/System/Library/Fonts/Supplemental/Arial.ttf", "/System/Library/Fonts/Helvetica.ttc", "/System/Library/Fonts/Supplemental/Verdana.ttf"].find((path) => existsSync(path));
+        if (!font && (op.preset === "security_cam" || op.preset === "camcorder_tape")) throw fail({ code: "bad_input", message: `Step ${i + 1} (capture_look) burns the camera text and needs a system font file. Install a font or choose another computer.` });
+        args = captureLookArgs(ffmpeg, clip, target, op, font ?? "");
       } else if (op.op === "letterbox") {
         needsVideo("letterbox");
         try { args = letterboxArgs(ffmpeg, clip, target, op); }
