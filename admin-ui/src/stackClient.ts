@@ -11,6 +11,7 @@ import { decodeBrowserStreamMessage } from "@maipai/ui/src/stack/browserAudio";
 import type {
   StackAddModelBody, StackAddModelResult, StackCategoryId, StackClient, StackInstallStarted, StackLevel, StackOrderBody, StackOrderResult, StackPickBody, StackPickResult,
   StackFitView, StackRunOnResult, StackRecommendedResult, StackRemoveBody, StackRemoveResult, StackRemoved, StackUnused, StackChoicesView, StackLicences, StackSelfUpdate, StackCare, StackOsUpdates, StackHealthItem, StackStorageUsage,
+  StackNotifierRecord, StackNotificationEvent, StackNotificationInboxRow, StackNotificationLogRow,
   StackBrowserDownload, StackBrowserProfile, StackBrowserSession, StackBrowserSuggestion, StackConnectionRecord, StackGatedDownload, StackEgressCheck, StackEgressPurpose, StackEgressRoute, StackEgressRule, StackLora, StackLoraHit, StackLoraInstallBody, StackLoraJob, StackLoraLocked, StackLoraPatch, StackLoraSite, StackLoraSource,
 } from "@maipai/ui/src/stack/StackClient";
 
@@ -167,6 +168,19 @@ export function createStackClient(onWrite?: () => void): AdminStackClient {
       resume: (id) => run(async () => wrote(await call<StackConnectionRecord>("POST", `/stack/v1/connections/${enc(id)}/resume`, {}))),
       remove: (id) => run(async () => wrote(await call<{ ok: true }>("DELETE", `/stack/v1/connections/${enc(id)}`))),
       test: (id) => run(() => call<{ ok: boolean; available: boolean; message: string }>("POST", `/stack/v1/connections/${enc(id)}/test`, {})),
+    },
+    notifications: {
+      notifiers: () => run(() => call<{ notifiers: StackNotifierRecord[] }>("GET", "/stack/v1/notify/notifiers")),
+      add: (body) => run(async () => wrote(await call<StackNotifierRecord>("POST", "/stack/v1/notify/notifiers", body))),
+      pause: (id) => run(async () => wrote(await call<StackNotifierRecord>("PATCH", `/stack/v1/notify/notifiers/${enc(id)}`, { enabled: false }))),
+      resume: (id) => run(async () => wrote(await call<StackNotifierRecord>("PATCH", `/stack/v1/notify/notifiers/${enc(id)}`, { enabled: true }))),
+      remove: (id) => run(async () => wrote(await call<{ ok: true }>("DELETE", `/stack/v1/notify/notifiers/${enc(id)}`))),
+      test: (id) => run(async () => { const r = await call<{ ok: boolean; why: string | null }>("POST", `/stack/v1/notify/notifiers/${enc(id)}/test`, {}); return { ok: r.ok, why: r.why ?? "" }; }),
+      events: () => run(async () => ({ events: (await call<{ events: Array<Omit<StackNotificationEvent, "enabled"> & { on: boolean }> }>("GET", "/stack/v1/notify/catalog")).events.map(({ on, ...rest }) => ({ ...rest, enabled: on })) })),
+      setEvent: (id, enabled) => run(async () => { await call("PUT", "/stack/v1/settings", { [`stack.notify.event.${id.replace(/-/g, "_")}`]: enabled }); wrote(null); return { ok: true as const }; }),
+      log: () => run(() => call<{ entries: StackNotificationLogRow[] }>("GET", "/stack/v1/notify/log?limit=100")),
+      inbox: () => run(async () => { const [items, summary] = await Promise.all([call<{ items: StackNotificationInboxRow[] }>("GET", "/stack/v1/notify/inbox"), call<{ unread: number }>("GET", "/stack/v1/notify/inbox/summary")]); return { items: items.items, unread: summary.unread }; }),
+      markRead: (id) => run(async () => { await call("POST", "/stack/v1/notify/inbox/read", { id }); return { ok: true as const }; }),
     },
     readChoices: () => run(() => call<StackChoicesView>("GET", "/stack/v1/choices")),
     setRoleEnabled: (role: string, enabled: boolean) => run(async () => { await call("PUT", "/stack/v1/settings", { [`stack.roles.${role}.enabled`]: enabled }); wrote(null); }),

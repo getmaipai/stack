@@ -141,6 +141,21 @@ test("the connections methods are the /stack/v1/connections calls", async () => 
   expect(sent[1]!.body).toEqual({ name: "files", endpoint: { type: "command", command: "files-server" } });
 });
 
+test("the notifications methods are the /stack/v1/notify calls; an event switch is one settings PUT with the hyphen as an underscore", async () => {
+  const c = createStackClient().notifications!;
+  answer = (path) => ({ status: 200, json: path.endsWith("/catalog") ? { events: [{ id: "disk.full", group: "storage", level: "time_sensitive", template: "x", default_on: true, on: false }] } : path.endsWith("/inbox") ? { items: [] } : { ok: true, unread: 0, why: null } });
+  await c.notifiers(); await c.add({ kind: "webhook", name: "hook", config: { url: "https://example.com/h" } }); await c.pause("ntf_a0000001"); await c.resume("ntf_a0000001");
+  await c.test("ntf_a0000001"); await c.remove("ntf_a0000001"); await c.events(); await c.setEvent("network.route-down", false); await c.log!(); await c.inbox!(); await c.markRead!("nin_a0000001");
+  expect(sent.map((x) => `${x.method} ${x.path}`)).toEqual([
+    "GET /stack/v1/notify/notifiers", "POST /stack/v1/notify/notifiers", "PATCH /stack/v1/notify/notifiers/ntf_a0000001", "PATCH /stack/v1/notify/notifiers/ntf_a0000001",
+    "POST /stack/v1/notify/notifiers/ntf_a0000001/test", "DELETE /stack/v1/notify/notifiers/ntf_a0000001", "GET /stack/v1/notify/catalog", "PUT /stack/v1/settings",
+    "GET /stack/v1/notify/log?limit=100", "GET /stack/v1/notify/inbox", "GET /stack/v1/notify/inbox/summary", "POST /stack/v1/notify/inbox/read",
+  ]);
+  expect((await c.events()).events[0]!.enabled).toBe(false);
+  expect(sent[2]!.body).toEqual({ enabled: false });
+  expect(sent[7]!.body).toEqual({ "stack.notify.event.network.route_down": false });
+});
+
 test("saved sign-ins and downloads go to the browser routes; a file arrives as bytes with the Stack's name for it, and a refusal keeps the Stack's sentence", async () => {
   const client = createStackClient();
   await client.browser!.suggest!("s-1", "wiki pedia");

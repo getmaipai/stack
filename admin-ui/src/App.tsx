@@ -27,6 +27,7 @@ import { StackStoragePage } from "@maipai/ui/src/stack/StackStoragePage";
 import { SettingsScreen } from "./SettingsScreen";
 import { AccountScreen } from "./AccountScreen";
 import { ConnectionsScreen } from "./ConnectionsScreen";
+import { StackNotificationsPage } from "@maipai/ui/src/stack/StackNotificationsPage";
 import { Updates } from "./Updates";
 import { Tools } from "./Tools";
 import { Modes } from "./Modes";
@@ -210,6 +211,7 @@ function Signed({ onSignedOut, serverName }: { onSignedOut: () => void; serverNa
                         {screen === "helper" && <Helper />}
             {screen === "modes" && <Modes notify={notify} />}
             {screen === "connections" && <ConnectionsScreen client={stackClient} notify={notify} />}
+            {screen === "notifications" && <StackNotificationsPage client={stackClient} mode="stack" />}
             {screen === "account" && <AccountScreen client={stackClient} />}
             {screen === "tools" && <Tools roleLabels={roleLabels} notify={notify} />}
           </div>

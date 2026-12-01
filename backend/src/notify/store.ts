@@ -43,7 +43,9 @@ function linkLocal(hostname: string): boolean {
 /** Validates a notifier config for its kind; throws a plain sentence on any problem. */
 export function checkConfig(kind: NotifierKind, config: unknown): Record<string, unknown> {
   const fail = (message: string): never => { throw new NotifyError("invalid_notifier", message); };
-  const obj = (config ?? {}) as Record<string, unknown>;
+  const obj = { ...((config ?? {}) as Record<string, unknown>) };
+  // A form sends every field as text; the port is a number.
+  if (kind === "email" && typeof obj.port === "string" && /^\d+$/.test(obj.port.trim())) obj.port = Number(obj.port.trim());
   const need = (key: string, what: string): void => {
     const value = obj[key];
     if (value === undefined || value === null || value === "") fail(`A ${kind} notifier needs ${what}. Fill it in and save again.`);

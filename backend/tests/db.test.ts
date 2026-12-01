@@ -22,7 +22,7 @@ test("opens and migrates the five-table state database", () => {
     });
     expect(probe.exitCode, probe.stderr.toString()).toBe(0);
     const result = JSON.parse(probe.stdout.toString().trim()) as { tables: string[]; meta: unknown[] };
-  expect(result.tables).toEqual(["admin", "admin_sessions", "app_keys", "browser_history", "browser_profiles", "connections", "disks", "egress_routes", "egress_rules", "health", "learned_bumpers", "media_segments", "media_watch_episodes", "media_watches", "meta", "models", "move_jobs"]);
+  expect(result.tables).toEqual(["admin", "admin_sessions", "app_keys", "browser_history", "browser_profiles", "connections", "disks", "egress_routes", "egress_rules", "health", "learned_bumpers", "media_segments", "media_watch_episodes", "media_watches", "meta", "models", "move_jobs", "notifiers", "notify_inbox", "notify_log", "notify_open"]);
     expect(result.meta).toEqual([]);
   } finally {
     rmSync(dataDir, { recursive: true, force: true });
