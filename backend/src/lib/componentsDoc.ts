@@ -9,6 +9,7 @@ import { POCKET_TTS_CLONING_REVISION, POCKET_TTS_CLONING_WEIGHTS, POCKET_TTS_PRE
 import { FFMPEG_PINS, FPCALC_PINS, MEDIA_COMPONENTS } from "@/media/pins";
 import { BUNDLED_RUNTIMES, ENGINE_BINARIES, engineRole, MANAGED_RUNTIMES, type BundledRuntime, type EngineBinaryPin, type ManagedRuntime } from "@/lib/engineCatalog";
 import packageJson from "../../package.json";
+import { BROWSER_LIBRARY } from "@/lib/browserEngine";
 import { ROLE_CANDIDATES, STACK_HELPER_MODEL_ID, STACK_MODELS, type RoleCandidate } from "@/lib/modelCatalog";
 import type { CatalogModelLike } from "@/lib/modelStore";
 import { PROFILE_MODEL_BINDINGS, PROFILE_TIERS, type ProfileTier } from "@/profiles";
@@ -140,6 +141,15 @@ export function renderComponentsDoc(catalog: ComponentsCatalog): string {
     }
     lines.push("");
   }
+  // The hosted browser is not a model role either: the one library the Stack installs for it is listed with its pin and licence (BROWSER-25).
+  lines.push("## browser (the hosted browser: the agent's actions)");
+  lines.push("");
+  lines.push("A library the Stack installs and compiles into its binary; no browser is downloaded with it (Chromium comes in the browser machine's image). `check-browser-engine` on the installed binary proves it loads.");
+  lines.push("");
+  lines.push("| Library | Version | Licence | Used for |");
+  lines.push("|---|---|---|---|");
+  lines.push(`| \`${BROWSER_LIBRARY.name}\` | ${(packageJson as { dependencies?: Record<string, string> }).dependencies?.[BROWSER_LIBRARY.name] ?? "not in package.json"} | ${BROWSER_LIBRARY.licence} | ${BROWSER_LIBRARY.use} |`);
+  lines.push("");
   // The media service is not a model role: its tools are listed once, with the licence the pin records (MEDIA-STACK-01).
   lines.push("## media (the media service: probe, fetch, transcode, preview)");
   lines.push("");

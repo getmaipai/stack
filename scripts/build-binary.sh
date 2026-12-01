@@ -99,6 +99,9 @@ for entry in src node_modules package.json bunfig.toml tsconfig.json; do
   [ -e "backend/$entry" ] && cp -RL "backend/$entry" "$OUT_DIR/backend-src/$entry"
 done
 
+echo "== browser engine: playwright-core loads from the installed binary, away from the repo (BROWSER-25)"
+(cd "$OUT_DIR" && "./$BINARY_NAME" check-browser-engine)
+
 echo "== done: $OUT_DIR/$BINARY_NAME"
 du -sh "$OUT_DIR"/* 2>/dev/null
 

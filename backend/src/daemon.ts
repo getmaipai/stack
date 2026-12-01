@@ -261,6 +261,13 @@ const service = process.platform === "linux"
 
 export async function runDaemonCommand(command: string): Promise<void> {
   if (command === "serve") return serve();
+  if (command === "check-browser-engine") {
+    const { browserEngineReport } = await import("@/lib/browserEngine");
+    const report = browserEngineReport();
+    console.log(JSON.stringify(report));
+    if (!report.ok) process.exitCode = 1;
+    return;
+  }
   if (command === "install-service") { console.log(`Installed ${service.install(process.env.STACK_SERVICE_PROGRAM ?? process.execPath)}`); return; }
   if (command === "uninstall-service") {
     service.uninstall();

@@ -331,6 +331,14 @@ Installed beside the model, never selected on its own: `ace-step-1-5-lm-0-6b` (p
 
 The admin page's chat assistant (HELPER-01). Not part of any machine profile: it runs the judge's pinned model `qwen3-4b-q4-k-m` (Qwen3-4B Q4_K_M, Apache-2.0) in a process of its own on llama-server, loaded by the first admin message and unloaded after `stack.engines.helper.keep_warm_minutes` idle (default 5). It is never on `/v1`. The bench that chose the model is `docs/helper-bench.md`; the model row is under judge.
 
+## browser (the hosted browser: the agent's actions)
+
+A library the Stack installs and compiles into its binary; no browser is downloaded with it (Chromium comes in the browser machine's image). `check-browser-engine` on the installed binary proves it loads.
+
+| Library | Version | Licence | Used for |
+|---|---|---|---|
+| `playwright-core` | 1.65.1 | Apache-2.0 | the hosted browser's click, type, select, press, scroll and page snapshot, attached to the machine's Chromium over a loopback relay (no browser download, no telemetry, no outbound call) |
+
 ## media (the media service: probe, fetch, transcode, preview)
 
 Tools the media jobs run, fetched on the first job that needs them, each pinned by checksum. ffmpeg and ffprobe are one verified archive per platform; fpcalc is one Chromaprint archive per platform; yt-dlp and shazam-signature are hashed PyPI requirements files in uv environments.
