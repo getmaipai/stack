@@ -76,7 +76,9 @@ const clipPlanned = (req = clipReq()) => { const p = planMake(req, [ready("ltx-2
 
 test("a clip's old-route body comes from the pack: part id, the pack's pixel size, seconds, seed, the recipe's prompt (never its notes)", () => {
   const body = clipBody(clipReq(), clipPlanned());
-  expect(body).toMatchObject({ model: "ltx-2-5-q8-distilled-mlx", size: "512x256", seconds: 5, seed: 3, audience: "adult", prompt: "a dog barks" });
+  expect(body).toMatchObject({ model: "ltx-2-5-q8-distilled-mlx", size: "512x256", seconds: 5, seed: 3, audience: "adult" });
+  // The fast pack declares the LTX writer, so its prompt is the words plus the pack's sound line (never the notes).
+  expect(String(body.prompt)).toBe("a dog barks Quiet room tone fills the background.");
   expect(String(body.prompt)).not.toContain("handheld");
 });
 test("a finished clip's result carries the job, the file, the poster, the sound and what it was made with", async () => {
@@ -188,7 +190,10 @@ test("an LTX Max clip's prompt is one paragraph with the line in quotes, and the
   expect(clipBody(b, only(b))).toMatchObject({ prompt_writer: { id: "ltx-paragraph", version: "1" } });
 });
 test("a pack with no writer keeps the plain recipe and sends no writer fields", () => {
-  const body = clipBody(clipReq(), clipPlanned());
+  const planned = clipPlanned();
+  const plain = { ...planned, serving: { ...planned.serving, pack: { ...planned.serving.pack, recipes: { ...planned.serving.pack.recipes, [planned.serving.job.recipe]: "{description}\n---measured---\nA measured note." } } } } as typeof planned;
+  const body = clipBody(clipReq(), plain);
+  expect(body).toMatchObject({ prompt: "a dog barks" });
   expect(body).not.toHaveProperty("prompt_writer"); expect(body).not.toHaveProperty("prompt_hints");
 });
 test("a clip whose words cannot be written is a plain 422, not a crash", async () => {

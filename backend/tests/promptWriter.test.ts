@@ -179,6 +179,8 @@ describe("writerData", () => {
   test("the real pack files parse to the pack data", () => {
     expect(writerData(H3_RECIPE)).toEqual(H3);
     expect(writerData(LTX_RECIPE)).toEqual(LTX);
+    // The fast level (q8) is the same engine family: it needs the same writer, or its look, dialogue and sound never reach the engine.
+    expect(writerData(packFile("ltx-2-5-q8-distilled-mlx"))).toEqual(LTX);
   });
   test("no writer line returns null", () => {
     expect(writerData("{description}\n---measured---\nA measured note.")).toBeNull();
