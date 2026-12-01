@@ -147,3 +147,28 @@ export const browserProfiles = sqliteTable("browser_profiles", {
   name: text("name").primaryKey(), cipher: text("cipher").notNull(), bytes: integer("bytes").notNull(),
   createdAt: text("created_at").notNull(), updatedAt: text("updated_at").notNull(),
 });
+
+// NOTIFY-01: the Stack's operator notifications (plan stack-notifications-2026-12-01). A notifier's secret is lib/secrets
+// ciphertext only. The inbox and the log hold catalog text and codes, never a message body from a person or a job.
+export const notifiers = sqliteTable("notifiers", {
+  id: text("id").primaryKey(), kind: text("kind").notNull(), name: text("name").notNull().unique(),
+  enabled: integer("enabled").notNull().default(1), state: text("state").notNull().default("not_tested"),
+  shortMessages: integer("short_messages").notNull().default(1), route: text("route"), eventsJson: text("events_json"),
+  configJson: text("config_json").notNull().default("{}"), secretCipher: text("secret_cipher"),
+  lastUsedAt: text("last_used_at"), lastError: text("last_error"), createdAt: text("created_at").notNull(),
+});
+export const notifyInbox = sqliteTable("notify_inbox", {
+  id: text("id").primaryKey(), at: text("at").notNull(), entryId: text("entry_id").notNull(), key: text("key").notNull(),
+  level: text("level").notNull(), title: text("title").notNull(), text: text("text").notNull(), fixJson: text("fix_json"),
+  read: integer("read").notNull().default(0), resolved: integer("resolved").notNull().default(0),
+});
+export const notifyLog = sqliteTable("notify_log", {
+  id: text("id").primaryKey(), at: text("at").notNull(), entryId: text("entry_id").notNull(), key: text("key").notNull(),
+  notifier: text("notifier").notNull(), result: text("result").notNull(), attempts: integer("attempts").notNull().default(0),
+  errorCode: text("error_code"),
+});
+// Dedupe state: one row per open notice key.
+export const notifyOpen = sqliteTable("notify_open", {
+  key: text("key").primaryKey(), entryId: text("entry_id").notNull(), openedAt: text("opened_at").notNull(),
+  lastSentAt: text("last_sent_at"), flapsJson: text("flaps_json").notNull().default("[]"), count: integer("count").notNull().default(0),
+});
