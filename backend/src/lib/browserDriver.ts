@@ -6,6 +6,7 @@ import { SCREEN_DISPLAY, SCREEN_HEIGHT, SCREEN_WIDTH, chromiumArgs } from "@/lib
 import { QUARANTINE_DIR } from "@/lib/browserDownloads";
 import { soundServerCommand } from "@/lib/browserAudio";
 import { XVFB_LOG, runningTest } from "@/lib/browserDisplay";
+import { CdpMux, serveMux } from "@/lib/cdpMux";
 
 const CONTAINER_BIN = (): string => process.env.STACK_CONTAINER_BIN ?? "/opt/homebrew/bin/container";
 
@@ -36,24 +37,32 @@ export function chromiumCommand(proxy: string): string {
   return `mkdir -p ${QUARANTINE_DIR} && ${soundServerCommand()} && ${screenCommand()} && exec chromium-browser ${flags} 3<&0 4>&1 1>&2`;
 }
 
-export interface OpenedBrowser { browser: Browser; close(): Promise<void> }
+export interface OpenedBrowser { browser: Browser; /** A loopback WebSocket onto the same Chromium for Playwright (one connection, unguessable path). */ cdpUrl: string; close(): Promise<void> }
 
 /** Starts Chromium in the machine (as the unprivileged user) and connects puppeteer to it. */
 export async function openBrowser(machine: string, proxy: string): Promise<OpenedBrowser> {
   const child = Bun.spawn([CONTAINER_BIN(), "exec", "-i", "--user", "agent", machine, "sh", "-c", chromiumCommand(proxy)], { stdin: "pipe", stdout: "pipe", stderr: "ignore" });
+  return connectPipe(child, "browser");
+}
+
+/** The pipe of a started Chromium, shared by puppeteer (this process's viewer, profiles, downloads) and Playwright (the agent's actions). */
+export async function connectPipe(child: { stdin: { write(data: string): unknown; flush(): unknown }; stdout: AsyncIterable<Uint8Array>; kill(): void }, _label: string): Promise<OpenedBrowser> {
+  const mux = new CdpMux((message) => { child.stdin.write(`${message}\0`); void child.stdin.flush(); });
   const transport: ConnectionTransport = {
-    send(message: string) { child.stdin.write(`${message}\0`); void child.stdin.flush(); },
+    send(message: string) { own.send(message); },
     close() { child.kill(); },
     onmessage: undefined,
     onclose: undefined,
   };
+  const own = mux.attach((message) => { transport.onmessage?.(message); });
   void (async () => {
     const frames = new NulFrames();
-    try { for await (const chunk of child.stdout) for (const message of frames.push(chunk)) transport.onmessage?.(message); } catch { /* the machine went away */ }
+    try { for await (const chunk of child.stdout) for (const message of frames.push(chunk)) mux.fromBrowser(message); } catch { /* the machine went away */ }
     transport.onclose?.();
   })();
+  const endpoint = serveMux(mux);
   const browser = await puppeteer.connect({ transport, protocol: "cdp" });
-  return { browser, close: async () => { await browser.close().catch(() => undefined); child.kill(); } };
+  return { browser, cdpUrl: endpoint.url, close: async () => { endpoint.close(); await browser.close().catch(() => undefined); child.kill(); } };
 }
 
 /** A page whose proxy sign-in is the session's strict relay token (Chromium has no way to carry it in the flag). */

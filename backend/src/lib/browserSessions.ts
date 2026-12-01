@@ -3,7 +3,7 @@
 // named `untrusted_content`; the rest of every reply is the Stack's own words.
 import type { CaptureEvents, CaptureReport } from "@/lib/browserCapture";
 import { hostMatches } from "@/egress/relay";
-import { buildSnapshot, type AxNode } from "@/lib/browserSnapshot";
+import { buildSnapshot } from "@/lib/browserSnapshot";
 import { isDownloadId, type DownloadRecord, type Quarantine } from "@/lib/browserDownloads";
 
 export type BrowserErrorCode =
@@ -16,7 +16,7 @@ export class BrowserError extends Error {
 /** An element with no box (hidden, collapsed or off the page) cannot be clicked or typed into: say so in words, as a 409 the agent can act on, never an unexpected failure. */
 export function hiddenElementError(error: unknown): unknown {
   const text = error instanceof Error ? error.message : "";
-  if (/box model|not visible|no (content )?quads|could not find node|node.*detached/i.test(text)) return new BrowserError("stale_ref", "That element is not visible on the page right now (hidden or collapsed). Take a new snapshot, scroll to it or open the menu that holds it, and use a visible element.", 409);
+  if (/box model|not visible|no (content )?quads|could not find node|node.*detached|Timeout \d+ms exceeded|intercepts pointer|not enabled|not stable|not attached|not found|strict mode/i.test(text)) return new BrowserError("stale_ref", "That element is not available on the page right now (hidden, collapsed, disabled, covered or gone). Take a new snapshot, scroll to it or open the menu that holds it, and use an element that is visible.", 409);
   return error;
 }
 
@@ -25,12 +25,13 @@ export interface PageLike {
   goto(url: string): Promise<{ status: number; url: string }>;
   url(): string;
   title(): Promise<string>;
-  axTree(): Promise<AxNode | null>;
+  /** Playwright's AI snapshot of the page (text with refs). */
+  snapshotText(): Promise<string>;
   innerText(): Promise<string>;
   screenshotPng(): Promise<Uint8Array>;
-  click(backendNodeId: number): Promise<void>;
-  type(backendNodeId: number, text: string, submit: boolean): Promise<void>;
-  select(backendNodeId: number, value: string): Promise<void>;
+  click(ref: string): Promise<void>;
+  type(ref: string, text: string, submit: boolean): Promise<void>;
+  select(ref: string, value: string): Promise<void>;
   press(key: string): Promise<void>;
   scroll(dy: number): Promise<void>;
   close(): Promise<void>;
@@ -111,7 +112,7 @@ interface Live {
   confirm: "none" | "all-actions";
   /** The route name the session was started with; null when the rules chose. */
   egress: string | null;
-  refs: Map<string, number>;
+  refs: Set<string>;
   snapshotId: number;
   resting: Set<string>;
   lastGotoAt: Map<string, number>;
@@ -134,7 +135,7 @@ export class BrowserSessions {
   constructor(private readonly now: () => number = Date.now, private readonly sleep: (ms: number) => Promise<void> = (ms) => Bun.sleep(ms)) {}
 
   add(id: string, page: PageLike, opts: { confirm?: "none" | "all-actions"; egress?: string | null; downloads?: DownloadAccess | null; profile?: string | null } = {}): void {
-    this.live.set(id, { page, controller: "agent", confirm: opts.confirm ?? "none", egress: opts.egress ?? null, refs: new Map(), snapshotId: 0, resting: new Set(), lastGotoAt: new Map(), held: null, reason: null, closed: false, downloads: opts.downloads ?? null, profile: opts.profile ?? null });
+    this.live.set(id, { page, controller: "agent", confirm: opts.confirm ?? "none", egress: opts.egress ?? null, refs: new Set(), snapshotId: 0, resting: new Set(), lastGotoAt: new Map(), held: null, reason: null, closed: false, downloads: opts.downloads ?? null, profile: opts.profile ?? null });
   }
 
   private need(id: string): Live {
@@ -184,8 +185,7 @@ export class BrowserSessions {
 
   async snapshot(id: string, opts: { subtree?: string; maxChars?: number } = {}): Promise<{ snapshot_id: number; address: string; truncated: boolean; untrusted_content: { title: string; tree: string } }> {
     const s = this.agentTurn(id);
-    const tree = await s.page.axTree();
-    const built = buildSnapshot(tree ?? { role: "RootWebArea", name: "" }, { ...(opts.subtree === undefined ? {} : { subtree: opts.subtree }), ...(opts.maxChars === undefined ? {} : { maxChars: opts.maxChars }) });
+    const built = buildSnapshot(await s.page.snapshotText(), { ...(opts.subtree === undefined ? {} : { subtree: opts.subtree }), ...(opts.maxChars === undefined ? {} : { maxChars: opts.maxChars }) });
     s.refs = built.refs;
     s.snapshotId += 1;
     return { snapshot_id: s.snapshotId, address: s.page.url(), truncated: built.truncated, untrusted_content: { title: await s.page.title(), tree: built.text } };
@@ -240,7 +240,7 @@ export class BrowserSessions {
     const s = this.need(id);
     s.controller = "agent";
     s.reason = null;
-    s.refs = new Map(); // whatever the person did changed the page: the agent must look again
+    s.refs = new Set(); // whatever the person did changed the page: the agent must look again
     return this.view(id);
   }
 
@@ -291,11 +291,15 @@ export class BrowserSessions {
   }
 
   private async run(s: Live, request: ActRequest): Promise<void> {
-    const node = request.ref === undefined ? undefined : s.refs.get(request.ref);
+    const ref = request.ref ?? "";
+    try { await this.perform(s, request, ref); } catch (error) { throw hiddenElementError(error); }
+  }
+
+  private async perform(s: Live, request: ActRequest, ref: string): Promise<void> {
     switch (request.action) {
-      case "click": await s.page.click(node!); return;
-      case "type": await s.page.type(node!, request.text ?? "", request.submit === true); return;
-      case "select": await s.page.select(node!, request.value ?? ""); return;
+      case "click": await s.page.click(ref); return;
+      case "type": await s.page.type(ref, request.text ?? "", request.submit === true); return;
+      case "select": await s.page.select(ref, request.value ?? ""); return;
       case "press": await s.page.press(request.key ?? "Enter"); return;
       case "scroll": await s.page.scroll(request.amount ?? 600); return;
       case "wait": await this.sleep(Math.min(Math.max(request.amount ?? 500, 0), MAX_WAIT_MS)); return;

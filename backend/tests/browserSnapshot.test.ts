@@ -1,136 +1,40 @@
-// BROWSER-03b: the pure snapshot builder. Feeds hand-built accessibility trees
-// (the shape puppeteer's page.accessibility.snapshot() returns) and checks the
-// printed lines, refs and cut behaviour.
+// BROWSER-03b / BROWSER-24: the snapshot trimmer. Input is Playwright's AI snapshot text; checks refs, the character cut and one ref's subtree.
 import { expect, test } from "bun:test";
-import { buildSnapshot, type AxNode } from "@/lib/browserSnapshot";
+import { buildSnapshot } from "@/lib/browserSnapshot";
 
-test("prints roles with refs for interactive nodes and flattens noise roles", () => {
-  const tree: AxNode = {
-    role: "WebArea",
-    name: "Home",
-    children: [
-      {
-        role: "generic",
-        children: [
-          { role: "heading", name: "Dashboard", level: 1, backendNodeId: 2 },
-          { role: "button", name: "Save", backendNodeId: 3 },
-          { role: "none", children: [{ role: "link", name: "Docs", url: "https://example.com/docs", backendNodeId: 4 }] },
-          { role: "presentation", children: [{ role: "InlineTextBox", name: "|", children: [{ role: "textbox", name: "Search", backendNodeId: 5 }] }] },
-        ],
-      },
-    ],
-  }
-  const { text, refs, truncated } = buildSnapshot(tree)
-  expect(truncated).toBe(false)
-  expect(text.split("\n")).toEqual([
-    '- WebArea "Home"',
-    '  - heading "Dashboard" [level=1]',
-    '  - button "Save" [ref=e3]',
-    '  - link "Docs" [url=https://example.com/docs] [ref=e4]',
-    '  - textbox "Search" [ref=e5]',
-  ])
-  expect([...refs.entries()]).toEqual([["e3", 3], ["e4", 4], ["e5", 5]])
-})
+const tree = [
+  '- generic [active] [ref=e1]:',
+  '  - heading "Dashboard" [level=1] [ref=e2]',
+  '  - button "Save" [ref=e3]',
+  '  - list [ref=e4]:',
+  '    - link "Docs" [ref=e5]:',
+  '      - /url: https://example.com/docs',
+  '    - link "More" [ref=e6]',
+  '  - iframe [ref=e7]:',
+  '    - textbox "inner" [ref=f1e2]',
+].join("\n");
 
-test("StaticText prints as text only when non-empty and not equal to the parent name", () => {
-  const tree: AxNode = {
-    role: "WebArea",
-    name: "Home",
-    children: [
-      { role: "StaticText", name: "  ", backendNodeId: 10 },
-      { role: "button", name: "Save", children: [{ role: "StaticText", name: "Save", backendNodeId: 11 }] },
-      { role: "paragraph", name: "", children: [{ role: "StaticText", name: "A note about  billing ", backendNodeId: 12 }] },
-    ],
-  }
-  const { text } = buildSnapshot(tree)
-  expect(text.split("\n")).toEqual([
-    '- WebArea "Home"',
-    '  - button "Save"',
-    '  - paragraph ""',
-    '    - text "A note about billing"',
-  ])
-})
+test("keeps the tree and lists every ref, frame refs included", () => {
+  const { text, refs, truncated } = buildSnapshot(tree);
+  expect(truncated).toBe(false);
+  expect(text).toBe(tree);
+  expect([...refs]).toEqual(["e1", "e2", "e3", "e4", "e5", "e6", "e7", "f1e2"]);
+});
 
-test("names are collapsed, cut to maxNameChars with dots, and quotes are escaped", () => {
-  const tree: AxNode = {
-    role: "WebArea",
-    name: 'He said "hi"   there',
-    children: [{ role: "button", name: "abcdefghij", backendNodeId: 20 }],
-  }
-  const cut = buildSnapshot(tree, { maxNameChars: 6 })
-  expect(cut.text.split("\n")).toEqual(['- WebArea "He sai..."', '  - button "abcdef..." [ref=e20]'])
-  const escaped = buildSnapshot(tree)
-  expect(escaped.text.split("\n")).toEqual(['- WebArea "He said \\"hi\\" there"', '  - button "abcdefghij" [ref=e20]'])
-})
+test("maxChars cuts at a line, sets truncated, appends the notice, and refs are only those shown", () => {
+  const { text, refs, truncated } = buildSnapshot(tree, { maxChars: 80 });
+  expect(truncated).toBe(true);
+  expect(text.split("\n").at(-1)).toContain("snapshot cut at 80 characters");
+  expect(refs.has("f1e2")).toBe(false);
+  expect(refs.has("e1")).toBe(true);
+});
 
-test("nodes deeper than maxDepth become one cut line per cut parent", () => {
-  const tree: AxNode = {
-    role: "WebArea",
-    name: "Home",
-    children: [
-      { role: "list", children: [{ role: "listitem", children: [{ role: "button", name: "Deep", backendNodeId: 30 }] }] },
-      { role: "group", children: [{ role: "list", children: [{ role: "listitem", children: [{ role: "button", name: "Also deep", backendNodeId: 31 }] }] }] },
-    ],
-  }
-  const { text } = buildSnapshot(tree, { maxDepth: 2 })
-  expect(text.split("\n")).toEqual([
-    '- WebArea "Home"',
-    '  - list ""',
-    '    - listitem ""',
-    '      - ... (deeper content cut)',
-    '  - group ""',
-    '    - list ""',
-    '      - ... (deeper content cut)',
-  ])
-})
-
-test("maxChars stops adding lines, sets truncated, and appends the cut notice", () => {
-  const tree: AxNode = {
-    role: "WebArea",
-    name: "Home",
-    children: [
-      { role: "button", name: "Alpha", backendNodeId: 40 },
-      { role: "button", name: "Bravo", backendNodeId: 41 },
-      { role: "button", name: "Charlie", backendNodeId: 42 },
-    ],
-  }
-  const { text, refs, truncated } = buildSnapshot(tree, { maxChars: 80 })
-  expect(truncated).toBe(true)
-  const lines = text.split("\n")
-  expect(lines.slice(0, 3)).toEqual(['- WebArea "Home"', '  - button "Alpha" [ref=e40]', '  - button "Bravo" [ref=e41]'])
-  expect(lines[lines.length - 1]).toBe("- ... (snapshot cut at 80 characters; ask for a subtree with a ref)")
-  expect(refs.has("e42")).toBe(false)
-})
-
-test("subtree prints only that node with depth restarting at 0", () => {
-  const tree: AxNode = {
-    role: "WebArea",
-    name: "Home",
-    children: [
-      { role: "button", name: "Outside", backendNodeId: 50 },
-      { role: "group", backendNodeId: 51, children: [{ role: "button", name: "Inside", backendNodeId: 52 }] },
-    ],
-  }
-  const { text, refs } = buildSnapshot(tree, { subtree: "e51" })
-  expect(text.split("\n")).toEqual(['- group ""', '  - button "Inside" [ref=e52]'])
-  expect(refs.has("e50")).toBe(false)
-  expect(refs.get("e52")).toBe(52)
-})
+test("a subtree prints that node and its children, dedented", () => {
+  const { text, refs } = buildSnapshot(tree, { subtree: "e4" });
+  expect(text.split("\n")).toEqual(['- list [ref=e4]:', '  - link "Docs" [ref=e5]:', '    - /url: https://example.com/docs', '  - link "More" [ref=e6]']);
+  expect([...refs]).toEqual(["e4", "e5", "e6"]);
+});
 
 test("a stale subtree ref throws with the recovery message", () => {
-  const tree: AxNode = { role: "WebArea", name: "Home", children: [{ role: "button", name: "Save", backendNodeId: 60 }] }
-  expect(() => buildSnapshot(tree, { subtree: "e999" })).toThrow("That ref is not on the page any more. Take a new snapshot and use a ref from it.")
-})
-
-test("refs are stable across two calls on the same tree", () => {
-  const tree: AxNode = {
-    role: "WebArea",
-    name: "Home",
-    children: [{ role: "checkbox", name: "Agree", checked: true, backendNodeId: 70, disabled: true }],
-  }
-  const first = buildSnapshot(tree)
-  const second = buildSnapshot(tree)
-  expect(first.text).toBe(second.text)
-  expect([...second.refs.entries()]).toEqual([["e70", 70]])
-  expect(first.text).toContain(' [checked] [disabled] [ref=e70]')
-})
+  expect(() => buildSnapshot(tree, { subtree: "e99" })).toThrow("Take a new snapshot");
+});

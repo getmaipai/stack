@@ -7,7 +7,7 @@ import { __resetSettingsForTests, applyPendingSettings, updateSettings } from "@
 
 const page = (): PageLike => ({
   async goto(url) { return { status: 200, url }; }, url: () => "https://example.com/", async title() { return "Example"; },
-  async axTree() { return { role: "RootWebArea", name: "Example", children: [{ role: "button", name: "Go", backendNodeId: 7 }] }; },
+  async snapshotText() { return '- generic [ref=e1]:\n  - button "Go" [ref=e7]'; },
   async innerText() { return "Hello"; }, async screenshotPng() { return new Uint8Array([137, 80, 78, 71]); },
   async click() {}, async type() {}, async select() {}, async press() {}, async scroll() {}, async close() {},
   async pointer() {}, async key() {},

@@ -10,9 +10,7 @@ function fakePage(overrides: Partial<PageLike> & { status?: number } = {}): Page
     async goto(url) { calls.push(`goto ${url}`); address = url; return { status: overrides.status ?? 200, url }; },
     url: () => address,
     async title() { return "Example"; },
-    async axTree() {
-      return { role: "RootWebArea", name: "Example", children: [{ role: "button", name: "Go", backendNodeId: 7 }, { role: "textbox", name: "Name", backendNodeId: 8 }] };
-    },
+    async snapshotText() { return '- generic [ref=e1]:\n  - button "Go" [ref=e7]\n  - textbox "Name" [ref=e8]'; },
     async innerText() { return "Hello"; },
     async screenshotPng() { return new Uint8Array([1, 2, 3]); },
     async click(n) { calls.push(`click ${n}`); },
@@ -41,7 +39,7 @@ describe("browser sessions", () => {
     expect(Object.keys(snap)).toEqual(["snapshot_id", "address", "truncated", "untrusted_content"]);
     expect(snap.untrusted_content.tree).toContain("[ref=e7]");
     expect(await s.act("a", { action: "click", ref: "e7" })).toEqual({ done: true });
-    expect(page.calls).toContain("click 7");
+    expect(page.calls).toContain("click e7");
     expect(await code(s.act("a", { action: "click", ref: "e99" }))).toBe("stale_ref");
   });
 
@@ -73,11 +71,11 @@ describe("browser sessions", () => {
     await s.snapshot("a");
     expect(await s.act("a", { action: "click", ref: "e7" })).toEqual({ needs_approval: true });
     expect(s.view("a").held).toEqual({ action: "click", ref: "e7" });
-    expect(page.calls).not.toContain("click 7");
+    expect(page.calls).not.toContain("click e7");
     await s.approve("a");
-    expect(page.calls).toContain("click 7");
+    expect(page.calls).toContain("click e7");
     await s.act("a", { action: "click", ref: "e7" }); s.refuse("a");
-    expect(page.calls.filter((c) => c === "click 7")).toHaveLength(1);
+    expect(page.calls.filter((c) => c === "click e7")).toHaveLength(1);
   });
 
   test("close removes the session and later calls say it ended", async () => {
@@ -114,7 +112,8 @@ test("an element with no box is reported as a 409 in words, and other errors pas
   const hidden = hiddenElementError(new Error("Could not compute box model."));
   expect(hidden).toBeInstanceOf(BrowserError);
   expect((hidden as InstanceType<typeof BrowserError>).status).toBe(409);
-  expect((hidden as Error).message).toContain("not visible");
+  expect((hidden as Error).message).toContain("not available");
+  expect(hiddenElementError(new Error("locator.click: Timeout 8000ms exceeded.\nCall log: waiting for element to be visible"))).toBeInstanceOf(BrowserError);
   const other = new Error("the pipe closed");
   expect(hiddenElementError(other)).toBe(other);
 });

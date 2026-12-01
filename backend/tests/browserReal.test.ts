@@ -27,7 +27,7 @@ describe.skipIf(!real)("hosted browser, real machine", () => {
       const went = await post("/real-browser-1/goto", { address: "https://example.com/" });
       expect(went.status).toBe(200);
       const snap = (await (await call("/real-browser-1/snapshot")).json()) as { untrusted_content: { tree: string } };
-      expect(snap.untrusted_content.tree).toContain("Example Domain");
+      expect(snap.untrusted_content.tree).toContain("documentation examples");
       // The viewer's picture: the real-screen capture hands over a video unit of the page.
       const frame = await new Promise<Uint8Array>((resolve, reject) => {
         const timer = setTimeout(() => reject(new Error("no video unit in 15 s")), 15_000);

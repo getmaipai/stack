@@ -45,7 +45,7 @@ describe("quarantine rules", () => {
 
 const page = (): PageLike => ({
   async goto(url) { return { status: 200, url }; }, url: () => "https://example.com/", async title() { return "Example"; },
-  async axTree() { return { role: "RootWebArea", name: "Example" }; }, async innerText() { return ""; }, async screenshotPng() { return new Uint8Array(); },
+  async snapshotText() { return ""; }, async innerText() { return ""; }, async screenshotPng() { return new Uint8Array(); },
   async click() {}, async type() {}, async select() {}, async press() {}, async scroll() {}, async close() {},
   async pointer() {}, async key() {},
 });

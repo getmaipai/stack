@@ -44,7 +44,7 @@ describe("the suggest route", () => {
   test("answers from the session's own list, and an unknown session gets the Stack's sentence", async () => {
     const { app } = await import("@/app");
     const { browserSessions } = await import("@/lib/browserHub");
-    const page = { calls: [], goto: async (u: string) => ({ status: 200, url: u }), url: () => "about:blank", title: async () => "", axTree: async () => ({ role: "RootWebArea", name: "", children: [] }), screenshot: async () => new Uint8Array() } as never;
+    const page = { calls: [], goto: async (u: string) => ({ status: 200, url: u }), url: () => "about:blank", title: async () => "", snapshotText: async () => "", screenshot: async () => new Uint8Array() } as never;
     browserSessions.add("hist-route", page);
     try {
       recordVisit("session:hist-route", "https://docs.example.com/guide", "Guide");

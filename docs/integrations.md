@@ -1297,6 +1297,17 @@ Two more messages on the viewer websocket, both only while the person holds cont
 
 `bun run backend/src/mcp/browserMcp.ts` starts a local MCP server (`maipai-stack-browser`) over stdio: JSON-RPC 2.0, one message per line in and out, nothing but protocol on stdout. It is a separate program the person runs; the Stack process holds no MCP server. The MCP client spawns it with `MAIPAI_STACK_URL` (default `http://127.0.0.1:8770`) and `MAIPAI_STACK_APP_KEY`, an app key made on the admin page (Connections, App keys) with the browser scope. No key, or one that does not start with `mpk_`, and it writes what to do to stderr and exits 1 before reading stdin; a 401 or 403 from the Stack comes back as a tool error carrying the Stack's own message. Every call is a plain `fetch` to `/stack/v1/browser/sessions...` with `Authorization: Bearer <key>`. Tools: `browser_list`, `browser_open {url?, profile?}` (starts a session named `mcp-...`, then goes to the address when given), `browser_goto {id,url}`, `browser_snapshot {id}`, `browser_extract {id}`, `browser_screenshot {id}` (an MCP image block, base64 PNG), `browser_act {id,action}` (the action passes through as the act route's body) and `browser_close {id}`. Page text comes back as text content only and is never logged. Tests: `backend/tests/browserMcp.test.ts`.
 
+### What runs the actions (BROWSER-25)
+
+`click`, `type`, `select`, `press`, `scroll` and `snapshot` run on Playwright (`playwright-core`, Apache-2.0), attached to the session's Chromium over a loopback relay inside the Stack; the viewer, downloads, profiles and the screen capture are unchanged. What an agent sees:
+
+- Every action waits up to 8 seconds for its element to be there, visible, enabled and still before it acts. A hidden, disabled, covered or gone element is a `409` with code `stale_ref` and words saying to take a new snapshot.
+- The snapshot is Playwright's text tree. Refs look like `e12`, or `f1e3` for something inside an iframe. Open shadow roots are included. A ref belongs to the latest snapshot.
+- `type` replaces the field's value, as a person pasting would; with `submit` it then presses Enter. `select` takes an option's value or its label.
+- `press` takes a key or a combination such as `Control+k`.
+- A page's `alert` is accepted, a `confirm` or `prompt` is dismissed (the page sees "no"), so a dialog never freezes the session.
+- No file upload: it would need a file on the Stack's disk, which a session never gets.
+
 ### Connect an agent to the browser (about 2 minutes)
 
 1. On the admin page, open Connections, App keys. Make a key named for the agent with the Browser scope. Copy it; it is shown once.

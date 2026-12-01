@@ -12,8 +12,8 @@ import { BrowserCapture, captureSize, viewportFor, type CaptureEvents } from "@/
 import { DEAD_SESSION_REAP_MS, DisplayWatch, displayProblems, lookInMachine, reapWhenDead } from "@/lib/browserDisplay";
 import { logger } from "@/lib/log";
 import { SCREEN_DENSITY } from "@/lib/browserMachine";
-import { BrowserError, BrowserSessions, hiddenElementError, type PageLike } from "@/lib/browserSessions";
-import type { AxNode } from "@/lib/browserSnapshot";
+import { attachPlaywright, type PwDriver } from "@/lib/browserPlaywright";
+import { BrowserError, BrowserSessions, type PageLike } from "@/lib/browserSessions";
 import { MB } from "@/lib/browserDownloads";
 import { PROFILE_NAME_MESSAGE, isProfileName, loadProfile, saveProfile } from "@/lib/browserProfiles";
 import { createKeyDriver } from "@/lib/browserKeys";
@@ -38,22 +38,13 @@ const SELECTION_SCRIPT = `(() => {
 })()`;
 
 /** Wraps a puppeteer page in the few calls the session rules use. Fixed scripts only: nothing from a caller runs in the page. */
-export function pageAdapter(first: Page, machine?: string, sessionId?: string, prepare?: (page: Page) => Promise<void>): PageLike {
+export function pageAdapter(first: Page, machine?: string, sessionId?: string, prepare?: (page: Page) => Promise<void>, pw?: PwDriver): PageLike {
   // The tab being shown. A new tab or popup (a sign-in window, a target=_blank link) opens at the whole screen's size, wider than the capture region, so it is adopted
   // at once: the pane's viewport, the person's input and keys, and back to its opener when it closes.
   let page = first;
   const tabs: Page[] = [first];
   let pane: { width: number; height: number } | null = null;
   const size = async (p: Page): Promise<void> => { if (pane !== null) await p.setViewport({ ...pane, deviceScaleFactor: SCREEN_DENSITY }).catch(() => undefined); };
-  const node = async (backendNodeId: number) => {
-    const client = await page.createCDPSession();
-    try {
-      await client.send("DOM.scrollIntoViewIfNeeded", { backendNodeId }).catch(() => undefined);
-      const { model } = await client.send("DOM.getBoxModel", { backendNodeId });
-      const [x1, y1, x2, y2, x3, y3, x4, y4] = model.content;
-      return { client, x: (x1! + x2! + x3! + x4!) / 4, y: (y1! + y2! + y3! + y4!) / 4 };
-    } catch (error) { await client.detach().catch(() => undefined); throw hiddenElementError(error); }
-  };
   // The toolbar's loading light: a main-frame navigation starts it; load, a failed navigation or 30 s ends it.
   let loading = false; let loadingTimer: ReturnType<typeof setTimeout> | undefined;
   const setLoading = (on: boolean): void => { loading = on; if (loadingTimer !== undefined) clearTimeout(loadingTimer); if (on) loadingTimer = setTimeout(() => { loading = false; }, NAV_TIMEOUT_MS); };
@@ -73,6 +64,15 @@ export function pageAdapter(first: Page, machine?: string, sessionId?: string, p
     tabs.push(child); page = child; follow(child); setLoading(false);
     await Promise.all([prepare?.(child).catch(() => undefined), size(child)]);
     await size(child); await child.bringToFront().catch(() => undefined);
+  };
+  // The agent's actions run on Playwright: before each, it is pointed at the tab the viewer shows (matched by Chromium's target id).
+  const targets = new WeakMap<Page, string>();
+  const driver = async (): Promise<PwDriver> => {
+    if (pw === undefined) throw new Error("the agent's actions are not attached");
+    let id = targets.get(page);
+    if (id === undefined) { const client = await page.createCDPSession(); try { id = ((await client.send("Target.getTargetInfo")) as { targetInfo: { targetId: string } }).targetInfo.targetId; targets.set(page, id); } finally { await client.detach().catch(() => undefined); } }
+    await pw.focus(id);
+    return pw;
   };
   follow(first);
   // A link with target=_blank opens with no opener (so no popup event): every new page target is a tab to follow.
@@ -101,24 +101,14 @@ export function pageAdapter(first: Page, machine?: string, sessionId?: string, p
     },
     url: () => page.url(),
     title: () => page.title(),
-    async axTree() { return (await page.accessibility.snapshot({ interestingOnly: false })) as AxNode | null; },
+    async snapshotText() { return (await driver()).snapshot(); },
     innerText: async () => String(await page.evaluate("document.body ? document.body.innerText : ''")),
     async screenshotPng() { return await page.screenshot({ type: "png" }); },
-    async click(backendNodeId) { const at = await node(backendNodeId); try { await page.mouse.click(at.x, at.y); } finally { await at.client.detach().catch(() => undefined); } },
-    async type(backendNodeId, text, submit) {
-      const at = await node(backendNodeId);
-      try { await page.mouse.click(at.x, at.y); await page.keyboard.type(text); if (submit) await page.keyboard.press("Enter"); } finally { await at.client.detach().catch(() => undefined); }
-    },
-    async select(backendNodeId, value) {
-      const client = await page.createCDPSession();
-      try {
-        const { object } = await client.send("DOM.resolveNode", { backendNodeId });
-        if (object.objectId === undefined) throw new Error("The element is gone");
-        await client.send("Runtime.callFunctionOn", { objectId: object.objectId, functionDeclaration: "function(v){ this.value = v; this.dispatchEvent(new Event('input',{bubbles:true})); this.dispatchEvent(new Event('change',{bubbles:true})); }", arguments: [{ value }] });
-      } finally { await client.detach().catch(() => undefined); }
-    },
-    async press(key) { await page.keyboard.press(key as never); },
-    async scroll(dy) { await page.mouse.wheel({ deltaY: dy }); },
+    async click(ref) { const d = await driver(); await d.click(ref); },
+    async type(ref, text, submit) { const d = await driver(); await d.type(ref, text, submit); },
+    async select(ref, value) { const d = await driver(); await d.select(ref, value); },
+    async press(key) { const d = await driver(); await d.press(key); },
+    async scroll(dy) { const d = await driver(); await d.scroll(dy); },
     close: () => page.close(),
     ...(machine === undefined ? {} : { startCapture: (events: CaptureEvents) => { const capture = new BrowserCapture(machine, captureSize(4000, 4000), events); const dead = sessionId === undefined ? undefined : displayProblems().find((p) => p.id === sessionId); if (dead !== undefined) { events.gone(dead.why); return capture; } capture.start(); if (sessionId !== undefined) { const set = captureSets.get(sessionId) ?? new Set(); set.add({ capture, events }); captureSets.set(sessionId, set); } return capture; } }),
     async pointer(e) {
@@ -158,7 +148,7 @@ export interface CreateSession {
 const captureSets = new Map<string, Set<{ capture: BrowserCapture; events: CaptureEvents }>>();
 const displayWatches = new Map<string, DisplayWatch>();
 const reapers = new Map<string, { cancel(): void }>();
-const opened = new Map<string, { close(): Promise<void>; browser: Browser }>();
+const opened = new Map<string, { close(): Promise<void>; browser: Browser; pw?: PwDriver }>();
 export const browserSessions = new BrowserSessions();
 
 /** Whose address history a session uses: its saved sign-in's, or (with none) its own for as long as it lives. */
@@ -232,7 +222,10 @@ async function startBrowserSession(req: CreateSession): Promise<{ id: string }> 
     const proxy = service.proxyFor(req.id);
     const session = await openBrowser(service.get(req.id).machine, `${proxy.host}:${proxy.port}`);
     const page = await openPage(session.browser, proxy.password);
-    opened.set(req.id, session);
+    const entry: { close(): Promise<void>; browser: Browser; pw?: PwDriver } = session;
+    opened.set(req.id, entry);
+    const pw = await attachPlaywright(session.cdpUrl);
+    entry.pw = pw;
     const downloads = await wireDownloads(session.browser, service.get(req.id).machine, req.downloads === true, Number(values["stack.browser.download_mb"] ?? 200) * MB);
     if (req.profile !== undefined) {
       const state = loadProfile(req.profile);
@@ -240,7 +233,7 @@ async function startBrowserSession(req: CreateSession): Promise<{ id: string }> 
       if (state !== null) await io.importState(state);
       profileIOs.set(req.id, io);
     }
-    browserSessions.add(req.id, pageAdapter(page, service.get(req.id).machine, req.id, async (extra) => { await preparePage(session.browser, extra, proxy.password); }), { confirm: req.confirm ?? "none", egress: req.egress ?? null, downloads, profile: req.profile ?? null });
+    browserSessions.add(req.id, pageAdapter(page, service.get(req.id).machine, req.id, async (extra) => { await preparePage(session.browser, extra, proxy.password); }, pw), { confirm: req.confirm ?? "none", egress: req.egress ?? null, downloads, profile: req.profile ?? null });
     const machineName = service.get(req.id).machine;
     const watch = new DisplayWatch(req.id, () => lookInMachine(machineName), {
       log: (entry) => logger.appendLine(JSON.stringify(entry)),
@@ -276,6 +269,7 @@ export async function closeBrowserSession(id: string): Promise<void> {
   lastUsed.delete(id);
   displayWatches.get(id)?.stop(); displayWatches.delete(id); captureSets.delete(id); reapers.get(id)?.cancel(); reapers.delete(id);
   await browserSessions.close(id);
+  await opened.get(id)?.pw?.close();
   await opened.get(id)?.close().catch(() => undefined);
   opened.delete(id);
   await browserService(dataDir).stop(id).catch(() => undefined);

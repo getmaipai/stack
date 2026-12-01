@@ -14,7 +14,7 @@ const SECRET = "correct horse battery staple 9f3";
 function page(selection: { text: string; editable: boolean }, calls: string[]): PageLike {
   return {
     async goto(url) { return { status: 200, url }; }, url: () => "https://example.com/", async title() { return "Example"; },
-    async axTree() { return null; }, async innerText() { return ""; }, async screenshotPng() { return new Uint8Array([1]); },
+    async snapshotText() { return ""; }, async innerText() { return ""; }, async screenshotPng() { return new Uint8Array([1]); },
     async click() {}, async type() {}, async select() {}, async press() {}, async scroll() {}, async close() {},
     async pointer() {}, async key() {},
     async insertText(text: string) { calls.push(`insert:${text}`); },
