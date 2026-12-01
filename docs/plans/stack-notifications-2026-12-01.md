@@ -22,7 +22,7 @@ it silent. The proposed wording is in "Rule change for Jesse to approve" at the 
 
 - The Home bridge in `backend/src/lib/stack/events.ts` (HOME-STACK-03, Home backlog): it stops being the only subscriber. Home keeps
   it for in-app notices and for `stack.restarting`.
-- The part of ROBUST-01 (engines restart themselves and say so) that has Home alone telling the person: the Stack now also tells its
+- The part of the engine self-heal item in Home's backlog (the 2026-10-17 incident; engines restart themselves and say so) that has Home alone telling the person: the Stack now also tells its
   operator.
 - The Home-only Telegram send for Stack-derived types, once a recipient is registered (phase 2).
 
