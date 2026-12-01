@@ -100,7 +100,15 @@ async function makePieces(job: "character_sheet" | "contact_sheet", request: { a
   const held = new Map<string, { bytes: Uint8Array; type: string }>();
   let lastId = "";
   // A background sheet waits as long as each panel needs (the shared GPU may be busy). A kept panel expires after a few minutes, so each is read the moment it is made.
-  const send: FormForward = run ? async (path, form) => { form.set("timeout_ms", String(run.panelWaitMs)); return forward(path, form); } : forward;
+  // The edit answers with the finished picture inside its reply (`data[0].b64_json`) and keeps it nowhere else a later read can find (the generative edit has no result in the store), so each panel's bytes are taken from the reply the moment it arrives.
+  const send: FormForward = async (path, form) => {
+    if (run) form.set("timeout_ms", String(run.panelWaitMs));
+    const sent = await forward(path, form);
+    const reply = sent.json as { job?: string; data?: Array<{ b64_json?: string }> } | null;
+    const b64 = reply?.data?.[0]?.b64_json;
+    if (typeof reply?.job === "string" && typeof b64 === "string") held.set(`/v1/images/edits/${reply.job}`, { bytes: new Uint8Array(Buffer.from(b64, "base64")), type: "image/png" });
+    return sent;
+  };
   for (const [index, description] of prompts.entries()) {
     const [main, ...rest] = panelReferences(request.kind, refs, index);
     let made = await dispatchPictureEdit({ job: "picture_edit", audience: request.audience, picture: main!, description, level: request.level, ...(rest.length ? { references: rest } : {}) }, plan, cached, send);
@@ -120,7 +128,7 @@ async function makePieces(job: "character_sheet" | "contact_sheet", request: { a
     }
     pieces.push(file);
     if (run) {
-      const got = await readPiece(file, read);
+      const got = held.get(file) ?? await readPiece(file, read);
       if (got) held.set(file, got);
       run.progress(sheetResult(job, run.id, "running", Math.floor(((index + 1) * 90) / prompts.length), `Made ${job === "character_sheet" ? "panel" : "tile"} ${index + 1} of ${prompts.length}`, pieces, plan, notes));
     }

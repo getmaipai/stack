@@ -224,3 +224,15 @@ test("a finished panel is read from the Stack's result store, not over HTTP (whi
   expect(await readPiece("/v1/images/edits/panel-1", httpOnlyFails)).toMatchObject({ type: "image/png" });
   expect(await readPiece("/v1/images/edits/gone", httpOnlyFails)).toBeNull();
 });
+
+test("a composed sheet is built from the pictures the edits answered with, which are kept nowhere else", async () => {
+  const req = character({ compose: true, kind: "place", part: "flux3-image-klein" }); const p = plan(req);
+  const bytes = Buffer.from([137, 80, 78, 71, 1, 2, 3]).toString("base64");
+  let n = 0;
+  const forward: FormForward = async () => { n += 1; return { status: 200, json: { job: `gen${n}`, data: [{ b64_json: bytes }] } }; };
+  const noHttp: PictureBytes = async (r) => (r.startsWith("data:") ? { bytes: new Uint8Array([1, 2, 3]), type: "image/png" } : null);
+  const seen: number[] = [];
+  const result = await dispatchCharacterSheet(req, p, noHttp, forward, async ({ panels }) => { for (const panel of panels) seen.push(panel.image.length); return { png: new Uint8Array([137, 80, 78, 71]), panels: [] }; });
+  expect(result.status).toBe(200);
+  expect(seen).toEqual([7, 7, 7, 7, 7, 7]);
+});
