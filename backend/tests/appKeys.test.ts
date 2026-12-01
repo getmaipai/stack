@@ -281,3 +281,36 @@ test("a streamed answer holds its slot until the stream ends", async () => {
   expect(third && "release" in third).toBe(true);
   if (third && "release" in third) third.release();
 });
+
+test("a key without the browser scope is refused on the browser routes and the text names the scope", async () => {
+  const made = createAppKey({ name: "Chat only", scopes: ["chat"], by: "admin" });
+  const response = await fetch(`${base}/stack/v1/browser/sessions`, { method: "POST", headers: { authorization: `Bearer ${made.key}`, ...json }, body: "{}" });
+  expect(response.status).toBe(403);
+  const body = await code(response);
+  expect(body.code).toBe("app_key_scope_missing");
+  expect(body.error).toContain("browser");
+});
+
+test("a key with the browser scope passes the door on the agent routes only", async () => {
+  const made = createAppKey({ name: "Agent", scopes: ["browser"], by: "admin" });
+  const auth = { authorization: `Bearer ${made.key}` };
+  const allowed: Array<[string, string]> = [["GET", "/stack/v1/browser/sessions"], ["POST", "/stack/v1/browser/sessions"], ["GET", "/stack/v1/browser/sessions/abc"], ["DELETE", "/stack/v1/browser/sessions/abc"], ["POST", "/stack/v1/browser/sessions/abc/goto"], ["POST", "/stack/v1/browser/sessions/abc/act"], ["GET", "/stack/v1/browser/sessions/abc/snapshot"], ["GET", "/stack/v1/browser/sessions/abc/extract"], ["GET", "/stack/v1/browser/sessions/abc/screenshot"]];
+  for (const [method, path] of allowed) {
+    const response = await fetch(base + path, { method, headers: { ...auth, ...json }, ...(method === "POST" ? { body: "{}" } : {}) });
+    expect(passed(response)).toBe(true);
+  }
+  const refused: Array<[string, string]> = [["POST", "/stack/v1/browser/sessions/abc/handoff"], ["POST", "/stack/v1/browser/sessions/abc/resume"], ["POST", "/stack/v1/browser/sessions/abc/approve"], ["POST", "/stack/v1/browser/sessions/abc/refuse"], ["GET", "/stack/v1/browser/sessions/abc/downloads"], ["GET", "/stack/v1/browser/sessions/abc/downloads/x"], ["GET", "/stack/v1/browser/sessions/abc/suggest"], ["GET", "/stack/v1/browser/sessions/abc/stream"], ["GET", "/stack/v1/browser/sessions/profiles"], ["DELETE", "/stack/v1/browser/sessions/profiles/work"], ["GET", "/stack/v1/browser/sessions/abc/other/deep"], ["POST", "/v1/chat/completions"]];
+  for (const [method, path] of refused) {
+    const response = await fetch(base + path, { method, headers: { ...auth, ...json }, ...(method === "POST" ? { body: "{}" } : {}) });
+    expect(response.status).toBe(403);
+    expect((await code(response)).code).toBe(path.startsWith("/v1/") ? "app_key_scope_missing" : "app_key_route_not_allowed");
+  }
+});
+
+test("the browser scope is a scope an admin can choose, and the refusal text for other routes mentions it", async () => {
+  const made = createAppKey({ name: "Agent", scopes: ["browser"], by: "admin" });
+  expect(listAppKeys().find((k) => k.id === made.record.id)?.scopes).toEqual(["browser"]);
+  const response = await fetch(`${base}/stack/v1/roles`, { headers: { authorization: `Bearer ${made.key}` } });
+  expect(response.status).toBe(403);
+  expect((await code(response)).error).toContain("browser");
+});
