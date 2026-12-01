@@ -14,6 +14,8 @@ export interface WriterInput {
   endPicture: boolean;
   /** The film's look paragraph: put first and repeated byte for byte in every shot. */
   look?: string | undefined;
+  /** One positive sentence naming the place's sound bed and at most two events. Replaces the pack's fixed soundscape line when present. */
+  sound?: string | undefined;
 }
 export interface WriterData { writer: PromptWriterId; delivery: string; leadIn: string; soundscape: string }
 export interface WrittenPrompt { text: string; writer: { id: PromptWriterId; version: string }; hints: string[] }
@@ -72,6 +74,10 @@ export function writePrompt(input: WriterInput, data: WriterData): WrittenPrompt
     throw new Error("Every sentence of the description was a negation and was removed. Describe what the clip shows in positive words and try again.");
   }
 
+  // The request's sound sentence takes the place of the pack's fixed line; negations are dropped like everywhere else.
+  const soundParts = input.sound !== undefined && input.sound.trim() !== "" ? keptSentences(input.sound) : null;
+  const soundscape = soundParts !== null && soundParts.sentences.length > 0 ? soundParts.sentences.join(" ") : data.soundscape;
+
   const ids = new Map<string, string>();
   const speakerId = (name: string): string => {
     let id = ids.get(name);
@@ -81,6 +87,8 @@ export function writePrompt(input: WriterInput, data: WriterData): WrittenPrompt
   const hints = new Set<string>();
   const droppedTotal = dropped + (lookParts?.dropped ?? 0);
   if (droppedTotal > 0) hints.add(`negation_removed:${droppedTotal}`);
+
+  if ((soundParts?.dropped ?? 0) > 0) hints.add(`sound_negation_removed:${soundParts!.dropped}`);
 
   const head: string[] = [...(look !== null ? [look] : []), ...sentences];
   let text: string;
@@ -99,7 +107,7 @@ export function writePrompt(input: WriterInput, data: WriterData): WrittenPrompt
     text = [
       ...(instruction !== null ? [instruction] : []),
       `integrated_multimodal_description: ${["[Shot 1]", ...pieces].join(" ")}`,
-      `overall_soundscape: ${data.soundscape}`,
+      `overall_soundscape: ${soundscape}`,
       "non_diegetic_music: N/A",
     ].join("\n\n");
   } else {
@@ -109,7 +117,7 @@ export function writePrompt(input: WriterInput, data: WriterData): WrittenPrompt
       const closing = /[.!?\u2026]["'\u201d\u2019)\]]*$/.test(line.text) ? "" : ".";
       pieces.push(`${line.speaker} says ${data.delivery}, "${line.text}"${closing}`);
     }
-    pieces.push(data.soundscape);
+    pieces.push(soundscape);
     text = pieces.join(" ");
   }
   return { text, writer: { id: data.writer, version: PROMPT_WRITER_VERSIONS[data.writer] }, hints: [...hints].sort() };

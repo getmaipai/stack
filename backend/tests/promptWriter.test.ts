@@ -149,6 +149,32 @@ describe("look", () => {
   });
 });
 
+describe("sound", () => {
+  const sound = "Steady surf and gulls, a screen door bangs once.";
+  test("a sound sentence replaces the pack soundscape line in both writers", () => {
+    const h3 = writePrompt({ ...base, sound }, H3).text;
+    expect(h3).toContain(`overall_soundscape: ${sound}`);
+    expect(h3).not.toContain(H3.soundscape);
+    const ltx = writePrompt({ ...base, sound }, LTX).text;
+    expect(ltx.endsWith(` ${sound}`)).toBe(true);
+    expect(ltx).not.toContain(LTX.soundscape);
+  });
+  test("no sound keeps the pack line, byte for byte", () => {
+    expect(writePrompt(base, H3).text).toContain(`overall_soundscape: ${H3.soundscape}`);
+    expect(writePrompt({ ...base, sound: "  " }, LTX).text.endsWith(LTX.soundscape)).toBe(true);
+  });
+  test("a sound sentence with a negation is dropped, the pack line stays, and a hint says so", () => {
+    const r = writePrompt({ ...base, sound: "No traffic noise, only birds." }, LTX);
+    expect(r.text.endsWith(LTX.soundscape)).toBe(true);
+    expect(r.hints).toContain("sound_negation_removed:1");
+  });
+  test("only the clean sentences of a mixed sound are kept", () => {
+    const r = writePrompt({ ...base, sound: "Birds sing. Never a car passes." }, H3);
+    expect(r.text).toContain("overall_soundscape: Birds sing.");
+    expect(r.text).not.toContain("car passes");
+  });
+});
+
 describe("writerData", () => {
   test("the real pack files parse to the pack data", () => {
     expect(writerData(H3_RECIPE)).toEqual(H3);
