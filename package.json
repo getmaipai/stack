@@ -13,5 +13,8 @@
     "test": "bun --cwd backend test",
     "check": "bash scripts/check.sh",
     "build:admin": "cd admin-ui && bun install --silent && bun run build"
+  },
+  "patchedDependencies": {
+    "playwright-core@1.65.1": "patches/playwright-core@1.65.1.patch"
   }
 }
