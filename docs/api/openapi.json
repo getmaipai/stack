@@ -20109,6 +20109,10 @@
                         "type": "string",
                         "minLength": 1
                       },
+                      "sound": {
+                        "type": "string",
+                        "minLength": 1
+                      },
                       "quiet_seconds": {
                         "type": "integer",
                         "minimum": 20,
