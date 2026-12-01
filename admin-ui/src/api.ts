@@ -108,7 +108,7 @@ export async function call<T>(method: string, path: string, body?: unknown): Pro
 }
 
 export interface AppKeyRecord {
-  id: string; name: string; prefix: string; scopes: ("chat" | "vision" | "speech" | "models")[]; state: "active" | "revoked";
+  id: string; name: string; prefix: string; scopes: ("chat" | "vision" | "speech" | "models" | "browser")[]; state: "active" | "revoked";
   created_at: string; created_by: string; last_used_at: string | null; use_count: number; revoked_at: string | null;
 }
 

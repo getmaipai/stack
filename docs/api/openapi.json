@@ -182,7 +182,8 @@
                 "chat",
                 "vision",
                 "speech",
-                "models"
+                "models",
+                "browser"
               ]
             }
           },
@@ -39356,7 +39357,8 @@
                           "chat",
                           "vision",
                           "speech",
-                          "models"
+                          "models",
+                          "browser"
                         ]
                       }
                     }

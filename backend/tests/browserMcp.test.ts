@@ -80,7 +80,7 @@ test("browser_open sends the bearer key to the right paths, and a screenshot is 
     expect(opened.result.isError).not.toBe(true);
     expect(seen.map((s) => `${s.method} ${s.path}`)).toEqual(["POST /stack/v1/browser/sessions", "POST /stack/v1/browser/sessions/person-abc12345/goto"]);
     expect(seen.every((s) => s.auth === `Bearer ${KEY}`)).toBe(true);
-    expect(JSON.parse(seen[1]!.body)).toEqual({ url: "https://example.com/" });
+    expect(JSON.parse(seen[1]!.body)).toEqual({ address: "https://example.com/" });
     const shot = await p.call(2, "browser_screenshot", { id: "person-abc12345" });
     const block = shot.result.content[0];
     expect(block.type).toBe("image"); expect(block.mimeType).toBe("image/png"); expect(block.data).toBe(Buffer.from([137, 80, 78, 71]).toString("base64"));
