@@ -13,6 +13,7 @@ import { listJobs } from "@/lib/jobs";
 import { listRoutes } from "@/egress/store";
 import { adminAccess } from "@/lib/adminAccess";
 import { readSettings } from "@/settings";
+import { listNotifiers } from "@/notify/store";
 import { updatesState } from "@/updates/catalog";
 import { DISK_MARGIN_BYTES } from "@/lib/components";
 import { browserDisplayProvider } from "@/lib/browserDisplay";
@@ -195,5 +196,15 @@ export function careProvider(view: () => CareView = realCareView, seen: SeenStor
   };
 }
 
-export const defaultProviders = (): AttentionProvider[] => [diskProvider(), osUpdatesProvider(), stackReleaseProvider(), partsUpdatesProvider(), downloadsProvider(), settingsProvider(), egressProvider(), careProvider(), browserDisplayProvider()];
+// --- Notifications (NOTIFY-01) ----------------------------------------------------------------------------------------------------------
+/** `notify.no-channel`: nothing outside the admin page can reach the admin yet. Snoozable; reports nothing else. */
+export function notifyProvider(view: () => { channels: number } = () => ({ channels: realNotifyChannels() })): AttentionProvider {
+  return {
+    id: "notify", prefix: "notify.no-channel",
+    collect: () => view().channels > 0 ? [] : [{ code: "notify.no-channel", severity: "info", title: "Nothing outside this page can reach you yet", text: "Nothing outside this page can reach you yet. Add Telegram, ntfy or a webhook.", cause: "No notifier besides the admin page is turned on.", fix: { label: "Add a notifier", action: "open_screen", screen: "notifications" }, snoozable: true }],
+  };
+}
+function realNotifyChannels(): number { return listNotifiers().filter((notifier) => notifier.kind !== "bell" && notifier.enabled).length; }
+
+export const defaultProviders = (): AttentionProvider[] => [diskProvider(), osUpdatesProvider(), stackReleaseProvider(), partsUpdatesProvider(), downloadsProvider(), settingsProvider(), egressProvider(), careProvider(), browserDisplayProvider(), notifyProvider()];
 export function registerDefaultProviders(): void { for (const p of defaultProviders()) registerAttentionProvider(p); }

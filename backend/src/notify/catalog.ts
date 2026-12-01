@@ -218,3 +218,8 @@ export function matchHealthCode(code: string, severity?: HealthSeverity): StackN
 export function entryForEvent(id: string): StackNotificationCatalogEntry | null {
   return NOTIFICATION_CATALOG.find((entry) => entry.source.type === "event" && entry.source.match === id) ?? null;
 }
+
+/** The setting key that switches one catalog entry on or off. Setting keys allow no hyphen, so one becomes an underscore. */
+export function eventSettingKey(entryId: string): string {
+  return `stack.notify.event.${entryId.replace(/-/g, "_")}`;
+}

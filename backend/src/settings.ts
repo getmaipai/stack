@@ -12,6 +12,7 @@ import { meta } from "@/db/schema";
 import { defaultModelBudgetBytes, setGovernorMemorySettings, setIdleTtlSeconds } from "@/lib/governor";
 import { setDownloadCapMbps, setDownloadHfAuth } from "@/lib/download";
 import { heavyGate } from "@/lib/heavyGate";
+import { NOTIFICATION_CATALOG, eventSettingKey } from "@/notify/catalog";
 import { StackSetting } from "@maipai/spec/stack/ts/stack-setting.js";
 import { bumpStackGeneration } from "@/lib/stackGeneration";
 import { decryptSecret, encryptSecret } from "@/lib/secrets";
@@ -33,6 +34,7 @@ export const SETTING_SECTIONS = [
   { id: "updates", label: "Updates" },
   { id: "watches", label: "Podcast watches" },
   { id: "browser", label: "Hosted browser" },
+  { id: "notifications", label: "Notifications" },
   { id: "runtime", label: "Runtime" },
   { id: "engines.llama_server", label: "llama-server" },
   { id: "engines.chat", label: "Chat engine" },
@@ -116,6 +118,11 @@ export const SETTINGS: SettingDeclaration[] = [
   // Secret like the voice cloning token: encrypted at rest, never returned
   // by the settings route, and used only by the Stack's own downloads.
   { ...stack, key: "stack.updates.hf_token", selector: "text", default: "", label: "Hugging Face token", help: "Lets the Stack download models that Hugging Face keeps behind a token. Stored encrypted; the Stack never shows it again.", section: { id: "updates", order: 25 }, level: "advanced", needs_restart: false, secret: true },
+  ...NOTIFICATION_CATALOG.map((entry, index): SettingDeclaration => ({ ...stack, key: eventSettingKey(entry.id), selector: "boolean", default: entry.default_on, label: `Tell me: ${(entry.template.split(". ")[0] ?? entry.id).replace(/\.$/, "")}`, help: "When on, this event is sent to every notifier that carries it, and always appears on the admin page.", section: { id: "notifications", order: 100 + index }, level: "advanced", needs_restart: false })),
+  { ...stack, key: "stack.notify.quiet_from", selector: "text", default: "", label: "Quiet hours start", help: "A time like 22:00. Between the start and end, only urgent messages are sent now; the rest wait until the end. Leave both empty for no quiet hours.", section: { id: "notifications", order: 10 }, level: "advanced", needs_restart: false },
+  { ...stack, key: "stack.notify.quiet_to", selector: "text", default: "", label: "Quiet hours end", help: "A time like 07:00. Leave empty for no quiet hours.", section: { id: "notifications", order: 20 }, level: "advanced", needs_restart: false },
+  { ...stack, key: "stack.notify.digest_time", selector: "text", default: "09:00", label: "Daily summary time", help: "Good-to-know messages are batched into one message at this time each day. Use a time like 09:00.", section: { id: "notifications", order: 30 }, level: "advanced", needs_restart: false },
+  { ...stack, key: "stack.notify.repeat_critical", selector: "boolean", default: false, label: "Repeat urgent messages", help: "While an urgent problem stays open, send the message again every 6 hours.", section: { id: "notifications", order: 40 }, level: "advanced", needs_restart: false },
   { ...stack, key: "stack.runtime.self_heal", selector: "boolean", default: true, label: "Restart engines that crash", help: "When a chat, embed, voice or speech engine stops on its own, the Stack restarts it by itself (2 seconds, then 10, 30 and 120 seconds), checks that it answers, and stops trying after 5 failures in 30 minutes. It waits while an install or update runs, or while the computer is low on memory.", section: { id: "runtime", order: 12 }, level: "advanced", needs_restart: false },
   { ...stack, key: "stack.runtime.idle_unload_minutes", selector: "number", range: { min: 1, max: 1440 }, default: 30, label: "Unload after idle", help: "Minutes without a request before a resident engine is unloaded.", section: { id: "runtime", order: 10 }, level: "advanced", needs_restart: false },
   { ...stack, key: "stack.runtime.idle_unload_on_battery_minutes", selector: "number", range: { min: 1, max: 1440 }, default: 10, label: "Unload after idle on battery", help: "The same limit while the computer runs on battery.", section: { id: "runtime", order: 20 }, level: "advanced", needs_restart: false },

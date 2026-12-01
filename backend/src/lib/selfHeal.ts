@@ -126,7 +126,11 @@ const EVENTS_KEPT = 200;
 function readEvents(): HealEvent[] {
   try { const row = db.select({ value: meta.value }).from(meta).where(eq(meta.key, EVENTS_KEY)).get(); const parsed = row ? JSON.parse(row.value) as HealEvent[] : []; return Array.isArray(parsed) ? parsed : []; } catch { return []; }
 }
+const healListeners = new Set<(event: HealEvent) => void>();
+/** A listener for every recorded heal event (the notification engine's `engine.healed`). Returns unsubscribe. */
+export function onHealEvent(listener: (event: HealEvent) => void): () => void { healListeners.add(listener); return () => { healListeners.delete(listener); }; }
 function record(event: HealEvent): void {
+  for (const listener of healListeners) { try { listener(event); } catch { /* a listener never blocks a heal */ } }
   const kept = [...readEvents(), event].slice(-EVENTS_KEPT);
   try { db.insert(meta).values({ key: EVENTS_KEY, value: JSON.stringify(kept) }).onConflictDoUpdate({ target: meta.key, set: { value: JSON.stringify(kept) } }).run(); } catch { /* the record is a convenience; the heal never depends on it */ }
   logger.appendLine(JSON.stringify({ event: `self-heal.${event.kind}`, role: event.role, cause: event.causeKind, seconds: event.seconds ?? null, attempts: event.attempts ?? null }));
