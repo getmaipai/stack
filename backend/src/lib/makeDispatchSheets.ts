@@ -35,6 +35,15 @@ const TILE_VIEWS: readonly string[] = [
   "a view from far away, small in the frame",
 ];
 
+const PANEL_TRIES = 3;
+const PANEL_RETRY_PAUSE_MS = 45_000;
+/** A panel failure worth asking again for: the computer was too busy or the engine could not take it now. A refusal of the picture itself (a plain `not_available` line about the content or inputs) is final. */
+export function panelWorthRetrying(made: { status: number; body: unknown }): boolean {
+  if (made.status >= 500) return true;
+  const text = JSON.stringify(made.body ?? "").toLowerCase();
+  return /too busy|busy|start again|try again in|mode_change|cancel/.test(text);
+}
+
 const SUBJECT_WORDS: Readonly<Record<Kind, string>> = { person: "person", pet: "animal", object: "object", place: "place" };
 
 const refused = (line: string) => ({ status: 409, body: { code: "not_available", line } });
@@ -78,7 +87,12 @@ async function makePieces(job: "character_sheet" | "contact_sheet", request: { a
   // A background sheet waits as long as each panel needs (the shared GPU may be busy). A kept panel expires after a few minutes, so each is read the moment it is made.
   const send: FormForward = run ? async (path, form) => { form.set("timeout_ms", String(run.panelWaitMs)); return forward(path, form); } : forward;
   for (const [index, description] of prompts.entries()) {
-    const made = await dispatchPictureEdit({ job: "picture_edit", audience: request.audience, picture: main, description, level: request.level, ...(rest.length ? { references: rest } : {}) }, plan, cached, send);
+    let made = await dispatchPictureEdit({ job: "picture_edit", audience: request.audience, picture: main, description, level: request.level, ...(rest.length ? { references: rest } : {}) }, plan, cached, send);
+    // A background sheet outlasts a busy computer: a panel the Stack stopped because the machine got too busy is asked for again after a pause (three tries), not the whole sheet lost.
+    for (let attempt = 1; run && attempt < PANEL_TRIES && made.status !== 200 && made.status !== 202 && panelWorthRetrying(made); attempt++) {
+      await run.pause(PANEL_RETRY_PAUSE_MS);
+      made = await dispatchPictureEdit({ job: "picture_edit", audience: request.audience, picture: main, description, level: request.level, ...(rest.length ? { references: rest } : {}) }, plan, cached, send);
+    }
     if (made.status !== 200 && made.status !== 202) return made;
     const piece = made.body as { id: string; state: string; files: string[]; made_with: { notes: string[] } | null };
     lastId = piece.id || lastId;

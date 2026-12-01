@@ -5,7 +5,7 @@ import golden from "./fixtures/sheet-panels-golden.json";
 import { PART_DEFS } from "@/lib/partDefs";
 import { PICTURE_UNREADABLE_LINE, WIRED_JOBS, type FormForward, type PictureBytes } from "@/lib/makeDispatch";
 import { CONTACT_SHEET_MAX_TILES, characterPanelPrompts, dispatchCharacterSheet, dispatchContactSheet } from "@/lib/makeDispatchSheets";
-import { getSheetJob } from "@/lib/sheetJobs";
+import { __setSheetPauseForTests, getSheetJob } from "@/lib/sheetJobs";
 import { __resetPartChoicesForTests } from "@/lib/partChoices";
 import type { StackPartView } from "@maipai/spec/stack/ts/stack-part-view.js";
 import type { StackMakeRequest } from "@maipai/spec/stack/ts/stack-make.js";
@@ -187,9 +187,23 @@ test("wait 0 answers 202 with a sheet id at once, makes the panels in the backgr
 
 test("a background sheet whose panel is refused ends failed with the plain line", async () => {
   const req = character({ kind: "place", part: "flux3-image-klein", wait: 0 }); const p = plan(req);
-  const forward: FormForward = async () => ({ status: 409, json: { code: "not_available", line: "Busy." } });
+  const forward: FormForward = async () => ({ status: 409, json: { code: "not_available", line: "That picture is not allowed." } });
   const first = await dispatchCharacterSheet(req, p, read, forward);
   const id = (first.body as { id: string }).id;
   for (let i = 0; i < 100 && getSheetJob(id)?.state !== "failed"; i++) await new Promise((r) => setTimeout(r, 10));
   expect(getSheetJob(id)).toMatchObject({ state: "failed" });
+});
+
+test("a background sheet asks again for a panel the computer was too busy for, then finishes", async () => {
+  __setSheetPauseForTests(1);
+  try {
+    const req = character({ kind: "place", part: "flux3-image-klein", wait: 0 }); const p = plan(req);
+    let calls = 0;
+    const forward: FormForward = async () => { calls += 1; return calls === 1 ? { status: 409, json: { code: "not_available", line: "Stopped: this computer got too busy. It can start again in a little while." } } : { status: 200, json: { job: `e${calls}`, data: [{}] } }; };
+    const first = await dispatchCharacterSheet(req, p, read, forward);
+    const id = (first.body as { id: string }).id;
+    for (let i = 0; i < 300 && getSheetJob(id)?.state !== "done"; i++) await new Promise((r) => setTimeout(r, 10));
+    expect(getSheetJob(id)?.state).toBe("done");
+    expect(calls).toBe(7); // one retried panel plus six panels
+  } finally { __setSheetPauseForTests(null); }
 });
