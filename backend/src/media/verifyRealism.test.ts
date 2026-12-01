@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { spawnRunner } from "./run";
 import { verifyFile, type VerifyDeps, type VerifyInput } from "./verify";
-import { lengthSpread, levelStepDb, matchCuts, motionPerShot, parseSceneCuts, parseTruePeak, shiftBetween } from "./verifyRealism";
+import { frameDifference, lengthSpread, levelStepDb, matchCuts, motionPerShot, parseSceneCuts, parseTruePeak } from "./verifyRealism";
 
 describe("verify realism: pure measurements", () => {
   test("true peak is read from the ebur128 summary", () => {
@@ -31,17 +31,15 @@ describe("verify realism: pure measurements", () => {
     expect(levelStepDb(samples, rate, 1.0, 0.2)).toBeGreaterThan(18);
     expect(levelStepDb(samples, rate, 0.5, 0.2)).toBeLessThan(1);
   });
-  test("shift between two frames finds a one-pixel move and none on equal frames", () => {
-    const w = 16, h = 9; const a = new Uint8Array(w * h); for (let i = 0; i < a.length; i++) a[i] = (i * 37) % 251;
-    expect(shiftBetween(a, a, w, h, 3).dist).toBe(0);
-    const b = new Uint8Array(w * h); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) b[y * w + x] = a[y * w + Math.min(w - 1, x + 1)]!;
-    expect(shiftBetween(a, b, w, h, 3).dist).toBeGreaterThanOrEqual(1);
+  test("frame difference is zero for equal frames and grows with change", () => {
+    const a = new Uint8Array(64).fill(100), b = new Uint8Array(64).fill(110);
+    expect(frameDifference(a, a)).toBe(0); expect(frameDifference(a, b)).toBe(10);
   });
-  test("motion per shot averages the shift over that shot's frames", () => {
-    const w = 16, h = 9; const f = (k: number) => { const a = new Uint8Array(w * h); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) a[y * w + x] = ((x + k) * 53 + y * 17) % 251; return a; };
-    const frames = [f(0), f(0), f(0), f(0), f(1), f(3), f(4), f(7)];
-    const m = motionPerShot(frames, w, h, 1, [{ start: 0, end: 4 }, { start: 4, end: 8 }]);
-    expect(m[0]!).toBeLessThan(0.1); expect(m[1]!).toBeGreaterThan(0.8);
+  test("motion per shot averages the frame difference over that shot's own frames only", () => {
+    const flat = (v: number) => new Uint8Array(64).fill(v);
+    const frames = [flat(100), flat(100), flat(100), flat(100), flat(100), flat(120), flat(140), flat(160)];
+    const m = motionPerShot(frames, 1, [{ start: 0, end: 4 }, { start: 4, end: 8 }, { start: 7, end: 8 }]);
+    expect(m[0]!).toBe(0); expect(m[1]!).toBeCloseTo(20, 5); expect(Number.isNaN(m[2]!)).toBe(true);
   });
 });
 

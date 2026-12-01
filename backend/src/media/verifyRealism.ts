@@ -25,13 +25,13 @@ export type RealismSpec = z.infer<typeof RealismSpec>;
 /** Camera motion a shot declares: still (a locked camera), handheld (must sway), any (not checked). */
 export const CameraKind = z.enum(["still", "handheld", "any"]);
 
-/** The numbers this checker alone uses. Motion is the mean best-fit shift between frames at 8 per second, in pixels of a 96 px wide picture; measured on textured test pictures (a locked frame reads 0, a 1 percent sway about 1). */
+/** The numbers this checker alone uses. Motion is the mean absolute difference between frames at 8 per second on a 96x54 grey picture. Measured on real films here: locked-off clips 1.7 to 2.3, a travelling street shot 19; a swaying camera on a detailed scene reads well above 5. */
 export const REALISM = {
   silenceDb: -80, silenceSeconds: 0.25,
   stepWindowS: 0.2,
   sceneThreshold: 0.25,
-  motionFps: 8, motionW: 96, motionH: 54, motionSearch: 4,
-  stillMax: 0.35, handheldMin: 0.6,
+  motionFps: 8, motionW: 96, motionH: 54,
+  stillMax: 4, handheldMin: 4,
 } as const;
 
 export function parseTruePeak(stderr: string): number | null {
@@ -63,24 +63,18 @@ export function levelStepDb(samples: Float32Array, rate: number, at: number, win
   if (!before.length || !after.length) return 0;
   return Math.abs(rmsDb(after) - rmsDb(before));
 }
-/** The whole-picture shift (within +-max px) that best lines `b` up with `a`; `dist` is its length. Zero wins ties. */
-export function shiftBetween(a: Uint8Array, b: Uint8Array, w: number, h: number, max: number): { dx: number; dy: number; dist: number } {
-  let best = { dx: 0, dy: 0, dist: 0 }; let bestSad = Infinity;
-  const order: Array<[number, number]> = [[0, 0]]; for (let dy = -max; dy <= max; dy++) for (let dx = -max; dx <= max; dx++) if (dx || dy) order.push([dx, dy]);
-  for (const [dx, dy] of order) {
-    let sad = 0, count = 0;
-    for (let y = Math.max(0, -dy); y < Math.min(h, h - dy); y++) for (let x = Math.max(0, -dx); x < Math.min(w, w - dx); x++) { sad += Math.abs(a[y * w + x]! - b[(y + dy) * w + (x + dx)]!); count++; }
-    const mean = sad / Math.max(1, count);
-    if (mean < bestSad - 1e-9) { bestSad = mean; best = { dx, dy, dist: Math.hypot(dx, dy) }; }
-  }
-  return best;
+/** Mean absolute difference (0 to 255) between two frames of the same size. */
+export function frameDifference(a: Uint8Array, b: Uint8Array): number {
+  let sum = 0; const n = Math.min(a.length, b.length);
+  for (let i = 0; i < n; i++) sum += Math.abs(a[i]! - b[i]!);
+  return n ? sum / n : 0;
 }
-/** Mean frame-to-frame shift per window (seconds), using only pairs inside the window. NaN when a window holds fewer than two frames. */
-export function motionPerShot(frames: Uint8Array[], w: number, h: number, fps: number, windows: Array<{ start: number; end: number }>): number[] {
+/** Mean frame-to-frame difference per window (seconds), using only pairs inside the window. NaN when a window holds fewer than two frames. A locked camera on a quiet scene reads about 2; a moving or swaying camera reads above 5. */
+export function motionPerShot(frames: Uint8Array[], fps: number, windows: Array<{ start: number; end: number }>): number[] {
   return windows.map((win) => {
     const from = Math.max(0, Math.ceil(win.start * fps - 1e-6)), to = Math.min(frames.length, Math.floor(win.end * fps + 1e-6));
     let sum = 0, n = 0;
-    for (let i = from + 1; i < to; i++) { sum += shiftBetween(frames[i - 1]!, frames[i]!, w, h, REALISM.motionSearch).dist; n++; }
+    for (let i = from + 1; i < to; i++) { sum += frameDifference(frames[i - 1]!, frames[i]!); n++; }
     return n ? sum / n : Number.NaN;
   });
 }
@@ -183,7 +177,7 @@ export async function realismChecks(ctx: RealismCtx): Promise<void> {
     else {
       const bytes = new Uint8Array(await Bun.file(raw).arrayBuffer()); const size = w * h; const frames: Uint8Array[] = [];
       for (let i = 0; i + size <= bytes.length; i += size) frames.push(bytes.subarray(i, i + size));
-      const motion = motionPerShot(frames, w, h, fps, declared.map((s) => ({ start: s.start_s + 0.15, end: s.end_s - 0.15 })));
+      const motion = motionPerShot(frames, fps, declared.map((s) => ({ start: s.start_s + 0.15, end: s.end_s - 0.15 })));
       declared.forEach((s, i) => {
         const m = motion[i]!; if (Number.isNaN(m)) { add({ check: "picture.motion", status: "skipped", shot_id: s.id, message: `Shot ${s.id} is too short to measure camera motion.` }); return; }
         const status: CheckStatus = s.camera === "still" ? (m <= REALISM.stillMax ? "pass" : "fail") : (m >= REALISM.handheldMin ? "pass" : "fail");
