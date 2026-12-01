@@ -5,6 +5,7 @@ import golden from "./fixtures/sheet-panels-golden.json";
 import { PART_DEFS } from "@/lib/partDefs";
 import { PICTURE_UNREADABLE_LINE, WIRED_JOBS, type FormForward, type PictureBytes } from "@/lib/makeDispatch";
 import { CONTACT_SHEET_MAX_TILES, characterPanelPrompts, dispatchCharacterSheet, dispatchContactSheet } from "@/lib/makeDispatchSheets";
+import { getSheetJob } from "@/lib/sheetJobs";
 import { __resetPartChoicesForTests } from "@/lib/partChoices";
 import type { StackPartView } from "@maipai/spec/stack/ts/stack-part-view.js";
 import type { StackMakeRequest } from "@maipai/spec/stack/ts/stack-make.js";
@@ -164,4 +165,31 @@ test("a minor's sheet names no model in a refusal or a missing-model answer", as
   const lines = [JSON.stringify(none), JSON.stringify(planMake({ ...minor, part: "minimax-h3-image" }, [parts[0]!].map((p) => ({ ...p, enabled: false })))), JSON.stringify(await dispatchContactSheet(contact({ audience: "minor", count: 99 }), plan(contact({ audience: "minor" })), read, fakeForward().forward)), JSON.stringify(await dispatchCharacterSheet(character({ audience: "minor", references: ["BAD"] }), plan(character({ audience: "minor" })), read, fakeForward().forward))];
   for (const line of lines) for (const label of labels) expect(line).not.toContain(label);
   expect(planMake(minor, [])).toMatchObject({ ok: false });
+});
+
+test("wait 0 answers 202 with a sheet id at once, makes the panels in the background with a long panel wait, and the poll ends done with the composed file", async () => {
+  const req = character({ compose: true, kind: "place", part: "flux3-image-klein", wait: 0 }); const p = plan(req);
+  const waits: string[] = [];
+  const forward: FormForward = async (_path, form) => { waits.push(String(form.get("timeout_ms"))); return { status: 200, json: { job: `e${waits.length}`, data: [{}] } }; };
+  const first = await dispatchCharacterSheet(req, p, read, forward, async () => ({ png: new Uint8Array([137, 80, 78, 71]), panels: [] }));
+  const id = (first.body as { id: string }).id;
+  expect(first.status).toBe(202);
+  expect(id.startsWith("sheet-")).toBe(true);
+  for (let i = 0; i < 100 && getSheetJob(id)?.state !== "done"; i++) await new Promise((r) => setTimeout(r, 10));
+  const done = getSheetJob(id) as { state: string; id: string; composed?: string; panels: string[] };
+  expect(done.state).toBe("done");
+  expect(done.id).toBe(id);
+  expect(done.panels).toHaveLength(6);
+  expect(done.composed).toMatch(/^\/v1\/images\/edits\//);
+  expect(new Set(waits).size).toBe(1);
+  expect(Number(waits[0])).toBeGreaterThan(120_000);
+});
+
+test("a background sheet whose panel is refused ends failed with the plain line", async () => {
+  const req = character({ kind: "place", part: "flux3-image-klein", wait: 0 }); const p = plan(req);
+  const forward: FormForward = async () => ({ status: 409, json: { code: "not_available", line: "Busy." } });
+  const first = await dispatchCharacterSheet(req, p, read, forward);
+  const id = (first.body as { id: string }).id;
+  for (let i = 0; i < 100 && getSheetJob(id)?.state !== "failed"; i++) await new Promise((r) => setTimeout(r, 10));
+  expect(getSheetJob(id)).toMatchObject({ state: "failed" });
 });

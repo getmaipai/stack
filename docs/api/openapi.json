@@ -22766,6 +22766,916 @@
         }
       }
     },
+    "/stack/v1/jobs/make/{id}": {
+      "get": {
+        "tags": [
+          "Jobs"
+        ],
+        "summary": "Poll a background sheet (SHEET-ASYNC-01)",
+        "description": "A `character_sheet` or `contact_sheet` asked with `wait` 0 answers 202 with an id starting `sheet-`. Poll it here: `running` with a percent and the panels made so far, then `done` (with `composed` when asked) or `failed` with one plain line in `status`. Held for an hour after it finishes; unknown after a Stack restart.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The sheet's state.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "state": {
+                          "type": "string",
+                          "enum": [
+                            "queued",
+                            "running",
+                            "waiting_for_you",
+                            "paused",
+                            "stalled",
+                            "done",
+                            "failed",
+                            "cancelled"
+                          ]
+                        },
+                        "percent": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 100
+                        },
+                        "status": {
+                          "type": "string"
+                        },
+                        "files": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        },
+                        "poster": {
+                          "type": "string",
+                          "nullable": true,
+                          "minLength": 1
+                        },
+                        "made_with": {
+                          "type": "object",
+                          "nullable": true,
+                          "properties": {
+                            "part": {
+                              "type": "string",
+                              "minLength": 1,
+                              "pattern": "^[a-z0-9][a-z0-9._-]*$"
+                            },
+                            "label": {
+                              "type": "string",
+                              "minLength": 1
+                            },
+                            "pack_version": {
+                              "type": "string",
+                              "minLength": 1
+                            },
+                            "shape": {
+                              "type": "string",
+                              "nullable": true,
+                              "enum": [
+                                "landscape",
+                                "portrait",
+                                "square",
+                                null
+                              ]
+                            },
+                            "seconds": {
+                              "type": "number",
+                              "nullable": true,
+                              "minimum": 0
+                            },
+                            "sound": {
+                              "type": "boolean"
+                            },
+                            "notes": {
+                              "type": "array",
+                              "items": {
+                                "type": "string",
+                                "minLength": 1
+                              }
+                            },
+                            "receipt": {
+                              "type": "string",
+                              "minLength": 1
+                            },
+                            "route": {
+                              "type": "string",
+                              "enum": [
+                                "words",
+                                "start_picture",
+                                "start_end_pictures",
+                                "references"
+                              ]
+                            },
+                            "route_reason": {
+                              "type": "string",
+                              "minLength": 1
+                            }
+                          },
+                          "required": [
+                            "part",
+                            "label",
+                            "pack_version",
+                            "shape",
+                            "seconds",
+                            "sound",
+                            "notes"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "job": {
+                          "type": "string",
+                          "enum": [
+                            "picture",
+                            "picture_edit",
+                            "clip",
+                            "clip_from_sheet",
+                            "restyle",
+                            "swap",
+                            "sound_effect",
+                            "vocal_swap"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "state",
+                        "percent",
+                        "status",
+                        "files",
+                        "poster",
+                        "made_with",
+                        "job"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "state": {
+                          "type": "string",
+                          "enum": [
+                            "queued",
+                            "running",
+                            "waiting_for_you",
+                            "paused",
+                            "stalled",
+                            "done",
+                            "failed",
+                            "cancelled"
+                          ]
+                        },
+                        "percent": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 100
+                        },
+                        "status": {
+                          "type": "string"
+                        },
+                        "files": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        },
+                        "poster": {
+                          "type": "string",
+                          "nullable": true,
+                          "minLength": 1
+                        },
+                        "made_with": {
+                          "type": "object",
+                          "properties": {
+                            "part": {
+                              "type": "string",
+                              "minLength": 1,
+                              "pattern": "^[a-z0-9][a-z0-9._-]*$"
+                            },
+                            "label": {
+                              "type": "string",
+                              "minLength": 1
+                            },
+                            "pack_version": {
+                              "type": "string",
+                              "minLength": 1
+                            },
+                            "shape": {
+                              "type": "string",
+                              "nullable": true,
+                              "enum": [
+                                "landscape",
+                                "portrait",
+                                "square",
+                                null
+                              ]
+                            },
+                            "seconds": {
+                              "type": "number",
+                              "nullable": true,
+                              "minimum": 0
+                            },
+                            "sound": {
+                              "type": "boolean"
+                            },
+                            "notes": {
+                              "type": "array",
+                              "items": {
+                                "type": "string",
+                                "minLength": 1
+                              }
+                            },
+                            "receipt": {
+                              "type": "string",
+                              "minLength": 1
+                            },
+                            "route": {
+                              "type": "string",
+                              "enum": [
+                                "words",
+                                "start_picture",
+                                "start_end_pictures",
+                                "references"
+                              ]
+                            },
+                            "route_reason": {
+                              "type": "string",
+                              "minLength": 1
+                            }
+                          },
+                          "required": [
+                            "part",
+                            "label",
+                            "pack_version",
+                            "shape",
+                            "seconds",
+                            "sound",
+                            "notes"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "job": {
+                          "type": "string",
+                          "enum": [
+                            "song",
+                            "song_edit"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "state",
+                        "percent",
+                        "status",
+                        "files",
+                        "poster",
+                        "made_with",
+                        "job"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "state": {
+                          "type": "string",
+                          "enum": [
+                            "queued",
+                            "running",
+                            "waiting_for_you",
+                            "paused",
+                            "stalled",
+                            "done",
+                            "failed",
+                            "cancelled"
+                          ]
+                        },
+                        "percent": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 100
+                        },
+                        "status": {
+                          "type": "string"
+                        },
+                        "files": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        },
+                        "poster": {
+                          "type": "string",
+                          "nullable": true,
+                          "minLength": 1
+                        },
+                        "made_with": {
+                          "type": "object",
+                          "nullable": true,
+                          "properties": {
+                            "part": {
+                              "type": "string",
+                              "minLength": 1,
+                              "pattern": "^[a-z0-9][a-z0-9._-]*$"
+                            },
+                            "label": {
+                              "type": "string",
+                              "minLength": 1
+                            },
+                            "pack_version": {
+                              "type": "string",
+                              "minLength": 1
+                            },
+                            "shape": {
+                              "type": "string",
+                              "nullable": true,
+                              "enum": [
+                                "landscape",
+                                "portrait",
+                                "square",
+                                null
+                              ]
+                            },
+                            "seconds": {
+                              "type": "number",
+                              "nullable": true,
+                              "minimum": 0
+                            },
+                            "sound": {
+                              "type": "boolean"
+                            },
+                            "notes": {
+                              "type": "array",
+                              "items": {
+                                "type": "string",
+                                "minLength": 1
+                              }
+                            },
+                            "receipt": {
+                              "type": "string",
+                              "minLength": 1
+                            },
+                            "route": {
+                              "type": "string",
+                              "enum": [
+                                "words",
+                                "start_picture",
+                                "start_end_pictures",
+                                "references"
+                              ]
+                            },
+                            "route_reason": {
+                              "type": "string",
+                              "minLength": 1
+                            }
+                          },
+                          "required": [
+                            "part",
+                            "label",
+                            "pack_version",
+                            "shape",
+                            "seconds",
+                            "sound",
+                            "notes"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "job": {
+                          "type": "string",
+                          "enum": [
+                            "character_sheet"
+                          ]
+                        },
+                        "panels": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        },
+                        "composed": {
+                          "type": "string",
+                          "minLength": 1
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "state",
+                        "percent",
+                        "status",
+                        "files",
+                        "poster",
+                        "made_with",
+                        "job",
+                        "panels"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "state": {
+                          "type": "string",
+                          "enum": [
+                            "queued",
+                            "running",
+                            "waiting_for_you",
+                            "paused",
+                            "stalled",
+                            "done",
+                            "failed",
+                            "cancelled"
+                          ]
+                        },
+                        "percent": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 100
+                        },
+                        "status": {
+                          "type": "string"
+                        },
+                        "files": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        },
+                        "poster": {
+                          "type": "string",
+                          "nullable": true,
+                          "minLength": 1
+                        },
+                        "made_with": {
+                          "type": "object",
+                          "nullable": true,
+                          "properties": {
+                            "part": {
+                              "type": "string",
+                              "minLength": 1,
+                              "pattern": "^[a-z0-9][a-z0-9._-]*$"
+                            },
+                            "label": {
+                              "type": "string",
+                              "minLength": 1
+                            },
+                            "pack_version": {
+                              "type": "string",
+                              "minLength": 1
+                            },
+                            "shape": {
+                              "type": "string",
+                              "nullable": true,
+                              "enum": [
+                                "landscape",
+                                "portrait",
+                                "square",
+                                null
+                              ]
+                            },
+                            "seconds": {
+                              "type": "number",
+                              "nullable": true,
+                              "minimum": 0
+                            },
+                            "sound": {
+                              "type": "boolean"
+                            },
+                            "notes": {
+                              "type": "array",
+                              "items": {
+                                "type": "string",
+                                "minLength": 1
+                              }
+                            },
+                            "receipt": {
+                              "type": "string",
+                              "minLength": 1
+                            },
+                            "route": {
+                              "type": "string",
+                              "enum": [
+                                "words",
+                                "start_picture",
+                                "start_end_pictures",
+                                "references"
+                              ]
+                            },
+                            "route_reason": {
+                              "type": "string",
+                              "minLength": 1
+                            }
+                          },
+                          "required": [
+                            "part",
+                            "label",
+                            "pack_version",
+                            "shape",
+                            "seconds",
+                            "sound",
+                            "notes"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "job": {
+                          "type": "string",
+                          "enum": [
+                            "contact_sheet"
+                          ]
+                        },
+                        "tiles": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "state",
+                        "percent",
+                        "status",
+                        "files",
+                        "poster",
+                        "made_with",
+                        "job",
+                        "tiles"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "state": {
+                          "type": "string",
+                          "enum": [
+                            "queued",
+                            "running",
+                            "waiting_for_you",
+                            "paused",
+                            "stalled",
+                            "done",
+                            "failed",
+                            "cancelled"
+                          ]
+                        },
+                        "percent": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 100
+                        },
+                        "status": {
+                          "type": "string"
+                        },
+                        "files": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        },
+                        "poster": {
+                          "type": "string",
+                          "nullable": true,
+                          "minLength": 1
+                        },
+                        "made_with": {
+                          "type": "object",
+                          "properties": {
+                            "part": {
+                              "type": "string",
+                              "minLength": 1,
+                              "pattern": "^[a-z0-9][a-z0-9._-]*$"
+                            },
+                            "label": {
+                              "type": "string",
+                              "minLength": 1
+                            },
+                            "pack_version": {
+                              "type": "string",
+                              "minLength": 1
+                            },
+                            "shape": {
+                              "type": "string",
+                              "nullable": true,
+                              "enum": [
+                                "landscape",
+                                "portrait",
+                                "square",
+                                null
+                              ]
+                            },
+                            "seconds": {
+                              "type": "number",
+                              "nullable": true,
+                              "minimum": 0
+                            },
+                            "sound": {
+                              "type": "boolean"
+                            },
+                            "notes": {
+                              "type": "array",
+                              "items": {
+                                "type": "string",
+                                "minLength": 1
+                              }
+                            },
+                            "receipt": {
+                              "type": "string",
+                              "minLength": 1
+                            },
+                            "route": {
+                              "type": "string",
+                              "enum": [
+                                "words",
+                                "start_picture",
+                                "start_end_pictures",
+                                "references"
+                              ]
+                            },
+                            "route_reason": {
+                              "type": "string",
+                              "minLength": 1
+                            }
+                          },
+                          "required": [
+                            "part",
+                            "label",
+                            "pack_version",
+                            "shape",
+                            "seconds",
+                            "sound",
+                            "notes"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "job": {
+                          "type": "string",
+                          "enum": [
+                            "stems"
+                          ]
+                        },
+                        "stems": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "name": {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              "file": {
+                                "type": "string",
+                                "minLength": 1
+                              }
+                            },
+                            "required": [
+                              "name",
+                              "file"
+                            ],
+                            "additionalProperties": false
+                          }
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "state",
+                        "percent",
+                        "status",
+                        "files",
+                        "poster",
+                        "made_with",
+                        "job",
+                        "stems"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "state": {
+                          "type": "string",
+                          "enum": [
+                            "queued",
+                            "running",
+                            "waiting_for_you",
+                            "paused",
+                            "stalled",
+                            "done",
+                            "failed",
+                            "cancelled"
+                          ]
+                        },
+                        "percent": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 100
+                        },
+                        "status": {
+                          "type": "string"
+                        },
+                        "files": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        },
+                        "poster": {
+                          "type": "string",
+                          "nullable": true,
+                          "minLength": 1
+                        },
+                        "made_with": {
+                          "type": "object",
+                          "nullable": true,
+                          "properties": {
+                            "part": {
+                              "type": "string",
+                              "minLength": 1,
+                              "pattern": "^[a-z0-9][a-z0-9._-]*$"
+                            },
+                            "label": {
+                              "type": "string",
+                              "minLength": 1
+                            },
+                            "pack_version": {
+                              "type": "string",
+                              "minLength": 1
+                            },
+                            "shape": {
+                              "type": "string",
+                              "nullable": true,
+                              "enum": [
+                                "landscape",
+                                "portrait",
+                                "square",
+                                null
+                              ]
+                            },
+                            "seconds": {
+                              "type": "number",
+                              "nullable": true,
+                              "minimum": 0
+                            },
+                            "sound": {
+                              "type": "boolean"
+                            },
+                            "notes": {
+                              "type": "array",
+                              "items": {
+                                "type": "string",
+                                "minLength": 1
+                              }
+                            },
+                            "receipt": {
+                              "type": "string",
+                              "minLength": 1
+                            },
+                            "route": {
+                              "type": "string",
+                              "enum": [
+                                "words",
+                                "start_picture",
+                                "start_end_pictures",
+                                "references"
+                              ]
+                            },
+                            "route_reason": {
+                              "type": "string",
+                              "minLength": 1
+                            }
+                          },
+                          "required": [
+                            "part",
+                            "label",
+                            "pack_version",
+                            "shape",
+                            "seconds",
+                            "sound",
+                            "notes"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "job": {
+                          "type": "string",
+                          "enum": [
+                            "lyric_timing"
+                          ]
+                        },
+                        "timings": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "start_seconds": {
+                                "type": "number",
+                                "minimum": 0
+                              },
+                              "text": {
+                                "type": "string",
+                                "minLength": 1
+                              }
+                            },
+                            "required": [
+                              "start_seconds",
+                              "text"
+                            ],
+                            "additionalProperties": false
+                          }
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "state",
+                        "percent",
+                        "status",
+                        "files",
+                        "poster",
+                        "made_with",
+                        "job",
+                        "timings"
+                      ],
+                      "additionalProperties": false
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such sheet: it expired or the Stack restarted. Make it again.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "not_available"
+                      ]
+                    },
+                    "line": {
+                      "type": "string",
+                      "minLength": 1
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "line"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/stack/v1/jobs": {
       "post": {
         "tags": [

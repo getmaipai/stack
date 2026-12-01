@@ -8,6 +8,7 @@ import { dispatchPictureEdit, PICTURE_UNREADABLE_LINE, type FormForward, type Pi
 import { composeSheet, type SheetRole } from "@/media/sheetCompose";
 import { randomUUID } from "node:crypto";
 import { keepResult, takeResult } from "@/imagetools/imageTools";
+import { startSheetJob, type SheetRun } from "@/lib/sheetJobs";
 
 type Planned = Extract<MakePlan, { ok: true }>;
 type CharacterRequest = Extract<StackMakeRequest, { job: "character_sheet" }>;
@@ -65,16 +66,19 @@ export function contactTilePrompts(count: number, description?: string): string[
 }
 
 /** Run the edit path once per prompt, in order. A refusal from the edit path ends the sheet and is passed through; a panel still running ends it as running. */
-async function makePieces(job: "character_sheet" | "contact_sheet", request: { audience: CharacterRequest["audience"]; level: CharacterRequest["level"]; references: string[]; kind?: Kind }, prompts: string[], plan: Planned, read: PictureBytes, forward: FormForward, compose = false, makeSheet: typeof composeSheet = composeSheet): Promise<{ status: number; body: unknown }> {
+async function makePieces(job: "character_sheet" | "contact_sheet", request: { audience: CharacterRequest["audience"]; level: CharacterRequest["level"]; references: string[]; kind?: Kind }, prompts: string[], plan: Planned, read: PictureBytes, forward: FormForward, compose = false, makeSheet: typeof composeSheet = composeSheet, run?: SheetRun): Promise<{ status: number; body: unknown }> {
   const bytes = await readAll(request.references, read);
   if (!bytes) return UNREADABLE;
   const cached: PictureBytes = async (reference) => bytes.found.get(reference) ?? null;
   const [main, ...rest] = request.references as [string, ...string[]];
   const pieces: string[] = [];
   const notes: string[] = [];
+  const held = new Map<string, { bytes: Uint8Array; type: string }>();
   let lastId = "";
+  // A background sheet waits as long as each panel needs (the shared GPU may be busy). A kept panel expires after a few minutes, so each is read the moment it is made.
+  const send: FormForward = run ? async (path, form) => { form.set("timeout_ms", String(run.panelWaitMs)); return forward(path, form); } : forward;
   for (const [index, description] of prompts.entries()) {
-    const made = await dispatchPictureEdit({ job: "picture_edit", audience: request.audience, picture: main, description, level: request.level, ...(rest.length ? { references: rest } : {}) }, plan, cached, forward);
+    const made = await dispatchPictureEdit({ job: "picture_edit", audience: request.audience, picture: main, description, level: request.level, ...(rest.length ? { references: rest } : {}) }, plan, cached, send);
     if (made.status !== 200 && made.status !== 202) return made;
     const piece = made.body as { id: string; state: string; files: string[]; made_with: { notes: string[] } | null };
     lastId = piece.id || lastId;
@@ -85,6 +89,11 @@ async function makePieces(job: "character_sheet" | "contact_sheet", request: { a
       return { status: 202, body: sheetResult(job, piece.id || lastId, "running", Math.floor((index * 100) / total), `Making ${job === "character_sheet" ? "panel" : "tile"} ${index + 1} of ${total}`, pieces, plan, notes) };
     }
     pieces.push(file);
+    if (run) {
+      const got = await read(file);
+      if (got) held.set(file, got);
+      run.progress(sheetResult(job, run.id, "running", Math.floor(((index + 1) * 90) / prompts.length), `Made ${job === "character_sheet" ? "panel" : "tile"} ${index + 1} of ${prompts.length}`, pieces, plan, notes));
+    }
   }
   let composed: string | undefined;
   if (job === "character_sheet" && compose) {
@@ -92,7 +101,7 @@ async function makePieces(job: "character_sheet" | "contact_sheet", request: { a
     if (!layout) return refused("A composed sheet is not available with this picture model.");
     try {
       const panels = await Promise.all(pieces.map(async (file, index) => {
-        const got = await read(file);
+        const got = held.get(file) ?? await read(file);
         if (!got) throw new Error("unreadable");
         // Place-sheet panels are views of the one place, so lay them out as a grid; max_places limits attached places in reference clips.
         return { role: (request.kind === "place" || request.kind === "object" ? "object" : "identity") as SheetRole, label: prompts[index]!, image: got.bytes };
@@ -104,10 +113,10 @@ async function makePieces(job: "character_sheet" | "contact_sheet", request: { a
       composed = `/v1/images/edits/${id}`;
     } catch { return refused("The composed sheet could not be made. Try fewer pictures."); }
   }
-  return { status: 200, body: { ...sheetResult(job, lastId, "done", 100, "Done", pieces, plan, notes), ...(composed ? { composed } : {}) } };
+  return { status: 200, body: { ...sheetResult(job, run?.id ?? lastId, "done", 100, "Done", pieces, plan, notes), ...(composed ? { composed } : {}) } };
 }
 
-function sheetResult(job: "character_sheet" | "contact_sheet", id: string, state: "done" | "running", percent: number, status: string, pieces: string[], plan: Planned, notes: string[]): StackMakeResult {
+function sheetResult(job: "character_sheet" | "contact_sheet", id: string, state: "queued" | "done" | "running", percent: number, status: string, pieces: string[], plan: Planned, notes: string[]): StackMakeResult {
   const base = {
     id, state, percent, status, files: pieces, poster: pieces[0] ?? null,
     made_with: { part: plan.serving.part.id, label: plan.serving.part.label, pack_version: plan.serving.pack.pack.version, shape: null, seconds: null, sound: false, notes: [...new Set(notes)] },
@@ -119,10 +128,28 @@ export async function dispatchCharacterSheet(request: CharacterRequest, plan: Pl
   if (request.compose && !plan.serving.job.sheet_layout) return refused("A composed sheet is not available with this picture model.");
   const angles = plan.serving.job.sheet_angles as Readonly<Record<string, readonly string[] | undefined>> | undefined;
   if (!angles?.[request.kind]) return { status: 422, body: { code: "input_not_supported", line: request.kind === "place" ? "A place sheet is not available with this picture model." : "A sheet is not available with this picture model." } };
-  return makePieces("character_sheet", request, characterPanelPrompts(request.kind, request.description, angles), plan, read, forward, request.compose === true, makeSheet);
+  const prompts = characterPanelPrompts(request.kind, request.description, angles);
+  if (request.wait === 0) return startSheet("character_sheet", plan, prompts.length, (run) => makePieces("character_sheet", request, prompts, plan, read, forward, request.compose === true, makeSheet, run));
+  return makePieces("character_sheet", request, prompts, plan, read, forward, request.compose === true, makeSheet);
 }
 
 export async function dispatchContactSheet(request: ContactRequest, plan: Planned, read: PictureBytes, forward: FormForward): Promise<{ status: number; body: unknown }> {
   if (request.count > CONTACT_SHEET_MAX_TILES) return refused(CONTACT_SHEET_TOO_MANY_LINE);
-  return makePieces("contact_sheet", request, contactTilePrompts(request.count, request.description), plan, read, forward);
+  const prompts = contactTilePrompts(request.count, request.description);
+  if (request.wait === 0) return startSheet("contact_sheet", plan, prompts.length, (run) => makePieces("contact_sheet", request, prompts, plan, read, forward, false, composeSheet, run));
+  return makePieces("contact_sheet", request, prompts, plan, read, forward);
+}
+
+/** SHEET-ASYNC-01: `wait` 0 answers 202 with a sheet job id at once; the panels are made in the background and the caller polls GET /stack/v1/jobs/make/{id} until `done` (then `composed`) or `failed`. */
+function startSheet(job: "character_sheet" | "contact_sheet", plan: Planned, count: number, runner: (run: SheetRun) => Promise<{ status: number; body: unknown }>): { status: number; body: unknown } {
+  const id = startSheetJob(
+    (id) => sheetResult(job, id, "queued", 0, `Making ${count} ${job === "character_sheet" ? "panels" : "tiles"}`, [], plan, []),
+    async (run) => {
+      const end = await runner(run);
+      if (end.status === 200) return end.body as StackMakeResult;
+      const line = (end.body as { line?: string } | null)?.line;
+      return { ...sheetResult(job, run.id, "running", 0, line || "The sheet could not be finished. Try again.", [], plan, []), state: "failed" } as StackMakeResult;
+    },
+  );
+  return { status: 202, body: sheetResult(job, id, "queued", 0, `Making ${count} ${job === "character_sheet" ? "panels" : "tiles"}`, [], plan, []) };
 }

@@ -7,6 +7,7 @@ import { listParts } from "@/lib/partsList";
 import { dispatchSong, dispatchSongEdit, dispatchStems } from "@/lib/makeDispatchAudio";
 import { dispatchSwap } from "@/lib/makeDispatchSwap";
 import { dispatchCharacterSheet, dispatchContactSheet } from "@/lib/makeDispatchSheets";
+import { getSheetJob } from "@/lib/sheetJobs";
 import { planMake } from "@/lib/makePlan";
 import { WIRED_JOBS, withWait, dispatchClip, dispatchPicture, dispatchPictureEdit, type PictureBytes } from "@/lib/makeDispatch";
 
@@ -52,4 +53,19 @@ jobsMakeRoutes.openapi(route, async (c) => {
   if (hasIdentityInput(request)) { const identityResult = await dispatchIdentityPicture(request, parts, read, forwardForm); return c.json(identityResult.body as never, identityResult.status as 200) as never; }
   const result = request.job === "swap" ? await dispatchSwap(request, plan, read, c) : request.job === "song" ? await dispatchSong(request, plan, forward) : request.job === "song_edit" ? await dispatchSongEdit(request, plan, read, forward) : request.job === "stems" ? await dispatchStems(request, plan, read, forward) : request.job === "clip" ? await dispatchClip(request, plan, forward, read, { forwardIngredients: forwardForm }) : request.job === "picture_edit" ? await dispatchPictureEdit(request, plan, read, forwardForm) : request.job === "character_sheet" ? await dispatchCharacterSheet(request, plan, read, forwardForm) : request.job === "contact_sheet" ? await dispatchContactSheet(request, plan, read, forwardForm) : await dispatchPicture(request as never, plan, forward);
   return c.json(result.body as never, result.status as 200) as never;
+});
+
+const sheetStatusRoute = createRoute({
+  method: "get", path: "/{id}", tags: ["Jobs"], summary: "Poll a background sheet (SHEET-ASYNC-01)",
+  description: "A `character_sheet` or `contact_sheet` asked with `wait` 0 answers 202 with an id starting `sheet-`. Poll it here: `running` with a percent and the panels made so far, then `done` (with `composed` when asked) or `failed` with one plain line in `status`. Held for an hour after it finishes; unknown after a Stack restart.",
+  request: { params: z.object({ id: z.string().min(1) }) },
+  responses: {
+    200: { content: { "application/json": { schema: StackMakeResult } }, description: "The sheet's state." },
+    404: { content: { "application/json": { schema: NotAvailable } }, description: "No such sheet: it expired or the Stack restarted. Make it again." },
+  },
+});
+jobsMakeRoutes.openapi(sheetStatusRoute, (c) => {
+  const found = getSheetJob(c.req.valid("param").id);
+  if (!found) return c.json({ code: "not_available" as const, line: "That sheet is gone (the Stack restarted or it was made long ago). Make it again." }, 404) as never;
+  return c.json(found as never, 200) as never;
 });

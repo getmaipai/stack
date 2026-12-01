@@ -30,3 +30,7 @@ Both needs are the same operation: turn several panels into one sheet picture wi
 ## Not part of this
 
 A real run of any sheet (parked until the GPU is free), face checks on places (places hold no faces), and any change to who may be cast.
+
+## SHEET-ASYNC-01: a sheet that outlasts the caller's wait
+
+A `character_sheet` or `contact_sheet` asked with `wait: 0` answers 202 at once with a sheet job id (`sheet-...`). The panels are made in the background, one after another, each waiting as long as the GPU needs (up to 20 minutes per panel); each finished panel is read as soon as it is made, because a kept picture expires after a few minutes. Poll `GET /stack/v1/jobs/make/{id}`: `running` (percent, panels so far), then `done` (with `composed` when `compose` was asked) or `failed` with one plain line in `status`. A finished sheet is held for an hour. Held in memory: a Stack restart loses it (404, make it again). With any other `wait` the sheet is made in the request as before. Code: `backend/src/lib/sheetJobs.ts`, `makeDispatchSheets.ts`.
