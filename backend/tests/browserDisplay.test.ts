@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { DisplayWatch, XVFB_LOG, lookInMachine, browserDisplayProvider, clearDisplayProblem, displayProblems, parseProbe, probeCommand, runningTest } from "@/lib/browserDisplay";
+import { DisplayWatch, XVFB_LOG, lookInMachine, reapWhenDead, browserDisplayProvider, clearDisplayProblem, displayProblems, parseProbe, probeCommand, runningTest } from "@/lib/browserDisplay";
 import { screenCommand } from "@/lib/browserDriver";
 import { BrowserCapture, STALL_MS, type CaptureRun } from "@/lib/browserCapture";
 import type { TsUnit } from "@/lib/mpegTs";
@@ -179,5 +179,23 @@ describe("a machine that stops answering", () => {
       let alive = true; try { process.kill(pid, 0); } catch { alive = false; }
       expect(alive).toBe(false);
     } finally { if (before === undefined) delete process.env.STACK_CONTAINER_BIN; else process.env.STACK_CONTAINER_BIN = before; }
+  });
+});
+
+describe("a dead session is closed after a while so its machine does not linger", () => {
+  test("closes once after the delay, and never when cancelled first", async () => {
+    let closed = 0;
+    const kept = reapWhenDead(40, async () => { closed += 1; });
+    const cancelled = reapWhenDead(40, async () => { closed += 10; });
+    cancelled.cancel();
+    await Bun.sleep(120);
+    expect(closed).toBe(1);
+    kept.cancel();
+  });
+  test("a close that fails or hangs is swallowed", async () => {
+    const failing = reapWhenDead(10, async () => { throw new Error("gone"); });
+    const hanging = reapWhenDead(10, () => new Promise<void>(() => undefined));
+    await Bun.sleep(60);
+    failing.cancel(); hanging.cancel();
   });
 });

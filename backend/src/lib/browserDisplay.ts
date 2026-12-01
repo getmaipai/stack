@@ -116,3 +116,11 @@ export function browserDisplayProvider(): AttentionProvider {
     })),
   };
 }
+
+export const DEAD_SESSION_REAP_MS = 60_000;
+/** After a session is reported dead, close it unless it recovers first: a frozen machine would otherwise stay running for good. Returns a handle to cancel. */
+export function reapWhenDead(afterMs: number, close: () => Promise<void>): { cancel(): void } {
+  const timer = setTimeout(() => { void close().catch(() => undefined); }, afterMs);
+  (timer as { unref?: () => void }).unref?.();
+  return { cancel: () => clearTimeout(timer) };
+}

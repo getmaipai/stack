@@ -9,7 +9,7 @@ import { dataDir } from "@/lib/paths";
 import { browserService } from "@/lib/browserService";
 import { openBrowser, openPage, preparePage } from "@/lib/browserDriver";
 import { BrowserCapture, captureSize, viewportFor, type CaptureEvents } from "@/lib/browserCapture";
-import { DisplayWatch, displayProblems, lookInMachine } from "@/lib/browserDisplay";
+import { DEAD_SESSION_REAP_MS, DisplayWatch, displayProblems, lookInMachine, reapWhenDead } from "@/lib/browserDisplay";
 import { logger } from "@/lib/log";
 import { SCREEN_DENSITY } from "@/lib/browserMachine";
 import { BrowserError, BrowserSessions, type PageLike } from "@/lib/browserSessions";
@@ -157,6 +157,7 @@ export interface CreateSession {
 /** The captures of each session, so a dead screen can tell every viewer at once (BROWSER-22). */
 const captureSets = new Map<string, Set<{ capture: BrowserCapture; events: CaptureEvents }>>();
 const displayWatches = new Map<string, DisplayWatch>();
+const reapers = new Map<string, { cancel(): void }>();
 const opened = new Map<string, { close(): Promise<void>; browser: Browser }>();
 export const browserSessions = new BrowserSessions();
 
@@ -243,8 +244,8 @@ async function startBrowserSession(req: CreateSession): Promise<{ id: string }> 
     const machineName = service.get(req.id).machine;
     const watch = new DisplayWatch(req.id, () => lookInMachine(machineName), {
       log: (entry) => logger.appendLine(JSON.stringify(entry)),
-      dead: (why) => { for (const c of captureSets.get(req.id) ?? []) { void c.capture.suspend(); c.events.gone(why); } },
-      recovered: () => { for (const c of captureSets.get(req.id) ?? []) c.capture.revive(); },
+      dead: (why) => { for (const c of captureSets.get(req.id) ?? []) { void c.capture.suspend(); c.events.gone(why); } reapers.get(req.id)?.cancel(); reapers.set(req.id, reapWhenDead(DEAD_SESSION_REAP_MS, () => closeBrowserSession(req.id))); },
+      recovered: () => { reapers.get(req.id)?.cancel(); reapers.delete(req.id); for (const c of captureSets.get(req.id) ?? []) c.capture.revive(); },
     });
     displayWatches.set(req.id, watch); watch.start();
     lastUsed.set(req.id, Date.now()); ensureReaper();
@@ -273,7 +274,7 @@ export async function closeBrowserSession(id: string): Promise<void> {
   for (const [name, owner] of profileOwners) if (owner === id) profileOwners.delete(name);
   profileIOs.delete(id);
   lastUsed.delete(id);
-  displayWatches.get(id)?.stop(); displayWatches.delete(id); captureSets.delete(id);
+  displayWatches.get(id)?.stop(); displayWatches.delete(id); captureSets.delete(id); reapers.get(id)?.cancel(); reapers.delete(id);
   await browserSessions.close(id);
   await opened.get(id)?.close().catch(() => undefined);
   opened.delete(id);
