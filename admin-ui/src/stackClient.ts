@@ -3,6 +3,7 @@
 // no request code of its own: every method is one call through `call` (api.ts), and a refusal becomes the Stack's own sentence.
 import { ApiError, api, call } from "./api";
 import { FEED_EVENTS } from "./live";
+import type { StackActivity } from "@maipai/spec/stack/ts/stack-activity";
 import { downloadsFromJobs } from "./downloadsClient";
 import type { JobRow } from "./downloadsClient";
 import { StackClientError } from "@maipai/ui/src/stack/StackClient";
@@ -139,6 +140,12 @@ export function createStackClient(onWrite?: () => void): AdminStackClient {
       putRule: (body) => run(async () => wrote(await call<{ rule: StackEgressRule }>("PUT", "/stack/v1/egress/rules", body))),
       deleteRule: (match) => run(async () => wrote(await call<{ rules: StackEgressRule[] }>("DELETE", `/stack/v1/egress/rules?match=${enc(match)}`))),
       resolve: (query) => run(() => call<{ route: string; rule: "call" | "host" | "purpose" | "default"; state: string }>("GET", `/stack/v1/egress/resolve?${new URLSearchParams(query)}`)),
+    },
+    activity: {
+      read: () => run(() => call<StackActivity>("GET", "/stack/v1/activity")),
+      pause: (id) => run(async () => { await call("POST", `/stack/v1/jobs/${enc(id)}/pause`, {}); }),
+      resume: (id) => run(async () => { await call("POST", `/stack/v1/jobs/${enc(id)}/resume`, {}); }),
+      cancel: (id) => run(async () => { await call("DELETE", `/stack/v1/jobs/${enc(id)}`); }),
     },
     downloads: {
       list: () => run(async () => downloadsFromJobs((await call<{ jobs: JobRow[] }>("GET", "/stack/v1/jobs")).jobs)),

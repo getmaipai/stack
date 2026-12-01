@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { StackChoiceCategory } from "@maipai/ui/src/stack/StackClient";
-import { Moon, Sun, LayoutDashboard, HeartPulse, Cpu, Gauge, Search, LogOut, RotateCw, Boxes, SlidersHorizontal, CircleArrowUp, Wrench, Sparkles, Ellipsis, Layers, ToggleRight, Palette as PaletteIcon, KeyRound, Globe, UserCog, PackageCheck, Thermometer, HardDrive, Download } from "lucide-react";
+import { Activity as ActivityIcon, Moon, Sun, LayoutDashboard, HeartPulse, Cpu, Gauge, Search, LogOut, RotateCw, Boxes, SlidersHorizontal, CircleArrowUp, Wrench, Sparkles, Ellipsis, Layers, ToggleRight, Palette as PaletteIcon, KeyRound, Globe, UserCog, PackageCheck, Thermometer, HardDrive, Download } from "lucide-react";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@maipai/ui/src/ui/sheet";
 import { Button } from "@maipai/ui/src/ui/button";
 import { Status, StatusIndicator } from "@maipai/ui/src/ui/status";
@@ -21,6 +21,7 @@ import { StackSelfUpdate } from "@maipai/ui/src/stack/StackSelfUpdate";
 import { StackOsUpdatesPage } from "@maipai/ui/src/stack/StackOsUpdatesPage";
 import { StackDownloadsChip, StackDownloadsPage } from "@maipai/ui/src/stack/StackDownloads";
 import { StackHealthPage } from "@maipai/ui/src/stack/StackHealthPage";
+import { StackActivityPage } from "@maipai/ui/src/stack/StackActivityPage";
 import { StackHardwarePage } from "@maipai/ui/src/stack/StackHardwarePage";
 import { StackStoragePage } from "@maipai/ui/src/stack/StackStoragePage";
 import { SettingsScreen } from "./SettingsScreen";
@@ -45,7 +46,7 @@ import type { MenuScreen } from "./menu";
 type Screen = string;
 interface NavItem extends MenuScreen { Icon: typeof LayoutDashboard; group: string; more: boolean }
 /** Icons and the phone bar's four main places are presentation only; labels, questions and grouping come from the shared spec (`./menu`). */
-const ICONS: Record<string, typeof LayoutDashboard> = { overview: LayoutDashboard, downloads: Download, models: Boxes, styles: PaletteIcon, browser: Globe, modes: ToggleRight, health: HeartPulse, helper: Sparkles, resources: Gauge, engines: Cpu, updates: CircleArrowUp, settings: SlidersHorizontal, tools: Wrench, "stack-version": PackageCheck, hardware: Thermometer, storage: HardDrive, "os-updates": Download, connections: KeyRound, account: UserCog };
+const ICONS: Record<string, typeof LayoutDashboard> = { overview: LayoutDashboard, activity: ActivityIcon, downloads: Download, models: Boxes, styles: PaletteIcon, browser: Globe, modes: ToggleRight, health: HeartPulse, helper: Sparkles, resources: Gauge, engines: Cpu, updates: CircleArrowUp, settings: SlidersHorizontal, tools: Wrench, "stack-version": PackageCheck, hardware: Thermometer, storage: HardDrive, "os-updates": Download, connections: KeyRound, account: UserCog };
 const PRIMARY_IDS = ["overview", "models", "health", "helper"];
 const REPO_URL = "https://github.com/getmaipai/stack";
 const SPONSOR_URL = "https://github.com/sponsors/getmaipai";
@@ -193,6 +194,7 @@ function Signed({ onSignedOut, serverName }: { onSignedOut: () => void; serverNa
           <div key={screen} className="animate-in fade-in slide-in-from-bottom-2 duration-300 motion-reduce:animate-none">
             {screen === "overview" && <><UpdateNotice available={updateAvailable} go={(id) => go(id)} /><Overview snap={snap} go={(id) => go(id)} serverName={serverName} /></>}
             {screen === "resources" && <Resources changed={snap.status} go={(id) => go(id)} />}
+            {screen === "activity" && <StackActivityPage client={stackClient} onOpenScreen={(id) => { window.location.hash = `/${id}`; }} />}
             {screen === "health" && <StackHealthPage client={stackClient} onOpenScreen={(id) => { window.location.hash = `/${id}`; }} />}
             {screen === "engines" && <Engines snap={snap} refresh={refresh} notify={notify} />}
             {screen === "models" && <ModelsScreen client={stackClient} snap={snap} refresh={refresh} notify={notify} go={go} />}

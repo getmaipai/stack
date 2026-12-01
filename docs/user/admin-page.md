@@ -46,6 +46,12 @@ On a wide window the page uses the full width, up to 90 rem, so the cards sit si
 
 The headline says "Everything is running" or "Something needs attention". It counts every open item on **Health** except the quiet ones, so a warning counts too. Under it, a link such as "2 things are good to know" opens the quiet list. See [Health](#health).
 
+## Activity
+
+**Activity** answers "what is it doing right now?". **Running now** lists each job with how far along it is, how long it has run and how long is left. The Stack only shows a time left when it can work one out. **Waiting** lists jobs in the order they will start, and says why each one waits, such as a video that has to finish first or memory that is running low.
+
+Below that, **This computer** shows free memory, the hottest part, and which engines hold memory. **Finished lately** lists the last jobs, with how each one ended. Press **Pause** or **Stop** on a job to change what it does. Stop on a waiting job takes it out of the line. If something needs you, a line at the bottom takes you to **Health**.
+
 ## AI and models
 
 <picture>

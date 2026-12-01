@@ -16,6 +16,12 @@ let hardwareOverride: HardwareInfo | null = null;
 export function __resetStackStatusForTests(): void {}
 export function __setStatusHardwareForTests(hw: HardwareInfo | null): void { hardwareOverride = hw; }
 
+/** The one headline word, shared by the status read and the Activity read so they cannot disagree: down only when the chat engine is stopped. */
+export function stackHealthWord(healthItems: ReadonlyArray<{ code: string }>, pressure: "normal" | "warn" | "critical"): "ok" | "degraded" | "down" | "updating" {
+  const down = healthItems.some((item) => ["engine.crashed.chat", "managed-host-offline.chat", "post-load-check-failed.chat"].includes(item.code));
+  return updateInProgress() ? "updating" : down ? "down" : healthItems.length > 0 || pressure === "critical" ? "degraded" : "ok";
+}
+
 export async function stackStatus(hw?: HardwareInfo): Promise<StackStatusType> {
   const hardware = hw ?? hardwareOverride ?? await detectHardware();
   const governor = getGovernorStatus();
@@ -52,8 +58,7 @@ export async function stackStatus(hw?: HardwareInfo): Promise<StackStatusType> {
     }
     return { code: item.code, part_id: partId, plain: item.text?.trim() ? item.text : item.title, fix: item.fix?.label ?? NO_FIX, since: item.since };
   });
-  const down = healthItems.some((item) => ["engine.crashed.chat", "managed-host-offline.chat", "post-load-check-failed.chat"].includes(item.code));
-    const health = updateInProgress() ? "updating" : down ? "down" : healthItems.length > 0 || pressure === "critical" ? "degraded" : "ok";
+  const health = stackHealthWord(healthItems, pressure);
   return StackStatus.parse({
     health,
     busy: { running: jobRows.filter((job) => job.state === "running").length, waiting: jobRows.filter((job) => job.state === "waiting").length + governor.queue.length },

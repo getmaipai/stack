@@ -436,6 +436,24 @@ Jobs are returned newest first, up to 50. `running` stays `running`;
 response composes the health list, job list, governor and memory watchdog;
 it starts no work.
 
+## Activity: what the Stack is doing now (ACTIVITY-01)
+
+`GET /stack/v1/activity` returns the spec's `StackActivity` (commons `spec-v0.1.527`) in one read, so Stack admin and Home draw the same
+Activity screen from one answer. It joins the job table, the memory governor, the engine rows, the health list and hardware care, and starts no work.
+
+- `running`: jobs that have begun working, with `percent`, `elapsed_s` (since the job really began, not since it was submitted) and `eta_s`.
+  `eta_s` is bytes left over speed for a download, else the elapsed time scaled by progress once a job is 5 percent done; it is `null` when
+  the Stack cannot tell, never a guess.
+- `queued`: jobs waiting, in line order, each with a plain `waiting_reason` (memory is low, N jobs ahead, its turn). A generator the governor has not
+  admitted yet counts here too, with the memory reason.
+- `recent`: the last 20 finished, failed or stopped jobs, newest first, each with an `outcome` sentence and no controls.
+- `engines`: processes holding memory, with the job each one serves. `computer`: memory and the hottest temperature (null without sensors).
+  `needs_attention`: the count the Health screen shows. `health` is the same word as `/status` (one function, `stackHealthWord`).
+- The Adult lock applies: an adult job is shown through `jobView`, so it keeps kind, state, percent and place in line and loses model, prompt and result
+  unless Home sends the full view headers (the same rule as `/jobs`).
+- Pause, resume and stop use the existing job routes (`POST /jobs/{id}/pause`, `/resume`, `DELETE /jobs/{id}`); `can_pause` and `can_cancel` say which apply.
+- Screen: `StackActivityPage` in `commons/ui`, listed as `activity` in `commons/spec/stack/screens.json`. Home gets it from the menu with no screen of its own.
+
 The chat engine setting `context_length` defaults to `0`, which selects the largest context admitted by the fit plan up to the model's trained context. A positive owner setting is used as-is; the governor still makes the final memory admission decision.
 
 ## The settings declaration

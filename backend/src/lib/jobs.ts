@@ -128,12 +128,19 @@ heavyGate.setObserver((id, paused) => {
 export function registerJobRunner(kind: string, runner: JobRunner, options: JobRunnerOptions = {}): void { runners.set(kind, { run: runner, options }); }
 export function hasJobRunner(kind: string): boolean { return runners.has(kind); }
 
+/** When each job actually began working (not when it was submitted), so the Activity read can say how long it has run and how long is left. Dropped when the job ends. */
+const startedAtMs = new Map<string, number>();
+function markStarted(id: string): void { if (!startedAtMs.has(id)) startedAtMs.set(id, Date.now()); }
+/** Epoch milliseconds when the job began working, or null while it still waits (in line, or for memory). */
+export function jobStartedAt(id: string): number | null { return startedAtMs.get(id) ?? null; }
+
 function touch(job: Job, patch: Partial<Job>): Job {
   const next = { ...job, ...patch, updatedAt: new Date().toISOString() };
   jobs.set(job.id, next);
   emit({ id: "job.progress", data: { job: next.id, kind: next.kind, state: next.state, percent: next.percent, completed_bytes: next.completedBytes, total_bytes: next.totalBytes, status: next.status, position: next.position, ...(next.bytesPerSecond === undefined ? {} : { bytesPerSecond: next.bytesPerSecond }), ...(next.items === undefined ? {} : { items: next.items }) } });
   if (next.state === "done" || next.state === "failed" || next.state === "cancelled") {
     emit({ id: "job.done", data: { job: next.id, kind: next.kind, ok: next.state === "done", reason: next.reason } });
+    startedAtMs.delete(next.id);
     prune();
   }
   return next;
@@ -150,6 +157,7 @@ export function createJob(input: { kind: string; role?: string | null; totalByte
   const now = new Date().toISOString();
   const job: Job = { id: input.id ?? `job-${crypto.randomUUID()}`, kind: input.kind, role: input.role ?? null, state: input.state ?? "running", percent: 0, completedBytes: 0, totalBytes: input.totalBytes ?? 0, ...(input.bytesPerSecond === undefined ? {} : { bytesPerSecond: input.bytesPerSecond }), ...(input.items === undefined ? {} : { items: input.items }), status: input.status ?? "starting", position: input.position ?? null, input: input.input ?? null, result: null, reason: null, createdAt: now, updatedAt: now };
   jobs.set(job.id, job);
+  if (job.state === "running") markStarted(job.id);
   if ((job.input as { audience?: unknown } | null)?.audience === "adult") markAdultJob(job.id);
   controllers.set(job.id, new AbortController());
   emit({ id: "job.progress", data: { job: job.id, kind: job.kind, state: job.state, percent: 0, completed_bytes: 0, total_bytes: job.totalBytes, status: job.status, position: job.position, ...(job.bytesPerSecond === undefined ? {} : { bytesPerSecond: job.bytesPerSecond }), ...(job.items === undefined ? {} : { items: job.items }) } });
@@ -269,6 +277,7 @@ function pumpLane(name: string): void {
     pumpLane(name);
   };
   laneSettles.set(next.id, settle);
+  markStarted(next.id);
   const started = touch({ ...current, position: null }, { state: "running", status: "starting", position: null });
   const deadline = runner.options.lane.deadlineMs?.(started);
   if (deadline && deadline > 0) {
@@ -351,6 +360,7 @@ async function pump(role: string): Promise<void> {
   if (!job || job.state !== "running") { release(handle); settle(); return; }
   admitting.delete(role);
   inFlight.set(role, next.id);
+  markStarted(next.id);
   touch(job, { status: "starting" });
   run(job, runner, () => { release(handle!); settle(); });
 }
@@ -561,5 +571,5 @@ export function __resetJobsForTests(): void {
   for (const timer of laneTimers.values()) clearTimeout(timer);
   controllers.clear(); preemptors.clear(); pausedJobs.clear(); jobs.clear(); runners.clear(); queues.clear(); inFlight.clear(); admitting.clear(); pumping.clear();
   __setJobQueueTimingForTests(null);
-  jobCallers.clear(); laneQueues.clear(); laneRunning.clear(); laneSettles.clear(); laneTimers.clear();
+  startedAtMs.clear(); jobCallers.clear(); laneQueues.clear(); laneRunning.clear(); laneSettles.clear(); laneTimers.clear();
 }

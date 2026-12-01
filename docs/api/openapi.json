@@ -27115,6 +27115,455 @@
         }
       }
     },
+    "/stack/v1/activity": {
+      "get": {
+        "tags": [
+          "Status"
+        ],
+        "summary": "What the Stack is doing now: running, waiting and recent work, engines in memory and the computer (ACTIVITY-01)",
+        "responses": {
+          "200": {
+            "description": "One read for the Activity screen. Jobs made for an adult audience show only kind, state, percent and place in line unless Home asks for the full view. A time left the Stack cannot know is null. Starts no work.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "sampled_at": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "health": {
+                      "type": "string",
+                      "enum": [
+                        "ok",
+                        "degraded",
+                        "down",
+                        "updating"
+                      ]
+                    },
+                    "running": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "kind": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "label": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "role": {
+                            "type": "string",
+                            "nullable": true,
+                            "minLength": 1
+                          },
+                          "model": {
+                            "type": "string",
+                            "nullable": true,
+                            "minLength": 1
+                          },
+                          "state": {
+                            "type": "string",
+                            "enum": [
+                              "queued",
+                              "running",
+                              "waiting_for_you",
+                              "paused",
+                              "stalled",
+                              "done",
+                              "failed",
+                              "cancelled"
+                            ]
+                          },
+                          "percent": {
+                            "type": "integer",
+                            "nullable": true,
+                            "minimum": 0,
+                            "maximum": 100
+                          },
+                          "started_at": {
+                            "type": "string",
+                            "nullable": true,
+                            "format": "date-time"
+                          },
+                          "elapsed_s": {
+                            "type": "integer",
+                            "nullable": true,
+                            "minimum": 0
+                          },
+                          "eta_s": {
+                            "type": "integer",
+                            "nullable": true,
+                            "minimum": 0
+                          },
+                          "position": {
+                            "type": "integer",
+                            "nullable": true,
+                            "minimum": 1
+                          },
+                          "waiting_reason": {
+                            "type": "string",
+                            "nullable": true,
+                            "minLength": 1
+                          },
+                          "can_pause": {
+                            "type": "boolean"
+                          },
+                          "can_cancel": {
+                            "type": "boolean"
+                          },
+                          "outcome": {
+                            "type": "string",
+                            "nullable": true,
+                            "minLength": 1
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "kind",
+                          "label",
+                          "role",
+                          "model",
+                          "state",
+                          "percent",
+                          "started_at",
+                          "elapsed_s",
+                          "eta_s",
+                          "position",
+                          "waiting_reason",
+                          "can_pause",
+                          "can_cancel",
+                          "outcome"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "queued": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "kind": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "label": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "role": {
+                            "type": "string",
+                            "nullable": true,
+                            "minLength": 1
+                          },
+                          "model": {
+                            "type": "string",
+                            "nullable": true,
+                            "minLength": 1
+                          },
+                          "state": {
+                            "type": "string",
+                            "enum": [
+                              "queued",
+                              "running",
+                              "waiting_for_you",
+                              "paused",
+                              "stalled",
+                              "done",
+                              "failed",
+                              "cancelled"
+                            ]
+                          },
+                          "percent": {
+                            "type": "integer",
+                            "nullable": true,
+                            "minimum": 0,
+                            "maximum": 100
+                          },
+                          "started_at": {
+                            "type": "string",
+                            "nullable": true,
+                            "format": "date-time"
+                          },
+                          "elapsed_s": {
+                            "type": "integer",
+                            "nullable": true,
+                            "minimum": 0
+                          },
+                          "eta_s": {
+                            "type": "integer",
+                            "nullable": true,
+                            "minimum": 0
+                          },
+                          "position": {
+                            "type": "integer",
+                            "nullable": true,
+                            "minimum": 1
+                          },
+                          "waiting_reason": {
+                            "type": "string",
+                            "nullable": true,
+                            "minLength": 1
+                          },
+                          "can_pause": {
+                            "type": "boolean"
+                          },
+                          "can_cancel": {
+                            "type": "boolean"
+                          },
+                          "outcome": {
+                            "type": "string",
+                            "nullable": true,
+                            "minLength": 1
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "kind",
+                          "label",
+                          "role",
+                          "model",
+                          "state",
+                          "percent",
+                          "started_at",
+                          "elapsed_s",
+                          "eta_s",
+                          "position",
+                          "waiting_reason",
+                          "can_pause",
+                          "can_cancel",
+                          "outcome"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "recent": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "kind": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "label": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "role": {
+                            "type": "string",
+                            "nullable": true,
+                            "minLength": 1
+                          },
+                          "model": {
+                            "type": "string",
+                            "nullable": true,
+                            "minLength": 1
+                          },
+                          "state": {
+                            "type": "string",
+                            "enum": [
+                              "queued",
+                              "running",
+                              "waiting_for_you",
+                              "paused",
+                              "stalled",
+                              "done",
+                              "failed",
+                              "cancelled"
+                            ]
+                          },
+                          "percent": {
+                            "type": "integer",
+                            "nullable": true,
+                            "minimum": 0,
+                            "maximum": 100
+                          },
+                          "started_at": {
+                            "type": "string",
+                            "nullable": true,
+                            "format": "date-time"
+                          },
+                          "elapsed_s": {
+                            "type": "integer",
+                            "nullable": true,
+                            "minimum": 0
+                          },
+                          "eta_s": {
+                            "type": "integer",
+                            "nullable": true,
+                            "minimum": 0
+                          },
+                          "position": {
+                            "type": "integer",
+                            "nullable": true,
+                            "minimum": 1
+                          },
+                          "waiting_reason": {
+                            "type": "string",
+                            "nullable": true,
+                            "minLength": 1
+                          },
+                          "can_pause": {
+                            "type": "boolean"
+                          },
+                          "can_cancel": {
+                            "type": "boolean"
+                          },
+                          "outcome": {
+                            "type": "string",
+                            "nullable": true,
+                            "minLength": 1
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "kind",
+                          "label",
+                          "role",
+                          "model",
+                          "state",
+                          "percent",
+                          "started_at",
+                          "elapsed_s",
+                          "eta_s",
+                          "position",
+                          "waiting_reason",
+                          "can_pause",
+                          "can_cancel",
+                          "outcome"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "maxItems": 20
+                    },
+                    "engines": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "role": {
+                            "type": "string",
+                            "nullable": true,
+                            "minLength": 1
+                          },
+                          "state": {
+                            "type": "string",
+                            "enum": [
+                              "loaded",
+                              "loading",
+                              "idle",
+                              "stopped",
+                              "crashed"
+                            ]
+                          },
+                          "bytes": {
+                            "type": "integer",
+                            "minimum": 0
+                          },
+                          "job_id": {
+                            "type": "string",
+                            "nullable": true
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "role",
+                          "state",
+                          "bytes",
+                          "job_id"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "computer": {
+                      "type": "object",
+                      "properties": {
+                        "memory": {
+                          "type": "object",
+                          "properties": {
+                            "total_bytes": {
+                              "type": "integer",
+                              "minimum": 0
+                            },
+                            "free_bytes": {
+                              "type": "integer",
+                              "minimum": 0
+                            },
+                            "budget_bytes": {
+                              "type": "integer",
+                              "minimum": 0
+                            },
+                            "pressure": {
+                              "type": "string",
+                              "enum": [
+                                "normal",
+                                "warn",
+                                "critical"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "total_bytes",
+                            "free_bytes",
+                            "budget_bytes",
+                            "pressure"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "hottest_c": {
+                          "type": "number",
+                          "nullable": true
+                        }
+                      },
+                      "required": [
+                        "memory",
+                        "hottest_c"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "needs_attention": {
+                      "type": "integer",
+                      "minimum": 0
+                    }
+                  },
+                  "required": [
+                    "sampled_at",
+                    "health",
+                    "running",
+                    "queued",
+                    "recent",
+                    "engines",
+                    "computer",
+                    "needs_attention"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/stack/v1/admin-access": {
       "get": {
         "tags": [

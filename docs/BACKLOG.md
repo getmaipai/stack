@@ -434,6 +434,7 @@ are never copied. Nothing migrates Home until STACK-16.
 ## Health, readiness and updates
 
 - [x] STACK-STATUS-01: `GET /stack/v1/status` composes health, busy, using, memory, jobs and problems (record: home `docs/design/stack-home-catalog-separation-2026-11-16.md` section 7).
+- [x] ACTIVITY-01: `GET /stack/v1/activity` and the Activity screen (`StackActivityPage`, spec screen `activity`): what runs, what waits and why, engines, the computer and recent work in one read; plan [docs/plans/activity-2026-12-01.md](plans/activity-2026-12-01.md). Home mounts the page from the menu once it pins the new `ui` and `spec` tags.
 - [x] **STACK-09b: the health list.** Keyed, durable, one fix per item,
   `health.changed` on every change, producers explicit. Kept.
 - [x] **STACK-87 (M, re-scoped): ready and current claims time-bound

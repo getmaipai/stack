@@ -13,7 +13,7 @@
         "@huggingface/gguf": "^0.4.6",
         "@huggingface/hub": "^2.17.3",
         "@maipai/core": "file:../../commons-tags/core-core-v0.1.0/core",
-        "@maipai/spec": "file:../../commons-tags/spec-spec-v0.1.523/spec",
+        "@maipai/spec": "file:../../commons-tags/spec-spec-v0.1.527/spec",
         "@scalar/hono-api-reference": "^0.12.0",
         "drizzle-orm": "^0.45.2",
         "hono": "^4.10.7",
@@ -365,7 +365,7 @@
 
     "@maipai/stack-backend/@maipai/core": ["@maipai/core@file:../commons-tags/core-core-v0.1.0/core", { "dependencies": { "@hono/zod-openapi": "^1.6.3", "hono": "^4.10.7", "zod": "^4.0.0" }, "devDependencies": { "@types/bun": "^1.4.1", "typescript": "^5.9.3" } }],
 
-    "@maipai/stack-backend/@maipai/spec": ["@maipai/spec@file:../commons-tags/spec-spec-v0.1.523/spec", { "dependencies": { "confusables": "^1.1.1", "he": "^1.2.0", "mathjs": "^15.2.0", "to-words": "^7.1.0", "zod": "^4.0.0" }, "devDependencies": { "@apidevtools/json-schema-ref-parser": "^16.0.1", "@types/bun": "^1.4.1", "@types/he": "^1.2.3", "ajv": "^8.20.0", "ajv-formats": "^3.0.1", "json-schema-to-zod": "^2.6.1", "prettier": "^3.9.6", "typescript": "^7.0.2" } }],
+    "@maipai/stack-backend/@maipai/spec": ["@maipai/spec@file:../commons-tags/spec-spec-v0.1.527/spec", { "dependencies": { "confusables": "^1.1.1", "he": "^1.2.0", "mathjs": "^15.2.0", "to-words": "^7.1.0", "zod": "^4.0.0" }, "devDependencies": { "@apidevtools/json-schema-ref-parser": "^16.0.1", "@types/bun": "^1.4.1", "@types/he": "^1.2.3", "ajv": "^8.20.0", "ajv-formats": "^3.0.1", "json-schema-to-zod": "^2.6.1", "prettier": "^3.9.6", "typescript": "^7.0.2" } }],
 
     "cliui/string-width": ["string-width@7.2.0", "", { "dependencies": { "emoji-regex": "^10.3.0", "get-east-asian-width": "^1.0.0", "strip-ansi": "^7.1.0" } }, "sha512-tsaTIkKW9b4N+AEj+SVA+WhJzV7/zMhcSu78mLKWSk7cXMOSHsBKFWUs0fWwq8QyK3MgJBQRX6Gbi4kYbdvGkQ=="],
 
