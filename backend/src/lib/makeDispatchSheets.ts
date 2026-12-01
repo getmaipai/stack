@@ -41,7 +41,7 @@ const PANEL_RETRY_PAUSE_MS = 45_000;
 export function panelWorthRetrying(made: { status: number; body: unknown }): boolean {
   if (made.status >= 500) return true;
   const text = JSON.stringify(made.body ?? "").toLowerCase();
-  return /too busy|busy|start again|try again in|mode_change|cancel/.test(text);
+  return /too busy|busy|start again|try again|too long|timeout|mode_change|cancel/.test(text);
 }
 
 const SUBJECT_WORDS: Readonly<Record<Kind, string>> = { person: "person", pet: "animal", object: "object", place: "place" };
