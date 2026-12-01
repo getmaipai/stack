@@ -1,6 +1,6 @@
 # Stack notifications: the Stack tells its operator (plan, 2026-12-01)
 
-Status: design only, nothing built. Needs Jesse's approval of the rule change below before any code.
+Status: rule change approved 2026-12-01 (Jesse in chat). Scope decided the same day: **admin only first**. The Stack notifies its own admin; recipient references (section 3, "With Home") are dropped from this build and stay a later proposal. Defaults for the open decisions were taken as recommended; where none was recommended the simplest was chosen (see "Decisions taken").
 
 ## Bottom line
 
@@ -111,7 +111,7 @@ Privacy:
 **Standalone.** The recipient is the one admin. Each notifier the admin adds is a destination. Nothing to configure beyond choosing
 which events each notifier carries (default: every event that is on by default).
 
-**With Home (phase 2, built only after Jesse approves this part).** Home never gives the Stack a person. It registers recipient references:
+**With Home (later proposal, NOT in this build; Jesse chose admin only first).** Home never gives the Stack a person. It registers recipient references:
 
 `PUT /stack/v1/notify/recipients/{ref}` (Home's token only) with
 `{ destinations: [{ notifier, address }], groups: [ ... ], quiet?: { from, to }, enabled }`.
@@ -229,14 +229,20 @@ are in the Stack unless marked.
 13. Stack: wire the first catalog entries from `browser.needs_person`, `update.failed`, and the Health prefixes. Test:
     `notifyEntries.test.ts` (one case per entry, from its real source).
 14. Stack: email notifier. Test: `notifyEmail.test.ts` against a local fake SMTP server.
-15. Home: register recipient references and map old toggles to groups, then stop Home's own Telegram per type once the Stack takes
-    it. Test: `stackNotifyRegistration.test.ts` (no double send, old toggles still honoured, no name or child flag in the request body).
+15. Home: mount the page through `screens.json` (no new Home code beyond the menu entry) and keep Home's own per-person delivery unchanged. Test: `screens.json` entry resolves to `StackNotificationsPage` in Home's menu test.
 16. Docs: `docs/integrations.md` Notifications section and the user page on adding a Telegram bot. Check: `scripts/check.sh --docs`.
 
 Verification before "done": a standalone Stack with a real Telegram test bot gets a message when a stand-in engine is stopped, once,
 and a second one on recovery; screenshot of the page opened and judged.
 
-## Open decisions for Jesse
+## Decisions taken (2026-12-01)
+
+Approved by Jesse in chat: the rule change, and admin only first (no recipient references in the Stack). Defaults as recommended for
+decisions 3 to 5, 7 to 9 and 11. Decision 6 (egress): notifiers send direct, with the named egress route as an optional per-notifier
+setting. Decision 10 (email): email is built with the other channels, not later. Decision 2: a separate Stack bot. `storage.disk_warning`
+measures the hub's own storage (Home `lib/storage.ts`, only when it is not Stack-owned), so it stays in Home.
+
+## Open decisions for Jesse (as asked; answers above)
 
 1. Approve the rule change below (the architect gate rules NEEDS-RULE-CHANGE).
 2. Telegram bot: the admin makes a separate bot for the Stack (recommended, nothing shared), or Home copies its household bot token

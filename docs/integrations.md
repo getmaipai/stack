@@ -373,9 +373,8 @@ ids and what `data` carries:
 | `watch.checked` | `{ watchId, feedUrl, newEpisodes }` | a feed check finished; `newEpisodes` is how many new episodes were queued for analysis |
 | `browser.needs_person` | `{ session, host, reason, key_name, needed }` | one open/close transition for a browser hand-off; `key_name` is the app key name or null for Home, never a person |
 
-The Stack never notifies a person; Home's notification system (org
-`NOTIFICATIONS.md`) is the only thing that does, and it is the one
-subscriber. Progress events are live only and never become history.
+The Stack notifies its own admin (plan: `docs/plans/stack-notifications-2026-12-01.md`; Owner-approved: 2026-12-01 (Jesse in chat)); Home's notification
+system (org `NOTIFICATIONS.md`) remains the only thing that notifies people, and Home is still a subscriber of this feed. Progress events are live only and never become history.
 
 ## Adult jobs: the redacted view and the full view (ADULT-LOCK-04)
 

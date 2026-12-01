@@ -121,7 +121,7 @@ system. No general model search as an install promise. No brand pitch
 other tools (Ollama, LM Studio, Msty are never governed, updated or
 adopted; their files may be imported by verified copy after an explicit
 choice). The moment something needs to know who is asking, it belongs
-to Home.
+to Home. The Stack notifies its own admin about itself (a model down, a full disk, an update, a browser session that needs a person) through notifiers the admin turns on; it holds no recipient for any other person, and Home keeps delivery to people. (Owner-approved: 2026-12-01 (Jesse in chat); plan: [docs/plans/stack-notifications-2026-12-01.md](docs/plans/stack-notifications-2026-12-01.md).)
 The Stack may send its own outbound traffic through a proxy the person runs, a named route set in the admin page or by API and never by environment variable, and may run a loopback relay so that programs it starts reach the web through the same rules. It never runs, starts, stops or controls the VPN itself, and a route that is down fails closed: nothing falls back to a direct connection. Details: [docs/plans/egress-routes-2026-11-28.md](docs/plans/egress-routes-2026-11-28.md). (Owner-approved: 2026-11-28, Jesse in chat: build it all out.)
 
 ## Ownership of fundamentals (one definition, one place)
@@ -134,7 +134,7 @@ one, the Stack owns the engines. This table is that rule applied.
 | Fundamental | Stack owns | Home owns |
 |---|---|---|
 | API | The role routes (`/v1/*`) and the control routes (`/stack/v1/*`), Zod-typed, OpenAPI generated | Calling them; exposing anything to people or packages |
-| Notifications | One SSE event feed | The notification system, its audiences and channels |
+| Notifications | The operator notification system (event catalog, notifiers, settings, delivery, sent log, admin inbox) and the one SSE event feed. It tells the Stack's own admin only | The notification system for people and the household: audiences, each person's channels and address, their quiet hours, child rules, Home's own types |
 | Updates | Knowing engine and model versions; the drain, swap, post-load check and rollback when told to | The Updates page, the notice, the button, release notes, the schedule |
 | Health | The problem list with one fix action per item, as data | Showing it, the Repairs list, the fix button |
 | Settings | The declaration of every Stack setting, once | The generic renderer, the page, persistence of the person's choice |
