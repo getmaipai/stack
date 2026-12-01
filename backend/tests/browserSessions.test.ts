@@ -1,6 +1,7 @@
 // BROWSER-03c: the agent-facing rules of a hosted browser session, against a stand-in page.
 import { describe, expect, test } from "bun:test";
 import { BrowserError, BrowserSessions, MIN_GOTO_GAP_MS, type PageLike } from "@/lib/browserSessions";
+import { eventsAfter, __resetEventsForTests } from "@/lib/events";
 
 function fakePage(overrides: Partial<PageLike> & { status?: number } = {}): PageLike & { calls: string[] } {
   const calls: string[] = [];
@@ -27,6 +28,43 @@ function fakePage(overrides: Partial<PageLike> & { status?: number } = {}): Page
 const code = async (p: Promise<unknown>): Promise<string> => { try { await p; return "none"; } catch (e) { return e instanceof BrowserError ? e.code : "other"; } };
 
 describe("browser sessions", () => {
+  test("CAPTCHA after goto hands off once, and resume clears only its resting host when gone", async () => {
+    __resetEventsForTests();
+    let challenge = true;
+    const page = fakePage({ innerText: async () => challenge ? "Verify you are human" : "Welcome" });
+    const s = new BrowserSessions(() => 5000, async () => undefined); s.add("captcha-one", page, { keyName: "example-agent" });
+    expect(await code(s.goto("captcha-one", "https://example.com/"))).toBe("captcha_needs_person");
+    expect(s.view("captcha-one")).toMatchObject({ state: "waiting_for_you", reason: "This site wants you to prove you are a person", resting_hosts: ["example.com"] });
+    expect(eventsAfter(0).filter((event) => event.id as string === "browser.needs_person")).toHaveLength(1);
+    expect(await code(s.act("captcha-one", { action: "press", key: "a" }))).toBe("person_in_control");
+    expect(eventsAfter(0).filter((event) => event.id as string === "browser.needs_person")).toHaveLength(1);
+    challenge = false;
+    expect((await s.resume("captcha-one")).controller).toBe("agent");
+    expect(s.view("captcha-one").resting_hosts).toEqual([]);
+    expect(eventsAfter(0).filter((event) => event.id as string === "browser.needs_person").map((event) => event.data.needed)).toEqual([true, false]);
+  });
+  test("resume keeps a challenge resting", async () => {
+    let challenge = true;
+    const p = fakePage({ innerText: async () => challenge ? "Just a moment" : "Fine" });
+    const s = new BrowserSessions(() => 5000, async () => undefined); s.add("captcha-two", p);
+    expect(await code(s.goto("captcha-two", "https://example.com/"))).toBe("captcha_needs_person");
+    await s.resume("captcha-two");
+    expect(s.view("captcha-two").resting_hosts).toEqual(["example.com"]);
+  });
+  test("resume never clears a host resting because of 429", async () => {
+    const s = new BrowserSessions(() => 5000, async () => undefined); s.add("captcha-three", fakePage({ status: 429 }));
+    expect((await s.goto("captcha-three", "https://example.com/")).status).toBe(429);
+    s.handoff("captcha-three", "Please review"); await s.resume("captcha-three");
+    expect(s.view("captcha-three").resting_hosts).toEqual(["example.com"]);
+  });
+  test("detects challenges after successful click and type", async () => {
+    for (const action of ["click", "type"] as const) {
+      let challenge = false;
+      const p = fakePage({ innerText: async () => challenge ? "Verify you are human" : "Example", async click(n) { challenge = true; }, async type(n, t, submit) { challenge = true; } });
+      const s = new BrowserSessions(); s.add(`captcha-${action}`, p); await s.snapshot(`captcha-${action}`);
+      expect(await code(s.act(`captcha-${action}`, { action, ref: "e7", text: "x" }))).toBe("captcha_needs_person");
+    }
+  });
   test("goto refuses anything but http and https", async () => {
     const s = new BrowserSessions(); s.add("a", fakePage());
     for (const bad of ["file:///etc/passwd", "javascript:alert(1)", "chrome://settings", "not a url"]) expect(await code(s.goto("a", bad))).toBe("bad_address");

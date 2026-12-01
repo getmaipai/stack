@@ -9,7 +9,7 @@ import { browserSessions, historyOwner, closeBrowserSession, createBrowserSessio
 import { deleteProfile, listProfiles } from "@/lib/browserProfiles";
 import { clearHistory, suggestAddresses } from "@/lib/browserHistory";
 
-const View = z.object({ id: z.string(), state: z.enum(["ready", "waiting_for_you", "closed"]), controller: z.enum(["agent", "person"]), confirm: z.enum(["none", "all-actions"]), egress: z.string().nullable(), resting_hosts: z.array(z.string()), address: z.string(), held: z.object({ action: z.string(), ref: z.string().nullable() }).nullable(), downloads: z.boolean(), profile: z.string().nullable() }).openapi("BrowserSession");
+const View = z.object({ id: z.string(), state: z.enum(["ready", "waiting_for_you", "closed"]), controller: z.enum(["agent", "person"]), confirm: z.enum(["none", "all-actions"]), egress: z.string().nullable(), resting_hosts: z.array(z.string()), address: z.string(), held: z.object({ action: z.string(), ref: z.string().nullable() }).nullable(), downloads: z.boolean(), profile: z.string().nullable(), reason: z.string().nullable() }).openapi("BrowserSession");
 const CreateBody = z.object({
   id: z.string().describe("6 to 40 lowercase letters, digits or dashes; names the machine."),
   driver: z.enum(["agent", "person"]),
@@ -66,7 +66,7 @@ export const browserRoutes = apiRouter<AppEnv>();
 // Each handler keeps its own try so the typed status reaches the wire.
 browserRoutes.openapi(createR, async (c) => {
   const body = c.req.valid("json");
-  try { await createBrowserSession({ id: body.id, driver: body.driver, ...(body.egress === undefined ? {} : { egress: body.egress }), ...(body.allow_hosts === undefined ? {} : { allow_hosts: body.allow_hosts }), ...(body.deny_hosts === undefined ? {} : { deny_hosts: body.deny_hosts }), ...(body.confirm === undefined ? {} : { confirm: body.confirm }), ...(body.downloads === undefined ? {} : { downloads: body.downloads }), ...(body.profile === undefined ? {} : { profile: body.profile }) }); return c.json(browserSessions.view(body.id), 201); }
+  try { await createBrowserSession({ id: body.id, driver: body.driver, keyName: (c.req.raw as Request & { __stackAppKeyName?: string }).__stackAppKeyName ?? null, ...(body.egress === undefined ? {} : { egress: body.egress }), ...(body.allow_hosts === undefined ? {} : { allow_hosts: body.allow_hosts }), ...(body.deny_hosts === undefined ? {} : { deny_hosts: body.deny_hosts }), ...(body.confirm === undefined ? {} : { confirm: body.confirm }), ...(body.downloads === undefined ? {} : { downloads: body.downloads }), ...(body.profile === undefined ? {} : { profile: body.profile }) }); return c.json(browserSessions.view(body.id), 201); }
   catch (error) { const f = failure(error); return c.json({ error: f.error }, f.status); }
 });
 browserRoutes.openapi(listR, (c) => c.json({ sessions: browserSessions.list() }, 200));

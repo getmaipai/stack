@@ -48,7 +48,10 @@ async function callTool(name: string, args: Record<string, any>): Promise<ToolRe
         await Bun.sleep(RETRY_MS);
         gone = await ask(`${sessionsPath}/${session.id}/goto`, "POST", { address: args.url });
       }
-      if (!gone.ok) return asError(`${await errorText(gone)} The session ${session.id} is open; retry browser_goto on it or close it with browser_close.`);
+      if (!gone.ok) {
+        const message = await errorText(gone);
+        return asError(gone.status === 409 && message.includes("Do not retry") ? message : `${message} The session ${session.id} is open; retry browser_goto on it or close it with browser_close.`);
+      }
       return asText(JSON.stringify(await gone.json()));
     }
     const routes: Record<string, () => Promise<Response>> = {

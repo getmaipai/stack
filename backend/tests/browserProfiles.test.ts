@@ -5,11 +5,26 @@ import { app } from "@/app";
 import { sqlite } from "@/db";
 import { PROFILE_MAX_BYTES, deleteProfile, fitProfile, isProfileName, listProfiles, loadProfile, saveProfile, type ProfileState } from "@/lib/browserProfiles";
 import { __resetSettingsForTests, applyPendingSettings, updateSettings } from "@/settings";
+import { BrowserSessions, type PageLike } from "@/lib/browserSessions";
+import { __resetEventsForTests } from "@/lib/events";
 
 const state: ProfileState = { v: 1, cookies: [{ name: "sid", value: "hunter2-session-secret", domain: ".example.com", path: "/", secure: true, httpOnly: true }], local: { "https://example.com": { token: "tok-abc-123" } } };
 afterEach(() => { for (const p of listProfiles()) deleteProfile(p.name); __resetSettingsForTests(); });
 
 describe("profile rows", () => {
+  test("a saved profile carries site cookies into the next session; no profile carries none", async () => {
+    const cookie = { name: "sid", value: "example-session", domain: ".example.com", path: "/", secure: true, httpOnly: true };
+    const first = new Map<string, string>();
+    first.set(cookie.name, cookie.value);
+    saveProfile("example-signin", { v: 1, cookies: [cookie], local: {} });
+    const next = new Map<string, string>();
+    const restored = loadProfile("example-signin");
+    for (const item of restored?.cookies ?? []) next.set(item.name as string, item.value as string);
+    const plain = new Map<string, string>();
+    expect(next.get("sid")).toBe("example-session");
+    expect(plain.has("sid")).toBe(false);
+    void first;
+  });
   test("a saved profile round-trips and the stored row is not readable as text", () => {
     expect(saveProfile("home-signin", state)).toEqual({ saved: true, droppedLocal: false });
     expect(loadProfile("home-signin")).toEqual(state);

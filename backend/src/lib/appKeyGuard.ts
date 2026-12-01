@@ -68,7 +68,7 @@ function bearerKey(request: Request): string | null {
   return match ? match[1]! : null;
 }
 
-export type Admit = { response: Response } | { release: () => void };
+export type Admit = { response: Response } | { release: () => void; request: Request };
 
 /** Null when this is not an app-key request (Home's token, an admin session, or no key at all): the existing guards decide. */
 export async function appKeyAdmit(request: Request): Promise<Admit | null> {
@@ -126,7 +126,11 @@ export async function appKeyAdmit(request: Request): Promise<Admit | null> {
   }
   noteAdmitted(row);
   try { stampAppKeyUse(row.id); logAppKeyUse(row, method, path); } catch { /* the record is a help, never a reason to fail a request */ }
-  return { release: slot.release };
+  // Browser session creation needs the key's display name for the anonymous
+  // needs-person event. Carry the name only, never the presented key or hash.
+  const sessionRequest = new Request(request, { headers: new Headers(request.headers) });
+  Object.defineProperty(sessionRequest, "__stackAppKeyName", { value: row.name });
+  return { release: slot.release, request: sessionRequest };
 }
 
 /** The scopes an app key may have, for the routes and the admin page. */

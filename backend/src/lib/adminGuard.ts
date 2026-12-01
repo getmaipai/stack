@@ -113,7 +113,7 @@ export function adminGuardedFetch(inner: (request: Request, server: unknown) => 
     // APP-KEYS-01: a request with a bearer app key and no Home token goes through the key's own door (loopback listener only).
     if (mode.tailscaleAddress === undefined) {
       const admit = await appKeyAdmit(request);
-      if (admit) return "response" in admit ? admit.response : runAdmitted(admit, () => inner(request, server));
+      if (admit) return "response" in admit ? admit.response : runAdmitted(admit, () => inner(admit.request, server));
     }
     return (await guardAdminAware(request, mode)) ?? inner(request, server);
   };

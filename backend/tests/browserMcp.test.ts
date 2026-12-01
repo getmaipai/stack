@@ -7,6 +7,7 @@ let fake: ReturnType<typeof Bun.serve>;
 let url = "";
 let gotos = 0;
 let flaky = false;
+let captcha = false;
 
 beforeAll(() => {
   fake = Bun.serve({
@@ -18,7 +19,7 @@ beforeAll(() => {
       if (path.endsWith("/screenshot")) return new Response(new Uint8Array([137, 80, 78, 71]), { headers: { "content-type": "image/png" } });
       if (path.endsWith("/snapshot")) return Response.json({ tree: "[e1] link Home" });
       if (request.method === "POST" && path === "/stack/v1/browser/sessions") return Response.json({ id: "person-abc12345", address: "about:blank" }, { status: 201 });
-      if (path.endsWith("/goto")) { gotos += 1; if (request.headers.get("x-flaky") !== null || (flaky && gotos === 1)) return Response.json({ error: "The page did not load (net::ERR_NETWORK_CHANGED)." }, { status: 502 }); return Response.json({ address: "https://example.com/" }); }
+      if (path.endsWith("/goto")) { gotos += 1; if (captcha) return Response.json({ error: "This site wants you to prove you are a person. Stop here. Do not retry. Tell the user a person must press Take over in the Browser page and solve the check." }, { status: 409 }); if (request.headers.get("x-flaky") !== null || (flaky && gotos === 1)) return Response.json({ error: "The page did not load (net::ERR_NETWORK_CHANGED)." }, { status: 502 }); return Response.json({ address: "https://example.com/" }); }
       return Response.json({ sessions: [] });
     },
   });
@@ -117,4 +118,16 @@ test("a first page that fails once while the network settles is retried, and a l
     expect(opened.result.isError).not.toBe(true);
     expect(seen.filter((s) => s.path.endsWith("/goto")).length).toBe(2);
   } finally { flaky = false; p.child.kill(); }
+});
+
+test("captcha_needs_person is returned as a tool error without retry", async () => {
+  seen.length = 0; gotos = 0; captcha = true; flaky = false;
+  const p = start({ MAIPAI_STACK_APP_KEY: KEY, MAIPAI_MCP_RETRY_MS: "10" });
+  try {
+    const result = await p.call(1, "browser_open", { url: "https://example.com/" });
+    expect(result.result.isError).toBe(true);
+    expect(result.result.content[0].text).toContain("Do not retry");
+    expect(result.result.content[0].text).toContain("press Take over");
+    expect(seen.filter((s) => s.path.endsWith("/goto"))).toHaveLength(1);
+  } finally { captcha = false; p.child.kill(); }
 });

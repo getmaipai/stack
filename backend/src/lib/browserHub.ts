@@ -91,6 +91,8 @@ export function pageAdapter(first: Page, machine?: string, sessionId?: string, p
         return { loading, canBack: history.currentIndex > 0, canForward: history.currentIndex < history.entries.length - 1, title: await page.title().catch(() => "") };
       } finally { await client.detach().catch(() => undefined); }
     },
+    frameUrls: () => page.frames().map((frame) => frame.url()),
+    async hasSelector(selector) { return (await page.$(selector)) !== null; },
     async goto(url) {
       let response: Awaited<ReturnType<Page["goto"]>> = null;
       try { response = await page.goto(url, { waitUntil: "domcontentloaded", timeout: NAV_TIMEOUT_MS }); }
@@ -142,6 +144,7 @@ export interface CreateSession {
   downloads?: boolean;
   /** A saved sign-in state to start from and save to at close (BROWSER-07). */
   profile?: string;
+  keyName?: string | null;
 }
 
 /** The captures of each session, so a dead screen can tell every viewer at once (BROWSER-22). */
@@ -233,7 +236,7 @@ async function startBrowserSession(req: CreateSession): Promise<{ id: string }> 
       if (state !== null) await io.importState(state);
       profileIOs.set(req.id, io);
     }
-    browserSessions.add(req.id, pageAdapter(page, service.get(req.id).machine, req.id, async (extra) => { await preparePage(session.browser, extra, proxy.password); }, pw), { confirm: req.confirm ?? "none", egress: req.egress ?? null, downloads, profile: req.profile ?? null });
+    browserSessions.add(req.id, pageAdapter(page, service.get(req.id).machine, req.id, async (extra) => { await preparePage(session.browser, extra, proxy.password); }, pw), { confirm: req.confirm ?? "none", egress: req.egress ?? null, downloads, profile: req.profile ?? null, keyName: req.keyName ?? null });
     const machineName = service.get(req.id).machine;
     const watch = new DisplayWatch(req.id, () => lookInMachine(machineName), {
       log: (entry) => logger.appendLine(JSON.stringify(entry)),

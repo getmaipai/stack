@@ -5,9 +5,11 @@ import type { CaptureEvents, CaptureReport } from "@/lib/browserCapture";
 import { hostMatches } from "@/egress/relay";
 import { buildSnapshot } from "@/lib/browserSnapshot";
 import { isDownloadId, type DownloadRecord, type Quarantine } from "@/lib/browserDownloads";
+import { detectChallenge, type ChallengeProbe } from "@/lib/browserChallenge";
+import { emitWatchEvent } from "@/lib/events";
 
 export type BrowserErrorCode =
-  | "bad_address" | "host_resting" | "person_in_control" | "stale_ref" | "needs_approval" | "session_closed" | "bad_request" | "no_room" | "not_found" | "navigation_failed" | "profile_in_use";
+  | "bad_address" | "host_resting" | "person_in_control" | "stale_ref" | "needs_approval" | "session_closed" | "bad_request" | "no_room" | "not_found" | "navigation_failed" | "profile_in_use" | "captcha_needs_person";
 
 export class BrowserError extends Error {
   constructor(readonly code: BrowserErrorCode, message: string, readonly status: number) { super(message); }
@@ -24,6 +26,8 @@ export function hiddenElementError(error: unknown): unknown {
 export interface PageLike {
   goto(url: string): Promise<{ status: number; url: string }>;
   url(): string;
+  frameUrls?(): string[];
+  hasSelector?(sel: string): Promise<boolean>;
   title(): Promise<string>;
   /** Playwright's AI snapshot of the page (text with refs). */
   snapshotText(): Promise<string>;
@@ -88,6 +92,7 @@ export interface SessionView {
   downloads: boolean;
   /** The saved profile this session started from and saves to at close, or null. */
   profile: string | null;
+  reason: string | null;
 }
 
 /** What a session with downloads on holds: the counting rules, and a reader for one file that does not interpret it. */
@@ -121,6 +126,9 @@ interface Live {
   closed: boolean;
   downloads: DownloadAccess | null;
   profile: string | null;
+  keyName: string | null;
+  captchaResting: Set<string>;
+  needsPersonOpen: boolean;
 }
 
 export const MIN_GOTO_GAP_MS = 2000;
@@ -134,8 +142,8 @@ export class BrowserSessions {
   private readonly live = new Map<string, Live>();
   constructor(private readonly now: () => number = Date.now, private readonly sleep: (ms: number) => Promise<void> = (ms) => Bun.sleep(ms)) {}
 
-  add(id: string, page: PageLike, opts: { confirm?: "none" | "all-actions"; egress?: string | null; downloads?: DownloadAccess | null; profile?: string | null } = {}): void {
-    this.live.set(id, { page, controller: "agent", confirm: opts.confirm ?? "none", egress: opts.egress ?? null, refs: new Set(), snapshotId: 0, resting: new Set(), lastGotoAt: new Map(), held: null, reason: null, closed: false, downloads: opts.downloads ?? null, profile: opts.profile ?? null });
+  add(id: string, page: PageLike, opts: { confirm?: "none" | "all-actions"; egress?: string | null; downloads?: DownloadAccess | null; profile?: string | null; keyName?: string | null } = {}): void {
+    this.live.set(id, { page, controller: "agent", confirm: opts.confirm ?? "none", egress: opts.egress ?? null, refs: new Set(), snapshotId: 0, resting: new Set(), captchaResting: new Set(), lastGotoAt: new Map(), held: null, reason: null, closed: false, downloads: opts.downloads ?? null, profile: opts.profile ?? null, keyName: opts.keyName ?? null, needsPersonOpen: false });
   }
 
   private need(id: string): Live {
@@ -160,7 +168,18 @@ export class BrowserSessions {
 
   view(id: string): SessionView {
     const s = this.need(id);
-    return { id, state: s.controller === "person" ? "waiting_for_you" : "ready", controller: s.controller, confirm: s.confirm, egress: s.egress, resting_hosts: [...s.resting], address: s.page.url(), held: s.held === null ? null : { action: s.held.request.action, ref: s.held.request.ref ?? null }, downloads: s.downloads !== null, profile: s.profile };
+    return { id, state: s.controller === "person" ? "waiting_for_you" : "ready", controller: s.controller, confirm: s.confirm, egress: s.egress, resting_hosts: [...s.resting], address: s.page.url(), held: s.held === null ? null : { action: s.held.request.action, ref: s.held.request.ref ?? null }, downloads: s.downloads !== null, profile: s.profile, reason: s.reason };
+  }
+
+  private async challenge(s: Live): Promise<boolean> {
+    const page: ChallengeProbe = { frameUrls: () => s.page.frameUrls?.() ?? [], hasSelector: (sel) => s.page.hasSelector?.(sel) ?? Promise.resolve(false), title: () => s.page.title(), innerText: () => s.page.innerText() };
+    return await detectChallenge(page) !== null;
+  }
+
+  private needsPerson(id: string, s: Live, host: string, reason: string): never {
+    s.resting.add(host); s.captchaResting.add(host); s.controller = "person"; s.reason = reason;
+    if (!s.needsPersonOpen) { s.needsPersonOpen = true; emitWatchEvent("browser.needs_person", { session: id, host, reason, key_name: s.keyName, needed: true }); }
+    throw new BrowserError("captcha_needs_person", `${reason}. Stop here. Do not retry. Tell the user a person must press Take over in the Browser page and solve the check.`, 409);
   }
 
   async goto(id: string, address: string): Promise<{ address: string; status: number }> {
@@ -180,6 +199,7 @@ export class BrowserSessions {
       throw new BrowserError("navigation_failed", `The page did not load (${error instanceof Error ? error.message.slice(0, 160) : "no message"}). Check the address, or the session's route and allowed sites, then try again.`, 502);
     }
     if (RESTING_STATUSES.has(result.status)) s.resting.add(hostOf(result.url) || host);
+    if (await this.challenge(s)) this.needsPerson(id, s, hostOf(s.page.url()) || host, "This site wants you to prove you are a person");
     return { address: result.url, status: result.status };
   }
 
@@ -210,6 +230,7 @@ export class BrowserSessions {
       return { needs_approval: true };
     }
     await this.run(s, request);
+    if (["click", "type", "press", "select"].includes(request.action) && await this.challenge(s)) this.needsPerson(id, s, hostOf(s.page.url()), "This site wants you to prove you are a person");
     return { done: true };
   }
 
@@ -233,11 +254,19 @@ export class BrowserSessions {
     const s = this.need(id);
     s.controller = "person";
     s.reason = reason.slice(0, 300);
+    if (!s.needsPersonOpen) { s.needsPersonOpen = true; emitWatchEvent("browser.needs_person", { session: id, host: hostOf(s.page.url()), reason: s.reason, key_name: s.keyName, needed: true }); }
     return this.view(id);
   }
 
-  resume(id: string): SessionView {
+  async resume(id: string): Promise<SessionView> {
     const s = this.need(id);
+    if (s.captchaResting.size > 0) {
+      const still = await this.challenge(s);
+      if (still) { s.reason = "This site wants you to prove you are a person"; return this.view(id); }
+      for (const host of s.captchaResting) s.resting.delete(host);
+      s.captchaResting.clear();
+    }
+    if (s.needsPersonOpen) { s.needsPersonOpen = false; emitWatchEvent("browser.needs_person", { session: id, host: hostOf(s.page.url()), reason: s.reason, key_name: s.keyName, needed: false }); }
     s.controller = "agent";
     s.reason = null;
     s.refs = new Set(); // whatever the person did changed the page: the agent must look again
@@ -278,6 +307,7 @@ export class BrowserSessions {
     const s = this.live.get(id);
     if (!s) return;
     s.closed = true;
+    if (s.needsPersonOpen) emitWatchEvent("browser.needs_person", { session: id, host: hostOf(s.page.url()), reason: s.reason, key_name: s.keyName, needed: false });
     this.live.delete(id);
     await s.page.close().catch(() => undefined);
   }
