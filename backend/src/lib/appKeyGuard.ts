@@ -1,8 +1,8 @@
 // APP-KEYS-01: the door for a program that holds an app key. It runs in front of the app (lib/adminGuard.ts) and only when the request
 // carries `Authorization: Bearer mpk_...` and no Home token, so Home's path and the admin session path are untouched.
 // Order: Host and Origin (a program on this computer, never a web page), no form-style body, the key itself (unknown or revoked), the
-// route (only the model routes), the scope, the role the request names, then the rate and at-once limits. Every refusal says what went
-// wrong and what to do.
+// route (only the model routes, plus the hosted browser's agent routes for a key with the browser scope), the scope, the role the request names,
+// then the rate and at-once limits. Every refusal says what went wrong and what to do.
 import { HOME_TOKEN_HEADER } from "@/lib/adultView";
 import { checkLoopbackCaller, refuse } from "@/lib/loopbackGuard";
 import { resolveRole } from "@/lib/router";
@@ -12,16 +12,34 @@ import {
   APP_KEY_SCOPES, SCOPE_WORDS, logAppKeyRefusal, logAppKeyUse, noteAdmitted, noteRevokedInUse, noteThrottled, stampAppKeyUse, tryAcquire, verifyAppKey, type AppKeyScope,
 } from "@/lib/appKeys";
 
-const ROUTES_SENTENCE = "An app key can call only the model routes: chat (POST /v1/chat/completions and /v1/responses), speech (POST /v1/audio/transcriptions and /v1/audio/speech) and models (GET /v1/models)";
+const ROUTES_SENTENCE = "An app key can call only the model routes: chat (POST /v1/chat/completions and /v1/responses), speech (POST /v1/audio/transcriptions and /v1/audio/speech) and models (GET /v1/models). A key with the browser scope can also drive the hosted browser on /stack/v1/browser/sessions (list, create, goto, act, snapshot, extract, screenshot, close)";
 const MAKE_NEW = "make a new key on the admin page (Connections, App keys)";
 
 type Need = AppKeyScope | "chat_or_vision";
+
+// The agent routes of the hosted browser an app key may drive. A person decides handoff and approval, so those routes (and profiles,
+// suggest, downloads, stream) stay out of reach even for a browser-scoped key. `profiles` and `suggest` are fixed paths, never session ids.
+const BROWSER_ROOT = "/stack/v1/browser/sessions";
+const BROWSER_FIXED_PATHS = new Set(["profiles", "suggest"]);
+function browserRouteScope(method: string, p: string): Need | null {
+  if (p !== BROWSER_ROOT && !p.startsWith(`${BROWSER_ROOT}/`)) return null;
+  const seg = p.slice(BROWSER_ROOT.length).split("/").filter((s) => s !== "");
+  const isId = (s: string | undefined): boolean => s !== undefined && !BROWSER_FIXED_PATHS.has(s);
+  if (seg.length === 0) return method === "GET" || method === "POST" ? "browser" : null;
+  if (seg.length === 1) return (method === "GET" || method === "DELETE") && isId(seg[0]) ? "browser" : null;
+  if (seg.length === 2 && isId(seg[0]!)) {
+    if (method === "POST" && (seg[1] === "goto" || seg[1] === "act")) return "browser";
+    if (method === "GET" && (seg[1] === "snapshot" || seg[1] === "extract" || seg[1] === "screenshot")) return "browser";
+  }
+  return null;
+}
+
 function routeScope(method: string, path: string): Need | null {
   const p = path.length > 1 ? path.replace(/\/+$/, "") : path;
   if (method === "GET" && p === "/v1/models") return "models";
   if (method === "POST" && (p === "/v1/chat/completions" || p === "/v1/responses")) return "chat_or_vision";
   if (method === "POST" && (p === "/v1/audio/transcriptions" || p === "/v1/audio/speech")) return "speech";
-  return null;
+  return browserRouteScope(method, p);
 }
 
 /** The role a request's `model` field names, or null when it names none the Stack knows (the route then gives its own, plainer error). */

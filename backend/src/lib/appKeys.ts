@@ -5,7 +5,7 @@
 // - The key is shown once, when it is made. Only an HMAC-SHA256 of it is stored, under a pepper kept in keys/app-key-pepper (mode 600),
 //   so a copied database cannot be used to call the Stack. The key is 256 random bits, so a fast keyed hash is the right tool (a slow
 //   password hash would only slow every request).
-// - A key is scoped: chat, vision, speech, models. It reaches only the routes of its scopes, never a control route, a job, or key management.
+// - A key is scoped: chat, vision, speech, models, browser. It reaches only the routes of its scopes, never a control route, a job, or key management.
 // - A key is revocable at once, and records its last use and use count.
 // - A key never carries Home's privileges: no live priority, no full view of adult jobs (those need Home's token, which a key cannot send).
 // - The key is never logged, returned again, or put in a health item.
@@ -19,10 +19,10 @@ import { keysDir } from "@/lib/paths";
 import { logger } from "@/lib/log";
 import { raise, resolve as resolveHealth } from "@/lib/health";
 
-export const APP_KEY_SCOPES = ["chat", "vision", "speech", "models"] as const;
+export const APP_KEY_SCOPES = ["chat", "vision", "speech", "models", "browser"] as const;
 export type AppKeyScope = typeof APP_KEY_SCOPES[number];
 export const SCOPE_WORDS: Record<AppKeyScope, string> = {
-  chat: "chat (text answers and coding)", vision: "vision (questions about pictures)", speech: "speech (speech to text and text to speech)", models: "models (the list of what is available)",
+  chat: "chat (text answers and coding)", vision: "vision (questions about pictures)", speech: "speech (speech to text and text to speech)", models: "models (the list of what is available)", browser: "browser (driving the hosted browser: sessions, goto, act, snapshot, extract, screenshot, close)",
 };
 export const APP_KEY_PREFIX = "mpk_";
 export const APP_KEY_SHAPE = /^mpk_[A-Za-z0-9_-]{43}$/;
@@ -70,7 +70,7 @@ export function createAppKey(input: { name: string; scopes: readonly string[]; b
   if (!name) throw new AppKeyError(400, "app_key_name_required", "Give the key a name, such as the program or device that will use it (for example, Laptop notes app).");
   if (name.length > NAME_MAX || /[\u0000-\u001f]/.test(name)) throw new AppKeyError(400, "app_key_name_invalid", `Use a plain name of at most ${NAME_MAX} characters.`);
   const scopes = [...new Set(input.scopes)];
-  if (scopes.length === 0) throw new AppKeyError(400, "app_key_scope_required", "Choose at least one scope for the key (chat, vision, speech or models), so it can do something.");
+  if (scopes.length === 0) throw new AppKeyError(400, "app_key_scope_required", "Choose at least one scope for the key (chat, vision, speech, models or browser), so it can do something.");
   const unknown = scopes.filter((s) => !(APP_KEY_SCOPES as readonly string[]).includes(s));
   if (unknown.length) throw new AppKeyError(400, "app_key_scope_unknown", `The Stack does not know the scope ${unknown.map((s) => `'${s}'`).join(", ")}. Choose from: ${APP_KEY_SCOPES.join(", ")}.`);
   const active = db.select().from(appKeys).where(isNull(appKeys.revokedAt)).all();

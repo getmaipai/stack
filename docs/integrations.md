@@ -48,18 +48,25 @@ the model host) and starts the waiting installs again, so nobody re-picks the mo
 cannot reach it. The token is never returned, logged or put in an error. The kit's `StackModelsPage` shows the dialog (`StackNeedsToken`)
 when the client has `downloadToken`.
 
-**App keys (APP-KEYS-01).** A program that is not Home can use the OpenAI-shaped routes with a key an admin makes on the admin page
-(Connections, App keys) or through `POST /stack/v1/app-keys`. The key looks like `mpk_` plus 43 characters and goes in the standard header,
-`Authorization: Bearer <key>`. Home's token path is unchanged: a request that carries `x-maipai-home-token` never goes through the key path.
+**App keys (APP-KEYS-01).** A program that is not Home can use the OpenAI-shaped routes (and, with the `browser` scope, the hosted browser's
+agent routes) with a key an admin makes on the admin page (Connections, App keys) or through `POST /stack/v1/app-keys`. The key looks like
+`mpk_` plus 43 characters and goes in the standard header, `Authorization: Bearer <key>`. Home's token path is unchanged: a request that carries
+`x-maipai-home-token` never goes through the key path.
 
 - **Shown once, stored hashed.** The create call returns `key` once. The Stack stores an HMAC-SHA256 of it under a pepper in
   `data/keys/app-key-pepper` (mode 600), a name, the first 8 characters, the scopes, the last-used time and a use count. A lost key is
   revoked and replaced, never shown again. The key is never logged, listed or put in a health item.
 - **Scopes.** `chat` (`POST /v1/chat/completions`, `/v1/responses`; the chat and coding roles), `vision` (the same two routes for the vision role,
-  and any request with a picture in it), `speech` (`POST /v1/audio/transcriptions`, `/v1/audio/speech`) and `models` (`GET /v1/models`).
-  A key reaches no other route: every `/stack/v1/*` route, jobs, embeddings, pictures, video, music, the Anthropic wire and key management answer
-  403 `app_key_route_not_allowed`. A chat request that names another role (for example `image` or `router`) is 403 `app_key_role_not_allowed`.
-  A missing scope is 403 `app_key_scope_missing`, and the text names the scope.
+  and any request with a picture in it), `speech` (`POST /v1/audio/transcriptions`, `/v1/audio/speech`), `models` (`GET /v1/models`) and
+  `browser` (the hosted browser's agent routes, below). Otherwise a key reaches no other route: the remaining `/stack/v1/*` routes, jobs,
+  embeddings, pictures, video, music, the Anthropic wire and key management answer 403 `app_key_route_not_allowed`. A chat request that names
+  another role (for example `image` or `router`) is 403 `app_key_role_not_allowed`. A missing scope is 403 `app_key_scope_missing`, and the text
+  names the scope.
+- **Browser scope.** A key with `browser` drives the hosted browser on `/stack/v1/browser/sessions`, loopback only: `GET /` and `POST /` (list,
+  create), `GET /{id}` and `DELETE /{id}` (read, close), `POST /{id}/goto`, `POST /{id}/act`, `GET /{id}/snapshot`, `GET /{id}/extract` and
+  `GET /{id}/screenshot`. An id is one path segment other than the fixed paths `profiles` and `suggest`, which are never taken for a session id.
+  Everything else under `/stack/v1/browser` stays refused with 403 `app_key_route_not_allowed` even for a browser-scoped key: handoff, resume,
+  approve, refuse, downloads, profiles, suggest and stream. A person decides handoff and approval, so an app key must never reach those.
 - **Refusals.** An unknown or misshapen key is 401 `app_key_unknown`; a revoked one is 401 `app_key_revoked` (both with `www-authenticate: Bearer`).
   A write with no key and no Home token to a `/v1/` route is 401 `home_token_required`, and its text now says to make an app key.
   Host, Origin and form-body checks (421, 403, 415) run first, as for Home. Keys work on the loopback listener only, never on the Tailscale one.
