@@ -29,7 +29,8 @@ describe.skipIf(exe === null)("puppeteer and Playwright on one Chromium pipe", (
       const pw = await playwrightOn(opened);
       const second = await fetch(opened.cdpUrl.replace("ws:", "http:"));
       expect(second.status).toBe(404);
-      const pwPage = pw.contexts()[0]!.pages().find((p) => p.url() === "about:blank" || p.url() === "")!;
+      let pwPage = pw.contexts()[0]!.pages()[0]!;
+      for (const candidate of pw.contexts()[0]!.pages()) if (await candidate.locator("#b").count() > 0) pwPage = candidate;
       expect(await pwPage.locator("#b").textContent()).toBe("hi");
       await pwPage.locator("#b").click();
       expect(await page.evaluate("document.title")).toBe("");
