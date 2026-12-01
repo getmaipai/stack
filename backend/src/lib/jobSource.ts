@@ -5,6 +5,8 @@ import type { MiddlewareHandler } from "hono";
 import { HOME_TOKEN_HEADER, isHomeCaller } from "@/lib/adultView";
 
 export const HOME_SOURCE = "MaiPai Home";
+/** Home names the part of itself that asked (Podcasts, Films, Chat) in this header; the Stack takes it only with Home's token. */
+export const HOME_FEATURE_HEADER = "x-maipai-feature";
 export const PODCAST_ADS_SOURCE = "Podcast ads";
 
 const store = new AsyncLocalStorage<string | null>();
@@ -13,7 +15,10 @@ const store = new AsyncLocalStorage<string | null>();
 export function sourceOfRequest(request: Request, header: (name: string) => string | undefined): string | null {
   const keyName = (request as unknown as { __stackAppKeyName?: unknown }).__stackAppKeyName;
   if (typeof keyName === "string" && keyName !== "") return keyName.slice(0, 80);
-  return header(HOME_TOKEN_HEADER) !== undefined && isHomeCaller(header) ? HOME_SOURCE : null;
+  if (header(HOME_TOKEN_HEADER) === undefined || !isHomeCaller(header)) return null;
+  // A feature word is a plain label: letters, digits, spaces and a few marks, 40 characters at most; anything else is ignored, never stored.
+  const feature = (header(HOME_FEATURE_HEADER) ?? "").trim();
+  return /^[\p{L}\p{N} &'.-]{1,40}$/u.test(feature) ? `${HOME_SOURCE}: ${feature}` : HOME_SOURCE;
 }
 
 /** Runs the rest of the request with its source known to `currentJobSource`. */

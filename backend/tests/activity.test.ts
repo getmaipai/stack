@@ -5,7 +5,7 @@ import { app } from "@/app";
 import { StackActivity } from "@maipai/spec/stack/ts/stack-activity.js";
 import { __resetHealthForTests, raise } from "@/lib/health";
 import { __resetJobsForTests, createJob, finishJob, registerJobRunner, submitJob, updateJob } from "@/lib/jobs";
-import { PODCAST_ADS_SOURCE, withJobSource } from "@/lib/jobSource";
+import { PODCAST_ADS_SOURCE, sourceOfRequest, withJobSource } from "@/lib/jobSource";
 import { __resetGovernorForTests, __setGovernorTuningForTestsOnly } from "@/lib/governor";
 import { __resetMemoryStateForTests, setMemoryLevel } from "@/lib/memoryState";
 import { activityLabel, activityNow, etaSeconds } from "@/lib/activity";
@@ -87,6 +87,16 @@ describe("ACTIVITY-01", () => {
     expect(by(ads)).toMatchObject({ source: "Podcast ads" });
     expect(by(adult)).toMatchObject({ detail: null, source: null });
     expect(activityNow(true).running.concat(activityNow(true).queued).find((i) => i.id === (adult as { job: { id: string } }).job.id)).toMatchObject({ detail: "Max", source: "MaiPai Home" });
+  });
+
+  test("ACTIVITY-02: Home names its feature in a header, only with Home's token, and only as a plain label", () => {
+    const token = "t".repeat(40); process.env.STACK_HOME_VIEW_TOKEN = token;
+    const of = (headers: Record<string, string>) => sourceOfRequest(new Request("http://127.0.0.1/x"), (n) => headers[n.toLowerCase()]);
+    expect(of({ "x-maipai-home-token": token, "x-maipai-feature": "Podcasts" })).toBe("MaiPai Home: Podcasts");
+    expect(of({ "x-maipai-home-token": token })).toBe("MaiPai Home");
+    expect(of({ "x-maipai-home-token": token, "x-maipai-feature": "<script>" })).toBe("MaiPai Home");
+    expect(of({ "x-maipai-feature": "Podcasts" })).toBeNull();
+    delete process.env.STACK_HOME_VIEW_TOKEN;
   });
 
   test("an adult job shows kind, state and percent and nothing it is making, unless Home asks for the full view", () => {
