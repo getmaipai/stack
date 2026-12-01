@@ -363,6 +363,10 @@
           "profile": {
             "type": "string",
             "nullable": true
+          },
+          "reason": {
+            "type": "string",
+            "nullable": true
           }
         },
         "required": [
@@ -375,7 +379,8 @@
           "address",
           "held",
           "downloads",
-          "profile"
+          "profile",
+          "reason"
         ]
       },
       "MediaStatus": {
