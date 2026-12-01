@@ -6,7 +6,7 @@ import { StackActivity, type StackActivityItem } from "@maipai/spec/stack/ts/sta
 import { jobView } from "@/lib/adultView";
 import { getGovernorStatus } from "@/lib/governor";
 import { list as listHealth } from "@/lib/health";
-import { isPausableJob, jobStartedAt, listJobs, type Job } from "@/lib/jobs";
+import { isPausableJob, jobSource, jobStartedAt, listJobs, type Job } from "@/lib/jobs";
 import { memoryLevel } from "@/lib/memoryState";
 import { stackHealthWord } from "@/lib/stackStatus";
 import { JOB_LABELS } from "@/lib/jobsCatalog";
@@ -22,13 +22,21 @@ export function activityLabel(job: Pick<Job, "kind" | "input">): string {
   if (typeof name === "string" && name in JOB_LABELS) return JOB_LABELS[name as keyof typeof JOB_LABELS];
   const kind = job.kind;
   if (/^(model|engine|component|lora|image)\.(install|stage|update|move)|^model\.update|^component|^lora\./.test(kind)) return "Download";
-  if (/video|clip/.test(kind)) return "Video";
+  if (/video|clip/.test(kind)) return "Video generation";
   if (/^image|picture|sheet/.test(kind)) return "Picture";
   if (/music|song|stems|sound|tts|audio|voice/.test(kind)) return "Audio";
   if (kind.startsWith("media.")) return "Media work";
   if (/segments|watch/.test(kind)) return "Podcast ads";
   const words = kind.replace(/[._-]+/g, " ").trim();
   return words ? words[0]!.toUpperCase() + words.slice(1) : "Job";
+}
+
+const TIER_WORDS: Record<string, string> = { standard: "Standard", boost: "Boost", max: "Max" };
+/** The finer word after the label: the tier the job named ("Boost"), else the make job's level. Null when the job names none. Never read for an adult job. */
+export function activityDetail(job: Pick<Job, "input">): string | null {
+  const input = job.input as { tier?: unknown; level?: unknown } | null;
+  const word = typeof input?.tier === "string" ? input.tier : typeof input?.level === "string" ? input.level : null;
+  return word && word in TIER_WORDS ? TIER_WORDS[word]! : null;
 }
 
 /** "6 minutes", "40 seconds", "1 hour 20 minutes": a sentence part, not a clock. */
@@ -53,6 +61,7 @@ export function etaSeconds(job: Pick<Job, "percent" | "completedBytes" | "totalB
 
 function itemOf(raw: Job, full: boolean, nowMs: number, pressure: string): { item: StackActivityItem; lane: "running" | "queued" | "recent" | null } {
   const job = jobView(raw, full);
+  const hidden = job !== raw; // an adult job in the standard view: kind, state and percent only, so no detail and no app either
   const started = jobStartedAt(job.id);
   const open = OPEN.has(job.state);
   // A generator is "running" in the table from the moment it leaves the line, but until the governor admits it it only waits for memory.
@@ -72,7 +81,7 @@ function itemOf(raw: Job, full: boolean, nowMs: number, pressure: string): { ite
   return {
     lane,
     item: {
-      id: job.id, kind: job.kind, label: activityLabel(job), role: job.role ?? null, model,
+      id: job.id, kind: job.kind, label: activityLabel(job), detail: hidden ? null : activityDetail(job), source: hidden ? null : jobSource(job.id), role: job.role ?? null, model,
       state: job.state, percent: lane === "queued" ? null : Number.isFinite(job.percent) ? job.percent : null,
       started_at: lane === "queued" ? null : started !== null ? new Date(started).toISOString() : lane === "recent" ? job.createdAt : null,
       elapsed_s: elapsed, eta_s: lane === "running" ? etaSeconds(job, elapsed) : null,

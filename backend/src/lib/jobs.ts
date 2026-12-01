@@ -7,6 +7,7 @@
 // stays queued until memory frees or the person cancels. A download or an
 // install created by another module runs as that module drives it. Until a runner is registered for a kind, a
 // submit for it is refused with a reason rather than left queued.
+import { currentJobSource } from "@/lib/jobSource";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { emit } from "@/lib/events";
 import { markAdultJob } from "@/lib/adultView";
@@ -148,7 +149,7 @@ function touch(job: Job, patch: Partial<Job>): Job {
 
 function prune(): void {
   const finished = [...jobs.values()].filter((job) => job.state !== "queued" && job.state !== "running" && job.state !== "stalled" && job.state !== "paused").sort((a, b) => a.updatedAt.localeCompare(b.updatedAt));
-  while (finished.length > KEEP_FINISHED) { const oldest = finished.shift(); if (oldest) jobs.delete(oldest.id); }
+  while (finished.length > KEEP_FINISHED) { const oldest = finished.shift(); if (oldest) { jobs.delete(oldest.id); jobSources.delete(oldest.id); } }
 }
 
 /** Creates a job record for work another module drives (a download):
@@ -197,8 +198,10 @@ export function finishJob(id: string, outcome: { ok: true; result?: unknown } | 
  * its role and admitted through the governor; anything else runs at
  * once. Returns the job, or a refusal with the reason when nothing on
  * this machine can run the kind. */
-export function submitJob(input: { kind: string; role?: string | null; caller?: AdmissionCaller; input?: Record<string, unknown> }): { job: Job } | ({ refused: true } & JobRefusal) {
+export function submitJob(input: { kind: string; role?: string | null; caller?: AdmissionCaller; source?: string | null; input?: Record<string, unknown> }): { job: Job } | ({ refused: true } & JobRefusal) {
   const runner = runners.get(input.kind);
+  const source = input.source === undefined ? currentJobSource() : input.source;
+  const stamp = (id: string): void => { if (source) jobSources.set(id, source); };
   if (!runner) return { refused: true, reason: `No engine on this machine can run ${input.kind} jobs yet.` };
   if (runner.options.lane) {
     const lane = runner.options.lane;
@@ -209,6 +212,7 @@ export function submitJob(input: { kind: string; role?: string | null; caller?: 
     if (queue.length >= lane.cap) return { refused: true, code: "queue_full", reason: `The ${lane.name} queue is full (${queue.length} jobs are waiting). Try again when some have finished.` };
     const job = createJob({ kind: input.kind, role: input.role ?? null, input: input.input ?? null, status: "queued", state: "queued", position: queue.length + 1 });
     jobCallers.set(job.id, input.caller ?? "household");
+    stamp(job.id);
     insertByCaller(queue, job);
     void pumpLane(lane.name);
     return { job: jobs.get(job.id)! };
@@ -220,17 +224,22 @@ export function submitJob(input: { kind: string; role?: string | null; caller?: 
     queues.set(role, queue);
     const job = createJob({ kind: input.kind, role, input: input.input ?? null, status: "queued", state: "queued", position: queue.length + 1 });
     jobCallers.set(job.id, input.caller ?? "household");
+    stamp(job.id);
     insertByCaller(queue, job);
     void pump(role);
     return { job: jobs.get(job.id)! };
   }
   const job = createJob({ kind: input.kind, role: input.role, input: input.input ?? null, status: "queued" });
+  stamp(job.id);
   run(job, runner);
   return { job };
 }
 
 /** Who submitted each queued job (kept beside the job, never inside its input, whose shape each runner validates). An in-process submit with no caller is the household's own work; the HTTP routes always pass one (admissionCaller). */
 const jobCallers = new Map<string, AdmissionCaller>();
+/** The app that asked for each job (ACTIVITY-02), kept beside the job so the shared job shape does not change; dropped with the job when it is pruned. */
+const jobSources = new Map<string, string>();
+export function jobSource(id: string): string | null { return jobSources.get(id) ?? null; }
 const callerOf = (jobId: string): AdmissionCaller => jobCallers.get(jobId) ?? "household";
 const runnerCaller = new AsyncLocalStorage<AdmissionCaller>();
 /** The caller of the job whose runner is executing now, so a governor request a runner makes itself (the cutout and mask workers) carries the same tag. Household outside any job. */
@@ -571,5 +580,5 @@ export function __resetJobsForTests(): void {
   for (const timer of laneTimers.values()) clearTimeout(timer);
   controllers.clear(); preemptors.clear(); pausedJobs.clear(); jobs.clear(); runners.clear(); queues.clear(); inFlight.clear(); admitting.clear(); pumping.clear();
   __setJobQueueTimingForTests(null);
-  startedAtMs.clear(); jobCallers.clear(); laneQueues.clear(); laneRunning.clear(); laneSettles.clear(); laneTimers.clear();
+  startedAtMs.clear(); jobCallers.clear(); jobSources.clear(); laneQueues.clear(); laneRunning.clear(); laneSettles.clear(); laneTimers.clear();
 }

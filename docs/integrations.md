@@ -451,6 +451,10 @@ Activity screen from one answer. It joins the job table, the memory governor, th
   `needs_attention`: the count the Health screen shows. `health` is the same word as `/status` (one function, `stackHealthWord`).
 - The Adult lock applies: an adult job is shown through `jobView`, so it keeps kind, state, percent and place in line and loses model, prompt and result
   unless Home sends the full view headers (the same rule as `/jobs`).
+- `label` is the plain job name ("Video generation"); `detail` is the finer word after it (the tier: "Standard", "Boost", "Max"), shown as
+  "Video generation (Boost)". `source` (ACTIVITY-02) is the app that asked, a plain name and never a person: "MaiPai Home" for a request that
+  carries Home's token, an app key's own name, "Podcast ads" for the watch and segments services. It is stamped once by the request door
+  (`lib/jobSource.ts`), kept beside the job, and null when the Stack cannot tell. An adult job in the standard view has neither.
 - Pause, resume and stop use the existing job routes (`POST /jobs/{id}/pause`, `/resume`, `DELETE /jobs/{id}`); `can_pause` and `can_cancel` say which apply.
 - Screen: `StackActivityPage` in `commons/ui`, listed as `activity` in `commons/spec/stack/screens.json`. Home gets it from the menu with no screen of its own.
 

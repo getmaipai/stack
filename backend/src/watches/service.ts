@@ -11,6 +11,7 @@ import { mediaWatchEpisodes, mediaWatches } from "@/db/schema";
 import { emitWatchEvent } from "@/lib/events";
 import { cancelJob, getJob, submitJob, type Job } from "@/lib/jobs";
 import { logger } from "@/lib/log";
+import { PODCAST_ADS_SOURCE } from "@/lib/jobSource";
 import { fetchFeedText, getSegments, SEGMENTS_JOB_KIND, storedCopyPath } from "@/segments/service/service";
 import { settingIntent } from "@/settings";
 import { newestFirst, normaliseFeedUrl, parseFeed, type FeedItem } from "./feed";
@@ -177,7 +178,7 @@ export function pumpEpisodes(): void {
   for (const { watch, episode } of queuedEpisodes()) {
     if (tracked.size >= cap) return;
     const input: Record<string, unknown> = { url: episode.enclosureUrl, showKey: watch.id, ...(watch.userAgent ? { fetch: { userAgent: watch.userAgent } } : {}) };
-    const submitted = watchDeps.submit({ kind: SEGMENTS_JOB_KIND, caller: "dev", input });
+    const submitted = watchDeps.submit({ kind: SEGMENTS_JOB_KIND, caller: "dev", source: PODCAST_ADS_SOURCE, input });
     const target = { id: watch.id, feedUrl: watch.feedUrl };
     if ("refused" in submitted) {
       if (submitted.status === 422) writeEpisode(target, episode.guid, { state: "failed", percent: null, reason: "The episode's audio link could not be used. The feed may list a broken link; choose Try again once the publisher has fixed it." });

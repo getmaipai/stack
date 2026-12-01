@@ -16,6 +16,7 @@ import { mediaDeps } from "@/media/jobs";
 import { resolveReadable } from "@/media/paths";
 import { probeFile } from "@/media/probe";
 import { TRANSCRIPTION_JOB_KIND, TRANSCRIPTION_MAX_BYTES, TRANSCRIPTION_MAX_SECONDS, stashTranscription, transcriptionOutput, transcriptionFailure } from "@/speech/transcriptionJobs";
+import { PODCAST_ADS_SOURCE } from "@/lib/jobSource";
 import { getJob, registerJobRunner, submitJob, waitForJob, type Job, type JobProgress } from "@/lib/jobs";
 import { alignClean } from "../align/align";
 import { featuresFromFile, featuresFromSamples } from "../align/features";
@@ -213,7 +214,7 @@ export const segmentDeps: SegmentDeps = {
   fetch: ownFetch, probe: probeFile,
   transcribe: async (path, bytes, signal, progress) => {
     const token = crypto.randomUUID(); stashTranscription(token, { source: bytes });
-    const submitted = submitJob({ caller: "dev", kind: TRANSCRIPTION_JOB_KIND, role: "stt", input: { token } });
+    const submitted = submitJob({ caller: "dev", source: PODCAST_ADS_SOURCE, kind: TRANSCRIPTION_JOB_KIND, role: "stt", input: { token } });
     if ("refused" in submitted) throw new Error(submitted.reason);
     // The listening step reports its own percent: relay it so a person (and a watch) sees the step move instead of a bar that never fills.
     const relay = setInterval(() => { const sub = getJob(submitted.job.id); if (sub && sub.state === "running") progress({ status: "transcribing audio", percent: listenPercent(sub.percent) }); }, 1000);

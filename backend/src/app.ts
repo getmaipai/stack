@@ -96,6 +96,7 @@ import { helperRoutes } from "@/routes/helper";
 import { diskRoutes } from "@/routes/disk";
 import { disksRoutes } from "@/routes/disks";
 import { connectionsRoutes } from "@/routes/connections";
+import { jobSourceMiddleware } from "@/lib/jobSource";
 import { appKeysRoutes } from "@/routes/appKeys";
 import { downloadTokenRoutes } from "@/routes/downloadToken";
 import { egressRoutes } from "@/routes/egress";
@@ -165,6 +166,8 @@ app.use("*", async (c, next) => {
   }
   await next();
 });
+
+app.use("*", jobSourceMiddleware);
 
 app.doc("/api/openapi.json", { openapi: "3.0.0", info: { title: "MaiPai Stack API", version } });
 app.get("/api/docs", apiReference({ url: "/api/openapi.json" }));

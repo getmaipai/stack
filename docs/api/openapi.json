@@ -27163,6 +27163,16 @@
                             "type": "string",
                             "minLength": 1
                           },
+                          "detail": {
+                            "type": "string",
+                            "nullable": true,
+                            "minLength": 1
+                          },
+                          "source": {
+                            "type": "string",
+                            "nullable": true,
+                            "minLength": 1
+                          },
                           "role": {
                             "type": "string",
                             "nullable": true,
@@ -27266,6 +27276,16 @@
                             "type": "string",
                             "minLength": 1
                           },
+                          "detail": {
+                            "type": "string",
+                            "nullable": true,
+                            "minLength": 1
+                          },
+                          "source": {
+                            "type": "string",
+                            "nullable": true,
+                            "minLength": 1
+                          },
                           "role": {
                             "type": "string",
                             "nullable": true,
@@ -27367,6 +27387,16 @@
                           },
                           "label": {
                             "type": "string",
+                            "minLength": 1
+                          },
+                          "detail": {
+                            "type": "string",
+                            "nullable": true,
+                            "minLength": 1
+                          },
+                          "source": {
+                            "type": "string",
+                            "nullable": true,
                             "minLength": 1
                           },
                           "role": {

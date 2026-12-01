@@ -4,7 +4,8 @@ import { beforeEach, describe, expect, test } from "bun:test";
 import { app } from "@/app";
 import { StackActivity } from "@maipai/spec/stack/ts/stack-activity.js";
 import { __resetHealthForTests, raise } from "@/lib/health";
-import { __resetJobsForTests, createJob, finishJob, updateJob } from "@/lib/jobs";
+import { __resetJobsForTests, createJob, finishJob, registerJobRunner, submitJob, updateJob } from "@/lib/jobs";
+import { PODCAST_ADS_SOURCE, withJobSource } from "@/lib/jobSource";
 import { __resetGovernorForTests, __setGovernorTuningForTestsOnly } from "@/lib/governor";
 import { __resetMemoryStateForTests, setMemoryLevel } from "@/lib/memoryState";
 import { activityLabel, activityNow, etaSeconds } from "@/lib/activity";
@@ -33,7 +34,7 @@ describe("ACTIVITY-01", () => {
     const now = Date.now() + 300_000;
     const a = activityNow(false, now);
     expect(a.running).toHaveLength(1);
-    expect(a.running[0]).toMatchObject({ id: job.id, label: "Video", model: "ltx-video", state: "running", percent: 40, elapsed_s: 300, eta_s: 450, can_cancel: true });
+    expect(a.running[0]).toMatchObject({ id: job.id, label: "Video generation", model: "ltx-video", state: "running", percent: 40, elapsed_s: 300, eta_s: 450, can_cancel: true });
     expect(a.queued).toEqual([]);
   });
 
@@ -70,6 +71,22 @@ describe("ACTIVITY-01", () => {
     expect(a.recent.every((i) => !i.can_cancel && !i.can_pause)).toBe(true);
     expect(a.recent.find((i) => i.id === ok.id)!.outcome).toMatch(/^Finished/);
     expect(a.recent.find((i) => i.id === bad.id)).toMatchObject({ state: "failed", outcome: "The video engine ran out of memory." });
+  });
+
+  test("ACTIVITY-02: a job says its tier and which app asked; an adult job says neither", () => {
+    registerJobRunner("test.slow", () => new Promise(() => {}));
+    const home = withJobSource("MaiPai Home", () => submitJob({ caller: "dev", kind: "test.slow", role: "video", input: { tier: "boost" } }));
+    const keyed = withJobSource("Notes app", () => submitJob({ caller: "dev", kind: "test.slow", role: "video", input: {} }));
+    const ads = submitJob({ caller: "dev", source: PODCAST_ADS_SOURCE, kind: "test.slow", role: "video", input: {} });
+    const adult = withJobSource("MaiPai Home", () => submitJob({ caller: "dev", kind: "test.slow", role: "video", input: { audience: "adult", tier: "max" } }));
+    for (const r of [home, keyed, ads, adult]) expect("job" in r).toBe(true);
+    const items = [...activityNow(false).running, ...activityNow(false).queued];
+    const by = (r: typeof home) => items.find((i) => i.id === (r as { job: { id: string } }).job.id)!;
+    expect(by(home)).toMatchObject({ detail: "Boost", source: "MaiPai Home" });
+    expect(by(keyed)).toMatchObject({ detail: null, source: "Notes app" });
+    expect(by(ads)).toMatchObject({ source: "Podcast ads" });
+    expect(by(adult)).toMatchObject({ detail: null, source: null });
+    expect(activityNow(true).running.concat(activityNow(true).queued).find((i) => i.id === (adult as { job: { id: string } }).job.id)).toMatchObject({ detail: "Max", source: "MaiPai Home" });
   });
 
   test("an adult job shows kind, state and percent and nothing it is making, unless Home asks for the full view", () => {
