@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { DisplayWatch, XVFB_LOG, browserDisplayProvider, clearDisplayProblem, displayProblems, parseProbe, probeCommand, runningTest } from "@/lib/browserDisplay";
+import { DisplayWatch, XVFB_LOG, lookInMachine, browserDisplayProvider, clearDisplayProblem, displayProblems, parseProbe, probeCommand, runningTest } from "@/lib/browserDisplay";
 import { screenCommand } from "@/lib/browserDriver";
 import { BrowserCapture, STALL_MS, type CaptureRun } from "@/lib/browserCapture";
 import type { TsUnit } from "@/lib/mpegTs";
@@ -119,5 +119,65 @@ describe("a picture that froze (BROWSER-23)", () => {
     runs[1]!.onUnit(unit(0));
     for (let i = 0; i < 6; i++) { t += STALL_MS * 3 + 1; capture.checkStall(); }
     expect(told.some((x) => x.startsWith("gone:") && x.includes("picture stopped"))).toBe(true);
+  });
+});
+
+describe("a machine that stops answering", () => {
+  const watchOf = (answers: Array<string | null>, id = "mute", recovered?: () => void) => {
+    const told: string[] = []; const logged: Array<Record<string, unknown>> = [];
+    let n = 0;
+    const watch = new DisplayWatch(id, async () => answers[Math.min(n++, answers.length - 1)] ?? null, { dead: (why) => told.push(why), recovered, log: (e) => logged.push(e) }, { intervalMs: 1_000_000, strikes: 2, graceMs: 0, silentStrikes: 6 });
+    return { watch, told, logged };
+  };
+  test("six looks in a row with no answer are reported once, in words a person can read, and logged", async () => {
+    clearDisplayProblem("mute");
+    const { watch, told, logged } = watchOf([null]);
+    for (let i = 0; i < 5; i++) await watch.check();
+    expect(told).toEqual([]);
+    await watch.check(); await watch.check();
+    expect(told.length).toBe(1);
+    expect(told[0]).toContain("stopped answering");
+    expect(told[0]).toMatch(/Close this session and start a new one/);
+    expect(told[0]).not.toContain("—");
+    expect(logged).toEqual([{ event: "browser.display", session: "mute", unanswered: true }]);
+    expect(displayProblems().map((p) => p.id)).toEqual(["mute"]);
+    clearDisplayProblem("mute");
+  });
+  test("five silent looks and then an answer report nothing, and the count starts again", async () => {
+    clearDisplayProblem("mute");
+    const { watch, told } = watchOf([null, null, null, null, null, "screen=1\nbrowser=1\n", null, null, null, null, null]);
+    for (let i = 0; i < 11; i++) await watch.check();
+    expect(told).toEqual([]);
+  });
+  test("silence inside the start-up grace window is not a verdict", async () => {
+    clearDisplayProblem("mute");
+    const told: string[] = [];
+    const watch = new DisplayWatch("mute", async () => null, { dead: (why) => told.push(why), log: () => undefined }, { intervalMs: 1_000_000, strikes: 2, graceMs: 60_000, silentStrikes: 2, now: () => 1000 });
+    for (let i = 0; i < 6; i++) await watch.check();
+    expect(told).toEqual([]);
+    clearDisplayProblem("mute");
+  });
+  test("a machine that answers healthy after being reported clears the problem and says it recovered", async () => {
+    clearDisplayProblem("mute");
+    let recovered = 0;
+    const { watch } = watchOf([null, null, null, null, null, null, "screen=1\nbrowser=1\n"], "mute", () => { recovered += 1; });
+    for (let i = 0; i < 7; i++) await watch.check();
+    expect(recovered).toBe(1);
+    expect(displayProblems().length).toBe(0);
+  });
+  test("lookInMachine stops asking after its time limit and leaves no process behind", async () => {
+    const dir = await Bun.$`mktemp -d`.text(); const base = dir.trim();
+    await Bun.write(`${base}/fake.sh`, `#!/bin/sh\necho $$ > ${base}/pid\nexec sleep 30\n`);
+    await Bun.$`chmod +x ${base}/fake.sh`;
+    const before = process.env.STACK_CONTAINER_BIN; process.env.STACK_CONTAINER_BIN = `${base}/fake.sh`;
+    try {
+      const started = Date.now();
+      expect(await lookInMachine("m", 300)).toBeNull();
+      expect(Date.now() - started).toBeLessThan(3000);
+      const pid = Number((await Bun.file(`${base}/pid`).text()).trim());
+      await Bun.sleep(200);
+      let alive = true; try { process.kill(pid, 0); } catch { alive = false; }
+      expect(alive).toBe(false);
+    } finally { if (before === undefined) delete process.env.STACK_CONTAINER_BIN; else process.env.STACK_CONTAINER_BIN = before; }
   });
 });
