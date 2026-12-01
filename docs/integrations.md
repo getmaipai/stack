@@ -304,6 +304,26 @@ its critical limit. Providers (`backend/src/care/providers/`): `machine`, `nvidi
 means one file that returns devices, sensors and controls; the routes and the Hardware screen do not change. Not built: the eGPU smart
 plug (it needs a network address and login the Stack does not hold). Plan: [plans/hardware-care-2026-11-30.md](plans/hardware-care-2026-11-30.md).
 
+**Pause and stop a download.** A model download is a job of kind `model.install` and appears in `GET /stack/v1/jobs` with `bytesPerSecond`
+and per-file `items`. `POST /stack/v1/jobs/{id}/pause` stops the transfer and keeps the part already on disk (`state` `paused`, no `job.done`);
+`POST /stack/v1/jobs/{id}/resume` runs the same job again and the download continues from the partial file with an HTTP range request.
+`DELETE /stack/v1/jobs/{id}` stops a running or paused download and removes the unfinished file. Both new routes answer 409 for a job that
+cannot be paused (engine and part downloads can only be stopped) or is in the wrong state. The kit's `StackDownloads` panel and
+`StackDownloadsChip` (`commons/ui`) draw these; a host gives its `StackClient` a `downloads` adapter.
+
+**What Home does with downloads (contract for Home).** Home keeps no download list, record or forwarder, and has no downloads screen of its
+own: the spec screen `downloads` (`spec/stack/screens.json`, kit page `StackDownloadsPage`, tab Models) is the one menu entry Home draws, and
+Home mounts the same kit page over its `StackClient` (`downloads` adapter: `GET /stack/v1/jobs`, narrowed with `downloadsFromJobs`, then the
+pause, resume and `DELETE` routes above). The one thing Home adds is a notification. On the event feed Home reads `job.done` and acts only when
+`kind` is `model.install`, `engine.install`, `engine.stage`, `component.install`, `part.update` or `image.install`: `ok: true` is "download
+finished", `ok: false` is "download failed" (a `cancelled` job also arrives as `ok: false` with `reason` "Cancelled by Home."; Home does not
+notify for it). `job.done` carries no file name, so Home reads `GET /stack/v1/jobs/{job}` once and uses `items[0].label` (or `input.model`,
+`input.engine`) as the name and `reason` as the Stack's own sentence for a failure (a gated model has `status` `needs_token` and its sentence in
+`reason`; Home shows that and lets the person open the Downloads screen). It does not rewrite the Stack's wording. `job.progress` is for
+the open screen only; Home does not turn it into notifications. Pause and Stop are admin-only in Home: that is a per-person access rule Home
+adds around the mounted page (the kit page takes `readOnly`, a sentence; with it the rows show and Pause and Stop are not drawn), never a Stack feature. The Stack stays anonymous and applies no rule of its own
+beyond the admin session or Home's token.
+
 The Stack's own release notice: with update checks on (the default) the Stack looks at `getmaipai/stack` releases at most every 12 hours and, the
 first time it sees a newer one with a build for this computer, emits `stack.update_available` (`{installed, available}`) on the event feed. The
 check only notifies; `POST /stack/v1/self-update/apply` is the only thing that installs and it needs the person's click. Home shows its own

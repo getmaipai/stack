@@ -9,6 +9,10 @@ is published yet. This file tracks what either picks up.
 
 ## [Unreleased]
 
+### Downloads panel
+
+- Downloads screen (spec screen `downloads`, kit `StackDownloadsPage`). AI and models shows a Downloads section (and every other admin page a chip, "Downloading 2 of 3, 41%") while a model or engine downloads: file, bytes done of total, speed, time left, Pause or Resume, Stop. New `POST /stack/v1/jobs/{id}/pause` and `/resume`. Pause aborts the transfer and keeps the `.part` file; Resume continues from it with a range request. Stop (`DELETE /stack/v1/jobs/{id}`) now also removes the unfinished model file. Only model downloads can be paused; engine downloads show Stop only.
+
 ### 0.3.3
 
 - Fit solver: a discrete graphics card's memory carries no OS reserve (only shared system memory does), and the tier planner plans each card by itself.

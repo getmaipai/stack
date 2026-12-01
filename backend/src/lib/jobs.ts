@@ -140,7 +140,7 @@ function touch(job: Job, patch: Partial<Job>): Job {
 }
 
 function prune(): void {
-  const finished = [...jobs.values()].filter((job) => job.state !== "queued" && job.state !== "running" && job.state !== "stalled").sort((a, b) => a.updatedAt.localeCompare(b.updatedAt));
+  const finished = [...jobs.values()].filter((job) => job.state !== "queued" && job.state !== "running" && job.state !== "stalled" && job.state !== "paused").sort((a, b) => a.updatedAt.localeCompare(b.updatedAt));
   while (finished.length > KEEP_FINISHED) { const oldest = finished.shift(); if (oldest) jobs.delete(oldest.id); }
 }
 
@@ -175,8 +175,10 @@ export function updateJob(id: string, patch: Partial<Pick<Job, "percent" | "comp
 export function finishJob(id: string, outcome: { ok: true; result?: unknown } | { ok: false; reason: string; status?: string; result?: unknown }): Job | null {
   const job = jobs.get(id);
   jobCallers.delete(id);
+  if (job?.state === "paused") return null;
   controllers.delete(id);
   pausedJobs.delete(id);
+  pausable.delete(id);
   if (!job || (job.state !== "running" && job.state !== "queued" && job.state !== "stalled")) return null;
   // A finished picture or clip counts as use of its model family.
   if (outcome.ok && job.kind !== "component.install" && job.kind !== "model.install") { const input = job.input as { family?: unknown; model?: unknown } | null; noteComponentUse(typeof input?.family === "string" ? input.family : typeof input?.model === "string" ? input.model : job.kind.startsWith("video") ? "fastwan2-2-ti2v-5b-mlx-bf16" : job.kind.startsWith("music") ? "ace-step-1-5-turbo" : null); }
@@ -436,10 +438,37 @@ export function __setAdmissionWaitForTests(_ms: number | null): void {}
 
 
 
+/** Downloads the person may pause. Pause aborts the transfer and keeps the partial file; resume runs the same job again from it. */
+const pausable = new Map<string, { resume: () => void; discard: () => void }>();
+export function registerPausableJob(id: string, handlers: { resume: () => void; discard: () => void }): void { pausable.set(id, handlers); }
+export function isPausableJob(id: string): boolean { return pausable.has(id); }
+
+export function pauseJob(id: string): Job | null {
+  const job = jobs.get(id);
+  if (!job) return null;
+  if (!pausable.has(id) || (job.state !== "running" && job.state !== "stalled")) return job;
+  controllers.get(id)?.abort();
+  controllers.delete(id);
+  return touch(job, { state: "paused", status: "paused", bytesPerSecond: 0 });
+}
+
+export function resumeJob(id: string): Job | null {
+  const job = jobs.get(id);
+  if (!job) return null;
+  const handlers = pausable.get(id);
+  if (!handlers || job.state !== "paused") return job;
+  controllers.set(id, new AbortController());
+  const next = touch(job, { state: "running", status: "downloading" });
+  handlers.resume();
+  return next;
+}
+
 export function cancelJob(id: string): Job | null {
   const job = jobs.get(id);
   if (!job) return null;
-  if (job.state !== "queued" && job.state !== "running" && job.state !== "stalled") return job;
+  if (job.state !== "queued" && job.state !== "running" && job.state !== "stalled" && job.state !== "paused") return job;
+  const wasStopped = pausable.get(id);
+  pausable.delete(id);
   if (job.role && job.state === "queued") {
     const queue = queues.get(job.role);
     if (queue) { const index = queue.findIndex((queued) => queued.id === id); if (index >= 0) queue.splice(index, 1); renumber(job.role); }
@@ -458,6 +487,7 @@ export function cancelJob(id: string): Job | null {
   const cancelled = touch(job, { state: "cancelled", status: "cancelled", reason: "Cancelled by Home.", position: null });
   // A running lane job frees its lane now; its runner may take a moment to stop its process, and the next job does not wait for that.
   laneSettles.get(id)?.();
+  wasStopped?.discard();
   return cancelled;
 }
 

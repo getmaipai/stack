@@ -3,8 +3,9 @@
 // declared part (VISION-03g) both start it. A projector that finishes
 // installing restarts a chat process that started without it.
 import { existsSync } from "@/lib/fs";
-import { basename, join } from "node:path";
-import { createJob, finishJob, getJob, jobSignal, updateJob } from "@/lib/jobs";
+import { readdirSync, rmSync, statSync } from "node:fs";
+import { basename, dirname, join } from "node:path";
+import { createJob, finishJob, getJob, jobSignal, registerPausableJob, updateJob } from "@/lib/jobs";
 import { raise, resolve as resolveHealth } from "@/lib/health";
 import { getModel, installCatalogModel, isModelSelectable, reconcilePinDeclarations, type CatalogModelLike, type DownloadModelOptions } from "@/lib/modelStore";
 import { STACK_MODELS, STACK_STEMS_MODELS } from "@/lib/modelCatalog";
@@ -45,7 +46,7 @@ export async function startModelInstall(model: Pin, role: RoleId, download?: Dow
   const items = model.download.files?.map((file) => ({ id: file.path, label: file.path, completedBytes: 0, totalBytes: file.bytes, state: "queued" as const })) ?? [{ id: basename(destination), label: basename(destination), completedBytes: 0, totalBytes: model.download.approx_bytes, state: "queued" as const }];
   clearGated(model.id);
   const job = createJob({ kind: "model.install", role, totalBytes: items.reduce((sum, item) => sum + item.totalBytes, 0), items, status: "downloading", input: { model: model.id, purpose: installPurpose(model) } });
-  const done = installCatalogModel(model, { destination, download, signal: jobSignal(job.id), onProgress: (progress) => {
+  const run = (): Promise<void> => { const signal = jobSignal(job.id); return installCatalogModel(model, { destination, download, signal, onProgress: (progress) => {
     const itemId = progress.itemId;
     const nextItems = getJob(job.id)?.items?.map((item) => item.id !== itemId ? item : { ...item, completedBytes: progress.itemCompletedBytes ?? progress.completedBytes, totalBytes: progress.itemTotalBytes ?? item.totalBytes, state: progress.itemState ?? "running" });
     const state = progress.itemState === "stalled" ? "stalled" : "running";
@@ -64,12 +65,16 @@ export async function startModelInstall(model: Pin, role: RoleId, download?: Dow
       await warmUp("model-install").catch(() => {});
     })
     .catch((error) => {
+      if (signal?.aborted) return; // paused or stopped: the job record already says so, and a resumed job must not be failed by its old run
       const gated = gatedError(error);
       if (!gated) { finishJob(job.id, { ok: false, reason: error instanceof Error ? error.message : String(error) }); return; }
       finishJob(job.id, { ok: false, reason: gated.message, status: NEEDS_TOKEN, result: { code: NEEDS_TOKEN, model: model.id, host: gated.host, message: gated.message } });
       noteGated(model.id, model.id, gated, () => startModelInstall(model, role, download, diskId));
     })
-    .then(() => undefined);
+    .then(() => undefined); };
+  // Pause aborts the transfer and keeps the .part file; Resume re-runs the same install on the same job, and the download continues from the partial file with a range request. Stop removes the partial files.
+  registerPausableJob(job.id, { resume: () => { void run(); }, discard: () => removePartials(dirname(destination)) });
+  const done = run();
   return { job: job.id, done };
 }
 
@@ -110,4 +115,14 @@ export async function pullMissingDeclaredParts(pins: readonly CatalogModelLike[]
     }
   }
   return started;
+}
+
+/** Removes the unfinished `.part` files under a model's folder (a stopped download leaves no half files behind). */
+function removePartials(dir: string): void {
+  let names: string[];
+  try { names = readdirSync(dir, { recursive: true }) as string[]; } catch { return; }
+  for (const name of names) {
+    if (!name.endsWith(".part")) continue;
+    try { if (statSync(join(dir, name)).isFile()) rmSync(join(dir, name), { force: true }); } catch { /* already gone */ }
+  }
 }

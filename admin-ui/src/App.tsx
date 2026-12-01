@@ -19,6 +19,7 @@ import { BrowserScreen } from "./BrowserScreen";
 import { UpdateNotice, useUpdateAvailable } from "./updateNotice";
 import { StackSelfUpdate } from "@maipai/ui/src/stack/StackSelfUpdate";
 import { StackOsUpdatesPage } from "@maipai/ui/src/stack/StackOsUpdatesPage";
+import { StackDownloadsChip, StackDownloadsPage } from "@maipai/ui/src/stack/StackDownloads";
 import { StackHealthPage } from "@maipai/ui/src/stack/StackHealthPage";
 import { StackHardwarePage } from "@maipai/ui/src/stack/StackHardwarePage";
 import { StackStoragePage } from "@maipai/ui/src/stack/StackStoragePage";
@@ -44,7 +45,7 @@ import type { MenuScreen } from "./menu";
 type Screen = string;
 interface NavItem extends MenuScreen { Icon: typeof LayoutDashboard; group: string; more: boolean }
 /** Icons and the phone bar's four main places are presentation only; labels, questions and grouping come from the shared spec (`./menu`). */
-const ICONS: Record<string, typeof LayoutDashboard> = { overview: LayoutDashboard, models: Boxes, styles: PaletteIcon, browser: Globe, modes: ToggleRight, health: HeartPulse, helper: Sparkles, resources: Gauge, engines: Cpu, updates: CircleArrowUp, settings: SlidersHorizontal, tools: Wrench, "stack-version": PackageCheck, hardware: Thermometer, storage: HardDrive, "os-updates": Download, connections: KeyRound, account: UserCog };
+const ICONS: Record<string, typeof LayoutDashboard> = { overview: LayoutDashboard, downloads: Download, models: Boxes, styles: PaletteIcon, browser: Globe, modes: ToggleRight, health: HeartPulse, helper: Sparkles, resources: Gauge, engines: Cpu, updates: CircleArrowUp, settings: SlidersHorizontal, tools: Wrench, "stack-version": PackageCheck, hardware: Thermometer, storage: HardDrive, "os-updates": Download, connections: KeyRound, account: UserCog };
 const PRIMARY_IDS = ["overview", "models", "health", "helper"];
 const REPO_URL = "https://github.com/getmaipai/stack";
 const SPONSOR_URL = "https://github.com/sponsors/getmaipai";
@@ -166,6 +167,7 @@ function Signed({ onSignedOut, serverName }: { onSignedOut: () => void; serverNa
             <Status status={snap.live ? "online" : "maintenance"} className="hidden sm:flex" aria-label={snap.live ? "Live updates connected" : "Live updates reconnecting"}>
               <StatusIndicator status={snap.live ? "online" : "maintenance"} ping={false} />{snap.live ? "Live" : "Reconnecting"}
             </Status>
+            {screen !== "models" && screen !== "downloads" && <StackDownloadsChip client={stackClient} onOpen={() => go("models")} />}
           </div>
           <button type="button" onClick={() => setPalette(true)} aria-label="Search and jump to a screen or feature" aria-keyshortcuts="Control+K Meta+K" className="search-field hidden h-9 w-56 items-center gap-2 rounded-xl px-3 text-sm text-muted-foreground md:flex lg:w-72">
             <Search aria-hidden="true" className="size-4 shrink-0" /><span className="me-auto truncate">Search screens and features</span><kbd className="rounded-md px-1.5 py-0.5 text-xs shadow-[inset_0_0_0_1px_var(--fill-2)]">{isMac ? "⌘K" : "Ctrl K"}</kbd>
@@ -181,7 +183,7 @@ function Signed({ onSignedOut, serverName }: { onSignedOut: () => void; serverNa
         <main id="main-scroll" className="min-h-0 w-full flex-1 overflow-y-auto overscroll-contain px-4 py-8 md:px-8 md:py-10">
           <div className="mx-auto w-full max-w-[90rem]">
           {/* The AI and models and Styles pages (@maipai/ui) write their own titles, so the shell does not repeat them. */}
-          {screen !== "models" && screen !== "styles" && (
+          {screen !== "models" && screen !== "styles" && screen !== "downloads" && (
             <div className="mb-8 flex flex-col gap-2">
               <p className="eyebrow">{groupLabel(current.group)}</p>
               <h2 className="page-title">{current.label}</h2>
@@ -194,6 +196,7 @@ function Signed({ onSignedOut, serverName }: { onSignedOut: () => void; serverNa
             {screen === "health" && <StackHealthPage client={stackClient} onOpenScreen={(id) => { window.location.hash = `/${id}`; }} />}
             {screen === "engines" && <Engines snap={snap} refresh={refresh} notify={notify} />}
             {screen === "models" && <ModelsScreen client={stackClient} snap={snap} refresh={refresh} notify={notify} go={go} />}
+            {screen === "downloads" && <StackDownloadsPage client={stackClient} />}
             {screen === "styles" && <StylesScreen client={stackClient} />}
             {screen === "browser" && <BrowserScreen client={stackClient} />}
             {screen === "os-updates" && <StackOsUpdatesPage client={stackClient} />}

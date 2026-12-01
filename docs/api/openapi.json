@@ -23603,6 +23603,492 @@
         }
       }
     },
+    "/stack/v1/jobs/{id}/pause": {
+      "post": {
+        "tags": [
+          "Jobs"
+        ],
+        "summary": "Pause a download",
+        "description": "Stops the transfer and keeps the part already downloaded on disk; resume continues from it. Only model downloads can be paused.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The job after the call.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "job": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "kind": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "role": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "state": {
+                          "type": "string",
+                          "enum": [
+                            "queued",
+                            "running",
+                            "waiting_for_you",
+                            "paused",
+                            "stalled",
+                            "done",
+                            "failed",
+                            "cancelled"
+                          ]
+                        },
+                        "percent": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 100
+                        },
+                        "completedBytes": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "totalBytes": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "bytesPerSecond": {
+                          "type": "number",
+                          "minimum": 0
+                        },
+                        "items": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              "companion_id": {
+                                "type": "string",
+                                "nullable": true
+                              },
+                              "label": {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              "completedBytes": {
+                                "type": "integer",
+                                "minimum": 0
+                              },
+                              "totalBytes": {
+                                "type": "integer",
+                                "minimum": 0
+                              },
+                              "state": {
+                                "type": "string",
+                                "enum": [
+                                  "queued",
+                                  "running",
+                                  "paused",
+                                  "stalled",
+                                  "verifying",
+                                  "failed",
+                                  "done"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "label",
+                              "completedBytes",
+                              "totalBytes",
+                              "state"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "status": {
+                          "type": "string"
+                        },
+                        "position": {
+                          "type": "integer",
+                          "nullable": true,
+                          "minimum": 1
+                        },
+                        "input": {
+                          "type": "object",
+                          "nullable": true,
+                          "additionalProperties": {
+                            "nullable": true
+                          }
+                        },
+                        "result": {
+                          "nullable": true
+                        },
+                        "reason": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "createdAt": {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        "updatedAt": {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        "tier": {
+                          "type": "string",
+                          "nullable": true,
+                          "enum": [
+                            "reduced",
+                            "standard",
+                            "boost",
+                            "max",
+                            null
+                          ]
+                        },
+                        "window": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "tier_reason": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "profile": {
+                          "type": "object",
+                          "nullable": true,
+                          "properties": {
+                            "lowered": {
+                              "type": "integer",
+                              "minimum": 0
+                            },
+                            "queued": {
+                              "type": "integer",
+                              "minimum": 0
+                            },
+                            "off": {
+                              "type": "integer",
+                              "minimum": 0
+                            },
+                            "closed_apps": {
+                              "type": "integer",
+                              "minimum": 0
+                            },
+                            "closed_bytes": {
+                              "type": "integer",
+                              "minimum": 0
+                            }
+                          },
+                          "additionalProperties": false
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "kind",
+                        "role",
+                        "state",
+                        "percent",
+                        "completedBytes",
+                        "totalBytes",
+                        "status",
+                        "position",
+                        "input",
+                        "reason",
+                        "createdAt",
+                        "updatedAt"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "job"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Unknown job.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "This job cannot be paused or resumed (only model downloads can), or it is not in a state where that makes sense.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/stack/v1/jobs/{id}/resume": {
+      "post": {
+        "tags": [
+          "Jobs"
+        ],
+        "summary": "Resume a paused download",
+        "description": "Continues a paused download from the part already on disk.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The job after the call.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "job": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "kind": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "role": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "state": {
+                          "type": "string",
+                          "enum": [
+                            "queued",
+                            "running",
+                            "waiting_for_you",
+                            "paused",
+                            "stalled",
+                            "done",
+                            "failed",
+                            "cancelled"
+                          ]
+                        },
+                        "percent": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 100
+                        },
+                        "completedBytes": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "totalBytes": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "bytesPerSecond": {
+                          "type": "number",
+                          "minimum": 0
+                        },
+                        "items": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              "companion_id": {
+                                "type": "string",
+                                "nullable": true
+                              },
+                              "label": {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              "completedBytes": {
+                                "type": "integer",
+                                "minimum": 0
+                              },
+                              "totalBytes": {
+                                "type": "integer",
+                                "minimum": 0
+                              },
+                              "state": {
+                                "type": "string",
+                                "enum": [
+                                  "queued",
+                                  "running",
+                                  "paused",
+                                  "stalled",
+                                  "verifying",
+                                  "failed",
+                                  "done"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "label",
+                              "completedBytes",
+                              "totalBytes",
+                              "state"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "status": {
+                          "type": "string"
+                        },
+                        "position": {
+                          "type": "integer",
+                          "nullable": true,
+                          "minimum": 1
+                        },
+                        "input": {
+                          "type": "object",
+                          "nullable": true,
+                          "additionalProperties": {
+                            "nullable": true
+                          }
+                        },
+                        "result": {
+                          "nullable": true
+                        },
+                        "reason": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "createdAt": {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        "updatedAt": {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        "tier": {
+                          "type": "string",
+                          "nullable": true,
+                          "enum": [
+                            "reduced",
+                            "standard",
+                            "boost",
+                            "max",
+                            null
+                          ]
+                        },
+                        "window": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "tier_reason": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "profile": {
+                          "type": "object",
+                          "nullable": true,
+                          "properties": {
+                            "lowered": {
+                              "type": "integer",
+                              "minimum": 0
+                            },
+                            "queued": {
+                              "type": "integer",
+                              "minimum": 0
+                            },
+                            "off": {
+                              "type": "integer",
+                              "minimum": 0
+                            },
+                            "closed_apps": {
+                              "type": "integer",
+                              "minimum": 0
+                            },
+                            "closed_bytes": {
+                              "type": "integer",
+                              "minimum": 0
+                            }
+                          },
+                          "additionalProperties": false
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "kind",
+                        "role",
+                        "state",
+                        "percent",
+                        "completedBytes",
+                        "totalBytes",
+                        "status",
+                        "position",
+                        "input",
+                        "reason",
+                        "createdAt",
+                        "updatedAt"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "job"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Unknown job.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "This job cannot be paused or resumed (only model downloads can), or it is not in a state where that makes sense.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/stack/v1/segments/{sha256}": {
       "get": {
         "tags": [
