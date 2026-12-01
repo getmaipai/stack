@@ -3,7 +3,7 @@
 // declared part (VISION-03g) both start it. A projector that finishes
 // installing restarts a chat process that started without it.
 import { existsSync } from "@/lib/fs";
-import { readdirSync, rmSync, statSync } from "node:fs";
+import { readdirSync, rmSync, statSync } from "@/lib/fs";
 import { basename, dirname, join } from "node:path";
 import { createJob, finishJob, getJob, jobSignal, registerPausableJob, updateJob } from "@/lib/jobs";
 import { raise, resolve as resolveHealth } from "@/lib/health";

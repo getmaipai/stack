@@ -7,7 +7,7 @@ import { bytes } from "./format";
 type Part = { kind: string; label: string; bytes: number | null; status?: string };
 type Drive = { id: string; label: string; connected: boolean; total_bytes: number; free_bytes: number; used_bytes: number; model_bytes: number; parts?: Part[] };
 
-const COLORS: Record<string, string> = { models: "#3b82f6", styles: "#60a5fa", engines: "#14b8a6", stack_data: "#8b5cf6", app_data: "#f59e0b", app_backups: "#ec4899", other: "var(--muted-foreground)" };
+const COLORS: Record<string, string> = { models: "var(--chart-1)", styles: "var(--chart-2)", engines: "var(--chart-3)", stack_data: "var(--chart-4)", app_data: "var(--chart-5)", app_backups: "var(--primary)", other: "var(--muted-foreground)" };
 
 /** What a slice says when its size is not a plain number: still measuring, not readable by the Stack, or only part of it counted. */
 export function partText(p: Part): string {

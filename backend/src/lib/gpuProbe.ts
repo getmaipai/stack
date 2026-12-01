@@ -4,7 +4,7 @@
 // OCuLink dock), on the device or on any bridge above it. Measured on the MSI laptop 2026-11-30: the internal card
 // has no such mark, the Razer Core X card reports `removable`. Only NVIDIA through `nvidia-smi` is read.
 import { execFile } from "node:child_process";
-import { existsSync, readFileSync, realpathSync } from "node:fs";
+import { existsSync, readFileSync, realpathSync } from "@/lib/fs";
 import { promisify } from "node:util";
 import type { SolverDevice } from "@/lib/fitSolver";
 import { deviceBudget } from "@/lib/fitSolver";

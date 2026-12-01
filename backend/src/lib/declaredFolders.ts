@@ -1,7 +1,7 @@
 // STORAGE-DECLARED-01: a program that keeps its own folders next to the Stack (MaiPai Home) tells the Stack where they are and
 // what kind they are, and the Overview shows them as their own slices of the drive. The Stack knows no program's layout: it only
 // stores the declaration, measures the folders in the background (never on a request) and says honestly when one cannot be read.
-import { existsSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, rmSync, statSync, writeFileSync } from "@/lib/fs";
 import { isAbsolute, join } from "node:path";
 import { dataDir, modelsDir } from "@/lib/paths";
 import { engineRoot } from "@/lib/store/layout";
