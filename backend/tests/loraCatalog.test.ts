@@ -106,13 +106,14 @@ test("PATCH route: lowering the tag needs no ticket and the body no longer takes
 
 test("trash: unusable at once, listed under removed, restorable, swept after 30 days", async () => {
   const record = await addPicture("safe");
-  trashCatalog(record.id, new Date("2026-11-01T00:00:00Z"));
+  const DAY = 86_400_000; const t0 = new Date(Math.floor(Date.now() / DAY) * DAY); // relative to now: a fixed date goes stale when the real clock passes it
+  trashCatalog(record.id, t0);
   expect(listCatalog().map((r) => r.id)).toEqual([]); expect(listCatalog({ removed: true }).map((r) => r.id)).toEqual([record.id]);
-  expect(getCatalog(record.id)!.trash_until).toBe("2026-12-01T00:00:00.000Z");
+  expect(getCatalog(record.id)!.trash_until).toBe(new Date(t0.getTime() + 30 * DAY).toISOString());
   restoreCatalog(record.id); expect(listCatalog().map((r) => r.id)).toEqual([record.id]);
-  trashCatalog(record.id, new Date("2026-11-01T00:00:00Z"));
-  expect(sweepLoraTrash(new Date("2026-11-30T00:00:00Z"))).toBe(0);
-  expect(sweepLoraTrash(new Date("2026-12-02T00:00:00Z"))).toBe(1);
+  trashCatalog(record.id, t0);
+  expect(sweepLoraTrash(new Date(t0.getTime() + 29 * DAY))).toBe(0);
+  expect(sweepLoraTrash(new Date(t0.getTime() + 31 * DAY))).toBe(1);
   expect(readAllLoras()).toEqual([]); expect(existsSync(join(legacyLoraDir("picture"), `${record.id}.safetensors`))).toBe(false);
   expect(purgeCatalog(record.id)).toBe(false);
 });
