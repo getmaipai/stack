@@ -1296,3 +1296,17 @@ Two more messages on the viewer websocket, both only while the person holds cont
 ## MCP command (BROWSER-06, 2026-11-30)
 
 `bun run backend/src/mcp/browserMcp.ts` starts a local MCP server (`maipai-stack-browser`) over stdio: JSON-RPC 2.0, one message per line in and out, nothing but protocol on stdout. It is a separate program the person runs; the Stack process holds no MCP server. The MCP client spawns it with `MAIPAI_STACK_URL` (default `http://127.0.0.1:8770`) and `MAIPAI_STACK_APP_KEY`, an app key made on the admin page (Connections, App keys) with the browser scope. No key, or one that does not start with `mpk_`, and it writes what to do to stderr and exits 1 before reading stdin; a 401 or 403 from the Stack comes back as a tool error carrying the Stack's own message. Every call is a plain `fetch` to `/stack/v1/browser/sessions...` with `Authorization: Bearer <key>`. Tools: `browser_list`, `browser_open {url?, profile?}` (starts a session named `mcp-...`, then goes to the address when given), `browser_goto {id,url}`, `browser_snapshot {id}`, `browser_extract {id}`, `browser_screenshot {id}` (an MCP image block, base64 PNG), `browser_act {id,action}` (the action passes through as the act route's body) and `browser_close {id}`. Page text comes back as text content only and is never logged. Tests: `backend/tests/browserMcp.test.ts`.
+
+### Connect an agent to the browser (about 2 minutes)
+
+1. On the admin page, open Connections, App keys. Make a key named for the agent with the Browser scope. Copy it; it is shown once.
+2. Put it in the agent's MCP settings. For Claude Code, from any folder:
+
+```bash
+claude mcp add maipai-browser -e MAIPAI_STACK_APP_KEY=mpk_YOUR_KEY -- bun run /path/to/stack/backend/src/mcp/browserMcp.ts
+```
+
+   For another MCP client, the same three parts go in its config: command `bun`, arguments `run /path/to/stack/backend/src/mcp/browserMcp.ts`, and the environment variable `MAIPAI_STACK_APP_KEY`. Set `MAIPAI_STACK_URL` only when the Stack is not on `http://127.0.0.1:8770`.
+3. Ask the agent to open a page. The page appears in the Browser app, where you can watch it.
+
+Signing in: the agent never types a password. When a site needs one, press **Take over** in the Browser app, sign in yourself, then press **Give back**. A saved profile (`profile` on `browser_open`, with `allow_hosts`) keeps the sign-in for next time.
