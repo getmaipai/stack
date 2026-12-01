@@ -9,6 +9,10 @@ is published yet. This file tracks what either picks up.
 
 ## [Unreleased]
 
+### Next release
+
+- The AI and models page is simpler: the Memory for AI card shows one sentence and one bar, the per-card detail and "runs on" rows are folded behind "Details", and "Setup for this computer" moves under "More" (pins `@maipai/ui` 0.5.865).
+
 ### 0.3.5
 
 - Run on: each feature can be pinned to the internal graphics card, an external card or the processor. The fit solver treats the pin as a constraint, `PUT /stack/v1/roles/{role}/run-on` sets it, changes go on the event feed, and the Location tab has the choice (commons ui 0.5.863, spec 0.1.523).
