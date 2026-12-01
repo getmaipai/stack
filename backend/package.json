@@ -16,6 +16,7 @@
     "bench:chat-engines": "bun run scripts/chat-engine-bench.ts",
     "bench:recapture": "bun run scripts/resource-recapture-bench.ts",
     "gen:components-doc": "bun run scripts/gen-components-doc.ts",
+    "gen:notifications-doc": "bun run scripts/gen-notifications-doc.ts",
     "measure:disk-plan": "bun run scripts/measure-disk-plan.ts",
     "gen:disk-plan": "bun run scripts/gen-disk-plan.ts"
   },
