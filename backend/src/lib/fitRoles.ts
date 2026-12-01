@@ -6,6 +6,7 @@
 import type { RoleId } from "@/roles";
 import type { SolverCandidate, SolverDevice, SolverRole } from "@/lib/fitSolver";
 import { solve } from "@/lib/fitSolver";
+import type { RunOn } from "@/lib/runOn";
 import { TIER_CANDIDATES, tierCandidateLabel, type TierId } from "@/lib/tiers";
 import { STACK_EMBED_MODEL, STACK_MODELS, STACK_STT_MODEL, STACK_VISION_MODEL, STACK_WAKEWORD_MODELS } from "@/lib/modelCatalog";
 import type { CatalogModelLike } from "@/lib/modelStore";
@@ -62,13 +63,13 @@ export function ladderFor(feature: SolverFeature): SolverCandidate[] {
   });
 }
 
-export function buildSolverRoles(featureIds: string[], pins: Record<string, string> = {}): SolverRole[] {
+export function buildSolverRoles(featureIds: string[], pins: Record<string, string> = {}, runOn: Record<string, RunOn> = {}, ack: string[] = []): SolverRole[] {
   const roles: SolverRole[] = [];
   for (const id of featureIds) {
     const feature = featureById(id);
     if (!feature) continue;
     const candidates = ladderFor(feature);
-    roles.push({ label: feature.label, role: feature.role, critical: feature.critical, priority: feature.priority, residency: feature.residency, candidates, cpuAllowed: feature.cpuAllowed, prefersCpu: feature.prefersCpu, pin: pins[id] });
+    roles.push({ label: feature.label, role: feature.role, critical: feature.critical, priority: feature.priority, residency: feature.residency, candidates, cpuAllowed: feature.cpuAllowed, prefersCpu: feature.prefersCpu, pin: pins[id], runOn: runOn[id] ?? "auto", runOnAck: ack.includes(id) });
   }
   return roles;
 }

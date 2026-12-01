@@ -6,6 +6,7 @@ import { currentDevices, planView, type FitView } from "@/lib/fitSolverRun";
 import { setAssignments, type Assignment } from "@/lib/fitAssignment";
 import { probeCards, type GpuCard } from "@/lib/gpuProbe";
 import { detectHardware } from "@/lib/hardware";
+import { reportRunOn } from "@/lib/runOnReport";
 import { logger } from "@/lib/log";
 import type { RoleId } from "@/roles";
 
@@ -15,8 +16,10 @@ export interface WatchDeps {
   applied: () => AppliedRequest | null;
   restart: (role: RoleId) => Promise<void>;
   loadModel: (role: RoleId, model: string) => Promise<unknown>;
-  emit: (id: "fit.devices_changed" | "fit.role_moved", data: Record<string, unknown>) => void;
+  emit: (id: "fit.devices_changed" | "fit.role_moved" | "fit.run_on_unmet", data: Record<string, unknown>) => void;
   intervalMs: number;
+  /** Raises or clears the Run on health items and events for a plan. */
+  report?: (plan: FitView) => void;
 }
 
 /** Role-to-assignment map for a plan: the card's driver identity, or the processor. */
@@ -66,7 +69,7 @@ export class FitWatcher {
         removed: removed.map((c) => ({ id: c.id, name: c.name, kind: c.kind, total_bytes: c.totalBytes })),
         guaranteed_ok: next ? next.guaranteed.ok : null,
       });
-      if (next) await this.move(next, cards, removed);
+      if (next) { await this.move(next, cards, removed); this.deps.report?.(next); }
       return true;
     } catch (error) {
       logger.appendLine(JSON.stringify({ event: "fit.watch.error", error: (error as Error).message }));
@@ -122,6 +125,7 @@ export async function startFitWatch(): Promise<() => void> {
     loadModel: (role, model) => loadModelForRole(role, model),
     emit: (id, data) => emitWatchEvent(id, data),
     intervalMs: 5000,
+    report: reportRunOn,
   });
   return watcher.start();
 }

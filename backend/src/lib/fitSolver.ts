@@ -10,6 +10,7 @@
 //  5. Every role starts on its smallest model, then the best quality-per-byte upgrade that still fits is taken
 //     until none fits (critical roles first).
 import type { RoleId } from "@/roles";
+import type { RunOn } from "@/lib/runOn";
 
 const GIB = 1_073_741_824;
 
@@ -58,6 +59,10 @@ export interface SolverRole {
   speedFloorTps?: number;
   /** A model the person chose by hand: the ladder shrinks to this one model. */
   pin?: string;
+  /** Where the person said this feature must run (docs/plans/run-on-pin-2026-12-01.md). Absent or `auto` leaves the choice to the solver. */
+  runOn?: RunOn;
+  /** The person accepted that a critical feature pinned to an external card stops when it is unplugged. */
+  runOnAck?: boolean;
 }
 
 export interface Placement {
@@ -67,6 +72,16 @@ export interface Placement {
   deviceId: string;
   needBytes: number;
   state: "resident" | "onDemand";
+  /** What the person asked for; `auto` when nothing was. A pin that could not be met is reported in `runOnUnmet`. */
+  runOn: RunOn;
+}
+
+/** A "Run on" choice the solver could not keep. `gotDeviceId` is where the feature runs instead, null when it does not run. */
+export interface RunOnUnmet {
+  role: RoleId;
+  requested: RunOn;
+  gotDeviceId: string | null;
+  reason: string;
 }
 
 export interface DeviceUse {
@@ -97,6 +112,7 @@ export interface SolveResult {
   unavailable: { role: RoleId; reason: string }[];
   shortfalls: Shortfall[];
   devices: DeviceUse[];
+  runOnUnmet: RunOnUnmet[];
 }
 
 export interface FitPlan {
@@ -118,6 +134,8 @@ interface Slot {
   ladder: SolverCandidate[];
   rung: number;
   deviceId: string | null;
+  /** The "Run on" choice still in force for this slot; reset to `auto` when it could not be met. */
+  runOn: RunOn;
 }
 
 const gb = (bytes: number): string => `${(bytes / GIB).toFixed(1)} GB`;
@@ -143,9 +161,19 @@ function loadOf(device: SolverDevice, slots: Slot[]): number {
 }
 
 /** Whether this model may run on this device: processor only when the role allows it, external only for optional roles in a full solve, and fast enough. */
-function allowed(role: SolverRole, candidate: SolverCandidate, device: SolverDevice, externalOk: boolean): boolean {
+/** Whether a "Run on" choice allows this device. */
+export function runOnAllows(runOn: RunOn, device: SolverDevice): boolean {
+  if (runOn === "auto") return true;
+  if (runOn.startsWith("device:")) return device.id === runOn.slice(7);
+  return device.kind === runOn;
+}
+
+function allowed(role: SolverRole, candidate: SolverCandidate, device: SolverDevice, externalOk: boolean, runOn: RunOn = "auto"): boolean {
+  if (!runOnAllows(runOn, device)) return false;
   if (device.kind === "cpu" && !role.cpuAllowed) return false;
-  if (device.kind === "external" && (role.critical || !externalOk)) return false;
+  // A critical feature stays off external cards, unless the person asked for one and accepted that it stops on unplug.
+  const criticalExternalOk = role.critical && role.runOnAck === true && runOn !== "auto";
+  if (device.kind === "external" && ((role.critical && !criticalExternalOk) || !externalOk)) return false;
   if (role.speedFloorTps && device.bandwidthBytesPerSec && candidate.weightsBytes) {
     if (device.bandwidthBytesPerSec / candidate.weightsBytes < role.speedFloorTps) return false;
   }
@@ -154,6 +182,7 @@ function allowed(role: SolverRole, candidate: SolverCandidate, device: SolverDev
 
 function deviceOrder(role: SolverRole, devices: SolverDevice[], slots: Slot[]): SolverDevice[] {
   const rank = (device: SolverDevice): number => {
+    if (role.runOn && role.runOn !== "auto") return 0;
     if (device.kind === "cpu") return role.prefersCpu ? 0 : 3;
     if (role.prefersCpu) return device.kind === "internal" ? 1 : 2;
     if (!role.critical && device.kind === "external") return 0;
@@ -179,22 +208,63 @@ function useOf(devices: SolverDevice[], slots: Slot[]): DeviceUse[] {
 export function solve(devices: SolverDevice[], roles: SolverRole[], externalOk: boolean): SolveResult {
   const slots: Slot[] = roles
     .filter((role) => role.candidates.length > 0)
-    .map((role) => ({ role, ladder: ladderOf(role), rung: 0, deviceId: null }));
+    .map((role) => ({ role, ladder: ladderOf(role), rung: 0, deviceId: null, runOn: role.runOn ?? "auto" }));
   const unavailable: SolveResult["unavailable"] = [];
   const shortfalls: Shortfall[] = [];
+  const runOnUnmet: RunOnUnmet[] = [];
+  const asked = new Map(slots.map((slot) => [slot.role.role, slot.runOn] as const));
 
   // Floors: critical roles first, then optional, each by priority.
   const order = [...slots].sort((a, b) => Number(b.role.critical) - Number(a.role.critical) || b.role.priority - a.role.priority);
   for (const slot of order) {
     const floor = slot.ladder[0]!;
-    let bestFree = 0;
-    for (const device of deviceOrder(slot.role, devices, slots)) {
-      if (!allowed(slot.role, floor, device, externalOk)) continue;
-      const free = device.usableBytes - loadOf(device, slots);
-      bestFree = Math.max(bestFree, free);
-      slot.deviceId = device.id;
-      if (loadOf(device, slots) <= device.usableBytes) break;
-      slot.deviceId = null;
+    const tryPlace = (): number => {
+      let bestFree = 0;
+      for (const device of deviceOrder({ ...slot.role, runOn: slot.runOn }, devices, slots)) {
+        if (!allowed(slot.role, floor, device, externalOk, slot.runOn)) continue;
+        const free = device.usableBytes - loadOf(device, slots);
+        bestFree = Math.max(bestFree, free);
+        slot.deviceId = device.id;
+        if (loadOf(device, slots) <= device.usableBytes) break;
+        slot.deviceId = null;
+      }
+      return bestFree;
+    };
+    let bestFree = tryPlace();
+    if (!slot.deviceId && slot.runOn !== "auto") {
+      // The choice could not be kept. Name why, then fall back to Automatic, unless there is no such device at all:
+      // then the feature waits for it (a feature never moves silently onto a card it was not asked to use).
+      const name = (feature: string): string => slot.role.label ?? feature;
+      const wanted = slot.runOn;
+      const present = devices.filter((device) => runOnAllows(wanted, device) && (device.kind !== "external" || externalOk));
+      const words = wanted === "internal" ? "the internal GPU" : wanted === "external" ? "the external GPU" : wanted === "cpu" ? "the processor" : "that card";
+      if (wanted === "external" && slot.role.critical && !slot.role.runOnAck) {
+        const reason = `${name(slot.role.role)} is set to run on the external GPU, but it stops whenever that card is unplugged. Accept that, or set it to Automatic.`;
+        runOnUnmet.push({ role: slot.role.role, requested: wanted, gotDeviceId: null, reason });
+        shortfalls.push({ role: slot.role.role, neededBytes: floor.needBytes, bestFreeBytes: 0, reason });
+        continue;
+      }
+      if (wanted === "cpu" && !slot.role.cpuAllowed) {
+        slot.runOn = "auto";
+        tryPlace();
+        const reason = `${name(slot.role.role)} cannot run on the processor${slot.deviceId ? `, so it runs on ${devices.find((device) => device.id === slot.deviceId)?.name ?? "another device"} instead` : ""}.`;
+        runOnUnmet.push({ role: slot.role.role, requested: wanted, gotDeviceId: slot.deviceId, reason });
+        if (slot.deviceId) continue;
+        unavailable.push({ role: slot.role.role, reason });
+        continue;
+      }
+      if (present.length === 0) {
+        const reason = `${name(slot.role.role)} is set to run on ${words}, which is not available. ${name(slot.role.role)} is unavailable until it is.`;
+        runOnUnmet.push({ role: slot.role.role, requested: wanted, gotDeviceId: null, reason });
+        unavailable.push({ role: slot.role.role, reason });
+        continue;
+      }
+      slot.runOn = "auto";
+      bestFree = tryPlace();
+      const reason = slot.deviceId
+        ? `${name(slot.role.role)} could not run on ${words}: the smallest model needs ${gb(floor.needBytes)} and ${gb(Math.max(0, Math.max(...present.map((device) => device.usableBytes - loadOf(device, slots)))))} is free. It runs on ${devices.find((device) => device.id === slot.deviceId)?.name ?? "another device"} instead.`
+        : `${name(slot.role.role)} could not run on ${words}: the smallest model needs ${gb(floor.needBytes)} and does not fit anywhere else either.`;
+      runOnUnmet.push({ role: slot.role.role, requested: wanted, gotDeviceId: slot.deviceId, reason });
     }
     if (slot.deviceId) continue;
     const reason = `${slot.role.role} needs ${gb(floor.needBytes)} and the most free room is ${gb(Math.max(0, bestFree))}`;
@@ -212,7 +282,7 @@ export function solve(devices: SolverDevice[], roles: SolverRole[], externalOk: 
         const next = slot.ladder[slot.rung + 1];
         const device = devices.find((candidate) => candidate.id === slot.deviceId)!;
         if (!next || next.quality <= slot.ladder[slot.rung]!.quality) continue;
-        if (!allowed(slot.role, next, device, externalOk)) continue;
+        if (!allowed(slot.role, next, device, externalOk, slot.runOn)) continue;
         const before = loadOf(device, placed);
         slot.rung += 1;
         const after = loadOf(device, placed);
@@ -228,9 +298,9 @@ export function solve(devices: SolverDevice[], roles: SolverRole[], externalOk: 
 
   const placements: Placement[] = placed.map((slot) => {
     const candidate = slot.ladder[slot.rung]!;
-    return { role: slot.role.role, candidateId: candidate.id, label: candidate.label, deviceId: slot.deviceId!, needBytes: candidate.needBytes, state: slot.role.residency === "resident" ? "resident" : "onDemand" };
+    return { role: slot.role.role, candidateId: candidate.id, label: candidate.label, deviceId: slot.deviceId!, needBytes: candidate.needBytes, state: slot.role.residency === "resident" ? "resident" : "onDemand", runOn: asked.get(slot.role.role) ?? "auto" };
   });
-  return { ok: shortfalls.length === 0, placements, unavailable, shortfalls, devices: useOf(devices, placed) };
+  return { ok: shortfalls.length === 0, placements, unavailable, shortfalls, devices: useOf(devices, placed), runOnUnmet };
 }
 
 /** The plan for one set of ticked features: what always runs, what runs with everything attached, and why. */
@@ -262,7 +332,8 @@ export function planFit(devices: SolverDevice[], roles: SolverRole[]): FitPlan {
     const device = devices.find((entry) => entry.id === placement.deviceId);
     if (device?.kind === "external") reasons.push(`${nameOf(placement.role)}: ${placement.label} runs on ${device.name} and stops when it is unplugged.`);
   }
-  for (const entry of guaranteed.unavailable) reasons.push(`${nameOf(entry.role)}: ${entry.reason}.`);
+  for (const entry of guaranteed.unavailable) reasons.push(`${nameOf(entry.role)}: ${entry.reason.replace(/\.$/, "")}.`);
+  for (const entry of full.runOnUnmet) reasons.push(entry.reason);
   for (const entry of full.shortfalls) reasons.push(`Does not fit: ${entry.reason}. Untick a feature or add memory.`);
   return { guaranteed, full, reasons };
 }

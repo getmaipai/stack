@@ -1,5 +1,11 @@
 import { createRoute, z } from "@hono/zod-openapi";
-import { apiRouter } from "@maipai/core/src/openapi";
+import { apiRouter, ErrorSchema } from "@maipai/core/src/openapi";
+import { isRunOn } from "@/lib/runOn";
+import { SOLVER_FEATURES } from "@/lib/fitRoles";
+import { planForThisComputer } from "@/lib/fitSolverRun";
+import { readApplied } from "@/routes/fitSolver";
+import { reportRunOn } from "@/lib/runOnReport";
+import { updateSettings } from "@/settings";
 import { ChatRoleContextSchema } from "@maipai/spec/stack/ts/role-context.js";
 import type { AppEnv } from "@/types";
 import { plainReasonOf } from "@/lib/crashClassifier";
@@ -72,3 +78,35 @@ rolesRoutes.openapi(rolesRoute, (c) => c.json({
     return { id, ...ROLES[id], enabled: roleDisabledReason(id) === null, priority: rolePriorityOf(id), state, pending_install: pendingInstall(id), reason: state.reason ?? null, plain_reason: roleDisabledReason(id) ?? plainReasonOf(state.reason), model: model ? { id: model.id, sizeBytes: model.sizeBytes, measuredFootprintBytes: model.measuredFootprintBytes, measuredContextLength: model.measuredContextLength, estimated: model.measuredFootprintBytes === null, imageInput: roleReadsPictures(id, model) } : null, check: roleCheck(id), identity: identityCheck(id), ...(id === "chat" || id === "coding" ? contextFields : {}), ...(id === "chat" ? { models: selectableModels(id), picture_tokens_max: pictureTokensMax(id) } : {}), ...(id === "chat" || id === "vision" ? { reads_pictures: roleReadsPictures(id, model) } : {}), choice: choice ? { category: choice.category, level: choice.level, chosen: choice.chosen, chosen_by: choice.chosen_by, model: choice.model, answering: choice.answering, reason: choice.reason } : null, ...(id === "tts" ? { tts: ttsView() } : {}), ...(id === "coding" ? { coding: codingEngineStatus() } : {}) };
   }),
 }, 200));
+
+// ---- Run on (docs/plans/run-on-pin-2026-12-01.md) ----
+
+const RunOnBody = z.object({
+  run_on: z.string().refine(isRunOn, "Use auto, internal, external, cpu or device:<id>."),
+  acknowledge_unplug_risk: z.boolean().optional().describe("Required to pin a critical feature to an external card: the feature stops whenever that card is unplugged."),
+}).strict();
+const putRunOn = createRoute({
+  method: "put", path: "/{role}/run-on", tags: ["Roles"], summary: "Choose which kind of device a feature runs on",
+  description: "Stores the choice (setting `stack.roles.<role>.run_on`) and answers with what the fit solver now does for this feature, as `POST /stack/v1/fit-solver/preview` would. It does not restart anything: apply the plan to move a running feature. Pinning a critical feature to an external card needs `acknowledge_unplug_risk: true`.",
+  request: { params: z.object({ role: z.string() }), body: { required: true, content: { "application/json": { schema: RunOnBody } } } },
+  responses: {
+    200: { content: { "application/json": { schema: z.object({ ok: z.literal(true), run_on: z.string(), unmet: z.object({ got_device_id: z.string().nullable(), reason: z.string() }).nullable(), plan: z.any().describe("The fit solver preview, same shape as `POST /stack/v1/fit-solver/preview`.") }) } }, description: "Stored. `unmet` says why the choice is not met right now, null when it is." },
+    400: { content: { "application/json": { schema: ErrorSchema } }, description: "Not a role the fit solver places, or not a Run on choice." },
+    409: { content: { "application/json": { schema: ErrorSchema } }, description: "A critical feature pinned external without `acknowledge_unplug_risk`." },
+  },
+});
+rolesRoutes.openapi(putRunOn, async (c) => {
+  const { role } = c.req.valid("param");
+  const body = c.req.valid("json");
+  const feature = SOLVER_FEATURES.find((entry) => entry.role === role);
+  if (!feature) return c.json({ error: `${role} is not a feature the fit solver places. Use one of: ${SOLVER_FEATURES.map((entry) => entry.role).join(", ")}.` }, 400);
+  if (body.run_on.startsWith("device:")) return c.json({ error: "Naming one card is not stored yet. Choose Automatic, Internal GPU, External GPU or Processor." }, 400);
+  const wantsExternal = body.run_on === "external" || body.run_on.startsWith("device:");
+  if (feature.critical && body.run_on === "external" && !body.acknowledge_unplug_risk) {
+    return c.json({ error: `${feature.label} would stop whenever the external GPU is unplugged. Send acknowledge_unplug_risk: true to accept that, or choose Automatic or Internal GPU.` }, 409);
+  }
+  updateSettings({ [`stack.roles.${role}.run_on`]: body.run_on, [`stack.roles.${role}.run_on_ack`]: Boolean(feature.critical && wantsExternal && body.acknowledge_unplug_risk) });
+  const plan = await planForThisComputer({ features: readApplied()?.features });
+  reportRunOn(plan);
+  return c.json({ ok: true as const, run_on: body.run_on, unmet: plan.run_on.find((entry) => entry.feature === feature.id)?.unmet ?? null, plan }, 200);
+});

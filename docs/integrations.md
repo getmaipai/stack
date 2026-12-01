@@ -260,6 +260,18 @@ ladder per ticked feature from the tier rows and the catalog's measured sizes, a
 - `POST /stack/v1/fit-solver/apply` takes the same body, refuses (409) a plan whose guaranteed solve does not fit, stores the
   plan (meta key `fit.applied`) and writes the standard-level pick of each ticked feature that has a model list when this
   computer has a hardware profile. `sizeMachine` and the tier rows stay as the fallback.
+- **Run on** (plan: [run-on-pin-2026-12-01.md](plans/run-on-pin-2026-12-01.md)). Each feature may be pinned to a kind of device:
+  `auto` (default), `internal`, `external`, `cpu`, or `device:<id>` for one card (preview only for now; not stored). The choice is the setting
+  `stack.roles.<role>.run_on`, and `.run_on_ack` records that the person accepted an external pin on a critical feature (it
+  stops when the card is unplugged). `PUT /stack/v1/roles/{role}/run-on` with `{ run_on, acknowledge_unplug_risk? }` stores it
+  and answers with the preview; a critical feature pinned `external` without the acknowledgement is refused (409). Preview and
+  apply accept `run_on` (feature id to choice, what-if) and `acknowledge_unplug_risk` (feature ids); apply stores them. The
+  answer's `run_on[]` lists, per feature, `value`, `options` (what this computer offers, with plain labels), `unmet`
+  (`got_device_id`, `reason`: set when the choice could not be kept) and `acknowledged`; each placement carries `run_on`.
+  The solver treats a pin as a fixed constraint. If it does not fit, the feature falls back to Automatic and `unmet` says so;
+  if the device is missing (the external card is unplugged) the feature is unavailable until it returns, never moved
+  silently, and the pin is kept. An unmet choice raises the health item `fit.run-on-unmet.<feature>` and one
+  `fit.run_on_unmet` event (`feature`, `requested`, `got`, `reason`) per change.
 - Events on the feed: `fit.applied`; `fit.devices_changed` (`added`, `removed`, `guaranteed_ok`); `fit.role_moved` (`feature`,
   `role`, `from`, `to` as `{ device_id, model }` or null, and a plain `reason`).
 - Hot-plug: the daemon checks the cards every 5 seconds. When the list changes and a plan was applied, it re-plans, pins each

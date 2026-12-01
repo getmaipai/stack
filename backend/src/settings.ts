@@ -19,6 +19,7 @@ import { ENGINE_BINARIES } from "@/lib/engineCatalog";
 import { partLabel } from "@/lib/partDefs";
 import { setBudgetPercent } from "@/profiles";
 import { ROLE_IDS, ROLES, HEAVY_ROLE, PICTURE_READER_ROLE, PRIMARY_ROLE } from "@/roles";
+import { setRunOnChoices } from "@/lib/runOn";
 import { defaultRolePriority, ROLE_PRIORITY_MAX, ROLE_PRIORITY_MIN, setRoleSwitches } from "@/lib/roleSwitches";
 
 export type SettingValue = number | boolean | string;
@@ -82,6 +83,8 @@ export function gpuLayersFor(role: string, values: Record<string, SettingValue> 
 function roleSwitchSettings(): SettingDeclaration[] {
   return ROLE_IDS.flatMap((role, index): SettingDeclaration[] => [
     { ...stack, key: `stack.roles.${role}.enabled`, selector: "boolean", default: true, label: `${ROLES[role].label} on`, help: `When off, the Stack does not start ${ROLES[role].label.toLowerCase()} and refuses its work with that reason. A running engine is stopped.`, section: { id: "roles", order: index * 10 + 10 }, level: "basic", needs_restart: false },
+    { ...stack, key: `stack.roles.${role}.run_on`, selector: "select", range: { options: [{ value: "auto", label: "Automatic" }, { value: "internal", label: "Internal GPU" }, { value: "external", label: "External GPU" }, { value: "cpu", label: "Processor" }] }, default: "auto", label: `${ROLES[role].label} runs on`, help: `Which kind of device ${ROLES[role].label.toLowerCase()} must use. Automatic lets the Stack choose. If the choice cannot be met the Stack falls back and says why. Set it in the feature's Location tab.`, section: { id: "roles", order: index * 10 + 12 }, level: "advanced", needs_restart: false },
+    { ...stack, key: `stack.roles.${role}.run_on_ack`, selector: "boolean", default: false, label: `${ROLES[role].label}: stop when the external GPU is unplugged`, help: "Set when the person accepted that this feature stops if its external GPU is unplugged.", section: { id: "roles", order: index * 10 + 13 }, level: "expert", needs_restart: false },
     { ...stack, key: `stack.roles.${role}.priority`, selector: "number", range: { min: ROLE_PRIORITY_MIN, max: ROLE_PRIORITY_MAX }, default: defaultRolePriority(role), label: `${ROLES[role].label} priority`, help: `Where ${ROLES[role].label.toLowerCase()} stands when work waits for memory. A lower number is served first; roles of the same kind of work keep arrival order when equal.`, section: { id: "roles", order: index * 10 + 11 }, level: "advanced", needs_restart: false },
   ]);
 }
@@ -390,6 +393,10 @@ export function applySettingsToRuntime(): void {
   setRoleSwitches({
     disabled: ROLE_IDS.filter((role) => values[`stack.roles.${role}.enabled`] === false),
     priority: Object.fromEntries(ROLE_IDS.map((role) => [role, Number(values[`stack.roles.${role}.priority`])])),
+  });
+  setRunOnChoices({
+    choice: Object.fromEntries(ROLE_IDS.map((role) => [role, String(values[`stack.roles.${role}.run_on`])])),
+    ack: ROLE_IDS.filter((role) => values[`stack.roles.${role}.run_on_ack`] === true),
   });
 }
 

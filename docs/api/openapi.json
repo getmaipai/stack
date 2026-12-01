@@ -16375,6 +16375,117 @@
         }
       }
     },
+    "/stack/v1/roles/{role}/run-on": {
+      "put": {
+        "tags": [
+          "Roles"
+        ],
+        "summary": "Choose which kind of device a feature runs on",
+        "description": "Stores the choice (setting `stack.roles.<role>.run_on`) and answers with what the fit solver now does for this feature, as `POST /stack/v1/fit-solver/preview` would. It does not restart anything: apply the plan to move a running feature. Pinning a critical feature to an external card needs `acknowledge_unplug_risk: true`.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "role",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "run_on": {
+                    "type": "string"
+                  },
+                  "acknowledge_unplug_risk": {
+                    "type": "boolean",
+                    "description": "Required to pin a critical feature to an external card: the feature stops whenever that card is unplugged."
+                  }
+                },
+                "required": [
+                  "run_on"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Stored. `unmet` says why the choice is not met right now, null when it is.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "run_on": {
+                      "type": "string"
+                    },
+                    "unmet": {
+                      "type": "object",
+                      "nullable": true,
+                      "properties": {
+                        "got_device_id": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "reason": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "got_device_id",
+                        "reason"
+                      ]
+                    },
+                    "plan": {
+                      "nullable": true,
+                      "description": "The fit solver preview, same shape as `POST /stack/v1/fit-solver/preview`."
+                    }
+                  },
+                  "required": [
+                    "ok",
+                    "run_on",
+                    "unmet"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Not a role the fit solver places, or not a Run on choice.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "A critical feature pinned external without `acknowledge_unplug_risk`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/stack/v1/engines/self-heal": {
       "get": {
         "tags": [
@@ -45184,6 +45295,21 @@
                       "type": "string"
                     },
                     "description": "Feature id to the model id the person chose by hand."
+                  },
+                  "run_on": {
+                    "type": "object",
+                    "additionalProperties": {
+                      "type": "string",
+                      "description": "auto, internal, external, cpu, or device:<id> for one named card."
+                    },
+                    "description": "Feature id to a Run on choice to try; omit to use the stored choices."
+                  },
+                  "acknowledge_unplug_risk": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "description": "Features whose person accepted that an external pin stops on unplug; omit to use the stored acknowledgements."
                   }
                 },
                 "additionalProperties": false
@@ -45199,6 +45325,83 @@
                 "schema": {
                   "type": "object",
                   "properties": {
+                    "run_on": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "feature": {
+                            "type": "string"
+                          },
+                          "role": {
+                            "type": "string"
+                          },
+                          "label": {
+                            "type": "string"
+                          },
+                          "value": {
+                            "type": "string",
+                            "description": "auto, internal, external, cpu, or device:<id> for one named card."
+                          },
+                          "options": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "value": {
+                                  "type": "string",
+                                  "description": "auto, internal, external, cpu, or device:<id> for one named card."
+                                },
+                                "label": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "value",
+                                "label"
+                              ]
+                            },
+                            "description": "The choices that make sense on this computer, Automatic first."
+                          },
+                          "unmet": {
+                            "type": "object",
+                            "nullable": true,
+                            "properties": {
+                              "got_device_id": {
+                                "type": "string",
+                                "nullable": true
+                              },
+                              "reason": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "got_device_id",
+                              "reason"
+                            ],
+                            "description": "Set when the choice could not be kept: where the feature runs instead (null: it does not run) and why."
+                          },
+                          "acknowledged": {
+                            "type": "boolean"
+                          },
+                          "critical": {
+                            "type": "boolean",
+                            "description": "A critical feature pinned to an external card stops when the card is unplugged, so it needs the person's acknowledgement."
+                          }
+                        },
+                        "required": [
+                          "feature",
+                          "role",
+                          "label",
+                          "value",
+                          "options",
+                          "unmet",
+                          "acknowledged",
+                          "critical"
+                        ]
+                      },
+                      "description": "Each feature's Run on choice, what to offer, and why one could not be kept."
+                    },
                     "features": {
                       "type": "array",
                       "items": {
@@ -45242,6 +45445,10 @@
                                   "resident",
                                   "onDemand"
                                 ]
+                              },
+                              "run_on": {
+                                "type": "string",
+                                "description": "What the person asked for; auto when nothing."
                               }
                             },
                             "required": [
@@ -45251,7 +45458,8 @@
                               "label",
                               "device_id",
                               "bytes",
-                              "state"
+                              "state",
+                              "run_on"
                             ]
                           }
                         },
@@ -45450,6 +45658,10 @@
                                   "resident",
                                   "onDemand"
                                 ]
+                              },
+                              "run_on": {
+                                "type": "string",
+                                "description": "What the person asked for; auto when nothing."
                               }
                             },
                             "required": [
@@ -45459,7 +45671,8 @@
                               "label",
                               "device_id",
                               "bytes",
-                              "state"
+                              "state",
+                              "run_on"
                             ]
                           }
                         },
@@ -45656,6 +45869,7 @@
                     }
                   },
                   "required": [
+                    "run_on",
                     "features",
                     "guaranteed",
                     "full",
@@ -45706,6 +45920,21 @@
                       "type": "string"
                     },
                     "description": "Feature id to the model id the person chose by hand."
+                  },
+                  "run_on": {
+                    "type": "object",
+                    "additionalProperties": {
+                      "type": "string",
+                      "description": "auto, internal, external, cpu, or device:<id> for one named card."
+                    },
+                    "description": "Feature id to a Run on choice to try; omit to use the stored choices."
+                  },
+                  "acknowledge_unplug_risk": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "description": "Features whose person accepted that an external pin stops on unplug; omit to use the stored acknowledgements."
                   }
                 },
                 "additionalProperties": false
@@ -45736,6 +45965,83 @@
                     "plan": {
                       "type": "object",
                       "properties": {
+                        "run_on": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "feature": {
+                                "type": "string"
+                              },
+                              "role": {
+                                "type": "string"
+                              },
+                              "label": {
+                                "type": "string"
+                              },
+                              "value": {
+                                "type": "string",
+                                "description": "auto, internal, external, cpu, or device:<id> for one named card."
+                              },
+                              "options": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "value": {
+                                      "type": "string",
+                                      "description": "auto, internal, external, cpu, or device:<id> for one named card."
+                                    },
+                                    "label": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "value",
+                                    "label"
+                                  ]
+                                },
+                                "description": "The choices that make sense on this computer, Automatic first."
+                              },
+                              "unmet": {
+                                "type": "object",
+                                "nullable": true,
+                                "properties": {
+                                  "got_device_id": {
+                                    "type": "string",
+                                    "nullable": true
+                                  },
+                                  "reason": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "got_device_id",
+                                  "reason"
+                                ],
+                                "description": "Set when the choice could not be kept: where the feature runs instead (null: it does not run) and why."
+                              },
+                              "acknowledged": {
+                                "type": "boolean"
+                              },
+                              "critical": {
+                                "type": "boolean",
+                                "description": "A critical feature pinned to an external card stops when the card is unplugged, so it needs the person's acknowledgement."
+                              }
+                            },
+                            "required": [
+                              "feature",
+                              "role",
+                              "label",
+                              "value",
+                              "options",
+                              "unmet",
+                              "acknowledged",
+                              "critical"
+                            ]
+                          },
+                          "description": "Each feature's Run on choice, what to offer, and why one could not be kept."
+                        },
                         "features": {
                           "type": "array",
                           "items": {
@@ -45779,6 +46085,10 @@
                                       "resident",
                                       "onDemand"
                                     ]
+                                  },
+                                  "run_on": {
+                                    "type": "string",
+                                    "description": "What the person asked for; auto when nothing."
                                   }
                                 },
                                 "required": [
@@ -45788,7 +46098,8 @@
                                   "label",
                                   "device_id",
                                   "bytes",
-                                  "state"
+                                  "state",
+                                  "run_on"
                                 ]
                               }
                             },
@@ -45987,6 +46298,10 @@
                                       "resident",
                                       "onDemand"
                                     ]
+                                  },
+                                  "run_on": {
+                                    "type": "string",
+                                    "description": "What the person asked for; auto when nothing."
                                   }
                                 },
                                 "required": [
@@ -45996,7 +46311,8 @@
                                   "label",
                                   "device_id",
                                   "bytes",
-                                  "state"
+                                  "state",
+                                  "run_on"
                                 ]
                               }
                             },
@@ -46193,6 +46509,7 @@
                         }
                       },
                       "required": [
+                        "run_on",
                         "features",
                         "guaranteed",
                         "full",
