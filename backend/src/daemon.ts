@@ -29,6 +29,8 @@ import { startSelfHeal } from "@/lib/selfHeal";
 import { startCare } from "@/care/registry";
 import { startFitWatch } from "@/lib/fitWatch";
 import { startAttention } from "@/lib/attention";
+import { startNotify, stopNotify } from "@/notify/engine";
+import { sharedSenders } from "@/notify/runtime";
 import { registerDefaultProviders } from "@/lib/attentionProviders";
 import { checkSelfUpdate } from "@/lib/selfUpdate";
 import { startManagedPythonWatch } from "@/lib/managedPython";
@@ -174,6 +176,8 @@ async function serve(): Promise<void> {
   // NEEDS-ATTENTION-01: every source that can make the Stack say "needs attention", read once a minute.
   registerDefaultProviders();
   const stopAttention = startAttention();
+  // NOTIFY-01: health changes and feed events become messages for the admin (the admin page inbox, plus any notifier the admin added).
+  startNotify({ senders: sharedSenders() });
   // Clips an earlier run left half-made are removed and old results swept; the video worker itself starts on the first clip and exits after ten idle minutes.
   // Songs: half-made work removed and old results swept; the music worker starts on the first song and exits after five idle minutes.
   // The same for pictures (IMGGEN-STACK-02): half-made work removed, old results swept; the picture worker starts on the first request and exits after ten idle minutes.
@@ -212,6 +216,7 @@ async function serve(): Promise<void> {
     stopCare();
     stopFitWatch();
     stopAttention();
+    stopNotify();
     stopVolumeWatch();
     clearInterval(idle);
     clearInterval(sweeps);

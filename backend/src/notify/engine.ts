@@ -48,6 +48,7 @@ const flaps = new Map<string, { times: number[]; told: boolean }>();
 let held: Array<{ notifier: StackNotifier; live: Live; message: Message }> = [];
 let digest: Array<{ notifier: StackNotifier; title: string }> = [];
 let digestDay = "";
+let lastPrune = 0;
 let retries: Job[] = [];
 const sentTimes = new Map<string, number[]>();
 const overflow = new Map<string, number>();
@@ -291,6 +292,8 @@ export function tick(): void {
     }
   }
 
+  if (now - lastPrune >= 86_400_000) { lastPrune = now; try { store.pruneOlderThan(30, new Date(now)); } catch { /* pruning is housekeeping */ } }
+
   const repeatCritical = d().setting("stack.notify.repeat_critical") === true;
   for (const lv of live.values()) {
     const row = store.getOpen(lv.key);
@@ -332,6 +335,6 @@ export function stopNotify(): void {
 
 export function __resetNotifyForTests(): void {
   stopNotify();
-  live.clear(); flaps.clear(); held = []; digest = []; digestDay = ""; retries = [];
+  live.clear(); flaps.clear(); held = []; digest = []; digestDay = ""; lastPrune = 0; retries = [];
   sentTimes.clear(); overflow.clear(); streak.clear(); inFlight.clear();
 }

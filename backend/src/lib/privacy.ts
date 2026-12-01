@@ -16,6 +16,42 @@ export type PrivacyRow = z.infer<typeof PrivacyRowSchema>;
 
 export const PRIVACY_ROWS: PrivacyRow[] = [
   {
+    id: "notify-telegram",
+    what: "A message to the admin's own Telegram bot chat",
+    when: "Only after the admin adds and keeps on a Telegram notifier, and only for an event the admin left on",
+    carries: "The notice text from the Stack's catalog (for example \"The chat engine crashed\") and the Stack's name unless short messages is on; no personal data, no log text. The bot token and chat id are the admin's own and stay encrypted on this computer",
+    receiver: "Telegram's bot API, a third party the admin chose",
+    setting: null,
+    hosts: ["api.telegram.org"],
+  },
+  {
+    id: "notify-ntfy",
+    what: "A message to the admin's ntfy topic",
+    when: "Only after the admin adds and keeps on an ntfy notifier, and only for an event the admin left on",
+    carries: "The notice text from the Stack's catalog and the Stack's name unless short messages is on, as the message body and title",
+    receiver: "The ntfy server the admin typed in (meant to be their own); a public ntfy.sh address is allowed only if typed in",
+    setting: null,
+    hosts: [],
+  },
+  {
+    id: "notify-webhook",
+    what: "A message to the admin's own webhook address",
+    when: "Only after the admin adds and keeps on a webhook notifier, and only for an event the admin left on",
+    carries: "One JSON POST with the notice text from the Stack's catalog, its level, the time and (unless short messages is on) the Stack's name, signed with the admin's secret when one is set",
+    receiver: "The address the admin typed in; a link-local address is refused",
+    setting: null,
+    hosts: [],
+  },
+  {
+    id: "notify-email",
+    what: "An email to the admin through the admin's own mail server",
+    when: "Only after the admin adds and keeps on an email notifier, and only for an event the admin left on",
+    carries: "The notice text from the Stack's catalog as a short plain-text mail, over TLS only; the mail password stays encrypted on this computer",
+    receiver: "The SMTP server the admin typed in",
+    setting: null,
+    hosts: [],
+  },
+  {
     id: "hosted-browser",
     what: "Loading web pages in the hosted browser",
     when: "Only when the hosted browser switch is on and a person or an agent opens a session; every request goes through the Stack's relay and your network route rules",
