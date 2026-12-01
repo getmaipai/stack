@@ -37,7 +37,8 @@ export function sheetFfmpegArgs(ffmpeg: string, inputs: readonly string[], slots
   const args = [ffmpeg, "-hide_banner", "-nostdin", "-y", "-loglevel", "error"];
   for (const input of inputs) args.push("-i", input);
   const chains: string[] = [ `color=c=white:s=${layout.width}x${layout.height}[base]` ];
-  slots.forEach((slot, i) => chains.push(`[${i}:v]scale=${slot.width}:${slot.height}:force_original_aspect_ratio=decrease,pad=${slot.width}:${slot.height}:(ow-iw)/2:(oh-ih)/2:color=white[p${i}]`, `[${i === 0 ? "base" : `b${i - 1}`}][p${i}]overlay=${slot.x}:${slot.y}[b${i}]`));
+  // Each picture is scaled to fit its slot and centered on the white base with overlay's own expressions. (The pad filter fails in a graph with several outputs: "Padded dimensions cannot be smaller than input dimensions".)
+  slots.forEach((slot, i) => chains.push(`[${i}:v]scale=${slot.width}:${slot.height}:force_original_aspect_ratio=decrease[p${i}]`, `[${i === 0 ? "base" : `b${i - 1}`}][p${i}]overlay=${slot.x}+(${slot.width}-w)/2:${slot.y}+(${slot.height}-h)/2[b${i}]`));
   args.push("-filter_complex", chains.join(";"), "-map", `[b${slots.length - 1}]`, "-frames:v", "1", "-threads", "1", output);
   return args;
 }
