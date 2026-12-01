@@ -35,6 +35,13 @@ const TILE_VIEWS: readonly string[] = [
   "a view from far away, small in the frame",
 ];
 
+/** A finished panel, straight from the Stack's own result store (`/v1/images/edits/<id>`): reading it back over HTTP needs Home's token and failed as "unreadable", so no sheet could be composed. Any other reference is read as before. */
+export async function readPiece(file: string, read: PictureBytes): Promise<{ bytes: Uint8Array; type: string } | null> {
+  const id = /^\/v1\/images\/edits\/([\w-]+)$/.exec(file)?.[1];
+  const kept = id ? takeResult(id) : null;
+  if (kept) return { bytes: kept.png, type: "image/png" };
+  return read(file);
+}
 const PANEL_TRIES = 3;
 /** Every picture an edit carries slows it (four references run past the engine's four minute limit), so a place or object panel is drawn from two of the supplied pictures: the one for this panel and the next, going round, so every supplied picture is used. A person or an animal keeps the first picture as the identity and every other one as a reference. */
 export function panelReferences(kind: Kind | undefined, references: readonly string[], index: number): string[] {
@@ -112,7 +119,7 @@ async function makePieces(job: "character_sheet" | "contact_sheet", request: { a
     }
     pieces.push(file);
     if (run) {
-      const got = await read(file);
+      const got = await readPiece(file, read);
       if (got) held.set(file, got);
       run.progress(sheetResult(job, run.id, "running", Math.floor(((index + 1) * 90) / prompts.length), `Made ${job === "character_sheet" ? "panel" : "tile"} ${index + 1} of ${prompts.length}`, pieces, plan, notes));
     }
@@ -123,7 +130,7 @@ async function makePieces(job: "character_sheet" | "contact_sheet", request: { a
     if (!layout) return refused("A composed sheet is not available with this picture model.");
     try {
       const panels = await Promise.all(pieces.map(async (file, index) => {
-        const got = held.get(file) ?? await read(file);
+        const got = held.get(file) ?? await readPiece(file, read);
         if (!got) throw new Error("unreadable");
         // Place-sheet panels are views of the one place, so lay them out as a grid; max_places limits attached places in reference clips.
         return { role: (request.kind === "place" || request.kind === "object" ? "object" : "identity") as SheetRole, label: prompts[index]!, image: got.bytes };

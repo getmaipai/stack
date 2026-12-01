@@ -4,8 +4,9 @@ import { takeResult } from "@/imagetools/imageTools";
 import golden from "./fixtures/sheet-panels-golden.json";
 import { PART_DEFS } from "@/lib/partDefs";
 import { PICTURE_UNREADABLE_LINE, WIRED_JOBS, type FormForward, type PictureBytes } from "@/lib/makeDispatch";
-import { CONTACT_SHEET_MAX_TILES, characterPanelPrompts, panelReferences, dispatchCharacterSheet, dispatchContactSheet } from "@/lib/makeDispatchSheets";
+import { CONTACT_SHEET_MAX_TILES, characterPanelPrompts, panelReferences, readPiece, dispatchCharacterSheet, dispatchContactSheet } from "@/lib/makeDispatchSheets";
 import { __setSheetPauseForTests, getSheetJob } from "@/lib/sheetJobs";
+import { keepResult } from "@/imagetools/imageTools";
 import { __resetPartChoicesForTests } from "@/lib/partChoices";
 import type { StackPartView } from "@maipai/spec/stack/ts/stack-part-view.js";
 import type { StackMakeRequest } from "@maipai/spec/stack/ts/stack-make.js";
@@ -215,4 +216,11 @@ test("a background sheet asks again for a panel the computer was too busy for, t
     expect(getSheetJob(id)?.state).toBe("done");
     expect(calls).toBe(7); // one retried panel plus six panels
   } finally { __setSheetPauseForTests(null); }
+});
+
+test("a finished panel is read from the Stack's result store, not over HTTP (which needs Home's token)", async () => {
+  keepResult("panel-1", { png: new Uint8Array([137, 80, 78, 71]), width: 1, height: 1, engine: "stack", model: "m", ms: 0, operation: "edit" } as never);
+  const httpOnlyFails: PictureBytes = async () => null;
+  expect(await readPiece("/v1/images/edits/panel-1", httpOnlyFails)).toMatchObject({ type: "image/png" });
+  expect(await readPiece("/v1/images/edits/gone", httpOnlyFails)).toBeNull();
 });
