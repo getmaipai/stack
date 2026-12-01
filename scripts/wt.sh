@@ -7,7 +7,7 @@
 # overrides the source.
 set -euo pipefail
 
-export WT_INSTALL_DIRS="."
+export WT_INSTALL_DIRS=". admin-ui"
 export WT_T2_GLOBS="backend/src/db/* backend/src/wire/* backend/src/routes/* backend/src/updates/* backend/src/service/* backend/src/app.ts backend/src/daemon.ts backend/src/settings.ts backend/src/lib/secrets.ts backend/src/lib/privacy.ts backend/src/lib/identity.ts backend/src/lib/admission.ts backend/src/lib/governor.ts scripts/*"
 export WT_TEST_WORKSPACES="backend"
 common="$(git rev-parse --git-common-dir)"
