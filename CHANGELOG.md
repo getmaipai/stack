@@ -9,6 +9,10 @@ is published yet. This file tracks what either picks up.
 
 ## [Unreleased]
 
+### 0.3.5
+
+- Run on: each feature can be pinned to the internal graphics card, an external card or the processor. The fit solver treats the pin as a constraint, `PUT /stack/v1/roles/{role}/run-on` sets it, changes go on the event feed, and the Location tab has the choice (commons ui 0.5.863, spec 0.1.523).
+
 ### Downloads panel
 
 - A Download button on each feature card and at the top of the feature panel when its model is not on disk; the download shows in the Downloads panel at once (pins ui 0.5.862).
