@@ -133,7 +133,11 @@ async function makePieces(job: "character_sheet" | "contact_sheet", request: { a
       keepResult(id, { png: made.png, width: layout.width, height: layout.height, engine: "stack", model: plan.serving.part.id, ms: 0, operation: "resize" });
       if (!takeResult(id)) throw new Error("The composed image result could not be read.");
       composed = `/v1/images/edits/${id}`;
-    } catch { return refused("The composed sheet could not be made. Try fewer pictures."); }
+    } catch (error) {
+      // The cause goes to the Stack log (no picture content in it) so a failed compose can be diagnosed; the person gets one plain line.
+      console.error("[sheet] compose failed:", error instanceof Error ? error.message.slice(0, 1200) : String(error));
+      return refused("The composed sheet could not be made. Try again, or use fewer pictures.");
+    }
   }
   return { status: 200, body: { ...sheetResult(job, run?.id ?? lastId, "done", 100, "Done", pieces, plan, notes), ...(composed ? { composed } : {}) } };
 }
