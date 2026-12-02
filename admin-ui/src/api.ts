@@ -124,7 +124,7 @@ export const api = {
   setCodingMode: (mode: "normal" | "coding") => call<{ accepted: true }>("POST", "/stack/v1/coding/mode", { mode }),
   codingSelfTest: () => call<{ accepted: true }>("POST", "/stack/v1/coding/mode/self-test", {}),
   featureModes: () => call<{ modes: import("./featureModeText").FeatureModeRecord[] }>("GET", "/stack/v1/modes"),
-  setFeatureMode: (feature: string, mode: "normal" | "max", pinned = false) => call<import("./featureModeText").FeatureModeRecord>("PUT", `/stack/v1/modes/${encodeURIComponent(feature)}`, { mode, held_by: "operator", pinned }),
+  setFeatureLevel: (feature: string, level: string, pinned = true) => call<import("./featureModeText").FeatureModeRecord>("PUT", `/stack/v1/modes/${encodeURIComponent(feature)}`, { level, held_by: "operator", pinned }),
   releaseFeatureMode: (feature: string) => call<import("./featureModeText").FeatureModeRecord>("DELETE", `/stack/v1/modes/${encodeURIComponent(feature)}`),
   roles: () => call<{ roles: Role[] }>("GET", "/stack/v1/roles"),
   health: () => call<{ health: HealthItem[] }>("GET", "/stack/v1/health"),

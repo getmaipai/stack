@@ -1,8 +1,9 @@
 import { useEffect } from "react";
 import { Button } from "@maipai/ui/src/ui/button";
 import { api } from "./api";
-import { featureBusy, featureLine, featureName } from "./featureModeText";
-import type { FeatureModeRecord } from "./featureModeText";
+import { featureBusy, featureLine, featureName, levelName } from "./featureModeText";
+import type { FeatureModeRecord, Level } from "./featureModeText";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@maipai/ui/src/ui/select";
 import { List, ListRow, Pill, SectionHeader } from "./kit";
 import { Failure, Loading, plainError, useLoad } from "./shared";
 import type { Notify } from "./screens";
@@ -26,18 +27,22 @@ export function FeatureModes({ notify }: { notify: Notify }) {
   }
   return (
     <section className="flex flex-col gap-4" aria-labelledby="feature-modes">
-      <SectionHeader id="feature-modes" eyebrow="Max" title="Each feature's mode" count={records?.length} description="Max gives one feature the big model. Each feature goes back to Normal by itself after its idle time." />
+      <SectionHeader id="feature-modes" eyebrow="Levels" title="Each feature's level" count={records?.length} description="Pin a feature to Reduced, Standard, Boost or Max and it stays there until you release it. Unpinned features are automatic." />
       {modes.error && <Failure title="The feature modes could not be read" message={modes.error} />}
       {!records && !modes.error && <Loading />}
       {records && (
         <List label="Feature modes">
           {records.map((r) => (
-            <ListRow key={r.feature} Icon={Code2} tone={r.mode === "max" ? "warn" : r.state === "failed" ? "bad" : "ok"} title={featureName(r.feature)}
-              pills={<Pill tone={r.mode === "max" ? "warn" : "ok"}>{r.mode === "max" ? "Max" : "Normal"}</Pill>}
+            <ListRow key={r.feature} Icon={Code2} tone={r.pinned ? "warn" : r.mode === "max" ? "warn" : r.state === "failed" ? "bad" : "ok"} title={featureName(r.feature)}
+              pills={<><Pill tone={r.level === "standard" ? "ok" : "warn"}>{levelName(r.level)}</Pill><Pill tone={r.pinned ? "warn" : "muted"}>{r.pinned ? "Pinned" : "Automatic"}</Pill></>}
               detail={featureLine(r, Date.now())}
-              actions={r.mode === "max"
-                ? <Button variant="outline" size="sm" disabled={featureBusy(r)} onClick={() => void act(() => api.releaseFeatureMode(r.feature), `${featureName(r.feature)} is going back to Normal.`)}>Release</Button>
-                : <Button variant="outline" size="sm" disabled={featureBusy(r) || !r.max_available} onClick={() => void act(() => api.setFeatureMode(r.feature, "max"), `Turning Max on for ${featureName(r.feature)}.`)}>Turn on Max</Button>} />
+              actions={<>
+                <Select value={r.level} disabled={featureBusy(r)} onValueChange={(level) => void act(() => api.setFeatureLevel(r.feature, level, level !== "max" || r.pinned), `${featureName(r.feature)} is now ${levelName(level as Level)}.`)}>
+                  <SelectTrigger className="w-32" aria-label={`${featureName(r.feature)} level`}><SelectValue /></SelectTrigger>
+                  <SelectContent>{r.levels.map((l) => <SelectItem key={l} value={l} disabled={l === "max" && !r.max_available}>{levelName(l)}</SelectItem>)}</SelectContent>
+                </Select>
+                <Button variant="outline" size="sm" disabled={featureBusy(r) || (!r.pinned && r.mode !== "max")} onClick={() => void act(() => api.releaseFeatureMode(r.feature), `${featureName(r.feature)} is back to automatic.`)}>Release</Button>
+              </>} />
           ))}
         </List>
       )}

@@ -30,7 +30,7 @@ test("set sends Max as the operator, with pin and idle time when asked", async (
   const s = h.seen[0]!;
   expect(s.method).toBe("PUT"); expect(s.url).toBe("http://127.0.0.1:8770/stack/v1/modes/chat");
   expect(s.token).toBe("tok-1234567890abcdef");
-  expect(s.body).toEqual({ mode: "max", held_by: "operator", pinned: true, grace_ms: 600000 });
+  expect(s.body).toEqual({ level: "max", held_by: "operator", pinned: true, grace_ms: 600000 });
   expect(h.out.join("\n")).toContain("chat is now max");
 });
 

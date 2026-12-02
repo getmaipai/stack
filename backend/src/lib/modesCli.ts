@@ -18,6 +18,7 @@ export interface ModesCliDeps {
 interface ModeRow {
   feature?: string;
   mode?: string;
+  level?: string;
   held_by?: string;
   state?: string;
   releases_at?: number | null;
@@ -29,11 +30,11 @@ interface ModeRow {
 const USAGE = [
   "Usage:",
   "  stack-modes list",
-  "  stack-modes set <feature> <normal|max> [--pin] [--idle-minutes N]",
+  "  stack-modes set <feature> <reduced|standard|boost|max> [--pin] [--idle-minutes N]",
   "  stack-modes release <feature>",
 ];
 
-const MODES = ["normal", "max"];
+const MODES = ["reduced", "standard", "boost", "max", "normal"];
 
 /** One HTTP round trip. Gives back the parsed body, or prints the trouble and says it failed. */
 async function call(
@@ -78,13 +79,11 @@ async function call(
 
 function describe(row: ModeRow, now: number): string {
   const feature = row.feature ?? "?";
-  const mode = row.mode ?? "?";
-  let line = `${feature.padEnd(8)}${mode.padEnd(7)}${row.held_by ?? "none"}`;
-  line +=
-    typeof row.releases_at === "number"
-      ? ` ends in ${Math.max(0, Math.ceil((row.releases_at - now) / 60_000))} min`
-      : " no timer";
-  if (row.pinned) line += " pinned";
+  const mode = row.level ?? row.mode ?? "?";
+  let line = `${feature.padEnd(8)}${mode.padEnd(9)}${row.held_by ?? "none"}`;
+  if (row.pinned) line += " pinned until released";
+  else if (typeof row.releases_at === "number") line += ` automatic, ends in ${Math.max(0, Math.ceil((row.releases_at - now) / 60_000))} min`;
+  else line += " automatic";
   if (row.state === "failed" && row.reason) line += ` ${row.reason}`;
   if (row.max_available === false) line += " no Max switch yet";
   return line;
@@ -131,7 +130,7 @@ export async function runModesCli(argv: string[], deps: ModesCliDeps): Promise<n
       USAGE.forEach((line) => deps.err(line));
       return 2;
     }
-    const payload: Record<string, unknown> = { mode, held_by: "operator" };
+    const payload: Record<string, unknown> = { level: mode === "normal" ? "standard" : mode, held_by: "operator" };
     if (flags.pin) payload.pinned = true;
     if (flags.idleMinutes !== null) payload.grace_ms = flags.idleMinutes * 60_000;
     const res = await call(deps, "PUT", `/stack/v1/modes/${feature}`, payload);

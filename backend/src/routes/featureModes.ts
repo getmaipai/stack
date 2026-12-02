@@ -7,11 +7,12 @@ import type { Context } from "hono";
 import { apiRouter, ErrorSchema } from "@maipai/core/src/openapi";
 import type { AppEnv } from "@/types";
 import {
-  FEATURES, getFeatureMode, listFeatureModes, releaseFeatureMode, setFeatureMode, touchFeatureMode,
+  FEATURES, LEVELS, getFeatureMode, listFeatureModes, releaseFeatureMode, setFeatureLevel, touchFeatureMode,
   type Feature, type FeatureModeRecord,
 } from "@/lib/featureModes";
 
 const Mode = z.enum(["normal", "max"]);
+const LevelEnum = z.enum(LEVELS);
 /** The idle time the library accepts, checked here so a bad one answers 400. */
 const GRACE_ERROR = "The idle time must be between 1 minute and 8 hours.";
 const MIN_GRACE_MS = 60_000, MAX_GRACE_MS = 28_800_000;
@@ -21,10 +22,14 @@ const ModeRecord = z.object({
   feature: z.enum(FEATURES), modes: z.array(Mode), mode: Mode, target: Mode,
   state: z.enum(["stable", "switching", "failed"]), held_by: z.string(), since: z.number(),
   grace_ms: z.number(), releases_at: z.number().nullable(), pinned: z.boolean(),
+  pin: z.object({ level: LevelEnum, set_by: z.string(), since: z.number() }).nullable(),
+  level: LevelEnum, levels: z.array(LevelEnum), enforced: z.boolean(), enforced_note: z.string().nullable(),
   reason: z.string().nullable(), max_available: z.boolean(), max_unavailable_reason: z.string().nullable(),
 }).openapi("FeatureModeRecord");
 const Body = z.object({
-  mode: Mode,
+  /** Either `level` (reduced, standard, boost, max) or the older `mode` (normal, max). */
+  level: LevelEnum.optional(),
+  mode: Mode.optional(),
   held_by: z.string().min(1).max(80),
   pinned: z.boolean().optional(),
   grace_ms: z.number().int(GRACE_ERROR).min(MIN_GRACE_MS, GRACE_ERROR).max(MAX_GRACE_MS, GRACE_ERROR).optional(),
@@ -45,11 +50,11 @@ const getRoute = createRoute({
   responses: { 200: ok("The record for that feature."), 404: { content: { "application/json": { schema: ErrorSchema } }, description: "No such feature." } },
 });
 const putRoute = createRoute({
-  method: "put", path: "/modes/{feature}", tags: ["Modes"], summary: "Ask a feature to run in normal or max",
+  method: "put", path: "/modes/{feature}", tags: ["Modes"], summary: "Set a feature to a level, or pin it there",
   request: { params: featureParam, body: { content: { "application/json": { schema: Body } } } },
   responses: {
     200: ok("The record after the change."),
-    400: { content: { "application/json": { schema: ErrorSchema } }, description: "The mode or the idle time is not usable." },
+    400: { content: { "application/json": { schema: ErrorSchema } }, description: "The level or the idle time is not usable." },
     404: { content: { "application/json": { schema: ErrorSchema } }, description: "No such feature." },
     409: { content: { "application/json": { schema: ErrorSchema } }, description: "No switch for this feature, the shared switch is held elsewhere, or the switch failed." },
   },
@@ -81,7 +86,7 @@ const unknownFeature = (c: Context, err: unknown) => c.json({ error: message(err
 /** An unusable idle time is a 400; a switch that is missing, held elsewhere or broken is a 409. */
 const refused = (c: Context, err: unknown) => {
   const text = message(err);
-  return text === GRACE_ERROR ? c.json({ error: text }, 400) : c.json({ error: text }, 409);
+  return text === GRACE_ERROR || / has no [a-z]+ level\./.test(text) ? c.json({ error: text }, 400) : c.json({ error: text }, 409);
 };
 type Row = z.infer<typeof ModeRecord>;
 /** The record as plain data, so the response is exactly what the library returned. */
@@ -96,8 +101,10 @@ featureModesRoutes.openapi(getRoute, (c) => {
 featureModesRoutes.openapi(putRoute, async (c) => {
   const { feature } = c.req.valid("param");
   const body = c.req.valid("json");
+  const level = body.level ?? (body.mode === "max" ? "max" : body.mode === "normal" ? "standard" : undefined);
+  if (!level) return c.json({ error: "Send a level (reduced, standard, boost or max)." }, 400);
   try {
-    const record = await setFeatureMode(feature as Feature, body.mode, { held_by: body.held_by, pinned: body.pinned, grace_ms: body.grace_ms });
+    const record = await setFeatureLevel(feature as Feature, level, { held_by: body.held_by, pinned: body.pinned, grace_ms: body.grace_ms });
     return c.json(row(record), 200);
   } catch (err) { return isFeature(feature) ? refused(c, err) : unknownFeature(c, err); }
 });
