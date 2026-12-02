@@ -2334,6 +2334,95 @@
           "install_job",
           "note"
         ]
+      },
+      "FeatureModeRecord": {
+        "type": "object",
+        "properties": {
+          "feature": {
+            "type": "string",
+            "enum": [
+              "chat",
+              "coding",
+              "picture",
+              "image",
+              "music"
+            ]
+          },
+          "modes": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "normal",
+                "max"
+              ]
+            }
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "normal",
+              "max"
+            ]
+          },
+          "target": {
+            "type": "string",
+            "enum": [
+              "normal",
+              "max"
+            ]
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "stable",
+              "switching",
+              "failed"
+            ]
+          },
+          "held_by": {
+            "type": "string"
+          },
+          "since": {
+            "type": "number"
+          },
+          "grace_ms": {
+            "type": "number"
+          },
+          "releases_at": {
+            "type": "number",
+            "nullable": true
+          },
+          "pinned": {
+            "type": "boolean"
+          },
+          "reason": {
+            "type": "string",
+            "nullable": true
+          },
+          "max_available": {
+            "type": "boolean"
+          },
+          "max_unavailable_reason": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "feature",
+          "modes",
+          "mode",
+          "target",
+          "state",
+          "held_by",
+          "since",
+          "grace_ms",
+          "releases_at",
+          "pinned",
+          "reason",
+          "max_available",
+          "max_unavailable_reason"
+        ]
       }
     },
     "parameters": {}
@@ -60341,6 +60430,218 @@
                   "required": [
                     "accepted"
                   ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/stack/v1/modes": {
+      "get": {
+        "tags": [
+          "Modes"
+        ],
+        "summary": "Every feature and the mode it runs in",
+        "responses": {
+          "200": {
+            "description": "One record per feature, in feature order.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "modes": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/FeatureModeRecord"
+                      }
+                    }
+                  },
+                  "required": [
+                    "modes"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/stack/v1/modes/{feature}": {
+      "get": {
+        "tags": [
+          "Modes"
+        ],
+        "summary": "One feature and the mode it runs in",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "feature",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The record for that feature.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FeatureModeRecord"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such feature.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Modes"
+        ],
+        "summary": "Ask a feature to run in normal or max",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "feature",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "mode": {
+                    "type": "string",
+                    "enum": [
+                      "normal",
+                      "max"
+                    ]
+                  },
+                  "held_by": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 80
+                  },
+                  "pinned": {
+                    "type": "boolean"
+                  },
+                  "grace_ms": {
+                    "type": "integer",
+                    "minimum": 60000,
+                    "maximum": 28800000
+                  }
+                },
+                "required": [
+                  "mode",
+                  "held_by"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The record after the change.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FeatureModeRecord"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The mode or the idle time is not usable.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such feature.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "No switch for this feature, the shared switch is held elsewhere, or the switch failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Modes"
+        ],
+        "summary": "Release a feature back to normal now",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "feature",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The record after the release.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FeatureModeRecord"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such feature.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The shared switch is held elsewhere, or the switch failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
                 }
               }
             }
