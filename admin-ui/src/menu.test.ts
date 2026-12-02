@@ -22,4 +22,9 @@ describe("the admin menu matches spec/stack/screens.json", () => {
   test("every old address that points at another screen lands on a real one", () => {
     for (const target of Object.values(NOT_YET)) if (target) expect(IMPLEMENTED).toContain(target);
   });
+  test("Activity stays on the menu (a later edit once moved it to NOT_YET and hid the screen)", () => {
+    expect(IMPLEMENTED).toContain("activity");
+    expect(Object.keys(NOT_YET)).not.toContain("activity");
+    expect(MENU_SCREENS.map((s) => s.id)).toContain("activity");
+  });
 });
