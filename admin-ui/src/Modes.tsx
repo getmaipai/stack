@@ -9,6 +9,7 @@ import { failureText, modeBusy, modeHeadline, modeName, roleTone, roleWord } fro
 import type { ModeView } from "./modeText";
 import { ConfirmButton, Failure, Loading, plainError, useLoad } from "./shared";
 import type { Notify } from "./screens";
+import { FeatureModes } from "./FeatureModes";
 
 /** The Stack decides which features are on. Normal keeps every feature available; Max coding gives the machine to one large coding model. */
 export function Modes({ notify }: { notify: Notify }) {
@@ -65,6 +66,7 @@ export function Modes({ notify }: { notify: Notify }) {
           </Card>
         </section>
       )}
+      <FeatureModes notify={notify} />
       <section className="flex flex-col gap-4" aria-labelledby="features-on">
         <SectionHeader id="features-on" eyebrow="Features" title="What is on" count={roles.data?.roles.length} description="Each feature, whether it is running, and why when it is not." />
         {roles.error && <Failure title="The features could not be read" message={roles.error} />}
