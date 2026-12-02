@@ -5,17 +5,19 @@
 // one cannot go to Max. The clock and the switches are injected so tests and
 // callers control time and hardware.
 
-export const FEATURES = ["chat", "coding", "picture", "image", "music"] as const;
+export const FEATURES = ["chat", "coding", "pictures", "video", "image", "music"] as const;
 export type Feature = (typeof FEATURES)[number];
 export type FeatureMode = "normal" | "max";
 export const LEVELS = ["reduced", "standard", "boost", "max"] as const;
 export type Level = (typeof LEVELS)[number];
-/** The levels each feature offers: only those something really applies. Standard is always one (it means no change).
+/** The feature ids are the model-choice category ids (`GET /stack/v1/choices`): chat, coding, pictures, video, music (plus image, the editor tools).
+ * The levels each feature offers: only those something really applies (Home reads a Boost pin as the level when nobody says). Standard is always one (it means no change).
  * A feature without a level simply cannot be pinned to it. Add a level here in the same change that makes it do something. */
 export const FEATURE_LEVELS: Record<Feature, Level[]> = {
   chat: ["standard", "max"],
   coding: ["standard", "max"],
-  picture: ["standard"],
+  pictures: ["standard", "boost"],
+  video: ["standard", "boost"],
   image: ["standard"],
   music: ["standard"],
 };
@@ -55,7 +57,7 @@ const GRACE_ERROR = "The idle time must be between 1 minute and 8 hours.";
 const MIN_GRACE_MS = 60_000, MAX_GRACE_MS = 28_800_000;
 
 const DEFAULT_GRACE_MS: Record<Feature, number> = {
-  chat: 180_000, coding: 600_000, picture: 180_000, image: 180_000, music: 180_000,
+  chat: 180_000, coding: 600_000, pictures: 180_000, video: 180_000, image: 180_000, music: 180_000,
 };
 
 // chat and coding share one real swap, so only one of them may hold Max.
@@ -118,9 +120,9 @@ const releaseAt = (st: State, from: number): number | null => (st.pin ? null : f
 const label = (feature: Feature) => feature.charAt(0).toUpperCase() + feature.slice(1);
 const message = (err: unknown) => (err instanceof Error ? err.message : String(err));
 
-function enforcement(feature: Feature, level: Level, maxAvailable: boolean): { enforced: boolean; enforced_note: string | null } {
-  if (level === "standard" || (level === "max" && maxAvailable)) return { enforced: true, enforced_note: null };
-  return { enforced: false, enforced_note: `Saved. Nothing applies the ${level} level to ${label(feature).toLowerCase()} yet, so it runs as it did before.` };
+function enforcement(_feature: Feature, _level: Level, _maxAvailable: boolean): { enforced: boolean; enforced_note: string | null } {
+  // Only levels something applies are offered, so every level a feature can hold is enforced (Max by the swap, Boost by Home reading the pin).
+  return { enforced: true, enforced_note: null };
 }
 
 function view(feature: Feature, st: State): FeatureModeRecord {

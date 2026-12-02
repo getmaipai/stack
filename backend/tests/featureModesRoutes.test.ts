@@ -17,14 +17,14 @@ test("GET /stack/v1/modes lists the five features", async () => {
   const res = await app.request("/stack/v1/modes");
   expect(res.status).toBe(200);
   const body = await res.json() as { modes: Array<{ feature: string; mode: string }> };
-  expect(body.modes.map((m) => m.feature)).toEqual(["chat", "coding", "picture", "image", "music"]);
+  expect(body.modes.map((m) => m.feature)).toEqual(["chat", "coding", "pictures", "video", "image", "music"]);
 });
 
 test("GET one feature, and an unknown one is a 404 with a sentence", async () => {
   expect((await app.request("/stack/v1/modes/chat")).status).toBe(200);
-  const res = await app.request("/stack/v1/modes/video");
+  const res = await app.request("/stack/v1/modes/voice");
   expect(res.status).toBe(404);
-  expect((await res.json() as { error: string }).error).toBe("Unknown feature. Use one of: chat, coding, picture, image, music.");
+  expect((await res.json() as { error: string }).error).toBe("Unknown feature. Use one of: chat, coding, pictures, video, image, music.");
 });
 
 test("PUT sets Max with who holds it, DELETE releases it", async () => {
@@ -39,7 +39,7 @@ test("PUT sets Max with who holds it, DELETE releases it", async () => {
 });
 
 test("PUT Max on a feature with no switch is a 409 with the reason", async () => {
-  const res = await app.request("/stack/v1/modes/picture", json({ mode: "max", held_by: "operator" }));
+  const res = await app.request("/stack/v1/modes/pictures", json({ mode: "max", held_by: "operator" }));
   expect(res.status).toBe(409);
   expect((await res.json() as { error: string }).error).toBe("No Max switch is built for this feature yet.");
 });
@@ -58,7 +58,7 @@ test("POST touch restarts the timer, and in_flight keeps the mode with no timer"
   expect((await busy.json() as { releases_at: number | null }).releases_at).toBeNull();
   const done = await app.request("/stack/v1/modes/chat/touch", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ in_flight: 0 }) });
   expect((await done.json() as { releases_at: number | null }).releases_at).toBe(5_000_000 + 3 * 60_000);
-  expect((await app.request("/stack/v1/modes/video/touch", { method: "POST", headers: { "content-type": "application/json" }, body: "{}" })).status).toBe(404);
+  expect((await app.request("/stack/v1/modes/voice/touch", { method: "POST", headers: { "content-type": "application/json" }, body: "{}" })).status).toBe(404);
   expect((await app.request("/stack/v1/modes/chat/touch", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ in_flight: -1 }) })).status).toBe(400);
 });
 
@@ -66,8 +66,8 @@ test("PUT takes a level, pins it, and a level the feature lacks is a 400 with a 
   const res = await app.request("/stack/v1/modes/chat", json({ level: "max", pinned: true, held_by: "operator" }));
   expect(res.status).toBe(200);
   expect(await res.json()).toMatchObject({ level: "max", pinned: true, pin: { level: "max", set_by: "operator" }, enforced: true });
-  const bad = await app.request("/stack/v1/modes/picture", json({ level: "boost", held_by: "operator" }));
+  const bad = await app.request("/stack/v1/modes/music", json({ level: "boost", held_by: "operator" }));
   expect(bad.status).toBe(400);
-  expect((await bad.json() as { error: string }).error).toBe("Picture has no boost level. Use one of: standard.");
+  expect((await bad.json() as { error: string }).error).toBe("Music has no boost level. Use one of: standard.");
   expect((await app.request("/stack/v1/modes/chat", json({ held_by: "operator" }))).status).toBe(400);
 });

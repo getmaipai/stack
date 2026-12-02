@@ -7,7 +7,7 @@ export interface FeatureModeRecord {
   level: Level; levels: Level[]; enforced: boolean; enforced_note: string | null;
   reason: string | null; max_available: boolean; max_unavailable_reason: string | null;
 }
-const NAMES: Record<string, string> = { chat: "Chat", coding: "Coding", picture: "Pictures", image: "Image tools", music: "Music" };
+const NAMES: Record<string, string> = { chat: "Chat", coding: "Coding", pictures: "Pictures", video: "Video", image: "Image tools", music: "Music" };
 export const featureName = (feature: string) => NAMES[feature] ?? feature;
 export const levelName = (level: Level) => level.charAt(0).toUpperCase() + level.slice(1);
 export const featureBusy = (r: FeatureModeRecord) => r.state === "switching";

@@ -25,7 +25,7 @@ beforeEach(setup);
 test("lists every feature, all in normal, with their modes and idle times", () => {
   const rows = listFeatureModes();
   expect(rows.map((r) => r.feature)).toEqual([...FEATURES]);
-  expect([...FEATURES]).toEqual(["chat", "coding", "picture", "image", "music"]);
+  expect([...FEATURES]).toEqual(["chat", "coding", "pictures", "video", "image", "music"]);
   for (const row of rows) {
     expect(row.mode).toBe("normal"); expect(row.target).toBe("normal"); expect(row.state).toBe("stable");
     expect(row.held_by).toBe("none"); expect(row.releases_at).toBeNull(); expect(row.pinned).toBe(false); expect(row.reason).toBeNull();
@@ -43,12 +43,12 @@ test("a feature with a switch goes to Max, records who asked and when it will en
 });
 
 test("a feature with no Max switch says so plainly and does not change", async () => {
-  const picture = getFeatureMode("picture");
+  const picture = getFeatureMode("pictures");
   expect(picture.modes).toEqual(["normal", "max"]);
   expect(picture.max_available).toBe(false);
   expect(picture.max_unavailable_reason).toBe("No Max switch is built for this feature yet.");
-  await expect(setFeatureMode("picture", "max", { held_by: "operator" })).rejects.toThrow("No Max switch is built for this feature yet.");
-  expect(getFeatureMode("picture").mode).toBe("normal");
+  await expect(setFeatureMode("pictures", "max", { held_by: "operator" })).rejects.toThrow("No Max switch is built for this feature yet.");
+  expect(getFeatureMode("pictures").mode).toBe("normal");
 });
 
 test("a failed switch leaves the feature in normal and keeps the reason", async () => {
@@ -104,15 +104,27 @@ test("a pinned Max has no timer and stays until released", async () => {
 test("each feature offers only the levels something applies", () => {
   expect(getFeatureMode("chat").levels).toEqual(["standard", "max"]);
   expect(getFeatureMode("coding").levels).toEqual(["standard", "max"]);
-  for (const f of ["picture", "image", "music"] as const) expect(getFeatureMode(f).levels).toEqual(["standard"]);
+  for (const f of ["pictures", "video"] as const) expect(getFeatureMode(f).levels).toEqual(["standard", "boost"]);
+  for (const f of ["image", "music"] as const) expect(getFeatureMode(f).levels).toEqual(["standard"]);
   expect(getFeatureMode("chat").enforced).toBe(true);
 });
 
 test("a level the feature does not offer is refused in plain words", async () => {
   await expect(setFeatureLevel("coding", "boost", { held_by: "operator" })).rejects.toThrow("Coding has no boost level. Use one of: standard, max.");
   await expect(setFeatureLevel("chat", "reduced", { held_by: "operator" })).rejects.toThrow("Chat has no reduced level. Use one of: standard, max.");
-  await expect(setFeatureLevel("picture", "boost", { held_by: "operator" })).rejects.toThrow("Picture has no boost level. Use one of: standard.");
-  expect(getFeatureMode("picture").pinned).toBe(false);
+  await expect(setFeatureLevel("music", "boost", { held_by: "operator" })).rejects.toThrow("Music has no boost level. Use one of: standard.");
+  expect(getFeatureMode("music").pinned).toBe(false);
+});
+
+test("pictures and video pin to Boost until released, and Boost is the level nobody asking gets", async () => {
+  const r = await setFeatureLevel("pictures", "boost", { held_by: "person_1" });
+  expect(r).toMatchObject({ level: "boost", pinned: true, pin: { level: "boost", set_by: "person_1" }, mode: "normal", enforced: true, enforced_note: null });
+  clock += 72 * 60 * 60_000;
+  await tickFeatureModes();
+  expect(getFeatureMode("pictures").level).toBe("boost");
+  expect(getFeatureMode("video").level).toBe("standard");
+  await releaseFeatureMode("pictures");
+  expect(getFeatureMode("pictures")).toMatchObject({ level: "standard", pinned: false });
 });
 
 test("a pinned Max is replaced by Standard held, keeping one pin", async () => {
@@ -125,7 +137,7 @@ test("a pinned Max is replaced by Standard held, keeping one pin", async () => {
 test("Standard clears a pin unless asked to hold it", async () => {
   await setFeatureLevel("chat", "max", { held_by: "operator", pinned: true });
   expect(await setFeatureLevel("chat", "standard", { held_by: "operator" })).toMatchObject({ pinned: false, level: "standard" });
-  expect(await setFeatureLevel("picture", "standard", { held_by: "operator", pinned: true })).toMatchObject({ pinned: true, level: "standard" });
+  expect(await setFeatureLevel("pictures", "standard", { held_by: "operator", pinned: true })).toMatchObject({ pinned: true, level: "standard" });
 });
 
 test("a manual release wins at once, whoever holds it, and is safe to repeat", async () => {
@@ -154,7 +166,7 @@ test("chat and coding share the one coding-mode swap: Max on one is Max on the o
 });
 
 test("an unknown feature is refused with the list of features", () => {
-  expect(() => getFeatureMode("video" as never)).toThrow("Unknown feature. Use one of: chat, coding, picture, image, music.");
+  expect(() => getFeatureMode("voice" as never)).toThrow("Unknown feature. Use one of: chat, coding, pictures, video, image, music.");
 });
 
 test("a Max the engine no longer has is cleared from the record (the engine's real mode wins)", async () => {
@@ -182,5 +194,5 @@ test("a Max the record did not start shows up, held by unknown, on the first row
 
 test("features with no switch ignore the engine's real mode", () => {
   configureFeatureModes({ now: () => clock, realMode: () => "max", switchers: {} });
-  expect(getFeatureMode("picture").mode).toBe("normal");
+  expect(getFeatureMode("pictures").mode).toBe("normal");
 });
