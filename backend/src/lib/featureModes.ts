@@ -1,0 +1,200 @@
+// Per-feature mode records. Each feature runs in "normal" or "max". A Max
+// switch is an external swap (the coding-mode swap today); features without
+// one cannot go to Max. The clock and the switches are injected so tests and
+// callers control time and hardware.
+
+export const FEATURES = ["chat", "coding", "picture", "image", "music"] as const;
+export type Feature = (typeof FEATURES)[number];
+export type FeatureMode = "normal" | "max";
+type ModeState = "stable" | "switching" | "failed";
+
+export interface MaxSwitch {
+  toMax(): Promise<void> | void;
+  toNormal(): Promise<void> | void;
+}
+
+export interface FeatureModeRecord {
+  feature: Feature;
+  modes: FeatureMode[];
+  mode: FeatureMode;
+  target: FeatureMode;
+  state: ModeState;
+  held_by: string;
+  since: number;
+  grace_ms: number;
+  releases_at: number | null;
+  pinned: boolean;
+  reason: string | null;
+  max_available: boolean;
+  max_unavailable_reason: string | null;
+}
+
+const NO_SWITCH_REASON = "No Max switch is built for this feature yet.";
+const GRACE_ERROR = "The idle time must be between 1 minute and 8 hours.";
+const MIN_GRACE_MS = 60_000, MAX_GRACE_MS = 28_800_000, PIN_CAP_MS = 4 * 60 * 60_000;
+
+const DEFAULT_GRACE_MS: Record<Feature, number> = {
+  chat: 180_000, coding: 600_000, picture: 180_000, image: 180_000, music: 180_000,
+};
+
+// chat and coding share one real swap, so only one of them may hold Max.
+const SHARED_SWAPS: Feature[][] = [["chat", "coding"]];
+
+interface Config { now: () => number; switchers: Partial<Record<Feature, MaxSwitch>> }
+
+interface State {
+  mode: FeatureMode;
+  target: FeatureMode;
+  state: ModeState;
+  held_by: string;
+  since: number;
+  grace_ms: number;
+  releases_at: number | null;
+  pinned: boolean;
+  reason: string | null;
+}
+
+let config: Config | null = null;
+let states: Map<Feature, State> = new Map();
+
+const defaultState = (feature: Feature): State => ({
+  mode: "normal", target: "normal", state: "stable", held_by: "none",
+  since: 0, grace_ms: DEFAULT_GRACE_MS[feature], releases_at: null,
+  pinned: false, reason: null,
+});
+
+export function configureFeatureModes(options: Config): void {
+  config = options;
+}
+export function resetFeatureModesForTests(): void {
+  config = null;
+  states = new Map(FEATURES.map((f) => [f, defaultState(f)]));
+}
+
+resetFeatureModesForTests();
+
+function resolve(feature: Feature): State {
+  if (!FEATURES.includes(feature)) {
+    throw new Error(`Unknown feature. Use one of: ${FEATURES.join(", ")}.`);
+  }
+  let st = states.get(feature);
+  if (!st) {
+    st = defaultState(feature);
+    states.set(feature, st);
+  }
+  return st;
+}
+const nowMs = () => (config ? config.now() : Date.now());
+const switcherFor = (feature: Feature) => config?.switchers[feature] ?? undefined;
+const releaseSpan = (st: State) => (st.pinned ? PIN_CAP_MS : st.grace_ms);
+const label = (feature: Feature) => feature.charAt(0).toUpperCase() + feature.slice(1);
+const message = (err: unknown) => (err instanceof Error ? err.message : String(err));
+
+function view(feature: Feature, st: State): FeatureModeRecord {
+  const available = Boolean(switcherFor(feature));
+  return {
+    feature, modes: ["normal", "max"], mode: st.mode, target: st.target,
+    state: st.state, held_by: st.held_by, since: st.since, grace_ms: st.grace_ms,
+    releases_at: st.releases_at, pinned: st.pinned, reason: st.reason,
+    max_available: available, max_unavailable_reason: available ? null : NO_SWITCH_REASON,
+  };
+}
+
+function checkGrace(graceMs: number | undefined): void {
+  if (graceMs !== undefined && (graceMs < MIN_GRACE_MS || graceMs > MAX_GRACE_MS)) {
+    throw new Error(GRACE_ERROR);
+  }
+}
+
+function holderOfSharedMax(feature: Feature): Feature | undefined {
+  const group = SHARED_SWAPS.find((g) => g.includes(feature));
+  if (!group) return undefined;
+  return group.find((other) => other !== feature && states.get(other)?.mode === "max");
+}
+
+async function goMax(feature: Feature, st: State, heldBy: string, graceMs?: number): Promise<State> {
+  const sw = switcherFor(feature);
+  if (!sw) throw new Error(NO_SWITCH_REASON);
+  const holder = holderOfSharedMax(feature);
+  if (holder) throw new Error(`${label(holder)} already holds Max. Release it first.`);
+  st.grace_ms = graceMs ?? st.grace_ms;
+  st.target = "max";
+  st.state = "switching";
+  try {
+    await sw.toMax();
+  } catch (err) {
+    Object.assign(st, { mode: "normal", state: "failed", held_by: "none", releases_at: null, reason: message(err) });
+    throw err;
+  }
+  Object.assign(st, { mode: "max", target: "max", state: "stable", reason: null, held_by: heldBy, since: nowMs() });
+  st.releases_at = st.since + releaseSpan(st);
+  return st;
+}
+
+async function goNormal(feature: Feature, st: State): Promise<State> {
+  if (st.mode === "normal") return st;
+  const sw = switcherFor(feature);
+  if (!sw) throw new Error(NO_SWITCH_REASON);
+  st.target = "normal";
+  st.state = "switching";
+  try {
+    await sw.toNormal();
+  } catch (err) {
+    Object.assign(st, { mode: "max", state: "failed", reason: message(err) });
+    throw err;
+  }
+  Object.assign(st, {
+    mode: "normal", target: "normal", state: "stable", held_by: "none",
+    since: nowMs(), releases_at: null, pinned: false, reason: null,
+  });
+  return st;
+}
+
+export async function setFeatureMode(
+  feature: Feature,
+  mode: FeatureMode,
+  options: { held_by: string; pinned?: boolean; grace_ms?: number },
+): Promise<FeatureModeRecord> {
+  const st = resolve(feature);
+  checkGrace(options.grace_ms);
+  if (mode === "max") {
+    const wasPinned = st.pinned;
+    st.pinned = Boolean(options.pinned);
+    try { await goMax(feature, st, options.held_by, options.grace_ms); } catch (err) { st.pinned = wasPinned; throw err; }
+  } else {
+    await goNormal(feature, st);
+  }
+  return view(feature, st);
+}
+
+export function touchFeatureMode(feature: Feature, options?: { inFlight?: number }): FeatureModeRecord {
+  const st = resolve(feature);
+  if (st.mode === "max") {
+    const busy = options?.inFlight !== undefined && options.inFlight > 0;
+    st.releases_at = busy ? null : nowMs() + releaseSpan(st);
+  }
+  return view(feature, st);
+}
+
+export async function tickFeatureModes(): Promise<void> {
+  const now = nowMs();
+  for (const feature of FEATURES) {
+    const st = states.get(feature);
+    if (st && st.mode === "max" && st.releases_at !== null && st.releases_at <= now) {
+      await goNormal(feature, st);
+    }
+  }
+}
+
+export async function releaseFeatureMode(feature: Feature): Promise<FeatureModeRecord> {
+  const st = resolve(feature);
+  await goNormal(feature, st);
+  return view(feature, st);
+}
+export function getFeatureMode(feature: Feature): FeatureModeRecord {
+  const st = resolve(feature);
+  return view(feature, st);
+}
+export function listFeatureModes(): FeatureModeRecord[] {
+  return FEATURES.map((feature) => view(feature, resolve(feature)));
+}
