@@ -7,7 +7,7 @@ import type { Context } from "hono";
 import { apiRouter, ErrorSchema } from "@maipai/core/src/openapi";
 import type { AppEnv } from "@/types";
 import {
-  FEATURES, LEVELS, getFeatureMode, listFeatureModes, releaseFeatureMode, setFeatureLevel, touchFeatureMode,
+  FEATURES, LEVELS, getFeatureMode, listFeatureModes, releaseFeatureMode, setFeatureLevel, setFeatureMode, touchFeatureMode,
   type Feature, type FeatureModeRecord,
 } from "@/lib/featureModes";
 
@@ -104,7 +104,10 @@ featureModesRoutes.openapi(putRoute, async (c) => {
   const level = body.level ?? (body.mode === "max" ? "max" : body.mode === "normal" ? "standard" : undefined);
   if (!level) return c.json({ error: "Send a level (reduced, standard, boost or max)." }, 400);
   try {
-    const record = await setFeatureLevel(feature as Feature, level, { held_by: body.held_by, pinned: body.pinned, grace_ms: body.grace_ms });
+    // The older `mode: max` keeps its own answer for a feature with no switch (409 with the reason); `level` is checked against the levels offered.
+    const record = body.level === undefined && body.mode === "max"
+      ? await setFeatureMode(feature as Feature, "max", { held_by: body.held_by, pinned: body.pinned, grace_ms: body.grace_ms })
+      : await setFeatureLevel(feature as Feature, level, { held_by: body.held_by, pinned: body.pinned, grace_ms: body.grace_ms });
     return c.json(row(record), 200);
   } catch (err) { return isFeature(feature) ? refused(c, err) : unknownFeature(c, err); }
 });

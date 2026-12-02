@@ -37,10 +37,10 @@ export function FeatureModes({ notify }: { notify: Notify }) {
               pills={<><Pill tone={r.level === "standard" ? "ok" : "warn"}>{levelName(r.level)}</Pill><Pill tone={r.pinned ? "warn" : "muted"}>{r.pinned ? "Pinned" : "Automatic"}</Pill></>}
               detail={featureLine(r, Date.now())}
               actions={<>
-                <Select value={r.level} disabled={featureBusy(r)} onValueChange={(level) => void act(() => api.setFeatureLevel(r.feature, level, level !== "max" || r.pinned), `${featureName(r.feature)} is now ${levelName(level as Level)}.`)}>
+                {r.levels.length > 1 && <Select value={r.level} disabled={featureBusy(r)} onValueChange={(level) => void act(() => api.setFeatureLevel(r.feature, level, level !== "max" || r.pinned), `${featureName(r.feature)} is now ${levelName(level as Level)}.`)}>
                   <SelectTrigger className="w-32" aria-label={`${featureName(r.feature)} level`}><SelectValue /></SelectTrigger>
                   <SelectContent>{r.levels.map((l) => <SelectItem key={l} value={l} disabled={l === "max" && !r.max_available}>{levelName(l)}</SelectItem>)}</SelectContent>
-                </Select>
+                </Select>}
                 <Button variant="outline" size="sm" disabled={featureBusy(r) || (!r.pinned && r.mode !== "max")} onClick={() => void act(() => api.releaseFeatureMode(r.feature), `${featureName(r.feature)} is back to automatic.`)}>Release</Button>
               </>} />
           ))}

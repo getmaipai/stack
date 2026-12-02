@@ -2,11 +2,14 @@ import { describe, expect, test } from "bun:test";
 import { featureLine, featureName, levelName } from "./featureModeText";
 import type { FeatureModeRecord } from "./featureModeText";
 
-const base: FeatureModeRecord = { feature: "chat", modes: ["normal", "max"], mode: "normal", target: "normal", state: "stable", held_by: "none", since: 0, grace_ms: 180000, releases_at: null, pinned: false, pin: null, level: "standard", levels: ["reduced", "standard", "max"], enforced: true, enforced_note: null, reason: null, max_available: true, max_unavailable_reason: null };
+const base: FeatureModeRecord = { feature: "chat", modes: ["normal", "max"], mode: "normal", target: "normal", state: "stable", held_by: "none", since: 0, grace_ms: 180000, releases_at: null, pinned: false, pin: null, level: "standard", levels: ["standard", "max"], enforced: true, enforced_note: null, reason: null, max_available: true, max_unavailable_reason: null };
 
 describe("feature level words", () => {
   test("plain names", () => { expect(featureName("picture")).toBe("Pictures"); expect(featureName("other")).toBe("other"); expect(levelName("boost")).toBe("Boost"); });
-  test("automatic Standard", () => { expect(featureLine(base, 0)).toBe("Automatic. Standard unless something needs more."); });
+  test("automatic Standard", () => {
+    expect(featureLine(base, 0)).toBe("Automatic. Standard unless something needs more.");
+    expect(featureLine({ ...base, levels: ["standard"] }, 0)).toBe("Standard only. This feature has no other level to pin yet.");
+  });
   test("a pin says its level, who set it, and that it stays", () => {
     const pinned = { ...base, level: "reduced" as const, pinned: true, pin: { level: "reduced" as const, set_by: "operator", since: 0 }, enforced: false, enforced_note: "Saved. Nothing applies the reduced level to chat yet, so it runs as it did before." };
     expect(featureLine(pinned, 0)).toBe("Pinned to Reduced by the operator. It stays until you release it. Saved. Nothing applies the reduced level to chat yet, so it runs as it did before.");

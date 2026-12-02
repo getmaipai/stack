@@ -10,13 +10,14 @@ export type Feature = (typeof FEATURES)[number];
 export type FeatureMode = "normal" | "max";
 export const LEVELS = ["reduced", "standard", "boost", "max"] as const;
 export type Level = (typeof LEVELS)[number];
-/** The levels each feature offers. Standard is always one (it means no change). */
+/** The levels each feature offers: only those something really applies. Standard is always one (it means no change).
+ * A feature without a level simply cannot be pinned to it. Add a level here in the same change that makes it do something. */
 export const FEATURE_LEVELS: Record<Feature, Level[]> = {
-  chat: ["reduced", "standard", "max"],
+  chat: ["standard", "max"],
   coding: ["standard", "max"],
-  picture: ["standard", "boost", "max"],
-  image: ["standard", "boost", "max"],
-  music: ["standard", "boost", "max"],
+  picture: ["standard"],
+  image: ["standard"],
+  music: ["standard"],
 };
 export interface Pin { level: Level; set_by: string; since: number }
 type ModeState = "stable" | "switching" | "failed";

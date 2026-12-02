@@ -24,5 +24,5 @@ export function featureLine(r: FeatureModeRecord, now: number): string {
     const mins = Math.max(0, Math.round((r.releases_at - now) / 60000));
     return `Automatic Max, held by ${holder(r.held_by)}. Returns to Standard in about ${mins} min if unused.`;
   }
-  return "Automatic. Standard unless something needs more.";
+  return r.levels.length > 1 ? "Automatic. Standard unless something needs more." : "Standard only. This feature has no other level to pin yet.";
 }

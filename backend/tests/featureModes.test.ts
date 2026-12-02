@@ -101,34 +101,30 @@ test("a pinned Max has no timer and stays until released", async () => {
   expect(getFeatureMode("coding")).toMatchObject({ mode: "normal", pinned: false, pin: null, level: "standard" });
 });
 
-test("a feature can be pinned to any level it offers, and the pin is held until released", async () => {
-  const r = await setFeatureLevel("chat", "reduced", { held_by: "person_1" });
-  expect(r).toMatchObject({ level: "reduced", pinned: true, pin: { level: "reduced", set_by: "person_1" }, mode: "normal", enforced: false });
-  expect(r.enforced_note).toBe("Saved. Nothing applies the reduced level to chat yet, so it runs as it did before.");
-  clock += 48 * 60 * 60_000;
-  await tickFeatureModes();
-  expect(getFeatureMode("chat").level).toBe("reduced");
-  expect((await setFeatureLevel("picture", "boost", { held_by: "operator" })).pin).toMatchObject({ level: "boost" });
-  expect(getFeatureMode("picture").levels).toEqual(["standard", "boost", "max"]);
-  expect(getFeatureMode("chat").levels).toEqual(["reduced", "standard", "max"]);
-  await releaseFeatureMode("chat");
-  expect(getFeatureMode("chat")).toMatchObject({ level: "standard", pinned: false, pin: null, enforced: true });
+test("each feature offers only the levels something applies", () => {
+  expect(getFeatureMode("chat").levels).toEqual(["standard", "max"]);
+  expect(getFeatureMode("coding").levels).toEqual(["standard", "max"]);
+  for (const f of ["picture", "image", "music"] as const) expect(getFeatureMode(f).levels).toEqual(["standard"]);
+  expect(getFeatureMode("chat").enforced).toBe(true);
 });
 
 test("a level the feature does not offer is refused in plain words", async () => {
   await expect(setFeatureLevel("coding", "boost", { held_by: "operator" })).rejects.toThrow("Coding has no boost level. Use one of: standard, max.");
+  await expect(setFeatureLevel("chat", "reduced", { held_by: "operator" })).rejects.toThrow("Chat has no reduced level. Use one of: standard, max.");
+  await expect(setFeatureLevel("picture", "boost", { held_by: "operator" })).rejects.toThrow("Picture has no boost level. Use one of: standard.");
+  expect(getFeatureMode("picture").pinned).toBe(false);
 });
 
-test("moving from a pinned Max to a pinned level drops Max and keeps one pin", async () => {
+test("a pinned Max is replaced by Standard held, keeping one pin", async () => {
   await setFeatureLevel("chat", "max", { held_by: "operator", pinned: true });
-  const r = await setFeatureLevel("chat", "reduced", { held_by: "operator" });
+  const r = await setFeatureLevel("chat", "standard", { held_by: "operator", pinned: true });
   expect(calls).toContain("chat:normal");
-  expect(r).toMatchObject({ mode: "normal", level: "reduced", pin: { level: "reduced" } });
+  expect(r).toMatchObject({ mode: "normal", level: "standard", pin: { level: "standard" } });
 });
 
 test("Standard clears a pin unless asked to hold it", async () => {
-  await setFeatureLevel("picture", "boost", { held_by: "operator" });
-  expect(await setFeatureLevel("picture", "standard", { held_by: "operator" })).toMatchObject({ pinned: false, level: "standard" });
+  await setFeatureLevel("chat", "max", { held_by: "operator", pinned: true });
+  expect(await setFeatureLevel("chat", "standard", { held_by: "operator" })).toMatchObject({ pinned: false, level: "standard" });
   expect(await setFeatureLevel("picture", "standard", { held_by: "operator", pinned: true })).toMatchObject({ pinned: true, level: "standard" });
 });
 
