@@ -1,0 +1,96 @@
+// MODES-STACK-02: the per-feature mode records over HTTP. Each feature runs in
+// normal or max; max is one real swap shared by chat and coding, so the routes
+// report who holds it and when it is released. Unknown features, bad bodies and
+// unusable switches get a plain sentence, never a stack trace.
+import { createRoute, z } from "@hono/zod-openapi";
+import type { Context } from "hono";
+import { apiRouter, ErrorSchema } from "@maipai/core/src/openapi";
+import type { AppEnv } from "@/types";
+import {
+  FEATURES, getFeatureMode, listFeatureModes, releaseFeatureMode, setFeatureMode,
+  type Feature, type FeatureModeRecord,
+} from "@/lib/featureModes";
+
+const Mode = z.enum(["normal", "max"]);
+/** The idle time the library accepts, checked here so a bad one answers 400. */
+const GRACE_ERROR = "The idle time must be between 1 minute and 8 hours.";
+const MIN_GRACE_MS = 60_000, MAX_GRACE_MS = 28_800_000;
+
+/** One feature's record: what it runs now, where it is going, who holds Max and when it lets go. */
+const ModeRecord = z.object({
+  feature: z.enum(FEATURES), modes: z.array(Mode), mode: Mode, target: Mode,
+  state: z.enum(["stable", "switching", "failed"]), held_by: z.string(), since: z.number(),
+  grace_ms: z.number(), releases_at: z.number().nullable(), pinned: z.boolean(),
+  reason: z.string().nullable(), max_available: z.boolean(), max_unavailable_reason: z.string().nullable(),
+}).openapi("FeatureModeRecord");
+const Body = z.object({
+  mode: Mode,
+  held_by: z.string().min(1).max(80),
+  pinned: z.boolean().optional(),
+  grace_ms: z.number().int(GRACE_ERROR).min(MIN_GRACE_MS, GRACE_ERROR).max(MAX_GRACE_MS, GRACE_ERROR).optional(),
+});
+const featureParam = z.object({ feature: z.string() });
+const ok = (description: string) => ({ content: { "application/json": { schema: ModeRecord } }, description });
+
+const listRoute = createRoute({
+  method: "get", path: "/modes", tags: ["Modes"], summary: "Every feature and the mode it runs in",
+  responses: { 200: { content: { "application/json": { schema: z.object({ modes: z.array(ModeRecord) }) } }, description: "One record per feature, in feature order." } },
+});
+const getRoute = createRoute({
+  method: "get", path: "/modes/{feature}", tags: ["Modes"], summary: "One feature and the mode it runs in",
+  request: { params: featureParam },
+  responses: { 200: ok("The record for that feature."), 404: { content: { "application/json": { schema: ErrorSchema } }, description: "No such feature." } },
+});
+const putRoute = createRoute({
+  method: "put", path: "/modes/{feature}", tags: ["Modes"], summary: "Ask a feature to run in normal or max",
+  request: { params: featureParam, body: { content: { "application/json": { schema: Body } } } },
+  responses: {
+    200: ok("The record after the change."),
+    400: { content: { "application/json": { schema: ErrorSchema } }, description: "The mode or the idle time is not usable." },
+    404: { content: { "application/json": { schema: ErrorSchema } }, description: "No such feature." },
+    409: { content: { "application/json": { schema: ErrorSchema } }, description: "No switch for this feature, the shared switch is held elsewhere, or the switch failed." },
+  },
+});
+const deleteRoute = createRoute({
+  method: "delete", path: "/modes/{feature}", tags: ["Modes"], summary: "Release a feature back to normal now",
+  request: { params: featureParam },
+  responses: {
+    200: ok("The record after the release."),
+    404: { content: { "application/json": { schema: ErrorSchema } }, description: "No such feature." },
+    409: { content: { "application/json": { schema: ErrorSchema } }, description: "The shared switch is held elsewhere, or the switch failed." },
+  },
+});
+
+const isFeature = (value: string): value is Feature => (FEATURES as readonly string[]).includes(value);
+const message = (err: unknown) => (err instanceof Error ? err.message : String(err));
+
+/** No such feature: the sentence the library threw, at 404. */
+const unknownFeature = (c: Context, err: unknown) => c.json({ error: message(err) }, 404);
+/** An unusable idle time is a 400; a switch that is missing, held elsewhere or broken is a 409. */
+const refused = (c: Context, err: unknown) => {
+  const text = message(err);
+  return text === GRACE_ERROR ? c.json({ error: text }, 400) : c.json({ error: text }, 409);
+};
+type Row = z.infer<typeof ModeRecord>;
+/** The record as plain data, so the response is exactly what the library returned. */
+const row = (record: FeatureModeRecord): Row => JSON.parse(JSON.stringify(record)) as Row;
+
+export const featureModesRoutes = apiRouter<AppEnv>();
+featureModesRoutes.openapi(listRoute, (c) => c.json({ modes: listFeatureModes() }, 200));
+featureModesRoutes.openapi(getRoute, (c) => {
+  const { feature } = c.req.valid("param");
+  try { return c.json(row(getFeatureMode(feature as Feature)), 200); } catch (err) { return unknownFeature(c, err); }
+});
+featureModesRoutes.openapi(putRoute, async (c) => {
+  const { feature } = c.req.valid("param");
+  const body = c.req.valid("json");
+  try {
+    const record = await setFeatureMode(feature as Feature, body.mode, { held_by: body.held_by, pinned: body.pinned, grace_ms: body.grace_ms });
+    return c.json(row(record), 200);
+  } catch (err) { return isFeature(feature) ? refused(c, err) : unknownFeature(c, err); }
+});
+featureModesRoutes.openapi(deleteRoute, async (c) => {
+  const { feature } = c.req.valid("param");
+  try { return c.json(row(await releaseFeatureMode(feature as Feature)), 200); }
+  catch (err) { return isFeature(feature) ? c.json({ error: message(err) }, 409) : unknownFeature(c, err); }
+});

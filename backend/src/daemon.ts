@@ -65,6 +65,7 @@ import { setMetalCapBytes, getGovernorStatus } from "@/lib/governor";
 import { wireMaxWindowReduced } from "@/lib/maxWindowReduced";
 import { resetReducedChatOnBoot } from "@/lib/reducedChatLease";
 import { setupHomeModeRuntime } from "@/lib/homeModeRuntime";
+import { startFeatureModes } from "@/lib/featureModesRuntime";
 import { checkEngineUpdates } from "@/lib/engineUpdates";
 import { registerDiskVolumes } from "@/lib/disks";
 import { primeVolumes, startVolumeWatch } from "@/lib/volumeGuard";
@@ -196,6 +197,8 @@ async function serve(): Promise<void> {
   const selfCheck = setInterval(() => { void checkSelfUpdate(); }, 60 * 60_000);
   (selfCheck as unknown as { unref?: () => void }).unref?.();
   void checkSelfUpdate();
+  // MODES-STACK-02: the per-feature mode records; the tick releases a Max nobody touched.
+  const stopFeatureModes = startFeatureModes();
   // STACK-WATCH-01: the feeds Home registered are checked on their own schedule; an episode left mid-work by a restart goes back in the queue.
   const stopWatches = startWatchScheduler();
   const idle = setInterval(() => {
@@ -224,6 +227,7 @@ async function serve(): Promise<void> {
     stopBrowserSweeper();
     clearInterval(releaseCheck);
     clearInterval(selfCheck);
+    stopFeatureModes();
     stopWatches();
     stopSelfHeal();
     stopManagedPythonWatch();

@@ -1,0 +1,52 @@
+import { beforeEach, expect, test } from "bun:test";
+import { app } from "@/app";
+import { configureFeatureModes, resetFeatureModesForTests } from "@/lib/featureModes";
+
+let calls: string[];
+beforeEach(() => {
+  calls = [];
+  resetFeatureModesForTests();
+  configureFeatureModes({
+    now: () => 5_000_000,
+    switchers: { chat: { toMax: async () => { calls.push("chat:max"); }, toNormal: async () => { calls.push("chat:normal"); } } },
+  });
+});
+const json = (body: unknown) => ({ method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+
+test("GET /stack/v1/modes lists the five features", async () => {
+  const res = await app.request("/stack/v1/modes");
+  expect(res.status).toBe(200);
+  const body = await res.json() as { modes: Array<{ feature: string; mode: string }> };
+  expect(body.modes.map((m) => m.feature)).toEqual(["chat", "coding", "picture", "image", "music"]);
+});
+
+test("GET one feature, and an unknown one is a 404 with a sentence", async () => {
+  expect((await app.request("/stack/v1/modes/chat")).status).toBe(200);
+  const res = await app.request("/stack/v1/modes/video");
+  expect(res.status).toBe(404);
+  expect((await res.json() as { error: string }).error).toBe("Unknown feature. Use one of: chat, coding, picture, image, music.");
+});
+
+test("PUT sets Max with who holds it, DELETE releases it", async () => {
+  const put = await app.request("/stack/v1/modes/chat", json({ mode: "max", held_by: "person_1" }));
+  expect(put.status).toBe(200);
+  const row = await put.json() as { mode: string; held_by: string };
+  expect(row.mode).toBe("max"); expect(row.held_by).toBe("person_1");
+  const del = await app.request("/stack/v1/modes/chat", { method: "DELETE" });
+  expect(del.status).toBe(200);
+  expect((await del.json() as { mode: string }).mode).toBe("normal");
+  expect(calls).toEqual(["chat:max", "chat:normal"]);
+});
+
+test("PUT Max on a feature with no switch is a 409 with the reason", async () => {
+  const res = await app.request("/stack/v1/modes/picture", json({ mode: "max", held_by: "operator" }));
+  expect(res.status).toBe(409);
+  expect((await res.json() as { error: string }).error).toBe("No Max switch is built for this feature yet.");
+});
+
+test("PUT with a bad mode or idle time is a 400", async () => {
+  expect((await app.request("/stack/v1/modes/chat", json({ mode: "turbo", held_by: "x" }))).status).toBe(400);
+  const res = await app.request("/stack/v1/modes/chat", json({ mode: "max", held_by: "x", grace_ms: 1000 }));
+  expect(res.status).toBe(400);
+  expect((await res.json() as { error: string }).error).toBe("The idle time must be between 1 minute and 8 hours.");
+});
