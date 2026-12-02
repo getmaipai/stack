@@ -327,11 +327,18 @@ export class OpenAIEngineClient implements EngineClient {
 }
 
 /** Splash answers 404 to a model name it does not serve, and the coding wires carry the role name (`coding`) or whatever a client sent: every request to it is renamed to the one name it serves (the pin's id, `--served-model-name`). */
+/** SPLASH-THINK-NAME-01: the Stack and its wires call the per-request thinking budget `thinking_budget_tokens`; Splash reads `thinking_token_budget` and silently ignored the other name, so the budget the Stack clamped never reached the engine (found 2026-12-02: the engine thought up to its launch default whatever was sent). The rename happens once, here at the final engine boundary, and the old key is dropped. A body without a budget is returned as is. */
+export function splashThinkingWire(body: Record<string, unknown>): Record<string, unknown> {
+  if (body.thinking_budget_tokens === undefined) return body;
+  const { thinking_budget_tokens, ...rest } = body;
+  return { ...rest, thinking_token_budget: thinking_budget_tokens };
+}
+
 export class ServedNameClient implements EngineClient {
   constructor(private readonly inner: EngineClient, private readonly servedName: string) {}
   get baseUrl(): string { return this.inner.baseUrl; }
-  request(path: string, body: Record<string, unknown>, signal?: AbortSignal): Promise<{ status: number; body: unknown }> { return this.inner.request(path, { ...body, model: this.servedName }, signal); }
-  stream(path: string, body: Record<string, unknown>, signal?: AbortSignal): Promise<Response> { return this.inner.stream!(path, { ...body, model: this.servedName }, signal); }
+  request(path: string, body: Record<string, unknown>, signal?: AbortSignal): Promise<{ status: number; body: unknown }> { return this.inner.request(path, { ...splashThinkingWire(body), model: this.servedName }, signal); }
+  stream(path: string, body: Record<string, unknown>, signal?: AbortSignal): Promise<Response> { return this.inner.stream!(path, { ...splashThinkingWire(body), model: this.servedName }, signal); }
   health(): Promise<boolean> { return this.inner.health(); }
 }
 

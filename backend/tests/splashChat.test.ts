@@ -8,7 +8,7 @@ import { STACK_CHAT_QWEN36_HUIHUI_35B_ABLITERATED_MODEL, STACK_CHAT_QWEN36_HUIHU
 import { clearModelsForTests, getModel, upsertModel } from "@/lib/modelStore";
 import { engineDir } from "@/lib/engineInstall";
 import { applyPendingSettings, __resetSettingsForTests, settingValues, updateSettings } from "@/settings";
-import { SplashChatClient, chatEngine, mapsModelWeights, selectableModels, selectedModel, resetSupervisorForTests, setCodingMachineFacts, setMachineTier, splashLaunchPlan, type EngineClient } from "@/lib/supervisor";
+import { ServedNameClient, SplashChatClient, splashThinkingWire, chatEngine, mapsModelWeights, selectableModels, selectedModel, resetSupervisorForTests, setCodingMachineFacts, setMachineTier, splashLaunchPlan, type EngineClient } from "@/lib/supervisor";
 import { splashHubDir, splashHomeDir, splashRoot, splashTmpDir } from "@/lib/splashStore";
 import { __setAppleChipForTests } from "@/lib/hardware";
 import { __resetHealthForTests, list as listHealth } from "@/lib/health";
@@ -152,10 +152,10 @@ test("Splash chat client preserves streaming/tool/usage fields, reasoning split 
   const result = await client.request("/v1/chat/completions", body);
   expect((result.body as { choices: Array<{ message: { reasoning_content: string; content: string; tool_calls: unknown[] } }>; usage: { prompt_tokens_details: { cached_tokens: number } } }).choices[0]!.message).toMatchObject({ reasoning_content: "thought", content: "answer", tool_calls: [{ id: "c1" }] });
   expect((result.body as { usage: { prompt_tokens_details: { cached_tokens: number } } }).usage.prompt_tokens_details.cached_tokens).toBe(8);
-  expect(seen[0]!.body).toMatchObject({ temperature: 0.7, top_p: 0.8, top_k: 20, presence_penalty: 1.5, model: "huihui", thinking_budget_tokens: 2000 });
+  expect(seen[0]!.body).toMatchObject({ temperature: 0.7, top_p: 0.8, top_k: 20, presence_penalty: 1.5, model: "huihui", thinking_token_budget: 2000 });
   const minor = { model: "chat", messages: [], reasoning_effort: "none", thinking_budget_tokens: 9000 };
   await client.request("/v1/chat/completions", minor);
-  expect(seen[1]!.body).toMatchObject({ reasoning_effort: "none", thinking_budget_tokens: 2000, chat_template_kwargs: { enable_thinking: false } });
+  expect(seen[1]!.body).toMatchObject({ reasoning_effort: "none", thinking_token_budget: 2000, chat_template_kwargs: { enable_thinking: false } });
   const streamed = await client.stream("/v1/chat/completions", body); expect(streamed.headers.get("content-type")).toContain("text/event-stream");
   const text = await streamed.text(); expect(text).toContain("reasoning_content"); expect(text).toContain("tool_calls"); expect(text).toContain("cached_tokens");
   const controller = new AbortController(); controller.abort(); await expect(client.stream("/v1/chat/completions", body, controller.signal)).rejects.toThrow();
@@ -278,4 +278,18 @@ test("chat wire contract: every chat engine answers a plain request without thin
       expect(["auto", "mlx-serve", "omlx"]).toContain(choice);
     }
   }
+});
+
+// SPLASH-THINK-NAME-01 (2026-12-02): Splash reads `thinking_token_budget` and ignored `thinking_budget_tokens`, so the clamped budget never reached the engine.
+test("the final Splash boundary sends the thinking budget under the name Splash reads and drops the one it ignored (chat and coding clients)", async () => {
+  expect(splashThinkingWire({ model: "x", thinking_budget_tokens: 512, max_tokens: 900 })).toEqual({ model: "x", max_tokens: 900, thinking_token_budget: 512 });
+  expect(splashThinkingWire({ model: "x", thinking_budget_tokens: 0 })).toEqual({ model: "x", thinking_token_budget: 0 });
+  const plain = { model: "x", messages: [] };
+  expect(splashThinkingWire(plain)).toBe(plain);
+  const seen: Array<Record<string, unknown>> = [];
+  const inner: EngineClient = { baseUrl: "http://127.0.0.1:1", request: async (_p, body) => { seen.push(body); return { status: 200, body: {} }; }, health: async () => true } as EngineClient;
+  await new ServedNameClient(inner, "coder").request("/v1/chat/completions", { messages: [], thinking_budget_tokens: 1500 });
+  await new SplashChatClient(inner, "huihui", { thinking_budget_ceiling: 2000, source: "catalog" }).request("/v1/chat/completions", { messages: [], thinking_budget_tokens: 700, chat_template_kwargs: { enable_thinking: true } });
+  expect(seen[0]).toMatchObject({ model: "coder", thinking_token_budget: 1500 }); expect(seen[0]).not.toHaveProperty("thinking_budget_tokens");
+  expect(seen[1]).toMatchObject({ model: "huihui", thinking_token_budget: 700 }); expect(seen[1]).not.toHaveProperty("thinking_budget_tokens");
 });
