@@ -317,6 +317,20 @@ test("non-streaming and streaming coding requests on every generation path drop 
   }
 });
 
+test("with the benchmark opt-in on, the coding role keeps the caller's sampling and the pin fills only what is missing; off again, it is dropped", async () => {
+  updateSettings({ "stack.engines.coding.client_sampling": true });
+  try {
+    seen = [];
+    await requestRole("coding", "/v1/chat/completions", { model: "coding", messages: [], temperature: 0.3, top_k: 5 });
+    expect(seen[0]!.body).toMatchObject({ temperature: 0.3, top_k: 5, top_p: 0.95, presence_penalty: 0.0 });
+  } finally {
+    updateSettings({ "stack.engines.coding.client_sampling": false });
+  }
+  seen = [];
+  await requestRole("coding", "/v1/chat/completions", { model: "coding", messages: [], temperature: 0.3, top_k: 5 });
+  expect(seen[0]!.body).toMatchObject({ temperature: 1.0, top_k: 20 });
+});
+
 test("the token-count paths carry no sampling for the coding role", async () => {
   await requestRole("coding", "/v1/messages/count_tokens", { model: "coding", messages: [] });
   expect(seen[0]!.body).toEqual({ model: "coding", messages: [] });

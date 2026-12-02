@@ -2718,7 +2718,7 @@ export function withPinSampling(modelId: string | null, body: Record<string, unk
  * role keeps its rule: the pin fills only what the request left out, on
  * `/v1/chat/completions` when not streaming and on any path when streaming. */
 function samplingFor(role: RoleId, requested: RoleId, path: string, modelId: string | null, body: Record<string, unknown>, streaming: boolean): Record<string, unknown> {
-  if (role === HEAVY_ROLE && requested === HEAVY_ROLE) return CODING_GENERATION_PATHS.includes(path) ? withPinSampling(modelId, dropClientSampling(body)) : body;
+  if (role === HEAVY_ROLE && requested === HEAVY_ROLE) return CODING_GENERATION_PATHS.includes(path) ? withPinSampling(modelId, settingValues()["stack.engines.coding.client_sampling"] === true ? body : dropClientSampling(body)) : body;
   return withPinSampling(streaming || path === "/v1/chat/completions" ? modelId : null, body);
 }
 
