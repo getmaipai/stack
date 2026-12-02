@@ -19,6 +19,7 @@ interface ModeRow {
   feature?: string;
   mode?: string;
   level?: string;
+  levels?: string[];
   held_by?: string;
   state?: string;
   releases_at?: number | null;
@@ -80,12 +81,13 @@ async function call(
 function describe(row: ModeRow, now: number): string {
   const feature = row.feature ?? "?";
   const mode = row.level ?? row.mode ?? "?";
-  let line = `${feature.padEnd(8)}${mode.padEnd(9)}${row.held_by ?? "none"}`;
+  let line = `${feature.padEnd(10)}${mode.padEnd(9)}${row.held_by ?? "none"}`;
   if (row.pinned) line += " pinned until released";
   else if (typeof row.releases_at === "number") line += ` automatic, ends in ${Math.max(0, Math.ceil((row.releases_at - now) / 60_000))} min`;
   else line += " automatic";
   if (row.state === "failed" && row.reason) line += ` ${row.reason}`;
-  if (row.max_available === false) line += " no Max switch yet";
+  if (row.max_available === false && (row.levels ?? ["max"]).includes("max")) line += " no Max switch yet";
+  if (row.levels && row.levels.length === 1) line += " standard only";
   return line;
 }
 
