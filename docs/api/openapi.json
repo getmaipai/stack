@@ -2343,7 +2343,8 @@
             "enum": [
               "chat",
               "coding",
-              "picture",
+              "pictures",
+              "video",
               "image",
               "music"
             ]
