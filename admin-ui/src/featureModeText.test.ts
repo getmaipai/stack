@@ -5,7 +5,7 @@ import type { FeatureModeRecord } from "./featureModeText";
 const base: FeatureModeRecord = { feature: "chat", modes: ["normal", "max"], mode: "normal", target: "normal", state: "stable", held_by: "none", since: 0, grace_ms: 180000, releases_at: null, pinned: false, pin: null, level: "standard", levels: ["standard", "max"], enforced: true, enforced_note: null, reason: null, max_available: true, max_unavailable_reason: null };
 
 describe("feature level words", () => {
-  test("plain names", () => { expect(featureName("picture")).toBe("Pictures"); expect(featureName("other")).toBe("other"); expect(levelName("boost")).toBe("Boost"); });
+  test("plain names", () => { expect(featureName("pictures")).toBe("Pictures"); expect(featureName("video")).toBe("Video"); expect(featureName("other")).toBe("other"); expect(levelName("boost")).toBe("Boost"); });
   test("automatic Standard", () => {
     expect(featureLine(base, 0)).toBe("Automatic. Standard unless something needs more.");
     expect(featureLine({ ...base, levels: ["standard"] }, 0)).toBe("Standard only. This feature has no other level to pin yet.");
