@@ -1,18 +1,23 @@
 import { beforeEach, expect, test } from "bun:test";
 import {
-  FEATURES, configureFeatureModes, getFeatureMode, listFeatureModes, releaseFeatureMode, setFeatureLevel, setFeatureMode,
+  FEATURES, configureFeatureModes, getFeatureMode, listFeatureModes, releaseFeatureMode, restoreFeaturePins, setFeatureLevel, setFeatureMode,
   tickFeatureModes, touchFeatureMode, resetFeatureModesForTests,
 } from "@/lib/featureModes";
 
 let clock = 0;
 let calls: string[];
 let failNext: string | null;
+let refusal: string | null;
+let saved: Record<string, unknown>;
 
 function setup() {
-  clock = 1_000_000; calls = []; failNext = null;
+  clock = 1_000_000; calls = []; failNext = null; refusal = null; saved = {};
   resetFeatureModesForTests();
   configureFeatureModes({
     now: () => clock,
+    reducers: { chat: { apply: async () => { calls.push("chat:reduced"); }, clear: async () => { calls.push("chat:full"); } } },
+    checkPin: (_feature, level) => (level === "standard" || level === "reduced" ? null : refusal),
+    store: { load: () => saved as never, save: (pins) => { saved = JSON.parse(JSON.stringify(pins)); } },
     // Only chat and coding have a real Max switch today (the coding-mode swap); the others do not.
     switchers: {
       chat: { toMax: async () => { calls.push("chat:max"); if (failNext) { const m = failNext; failNext = null; throw new Error(m); } }, toNormal: async () => { calls.push("chat:normal"); } },
@@ -102,7 +107,7 @@ test("a pinned Max has no timer and stays until released", async () => {
 });
 
 test("each feature offers only the levels something applies", () => {
-  expect(getFeatureMode("chat").levels).toEqual(["standard", "max"]);
+  expect(getFeatureMode("chat").levels).toEqual(["reduced", "standard", "max"]);
   expect(getFeatureMode("coding").levels).toEqual(["standard", "max"]);
   for (const f of ["pictures", "video"] as const) expect(getFeatureMode(f).levels).toEqual(["standard", "boost"]);
   for (const f of ["image", "music"] as const) expect(getFeatureMode(f).levels).toEqual(["standard"]);
@@ -111,7 +116,7 @@ test("each feature offers only the levels something applies", () => {
 
 test("a level the feature does not offer is refused in plain words", async () => {
   await expect(setFeatureLevel("coding", "boost", { held_by: "operator" })).rejects.toThrow("Coding has no boost level. Use one of: standard, max.");
-  await expect(setFeatureLevel("chat", "reduced", { held_by: "operator" })).rejects.toThrow("Chat has no reduced level. Use one of: standard, max.");
+  await expect(setFeatureLevel("coding", "reduced", { held_by: "operator" })).rejects.toThrow("Coding has no reduced level. Use one of: standard, max.");
   await expect(setFeatureLevel("music", "boost", { held_by: "operator" })).rejects.toThrow("Music has no boost level. Use one of: standard.");
   expect(getFeatureMode("music").pinned).toBe(false);
 });
@@ -195,4 +200,62 @@ test("a Max the record did not start shows up, held by unknown, on the first row
 test("features with no switch ignore the engine's real mode", () => {
   configureFeatureModes({ now: () => clock, realMode: () => "max", switchers: {} });
   expect(getFeatureMode("pictures").mode).toBe("normal");
+});
+
+test("chat pins to Reduced until released, and release puts it back", async () => {
+  const r = await setFeatureLevel("chat", "reduced", { held_by: "operator" });
+  expect(r).toMatchObject({ level: "reduced", pinned: true, pin: { level: "reduced" }, mode: "normal", enforced: true });
+  expect(calls).toEqual(["chat:reduced"]);
+  clock += 72 * 60 * 60_000;
+  await tickFeatureModes();
+  expect(getFeatureMode("chat").level).toBe("reduced");
+  await releaseFeatureMode("chat");
+  expect(calls).toEqual(["chat:reduced", "chat:full"]);
+  expect(getFeatureMode("chat")).toMatchObject({ level: "standard", pinned: false });
+});
+
+test("moving a Reduced pin to Max puts chat back first, and back to Standard clears it", async () => {
+  await setFeatureLevel("chat", "reduced", { held_by: "operator" });
+  await setFeatureLevel("chat", "max", { held_by: "operator", pinned: true });
+  expect(calls).toEqual(["chat:reduced", "chat:full", "chat:max"]);
+  expect(getFeatureMode("chat")).toMatchObject({ level: "max", pin: { level: "max" } });
+});
+
+test("a pin the automation refuses is not saved, and nothing is applied", async () => {
+  refusal = "Coding is pinned to Max and holds the machine, so Chat cannot also be pinned to Max. Release Coding first.";
+  await expect(setFeatureLevel("chat", "max", { held_by: "operator", pinned: true })).rejects.toThrow(refusal);
+  await expect(setFeatureLevel("pictures", "boost", { held_by: "operator" })).rejects.toThrow(refusal);
+  expect(calls).toEqual([]);
+  expect(getFeatureMode("chat")).toMatchObject({ pinned: false, level: "standard" });
+  // Standard is never checked: it only frees room.
+  expect((await setFeatureLevel("chat", "standard", { held_by: "operator", pinned: true })).pinned).toBe(true);
+});
+
+test("an automatic Max (no pin) is not asked of the pin check", async () => {
+  refusal = "no";
+  await setFeatureMode("chat", "max", { held_by: "person_1" });
+  expect(getFeatureMode("chat").mode).toBe("max");
+});
+
+test("pins are saved on every change and put back at boot", async () => {
+  await setFeatureLevel("pictures", "boost", { held_by: "operator" });
+  await setFeatureLevel("chat", "reduced", { held_by: "operator" });
+  expect(Object.keys(saved).sort()).toEqual(["chat", "pictures"]);
+  const keep = JSON.parse(JSON.stringify(saved));
+  setup(); saved = keep; calls = [];
+  await restoreFeaturePins();
+  expect(getFeatureMode("pictures")).toMatchObject({ level: "boost", pinned: true });
+  expect(getFeatureMode("chat")).toMatchObject({ level: "reduced", pinned: true });
+  expect(calls).toEqual(["chat:reduced"]);
+  await releaseFeatureMode("pictures");
+  expect(Object.keys(saved)).toEqual(["chat"]);
+});
+
+test("a pin that cannot be re-applied at boot stays on the record with the reason", async () => {
+  await setFeatureLevel("chat", "reduced", { held_by: "operator" });
+  const keep = JSON.parse(JSON.stringify(saved));
+  setup(); saved = keep;
+  configureFeatureModes({ now: () => clock, switchers: {}, reducers: { chat: { apply: async () => { throw new Error("Chat could not change its size just now. Try again in a moment."); }, clear: async () => {} } }, store: { load: () => saved as never, save: () => {} } });
+  await restoreFeaturePins();
+  expect(getFeatureMode("chat")).toMatchObject({ level: "reduced", pinned: true, state: "failed", reason: "Chat could not change its size just now. Try again in a moment." });
 });

@@ -8,8 +8,8 @@ export type ReducedControlResult =
   | { status: 200; body: { ok: true; swap_ms: number; reduced: boolean } }
   | { status: 202; body: { ok: false; waiting: true; reduced: boolean } }
   | { status: 409 | 503; body: { ok: false; reason: string; reduced: boolean } };
-/** Reduced is one state with holders (MEM-LADDER-01): Home (the tiers route, renewed by Home), the Max window (renewed by the Stack) and the memory watchdog. Chat returns to the full model only when no holder remains. */
-export type ReducedHolder = "home" | "max-window" | "watchdog";
+/** Reduced is one state with holders (MEM-LADDER-01): Home (the tiers route, renewed by Home), the Max window (renewed by the Stack), the memory watchdog and an admin's pin (held until released, never dropped by the lease timer). Chat returns to the full model only when no holder remains. */
+export type ReducedHolder = "home" | "max-window" | "watchdog" | "pin";
 const holders = new Set<ReducedHolder>();
 export function reducedHolders(): ReducedHolder[] { return [...holders]; }
 type Deps = { enter: () => Promise<Swap>; leave: () => Promise<Swap> };
