@@ -7,7 +7,7 @@ import type { Context } from "hono";
 import { apiRouter, ErrorSchema } from "@maipai/core/src/openapi";
 import type { AppEnv } from "@/types";
 import {
-  FEATURES, getFeatureMode, listFeatureModes, releaseFeatureMode, setFeatureMode,
+  FEATURES, getFeatureMode, listFeatureModes, releaseFeatureMode, setFeatureMode, touchFeatureMode,
   type Feature, type FeatureModeRecord,
 } from "@/lib/featureModes";
 
@@ -29,6 +29,9 @@ const Body = z.object({
   pinned: z.boolean().optional(),
   grace_ms: z.number().int(GRACE_ERROR).min(MIN_GRACE_MS, GRACE_ERROR).max(MAX_GRACE_MS, GRACE_ERROR).optional(),
 });
+const TouchBody = z.object({
+  in_flight: z.number().int("The in-flight count must be a whole number.").min(0, "The in-flight count cannot be negative.").optional(),
+});
 const featureParam = z.object({ feature: z.string() });
 const ok = (description: string) => ({ content: { "application/json": { schema: ModeRecord } }, description });
 
@@ -49,6 +52,15 @@ const putRoute = createRoute({
     400: { content: { "application/json": { schema: ErrorSchema } }, description: "The mode or the idle time is not usable." },
     404: { content: { "application/json": { schema: ErrorSchema } }, description: "No such feature." },
     409: { content: { "application/json": { schema: ErrorSchema } }, description: "No switch for this feature, the shared switch is held elsewhere, or the switch failed." },
+  },
+});
+const touchRoute = createRoute({
+  method: "post", path: "/modes/{feature}/touch", tags: ["Modes"], summary: "Keep a feature's Max on while it is in use",
+  request: { params: featureParam, body: { content: { "application/json": { schema: TouchBody } } } },
+  responses: {
+    200: ok("The record after the touch."),
+    400: { content: { "application/json": { schema: ErrorSchema } }, description: "The in-flight count is not a whole number of requests." },
+    404: { content: { "application/json": { schema: ErrorSchema } }, description: "No such feature." },
   },
 });
 const deleteRoute = createRoute({
@@ -88,6 +100,12 @@ featureModesRoutes.openapi(putRoute, async (c) => {
     const record = await setFeatureMode(feature as Feature, body.mode, { held_by: body.held_by, pinned: body.pinned, grace_ms: body.grace_ms });
     return c.json(row(record), 200);
   } catch (err) { return isFeature(feature) ? refused(c, err) : unknownFeature(c, err); }
+});
+featureModesRoutes.openapi(touchRoute, (c) => {
+  const { feature } = c.req.valid("param");
+  const body = c.req.valid("json") as { in_flight?: number };
+  try { return c.json(row(touchFeatureMode(feature as Feature, { inFlight: body.in_flight })), 200); }
+  catch (err) { return unknownFeature(c, err); }
 });
 featureModesRoutes.openapi(deleteRoute, async (c) => {
   const { feature } = c.req.valid("param");

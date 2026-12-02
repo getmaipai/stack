@@ -40,7 +40,12 @@ const DEFAULT_GRACE_MS: Record<Feature, number> = {
 // chat and coding share one real swap, so only one of them may hold Max.
 const SHARED_SWAPS: Feature[][] = [["chat", "coding"]];
 
-interface Config { now: () => number; switchers: Partial<Record<Feature, MaxSwitch>> }
+interface Config {
+  now: () => number;
+  switchers: Partial<Record<Feature, MaxSwitch>>;
+  /** What the engine really runs, when there is an engine to ask. Null means unknown. */
+  realMode?: (feature: Feature) => FeatureMode | null;
+}
 
 interface State {
   mode: FeatureMode;
@@ -100,6 +105,32 @@ function view(feature: Feature, st: State): FeatureModeRecord {
   };
 }
 
+/** Adopts what the engine really runs into the records without touching any
+ * switcher: a Max the engine lost is cleared, a Max the engine has but no
+ * record knows about is adopted by the first feature of its shared group. */
+function sync(): void {
+  if (!config?.realMode) return;
+  const now = nowMs();
+  for (const feature of FEATURES) {
+    const st = states.get(feature);
+    if (!st || !switcherFor(feature) || st.state === "switching") continue;
+    const real = config.realMode(feature);
+    if (real === "normal" && st.mode === "max") {
+      Object.assign(st, {
+        mode: "normal", target: "normal", state: "stable", held_by: "none",
+        since: now, releases_at: null, pinned: false, reason: null,
+      });
+    } else if (real === "max") {
+      const group = SHARED_SWAPS.find((g) => g.includes(feature)) ?? [feature];
+      if (feature !== group[0] || group.some((m) => states.get(m)?.mode === "max")) continue;
+      Object.assign(st, {
+        mode: "max", target: "max", state: "stable", held_by: "unknown",
+        since: now, releases_at: now + releaseSpan(st), reason: null,
+      });
+    }
+  }
+}
+
 function checkGrace(graceMs: number | undefined): void {
   if (graceMs !== undefined && (graceMs < MIN_GRACE_MS || graceMs > MAX_GRACE_MS)) {
     throw new Error(GRACE_ERROR);
@@ -155,6 +186,7 @@ export async function setFeatureMode(
   mode: FeatureMode,
   options: { held_by: string; pinned?: boolean; grace_ms?: number },
 ): Promise<FeatureModeRecord> {
+  sync();
   const st = resolve(feature);
   checkGrace(options.grace_ms);
   if (mode === "max") {
@@ -168,6 +200,7 @@ export async function setFeatureMode(
 }
 
 export function touchFeatureMode(feature: Feature, options?: { inFlight?: number }): FeatureModeRecord {
+  sync();
   const st = resolve(feature);
   if (st.mode === "max") {
     const busy = options?.inFlight !== undefined && options.inFlight > 0;
@@ -177,6 +210,7 @@ export function touchFeatureMode(feature: Feature, options?: { inFlight?: number
 }
 
 export async function tickFeatureModes(): Promise<void> {
+  sync();
   const now = nowMs();
   for (const feature of FEATURES) {
     const st = states.get(feature);
@@ -187,14 +221,17 @@ export async function tickFeatureModes(): Promise<void> {
 }
 
 export async function releaseFeatureMode(feature: Feature): Promise<FeatureModeRecord> {
+  sync();
   const st = resolve(feature);
   await goNormal(feature, st);
   return view(feature, st);
 }
 export function getFeatureMode(feature: Feature): FeatureModeRecord {
+  sync();
   const st = resolve(feature);
   return view(feature, st);
 }
 export function listFeatureModes(): FeatureModeRecord[] {
+  sync();
   return FEATURES.map((feature) => view(feature, resolve(feature)));
 }

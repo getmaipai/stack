@@ -130,3 +130,31 @@ test("chat and coding share the one coding-mode swap: Max on one is Max on the o
 test("an unknown feature is refused with the list of features", () => {
   expect(() => getFeatureMode("video" as never)).toThrow("Unknown feature. Use one of: chat, coding, picture, image, music.");
 });
+
+test("a Max the engine no longer has is cleared from the record (the engine's real mode wins)", async () => {
+  let real: "normal" | "max" = "normal";
+  configureFeatureModes({ now: () => clock, realMode: () => real, switchers: { chat: { toMax: async () => { calls.push("chat:max"); real = "max"; }, toNormal: async () => { calls.push("chat:normal"); real = "normal"; } }, coding: { toMax: async () => {}, toNormal: async () => {} } } });
+  await setFeatureMode("chat", "max", { held_by: "person_1", pinned: true });
+  expect(getFeatureMode("chat").mode).toBe("max");
+  real = "normal"; // something outside the record put the engine back
+  const row = getFeatureMode("chat");
+  expect(row.mode).toBe("normal"); expect(row.held_by).toBe("none"); expect(row.pinned).toBe(false); expect(row.releases_at).toBeNull();
+  expect(calls).toEqual(["chat:max"]);
+});
+
+test("a Max the record did not start shows up, held by unknown, on the first row that shares the swap, and still ends by the timer", async () => {
+  let real: "normal" | "max" = "max";
+  configureFeatureModes({ now: () => clock, realMode: () => real, switchers: { chat: { toMax: async () => {}, toNormal: async () => { calls.push("chat:normal"); real = "normal"; } }, coding: { toMax: async () => {}, toNormal: async () => { calls.push("coding:normal"); real = "normal"; } } } });
+  const chat = getFeatureMode("chat");
+  expect(chat.mode).toBe("max"); expect(chat.held_by).toBe("unknown"); expect(chat.releases_at).toBe(clock + 3 * 60_000);
+  expect(getFeatureMode("coding").mode).toBe("normal");
+  clock += 3 * 60_000;
+  await tickFeatureModes();
+  expect(getFeatureMode("chat").mode).toBe("normal");
+  expect(calls).toEqual(["chat:normal"]);
+});
+
+test("features with no switch ignore the engine's real mode", () => {
+  configureFeatureModes({ now: () => clock, realMode: () => "max", switchers: {} });
+  expect(getFeatureMode("picture").mode).toBe("normal");
+});

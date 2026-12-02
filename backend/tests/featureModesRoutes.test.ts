@@ -50,3 +50,14 @@ test("PUT with a bad mode or idle time is a 400", async () => {
   expect(res.status).toBe(400);
   expect((await res.json() as { error: string }).error).toBe("The idle time must be between 1 minute and 8 hours.");
 });
+
+test("POST touch restarts the timer, and in_flight keeps the mode with no timer", async () => {
+  await app.request("/stack/v1/modes/chat", json({ mode: "max", held_by: "person_1" }));
+  const busy = await app.request("/stack/v1/modes/chat/touch", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ in_flight: 1 }) });
+  expect(busy.status).toBe(200);
+  expect((await busy.json() as { releases_at: number | null }).releases_at).toBeNull();
+  const done = await app.request("/stack/v1/modes/chat/touch", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ in_flight: 0 }) });
+  expect((await done.json() as { releases_at: number | null }).releases_at).toBe(5_000_000 + 3 * 60_000);
+  expect((await app.request("/stack/v1/modes/video/touch", { method: "POST", headers: { "content-type": "application/json" }, body: "{}" })).status).toBe(404);
+  expect((await app.request("/stack/v1/modes/chat/touch", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ in_flight: -1 }) })).status).toBe(400);
+});

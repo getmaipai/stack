@@ -35,7 +35,11 @@ async function moveTo(next: HomeMode): Promise<void> {
  * coding, plus the release tick. Returns the stop function for shutdown. */
 export function startFeatureModes(): () => void {
   const swap: MaxSwitch = { toMax: () => moveTo("coding"), toNormal: () => moveTo("normal") };
-  configureFeatureModes({ now: Date.now, switchers: { chat: swap, coding: swap } });
+  configureFeatureModes({
+    now: Date.now,
+    switchers: { chat: swap, coding: swap },
+    realMode: () => (homeModeView().mode === "coding" ? "max" : "normal"),
+  });
   const timer = setInterval(() => { void tickFeatureModes(); }, TICK_MS);
   timer.unref?.();
   return () => { clearInterval(timer); };
