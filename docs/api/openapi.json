@@ -2396,6 +2396,60 @@
           "pinned": {
             "type": "boolean"
           },
+          "pin": {
+            "type": "object",
+            "nullable": true,
+            "properties": {
+              "level": {
+                "type": "string",
+                "enum": [
+                  "reduced",
+                  "standard",
+                  "boost",
+                  "max"
+                ]
+              },
+              "set_by": {
+                "type": "string"
+              },
+              "since": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "level",
+              "set_by",
+              "since"
+            ]
+          },
+          "level": {
+            "type": "string",
+            "enum": [
+              "reduced",
+              "standard",
+              "boost",
+              "max"
+            ]
+          },
+          "levels": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "reduced",
+                "standard",
+                "boost",
+                "max"
+              ]
+            }
+          },
+          "enforced": {
+            "type": "boolean"
+          },
+          "enforced_note": {
+            "type": "string",
+            "nullable": true
+          },
           "reason": {
             "type": "string",
             "nullable": true
@@ -2419,6 +2473,11 @@
           "grace_ms",
           "releases_at",
           "pinned",
+          "pin",
+          "level",
+          "levels",
+          "enforced",
+          "enforced_note",
           "reason",
           "max_available",
           "max_unavailable_reason"
@@ -60511,7 +60570,7 @@
         "tags": [
           "Modes"
         ],
-        "summary": "Ask a feature to run in normal or max",
+        "summary": "Set a feature to a level, or pin it there",
         "parameters": [
           {
             "schema": {
@@ -60528,6 +60587,15 @@
               "schema": {
                 "type": "object",
                 "properties": {
+                  "level": {
+                    "type": "string",
+                    "enum": [
+                      "reduced",
+                      "standard",
+                      "boost",
+                      "max"
+                    ]
+                  },
                   "mode": {
                     "type": "string",
                     "enum": [
@@ -60550,7 +60618,6 @@
                   }
                 },
                 "required": [
-                  "mode",
                   "held_by"
                 ]
               }
@@ -60569,7 +60636,7 @@
             }
           },
           "400": {
-            "description": "The mode or the idle time is not usable.",
+            "description": "The level or the idle time is not usable.",
             "content": {
               "application/json": {
                 "schema": {
