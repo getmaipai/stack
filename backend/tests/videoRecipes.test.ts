@@ -96,3 +96,13 @@ describe("Max HD row (measured in the proof of concept, not yet re-measured by t
     expect(ltx25MaxRefusal(1920, 1088, 145)).toContain("at most 5 seconds");
   });
 });
+
+test("ltx clip recipe describes connected multishot cuts", () => {
+  const ltx = PACK_SOURCES.find((item) => item.dir === "ltx-2-5-q8-distilled-mlx")!;
+  const recipe = ltx.recipes["recipes/clip.md"]!;
+  expect(recipe).toMatch(/two to four connected shots/i);
+  expect(recipe).toMatch(/one paragraph/i);
+  expect(recipe).toMatch(/after (?:each|every) cut/i);
+  expect(recipe).toMatch(/framing/i);
+  expect(recipe).toMatch(/identity/i);
+});
