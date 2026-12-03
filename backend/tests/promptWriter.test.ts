@@ -176,6 +176,18 @@ describe("sound", () => {
 });
 
 describe("writerData", () => {
+  test("ltx clip recipe offers subtle film grain without requiring it", () => {
+    const ltxRecipes = [
+      packFile("ltx-2-5-q8-distilled-mlx"),
+      packFile("ltx-2-5-bf16-distilled-mlx-max"),
+    ];
+    for (const recipe of ltxRecipes) {
+      expect(recipe).toMatch(/subtle, fine film grain/i);
+      expect(recipe).toMatch(/optional|such as|can include|may include/i);
+    }
+    expect(packFile("minimax-h3")).not.toMatch(/film grain/i);
+  });
+
   test("the real pack files parse to the pack data", () => {
     expect(writerData(H3_RECIPE)).toEqual(H3);
     expect(writerData(LTX_RECIPE)).toEqual(LTX);
