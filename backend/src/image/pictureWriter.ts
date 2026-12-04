@@ -2,7 +2,7 @@ import type { StackMakeRequest } from "@maipai/spec/stack/ts/stack-make.js";
 import { parseRecipe } from "@/lib/recipe";
 import { keptSentences } from "@/video/promptWriter";
 
-export type PictureWriterId = "klein-prose";
+export type PictureWriterId = "prose-paragraph";
 export interface PictureWriterData { writer: PictureWriterId }
 type PictureBrief = Extract<StackMakeRequest, { job: "picture" }>["brief"];
 
@@ -15,8 +15,8 @@ export function pictureWriterData(recipeText: string): PictureWriterData | null 
     if (match) writer = match[1]!.trim();
   }
   if (writer === undefined) return null;
-  if (writer !== "klein-prose") {
-    throw new Error(`The writer line in recipes/picture.md names "${writer}", which is not a known picture writer. Change it to: klein-prose.`);
+  if (writer !== "prose-paragraph") {
+    throw new Error(`The writer line in recipes/picture.md names "${writer}", which is not a known picture writer. Change it to: prose-paragraph.`);
   }
   return { writer };
 }

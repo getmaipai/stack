@@ -10,13 +10,13 @@ const KLEIN = pictureWriterData(recipe("flux3-image-klein"))!;
 const description = "a readable fallback";
 
 describe("picture writer data", () => {
-  test("opts the Klein recipe in", () => expect(KLEIN).toEqual({ writer: "klein-prose" }));
+  test("opts the Klein recipe in", () => expect(KLEIN).toEqual({ writer: "prose-paragraph" }));
   test("leaves other and unmarked recipes on the legacy path", () => {
     expect(pictureWriterData(recipe("minimax-h3-image"))).toBeNull();
     expect(pictureWriterData("{description}\n---measured---\nbench note")).toBeNull();
   });
   test("reports an unknown writer with the allowed id", () => {
-    expect(() => pictureWriterData("{description}\n---measured---\nwriter: other")).toThrow('The writer line in recipes/picture.md names "other", which is not a known picture writer. Change it to: klein-prose.');
+    expect(() => pictureWriterData("{description}\n---measured---\nwriter: other")).toThrow('The writer line in recipes/picture.md names "other", which is not a known picture writer. Change it to: prose-paragraph.');
   });
 });
 
