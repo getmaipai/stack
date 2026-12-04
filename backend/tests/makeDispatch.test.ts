@@ -189,6 +189,12 @@ test("an LTX Max clip's prompt is one paragraph with the line in quotes, and the
   expect(first.slice(0, look.length)).toBe(second.slice(0, look.length));
   expect(clipBody(b, only(b))).toMatchObject({ prompt_writer: { id: "ltx-paragraph", version: "1" } });
 });
+test("an LTX clip dispatch passes its render brief to the paragraph writer", () => {
+  const req = clipReq({ description: "a dog", brief: { v: 1, subject: "a brown dog with a white chest", action: ["trots along the waterline", "stops and shakes off"], setting: "a quiet beach at sunrise", light: "Low sun from the left, soft and golden.", camera: { framing: "wide", move: "slowly pushes in", after: "The dog fills the frame." }, mood_cues: ["ears up and tail wagging"] }, sound: "Gentle waves wash the shore." });
+  const plan = planMake(req, [ready("ltx-2-5-q8-distilled-mlx")]); if (!plan.ok) throw new Error("not planned");
+  expect(clipBody(req, plan).prompt).toBe("A wide shot. A brown dog with a white chest trots along the waterline, then stops and shakes off. The scene takes place in a quiet beach at sunrise. Low sun from the left, soft and golden. Ears up and tail wagging. The camera slowly pushes in. The dog fills the frame. Gentle waves wash the shore.");
+  expect(clipBody(req, plan)).toMatchObject({ prompt_hints: ["brief_aspects:subject,action,setting,light,camera,mood", "brief_version:1"] });
+});
 test("a pack with no writer keeps the plain recipe and sends no writer fields", () => {
   const planned = clipPlanned();
   const plain = { ...planned, serving: { ...planned.serving, pack: { ...planned.serving.pack, recipes: { ...planned.serving.pack.recipes, [planned.serving.job.recipe]: "{description}\n---measured---\nA measured note." } } } } as typeof planned;

@@ -116,7 +116,7 @@ export function clipBody(request: ClipRequest, plan: Planned, route?: { name: st
   // VF-PROMPT-01: a pack whose clip recipe declares a prompt writer gets the prompt in its engine's own format, written from the typed request (the person's
   // words, structured dialogue, pictures, the film's look); a pack without one keeps the plain recipe. The writer and its hints go to the receipt, never the text.
   const data = writerData(recipe);
-  const written = data ? writePrompt({ description: request.description, ...(request.dialogue ? { dialogue: request.dialogue } : {}), seconds: request.seconds, startPicture: request.start_picture !== undefined, endPicture: request.end_picture !== undefined, ...(request.look !== undefined ? { look: request.look } : {}), ...(request.sound !== undefined ? { sound: request.sound } : {}) }, data) : null;
+  const written = data ? writePrompt({ description: request.description, ...(request.dialogue ? { dialogue: request.dialogue } : {}), seconds: request.seconds, startPicture: request.start_picture !== undefined, endPicture: request.end_picture !== undefined, ...(request.look !== undefined ? { look: request.look } : {}), ...(request.sound !== undefined ? { sound: request.sound } : {}), ...(request.brief !== undefined ? { brief: request.brief } : {}) }, data) : null;
   return {
     model: plan.serving.part.id, prompt: minorFilled?.prompt ?? (written ? written.text : fillRecipe(recipe, { description: request.description })),
     ...(request.audience === "minor" && plan.serving.job.negative_prompt ? { negative_prompt: [...plan.serving.job.negative_prompt] } : {}),
