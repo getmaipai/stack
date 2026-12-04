@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { app } from "@/app";
 import { __resetGovernorForTests, __setGovernorTuningForTestsOnly } from "@/lib/governor";
 import { __resetJobsForTests } from "@/lib/jobs";
-import { STACK_MODELS, STACK_MUSIC_MODEL, STACK_MUSIC_YUE2, STACK_MUSIC_YUE2_ID } from "@/lib/modelCatalog";
+import { STACK_MODELS, STACK_MUSIC_WHISPER, STACK_MUSIC_MODEL, STACK_MUSIC_YUE2, STACK_MUSIC_YUE2_ID } from "@/lib/modelCatalog";
 import { clearModelsForTests, upsertModel } from "@/lib/modelStore";
 import { registerMusicJobs } from "@/music/jobs";
 import { __resetMusicProvenanceForTests } from "@/music/provenance";
@@ -93,6 +93,7 @@ test("with the model installed a song with lyrics runs on the words engine and s
   expect(response.status).toBe(200);
   const body = await response.json() as Made;
   expect(body.data[0]!.model).toBe(STACK_MUSIC_YUE2_ID);
+  expect(body.data[0]).toMatchObject({ revision: STACK_MUSIC_YUE2.revision, licence: STACK_MUSIC_YUE2.license });
   expect(words).toHaveLength(1);
   expect(words[0]).toMatchObject({ task: "text2music", engine: "words", seed: 9, duration_s: 60, caption: song.caption, lyrics: song.lyrics, ckpt_dir: "/models/music" });
   expect(base).toHaveLength(0);
@@ -154,4 +155,23 @@ test("GET /stack/v1/music names the song model, what it is used for and what is 
   expect(before.music.song_model).toMatchObject({ id: STACK_MUSIC_YUE2_ID, installed: false, max_seconds: 180, used_for: "new songs with words", peak_gb: 16, memory_limit_gb: 36 });
   expect(before.music.song_model.remaining_bytes).toBe(STACK_MUSIC_YUE2.download!.approx_bytes);
   expect(before.music.install.models.map((model) => model.id)).toContain(STACK_MUSIC_YUE2_ID);
+});
+
+test("regression: the sung-word checker's config.json pin is the measured hash (a wrong hash made every fresh install of it fail, 2026-12-04)", () => {
+  const config = STACK_MUSIC_WHISPER.download!.files!.find((file) => file.path === "config.json")!;
+  expect(config.sha256).toBe("b34fc29e4e11e0a25e812775dd67f4dd16fc2c8eb43d28ae25ff7d660ecb6379");
+  expect(config.bytes).toBe(268);
+});
+
+test("a computer with only the song model installed still has music: the role and the status route are not 'not installed'", async () => {
+  musicGen.useDeps({ ...scripted(base), installed: () => false });
+  yueSong.useDeps({ ...scripted(words), installed: () => false });
+  const none = await (await app.request("/stack/v1/music")).json() as { music: { state: string } };
+  expect(none.music.state).toBe("not-installed");
+  yueSong.useDeps({ ...scripted(words), installed: () => true });
+  const only = await (await app.request("/stack/v1/music")).json() as { music: { state: string } };
+  expect(only.music.state).toBe("needs-setup");
+  expect(await post({ ...song })).toBeDefined();
+  const roles = await (await app.request("/stack/v1/roles")).json() as { roles: Array<{ id: string; state: { state: string } }> };
+  expect(roles.roles.find((role) => role.id === "music")!.state.state).not.toBe("notInstalled");
 });

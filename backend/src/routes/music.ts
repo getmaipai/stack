@@ -18,7 +18,7 @@ import {
   memoryVerdict, MUSIC_DEFAULT_SECONDS, MUSIC_GEN_NAME, MUSIC_GEN_VERSION, MUSIC_MAX_BPM, MUSIC_MAX_EXTEND_SECONDS, MUSIC_MAX_SOURCE_BYTES, MUSIC_MAX_TEXT_CHARS, MUSIC_MIN_BPM, MUSIC_MIN_EXTEND_SECONDS,
   MUSIC_MIN_SECONDS, MUSIC_PEAK_BYTES, MUSIC_QUEUE_MAX, musicGen, musicGenEnvironmentReady, musicWhisperRuntimeAvailable, musicGenSourceInstalled, tierAvailability, tierLimits,
 } from "@/music/musicGen";
-import { YUE2_MAX_SECONDS, YUE2_MEMORY_LIMIT_GB, YUE2_PEAK_BYTES } from "@/music/songEngine";
+import { musicStatusAll, songWorkerAlive, YUE2_MAX_SECONDS, YUE2_MEMORY_LIMIT_GB, YUE2_PEAK_BYTES } from "@/music/songEngine";
 import { STACK_MUSIC_YUE2_ID, STACK_MUSIC_MODEL_ID, STACK_MUSIC_SFT_ID, STACK_MUSIC_WHISPER_ID, STACK_MUSIC_XL_ID } from "@/lib/modelCatalog";
 
 const PlanModelSchema = z.object({
@@ -48,7 +48,7 @@ export const musicRoutes = apiRouter<AppEnv>();
 
 musicRoutes.openapi(statusRoute, async (c) => {
   const availability = tierAvailability();
-  const status = musicGen.status();
+  const status = musicStatusAll();
   const tierLimit = availability.available ? tierLimits(availability.tier) : null;
   const installed = listModels().map(modelView).filter((model) => model.state === "installed").map((model) => model.id);
   const models = musicInstallModels(installed);
@@ -68,7 +68,7 @@ musicRoutes.openapi(statusRoute, async (c) => {
     },
     quality: tierLimit?.quality ?? [], default_quality: tierLimit?.default_quality ?? null,
     tasks: availability.available ? ["text2music", "cover", "repaint", "extend", "edit"] : [],
-    worker: { alive: musicGen.workerAlive, idle_exit_seconds: Math.round(engineIdleMs("music") / 1000) },
+    worker: { alive: songWorkerAlive(), idle_exit_seconds: Math.round(engineIdleMs("music") / 1000) },
     environment: { engine: pin ? `${pin.name} ${pin.tag}` : MUSIC_GEN_NAME, version: MUSIC_GEN_VERSION, source: musicGenSourceInstalled(), ready: musicGenEnvironmentReady() },
     boost_model: tierLimit?.quality.includes("detailed") ? { id: STACK_MUSIC_XL_ID, installed: boostModels.every((model) => model.installed), models: boostModels, remaining_bytes: boostModels.filter((model) => !model.installed).reduce((sum, model) => sum + model.approx_bytes, 0) } : null,
     max_model: tierLimit?.quality.includes("max") ? { id: STACK_MUSIC_SFT_ID, installed: maxModels.every((model) => model.installed), models: maxModels, remaining_bytes: maxModels.filter((model) => !model.installed).reduce((sum, model) => sum + model.approx_bytes, 0) } : null,

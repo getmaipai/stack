@@ -9,7 +9,7 @@ import { getModel, isModelSelectable } from "@/lib/modelStore";
 import { codingCannotFitReason, getRoleStatus, identityCheck, lastRealRequestAt, processRoleFor, selectedModel } from "@/lib/supervisor";
 import { getReducedChatState } from "@/lib/reducedChat";
 import { videoRoleState } from "@/video/videoGen";
-import { musicRoleState } from "@/music/musicGen";
+import { musicRoleStateAll } from "@/music/songEngine";
 import { imageEngineActive, imageRoleState } from "@/images/imageEngine";
 import { currentHomeMode, homeModeSwitching } from "@/lib/homeMode";
 
@@ -74,7 +74,7 @@ export function resolveRoleState(role: RoleId): RoleStateRecord {
   // The video role has no process the supervisor spawns: its worker lives in the video service.
   if (role === "video") return videoRoleState();
   // The music role likewise: its worker lives in the music service.
-  if (role === "music") return musicRoleState();
+  if (role === "music") return musicRoleStateAll();
   // The image role runs on the picture worker when its weights are installed (IMGGEN-STACK-01); otherwise on the supervised ComfyUI.
   if (role === "image" && imageEngineActive()) return imageRoleState();
   const flat = flatState(role);

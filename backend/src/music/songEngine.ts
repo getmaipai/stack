@@ -19,9 +19,10 @@ import { engineTagRoot } from "@/lib/store/layout";
 import { ensureUvEnvironment, managedEnv, uvEnvironmentReady, uvVenvPath, uvVenvPython, type UvEnvironmentSpec } from "@/lib/uvEnvironment";
 import { readdirSync } from "@/lib/fs";
 import {
-  MusicError, MusicGenService, workerHandle,
-  type MusicGenDeps, type MusicRunFields,
+  MusicError, MusicGenService, musicGen, musicRoleState, workerHandle,
+  type MusicGenDeps, type MusicRunFields, type MusicState,
 } from "./musicGen";
+import type { RoleStateRecord } from "@/roles";
 import workerScript from "./yue2_worker.py" with { type: "file" };
 import darwinArm64Requirements from "./song-gen.darwin-arm64.requirements.txt" with { type: "file" };
 
@@ -130,3 +131,23 @@ export const yue2Deps: MusicGenDeps = {
 /** The song-with-words service: one worker per song, the same run/queue/lease behaviour as the the base song engine service. */
 export const yueSong = new MusicGenService(yue2Deps, YUE2_LEDGER);
 setWarmWorkerUnload(YUE2_LEDGER, () => yueSong.stopIfIdle());
+
+// ---- the music role as a whole: either engine being installed makes music available ----
+const STATE_RANK: Record<MusicState, number> = { running: 6, building: 5, idle: 4, "needs-setup": 3, "not-installed": 2, off: 1, unsupported: 0 };
+/** The service status the music routes show: the base engine's, unless the words engine is installed and further along (a computer that installed only the song model still has music). */
+export function musicStatusAll(): ReturnType<MusicGenService["status"]> {
+  const base = musicGen.status();
+  if (!yueSong.hasModels()) return base;
+  const song = yueSong.status();
+  const best = STATE_RANK[song.state] > STATE_RANK[base.state] ? song : base;
+  return { ...best, models: base.models || song.models };
+}
+const ROLE_RANK: Record<string, number> = { ready: 3, loaded: 2, installed: 1, notInstalled: 0 };
+/** The music role's state for /stack/v1/roles: the better of the two engines'. */
+export function musicRoleStateAll(now = Date.now()): RoleStateRecord {
+  const base = musicRoleState(musicGen, now);
+  if (!yueSong.hasModels()) return base;
+  const song = musicRoleState(yueSong, now);
+  return (ROLE_RANK[song.state] ?? 0) > (ROLE_RANK[base.state] ?? 0) ? song : base;
+}
+export const songWorkerAlive = (): boolean => musicGen.workerAlive || yueSong.workerAlive;

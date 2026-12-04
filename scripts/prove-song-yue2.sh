@@ -60,8 +60,10 @@ json GET /stack/v1/music | python3 -c "import json,sys;m=json.load(sys.stdin)['m
 
 step "2. install the component (the folder, then the environment)"
 T=$(now)
+if json GET /stack/v1/music | python3 -c "import json,sys;sys.exit(0 if json.load(sys.stdin)['music']['song_model']['installed'] else 1)"; then echo "already installed (KEEP_DATA=1)"; else
 JOB="$(json POST "/stack/v1/components/$ID/install" '{}' | field "['job']")"
 follow_job "$JOB"
+fi
 echo "installed in $(since "$T")"
 json GET /stack/v1/music | python3 -c "import json,sys;m=json.load(sys.stdin)['music'];print('song_model installed',m['song_model']['installed'],'| environment',m.get('environment'))"
 

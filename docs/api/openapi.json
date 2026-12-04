@@ -10512,6 +10512,14 @@
                           "bytes": {
                             "type": "integer"
                           },
+                          "revision": {
+                            "type": "string",
+                            "description": "The pinned revision of the model that made the song (absent for an edit that ran no model). Callers stamp provenance from this instead of keeping a model table."
+                          },
+                          "licence": {
+                            "type": "string",
+                            "description": "The licence of that model as the Stack pins it."
+                          },
                           "lrc": {
                             "type": "string",
                             "nullable": true,
@@ -10593,6 +10601,14 @@
                           },
                           "bytes": {
                             "type": "integer"
+                          },
+                          "revision": {
+                            "type": "string",
+                            "description": "The pinned revision of the model that made the song (absent for an edit that ran no model). Callers stamp provenance from this instead of keeping a model table."
+                          },
+                          "licence": {
+                            "type": "string",
+                            "description": "The licence of that model as the Stack pins it."
                           },
                           "lrc": {
                             "type": "string",
@@ -11000,6 +11016,14 @@
                           },
                           "bytes": {
                             "type": "integer"
+                          },
+                          "revision": {
+                            "type": "string",
+                            "description": "The pinned revision of the model that made the song (absent for an edit that ran no model). Callers stamp provenance from this instead of keeping a model table."
+                          },
+                          "licence": {
+                            "type": "string",
+                            "description": "The licence of that model as the Stack pins it."
                           },
                           "lrc": {
                             "type": "string",
