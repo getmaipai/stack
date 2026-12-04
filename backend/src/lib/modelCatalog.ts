@@ -877,14 +877,15 @@ export const STACK_MUSIC_WHISPER: CatalogModelLike = {
   download: { url: hfUrl(`${MUSIC_WHISPER_REPO}/resolve/${MUSIC_WHISPER_REVISION}/weights.npz`), sha256: MUSIC_WHISPER_FILES[0]!.sha256, approx_bytes: MUSIC_WHISPER_FILES.reduce((sum, file) => sum + file.bytes, 0), directory: "whisper-large-v3-turbo", files: MUSIC_WHISPER_FILES },
 };
 export const STACK_MUSIC_MODELS: CatalogModelLike[] = [STACK_MUSIC_MODEL, STACK_MUSIC_LM_06];
-// YUE2-STACK-01 (owner decision 2026-12-04, Home docs/design/music-engine-yue2-2026-12-04.md): the song-with-words model, YuE2-3B in the
-// 8-bit MLX port. One folder: the port's three source files (generate.py, yue2_model.py, yue2_vae.py, imported as shipped by
-// music/yue2_worker.py) and the 8bit/ package (weights, codec VAE, tokenizer, configs). Pinned to one commit; the sha256 values were
-// measured on the downloaded files. It runs in the music-gen environment; a song holds YUE2_PEAK_BYTES (music/songEngine.ts).
-const MUSIC_YUE2_REPO = "ahmadw/YuE2-3B-MLX";
-const MUSIC_YUE2_REVISION = "fe0a9050fd658257b486b880422d8872ee1f81e3";
+// YUE2-STACK-01 / YUE2CPP-01 (owner decision 2026-12-04, Home docs/design/music-engine-yue2-2026-12-04.md): the song-with-words model, YuE2-3B as
+// the 8-bit GGUF that yue2.cpp runs (the same weights Jesse's 2026-12-04 listening picked over the MLX port, which had a slight keyboard tone in the
+// guitars). Two files in one folder: the Q8_0 backbone and the F32 VAE (the VAE ships in F32 only, its weights are the audio). Pinned to one commit
+// of the Hugging Face repo; the sha256 values are the repo's own LFS hashes and were checked against the downloaded files. The runtime is built
+// from pinned source (packs/yue2-3b-q8-gguf/yue2cpp.ts) inside the song-gen environment; a song holds YUE2_PEAK_BYTES (music/songEngine.ts).
+const MUSIC_YUE2_REPO = "Serveurperso/YuE2-GGUF";
+const MUSIC_YUE2_REVISION = "e630f2b8f6aedf8254c3186438633c1b5eeaf80a";
 const MUSIC_YUE2_FILES = data.MUSIC_YUE2_FILES;
-export const STACK_MUSIC_YUE2_ID = "yue2-3b-mlx-8bit";
+export const STACK_MUSIC_YUE2_ID = "yue2-3b-q8-gguf";
 export const STACK_MUSIC_YUE2: CatalogModelLike = {
   id: STACK_MUSIC_YUE2_ID,
   role: "music",
@@ -895,10 +896,10 @@ export const STACK_MUSIC_YUE2: CatalogModelLike = {
   engine: MUSIC_ENGINE,
   sizing: { profile: "p64", quantization: "q8" },
   download: {
-    url: hfUrl(`${MUSIC_YUE2_REPO}/resolve/${MUSIC_YUE2_REVISION}/8bit/model.safetensors`),
+    url: hfUrl(`${MUSIC_YUE2_REPO}/resolve/${MUSIC_YUE2_REVISION}/${MUSIC_YUE2_FILES[0]!.path}`),
     sha256: MUSIC_YUE2_FILES[0]!.sha256,
     approx_bytes: MUSIC_YUE2_FILES.reduce((sum, file) => sum + file.bytes, 0),
-    directory: "YuE2-3B-MLX",
+    directory: "YuE2-GGUF",
     files: MUSIC_YUE2_FILES,
   },
 };

@@ -1,11 +1,13 @@
 #!/usr/bin/env bash
-# YUE2-STACK-01: one song with words through the public music route on a private Stack, from nothing. Starts the daemon on loopback with a clean
-# scratch data directory, installs the YuE2 component the way Home does (POST /stack/v1/components/<id>/install: the pinned 4.5 GB folder, every
-# file sha256 verified, then the song-gen environment through uv), installs the pinned sung-word checker, asks one song through
+# YUE2-STACK-01 / YUE2CPP-01: one song with words through the public music route on a private Stack, from nothing. Starts the daemon on loopback with a clean
+# scratch data directory, installs the YuE2 component the way Home does (POST /stack/v1/components/<id>/install: the pinned 4.3 GB GGUF folder, every
+# file sha256 verified, then the song-gen environment through uv and yue2.cpp built from pinned source), installs the pinned sung-word checker, asks one song through
 # POST /v1/audio/music (a caption, lyrics and a length, the shape Home sends), follows the job, fetches the file, and writes a proof file.
 # Touches nothing outside the repo and the scratch directory. Never run against the live Stack.
 #
 #   PORT=8791 DATA_DIR=~/scratch/maipai-weights/yue2-engine/stackdata PROOF=/path/proof.json bash scripts/prove-song-yue2.sh
+# CAPTION and LYRICS_FILE choose the song (default: a short acoustic folk one); IDLE_CHECK is a command that exits 0 when the computer may take a heavy job,
+# polled for up to an hour before the song starts (the install steps before it are downloads and one short build).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 PORT="${PORT:-8791}"
@@ -53,7 +55,7 @@ follow_job() {
   case "$S" in done*) return 0;; *) json GET "/stack/v1/jobs/$id" | head -c 600; echo; return 1;; esac
 }
 step() { echo; echo "== $*"; }
-ID=yue2-3b-mlx-8bit
+ID=yue2-3b-q8-gguf
 
 step "1. the music role before: the song model is listed, not installed"
 json GET /stack/v1/music | python3 -c "import json,sys;m=json.load(sys.stdin)['music'];print('state',m['state'],'tier',m['tier'],'song_model',json.dumps({k:m['song_model'][k] for k in ('id','installed','max_seconds','peak_gb','memory_limit_gb','remaining_bytes')}))"
@@ -73,15 +75,21 @@ JOB="$(json POST /stack/v1/models "$BODY" | field "['job']")"
 follow_job "$JOB"
 
 step "4. one song with words, the shape Home sends (lyrics given, not instrumental, no quality named)"
-CAPTION="English, acoustic folk, warm intimate male vocal, fingerpicked guitar, gentle, 90 BPM"
+CAPTION="${CAPTION:-English, acoustic folk, warm intimate male vocal, fingerpicked guitar, gentle, 90 BPM}"
 LYRICS=$'[Verse]\nThe kettle sings at break of day\nThe morning light spills down the hall\nI count the small things on the way\nAnd none of them are small at all\n\n[Chorus]\nHold the morning, hold it slow\nLet the quiet carry us home'
-REQ="$(CAPTION="$CAPTION" LYRICS="$LYRICS" SECS="$SECONDS_WANTED" python3 -c "import json,os;print(json.dumps({'task':'text2music','caption':os.environ['CAPTION'],'lyrics':os.environ['LYRICS'],'duration_s':int(os.environ['SECS']),'transcribe':True,'seed':7,'timeout_ms':2000}))")"
+if [ -n "${LYRICS_FILE:-}" ]; then LYRICS="$(cat "$LYRICS_FILE")"; fi
+if [ -n "${IDLE_CHECK:-}" ]; then
+  for _ in $(seq 1 360); do bash -c "$IDLE_CHECK" >/dev/null 2>&1 && break; echo "  waiting for the computer to be free for a heavy job"; pause 10; done
+  bash -c "$IDLE_CHECK" >/dev/null 2>&1 || { echo "the computer stayed busy; not starting the song"; exit 1; }
+fi
+REQ="$(CAPTION="$CAPTION" LYRICS="$LYRICS" SECS="$SECONDS_WANTED" python3 -c "import json,os;print(json.dumps({'task':'text2music','caption':os.environ['CAPTION'],'lyrics':os.environ['LYRICS'],'duration_s':int(os.environ['SECS']),'transcribe':True,'seed':int(os.environ.get('SEED','7')),'timeout_ms':2000}))")"
 T=$(now)
 JOB="$(json POST /v1/audio/music "$REQ" | field "['job']")"
 echo "job $JOB"
 while :; do
   S="$(json GET "/v1/audio/music/$JOB" | python3 -c "import json,sys;j=json.load(sys.stdin);print(j.get('state'),'|',j.get('stage_label') or j.get('phase'),'|',j.get('progress_fraction'),'|',j.get('error') or '')")"
   echo "  $S ($(since "$T"))"
+  for f in "$DATA"/engines/song-gen/*/run/song-*/request.json; do [ -f "$f" ] && python3 -c "import json,sys;print(json.load(open(sys.argv[1]))['style'])" "$f" > "$DATA/style-seen.txt" 2>/dev/null; done
   case "$S" in done*|failed*|cancelled*) break;; esac
   pause 8
 done
@@ -92,13 +100,13 @@ python3 - "$DATA/result.json" "$DATA/song.m4a" "$PROOF" "$ELAPSED" "$SECONDS_WAN
 import json, sys, os
 result = json.load(open(sys.argv[1])); song = sys.argv[2]
 d = (result.get("data") or [{}])[0]
-proof = {"model": d.get("model"), "state": result.get("state"), "requested_seconds": int(sys.argv[5]), "duration_s": d.get("duration_s"), "mlx_peak_gb": d.get("mlx_peak_gb"),
-         "bytes": os.path.getsize(song) if os.path.exists(song) else 0, "wall_clock": sys.argv[4], "task": d.get("task"), "seed": d.get("seed"), "ms": d.get("ms"), "memory_limit_gb": 36,
-         "route": "POST /v1/audio/music", "transcribe_checked": True}
+proof = {"model": d.get("model"), "state": result.get("state"), "requested_seconds": int(sys.argv[5]), "duration_s": d.get("duration_s"), "peak_gb": d.get("mlx_peak_gb"),
+         "bytes": os.path.getsize(song) if os.path.exists(song) else 0, "wall_clock": sys.argv[4], "task": d.get("task"), "seed": d.get("seed"), "ms": d.get("ms"),
+         "route": "POST /v1/audio/music", "transcribe_checked": True, "style_given_to_the_tool": (open(os.path.join(os.path.dirname(sys.argv[1]), "style-seen.txt")).read().strip() if os.path.exists(os.path.join(os.path.dirname(sys.argv[1]), "style-seen.txt")) else None)}
 os.makedirs(os.path.dirname(sys.argv[3]), exist_ok=True)
 json.dump(proof, open(sys.argv[3], "w"), indent=1)
 print(json.dumps(proof))
-if proof["state"] != "done" or proof["model"] != "yue2-3b-mlx-8bit" or proof["bytes"] < 10000 or (proof["mlx_peak_gb"] or 0) > 36:
+if proof["state"] != "done" or proof["model"] != "yue2-3b-q8-gguf" or proof["bytes"] < 10000 or not proof["peak_gb"]:
     sys.exit("proof failed")
 PY
 

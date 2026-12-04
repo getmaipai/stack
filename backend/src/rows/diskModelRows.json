@@ -9,7 +9,7 @@
   { "id": "pictures-clearer", "part": "seedvr2-3b", "need": "optional", "engines": ["engine:pictures", "engine:python"], "pins": "STACK_IMAGE_RESTORE_MODELS", "gate": "pictures-clearer" },
   { "id": "video", "part": "fastwan2-2-ti2v-5b-mlx-bf16", "need": "optional", "engines": ["engine:video", "engine:python"], "pins": "STACK_VIDEO_MODELS", "unlessNotAvailable": "video" },
   { "id": "music", "part": "ace-step-1-5-turbo", "need": "optional", "engines": ["engine:music", "engine:python"], "pins": "STACK_MUSIC_MODELS", "unlessNotAvailable": "music" },
-  { "id": "music-song", "part": "yue2-3b-mlx-8bit", "need": "optional", "engines": ["engine:song", "engine:python"], "pins": "STACK_MUSIC_YUE2_MODELS", "unlessNotAvailable": "music" },
+  { "id": "music-song", "part": "yue2-3b-q8-gguf", "need": "optional", "engines": ["engine:song", "engine:python"], "pins": "STACK_MUSIC_YUE2_MODELS", "unlessNotAvailable": "music" },
   { "id": "music-transcribe", "part": "whisper-large-v3-turbo", "need": "optional", "engines": ["engine:music", "engine:python"], "pins": "STACK_MUSIC_WHISPER", "unlessNotAvailable": "music" },
   { "id": "music-boost", "part": "ace-step-1-5-xl-turbo-bf16", "need": "optional", "engines": ["engine:music", "engine:python"], "pins": "STACK_MUSIC_XL_MODELS", "gate": "music-boost" },
   { "id": "music-max", "part": "ace-step-1-5-xl-sft-bf16", "need": "optional", "engines": ["engine:music", "engine:python"], "pins": "STACK_MUSIC_MAX_MODELS", "gate": "music-max" },

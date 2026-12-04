@@ -1,26 +1,25 @@
-# The Stack's song-with-words worker (YUE2-STACK-01, owner decision 2026-12-04). JSON lines on stdin and stdout, no port, the same
-# line protocol as music_worker.py, so one service class drives both. It makes one song and exits: the model (about 9 GB resident)
-# is loaded for that song and its memory goes back to the computer the moment the song is saved.
+# The Stack's song-with-words worker (YUE2-STACK-01, owner decision 2026-12-04; YUE2CPP-01 moved it from the MLX port to yue2.cpp). JSON lines on
+# stdin and stdout, no port, the same line protocol as music_worker.py, so one service class drives both. It makes one song and exits: the model
+# (about 8 GB at its peak) is held by a child process for that song and its memory goes back to the computer the moment the song is saved.
 #
-# Runtime: YuE2-3B, the 8-bit MLX port, in the music-gen environment (MLX, numpy, tiktoken, soundfile, mlx-whisper). The port's own
-# three source files (generate.py, yue2_model.py, yue2_vae.py) are pinned model files in the model folder and are imported as shipped.
-# This file adds only what the Stack needs around them:
-#   1. no network: the Stack installs the pinned folder first, nothing is fetched here;
-#   2. memory: MLX is limited to 36 GB and its buffer cache to 2 GB before anything loads (an uncapped run peaked at 61 GB, 2026-12-04);
-#   3. progress by stage (load, plan, music, mix, save) from the port's own log lines;
-#   4. the same AAC file every song is written as (48 kHz stereo, 256 kbps, faststart, no metadata) and the same sung-word check.
+# Runtime: yue2.cpp's `yue-synth` (GGUF Q8_0 backbone, F32 VAE), built from pinned source (packs/yue2-3b-q8-gguf/yue2cpp.ts). Everything that is
+# specific to the model (the style line and its heavy-genre hint, the request file, the argument list) is made by the Stack's TypeScript and
+# arrives as `synth` in the request: this file only runs it. It adds what the Stack needs around the tool:
+#   1. no network: nothing is fetched here, the Stack installed and checked every file first;
+#   2. memory: the tool runs under `/usr/bin/time -l`, whose "peak memory footprint" line is the number reported back (the governor's admission is
+#      measured against it);
+#   3. progress by stage (plan, music, mix, save) from the tool's own log lines;
+#   4. the same AAC file every song is written as (48 kHz stereo, 256 kbps, faststart, no metadata) and the same sung-word check (mlx-whisper).
 # Nothing is logged with a description, lyrics or audio: stderr carries the stage, a code and an exception type only.
-import gc
 import json
-import math
 import os
 import re
 import shutil
 import subprocess
 import sys
-import tempfile
 import threading
 import time
+import wave
 from contextlib import redirect_stderr, redirect_stdout
 
 os.environ.setdefault("HF_HUB_OFFLINE", "1")
@@ -29,20 +28,19 @@ os.environ.setdefault("HF_HUB_DISABLE_TELEMETRY", "1")
 
 SAMPLE_RATE = 48000
 AAC_BITRATE = "256k"
-MAX_TEXT_CHARS = 4000
-FRAME_SECONDS = 0.04  # one semantic codec frame
-MAX_FRAMES = 4500  # 180 s: the longest song this model is asked for
-GIB = 1024 ** 3
-MEMORY_LIMIT_GB = float(os.environ.get("YUE2_MEMORY_LIMIT_GB", "36"))
-CACHE_LIMIT_GB = float(os.environ.get("YUE2_CACHE_LIMIT_GB", "2"))
-PACKAGE = "8bit"
 
 _real_out = sys.stdout
-_current = {"id": None, "stage": None, "frames": MAX_FRAMES}
+_current = {"id": None, "stage": None}
 
 
 class TranscriptUnavailable(RuntimeError):
     pass
+
+
+class SynthFailed(RuntimeError):
+    def __init__(self, code, message):
+        RuntimeError.__init__(self, message)
+        self.code = code
 
 
 def emit(obj):
@@ -58,39 +56,40 @@ def stage(name, fraction=None):
     emit(event)
 
 
-_TOKENS = re.compile(r"^\[(abc|semantic)\] (\d+) tokens")
-_STEP = re.compile(r"^\[nar\] step (\d+)/(\d+)")
+_SCORE = re.compile(r"^\[AR\] Score (\d+)/(\d+)")
+_SCORE_DONE = re.compile(r"^\[AR\] Score song \d+: \d+ tokens")
+_SEMANTIC = re.compile(r"^\[AR\] Semantic (\d+)/(\d+)")
+_NAR_STEP = re.compile(r"^\[NAR\] Step (\d+)/(\d+)")
 
 
 def progress_from_log(message):
-    """Turns one of the port's log lines into a stage event. The text of a line is never kept."""
-    if message.startswith("[plan]"):
-        stage("plan", 0.0)
-        return
-    found = _TOKENS.match(message)
+    """Turns one of yue2.cpp's log lines into a stage event. The text of a line is never kept."""
+    found = _SCORE.match(message)
     if found:
-        count = int(found.group(2))
-        if found.group(1) == "abc":
-            stage("plan", min(0.95, count / 1500.0))
-        else:
-            stage("music", min(0.99, count / float(_current["frames"])))
+        stage("plan", min(0.95, int(found.group(1)) / float(max(1, int(found.group(2)))) * 0.95))
         return
-    if message.startswith("[semantic] prefix"):
+    if _SCORE_DONE.match(message):
         stage("plan", 1.0)
         return
-    found = _STEP.match(message)
+    found = _SEMANTIC.match(message)
     if found:
-        stage("mix", int(found.group(1)) / float(found.group(2)) * 0.9)
+        stage("music", min(0.99, int(found.group(1)) / float(max(1, int(found.group(2))))))
         return
-    if message.startswith("[vae]"):
+    found = _NAR_STEP.match(message)
+    if found:
+        stage("mix", int(found.group(1)) / float(max(1, int(found.group(2)))) * 0.9)
+        return
+    if message.startswith("[VAE] Tiled decode"):
         stage("mix", 0.95)
 
 
-def _text(value, name):
-    text = (value or "").strip() if isinstance(value, str) else ""
-    if len(text) > MAX_TEXT_CHARS:
-        raise ValueError("%s is longer than %d characters" % (name, MAX_TEXT_CHARS))
-    return text
+_PEAK = re.compile(r"^\s*(\d+)\s+peak memory footprint", re.M)
+
+
+def peak_from_time_output(text):
+    """The process's peak memory footprint in bytes from `/usr/bin/time -l`'s report, or None when the report has no such line."""
+    found = _PEAK.search(text or "")
+    return int(found.group(1)) if found else None
 
 
 def background_argv(argv):
@@ -138,91 +137,87 @@ def _transcribe(path, model_dir, language=None):
     return result["text"].strip()
 
 
-def limit_memory():
-    import mlx.core as mx
+def run_synth(synth):
+    """Runs the tool the Stack described and returns its peak memory in bytes (None when the platform has no reader). The tool's log is read line by line
+    for stages and dropped; only its last line is kept, to tell a full memory from any other failure."""
+    argv = synth["argv"]
+    if not isinstance(argv, list) or not argv or not all(isinstance(item, str) for item in argv):
+        raise ValueError("no song engine was named")
+    if not os.path.isfile(argv[2] if argv[0].endswith("/time") else argv[0]):
+        raise FileNotFoundError("song engine")
+    child = subprocess.Popen(argv, cwd=synth.get("workdir") or None, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True, errors="replace")
+    tail = []
+    report = []
+    in_report = False
+    for line in child.stderr:
+        line = line.rstrip("\n")
+        # `/usr/bin/time -l` writes its report after the tool exits: the first line of it is "<n> real <n> user <n> sys".
+        if in_report or re.match(r"^\s*[\d.]+\s+real\s+[\d.]+\s+user", line):
+            in_report = True
+            report.append(line)
+            continue
+        progress_from_log(line)
+        if line.strip():
+            tail.append(line)
+            del tail[:-3]
+    code = child.wait()
+    if code != 0:
+        text = " ".join(tail).lower()
+        if "out of memory" in text or "insufficient memory" in text or "failed to allocate" in text or "kiogpucommandbuffercallbackerror" in text:
+            raise MemoryError("out of memory")
+        raise SynthFailed("failed", "The song could not be made (the song engine exited with code %d). Try again; if it keeps failing, restart the Stack." % code)
+    return peak_from_time_output("\n".join(report))
 
-    mx.set_memory_limit(int(MEMORY_LIMIT_GB * GIB))
-    mx.set_cache_limit(int(CACHE_LIMIT_GB * GIB))
-    return mx
 
-
-def style_of(request):
-    """The port's [Tags] line: the caption as given, with tempo and key added only when the request names them and the caption does not."""
-    caption = _text(request.get("caption"), "the description")
-    extra = []
-    if request.get("bpm") and not re.search(r"\bbpm\b", caption, re.I):
-        extra.append("%d BPM" % int(request["bpm"]))
-    if request.get("key") and request["key"].lower() not in caption.lower():
-        extra.append(str(request["key"]))
-    language = request.get("language")
-    if isinstance(language, str) and language not in ("", "unknown") and language.lower() not in caption.lower():
-        extra.append(language)
-    return ", ".join([part for part in [caption] + extra if part])
+def wav_seconds(path):
+    with wave.open(path, "rb") as source:
+        return source.getnframes() / float(source.getframerate())
 
 
 def generate(request, workdir):
     if request.get("task") != "text2music" or request.get("instrumental"):
         raise ValueError("this engine makes new songs with words only")
-    lyrics = _text(request.get("lyrics"), "the lyrics")
-    style = style_of(request)
-    if not lyrics or not style:
-        raise ValueError("Describe the music (its style and mood), and give the lyrics.")
-    root = request["ckpt_dir"]
-    package = os.path.join(root, PACKAGE)
-    if not os.path.isfile(os.path.join(root, "generate.py")) or not os.path.isfile(os.path.join(package, "model.safetensors")):
-        raise FileNotFoundError("song model")
-    seconds = float(request.get("duration_s") or 60)
-    frames = max(250, min(MAX_FRAMES, int(math.ceil(seconds / FRAME_SECONDS))))
-    _current["frames"] = frames
+    synth = request.get("synth")
+    if not isinstance(synth, dict):
+        raise ValueError("no song engine was named")
+    wav = synth["out"]
     stage("load")
-    sys.path.insert(0, root)
-    mx = limit_memory()
-    import generate as port  # the pinned port, as shipped
-
-    def log(message):
-        progress_from_log(str(message))
-
-    pipe = port.Yue2Pipeline(package, log=log)
-    sampling = port.Sampling(**{**pipe.semantic_sampling.__dict__, "max_tokens": frames, "min_tokens": min(pipe.semantic_sampling.min_tokens, frames)})
-    seed = int(request["seed"]) if request.get("seed") is not None else 831001
-    stage("plan", 0.0)
-    audio, _info = pipe(style, lyrics, cot="full", seed=seed, semantic_sampling=sampling)
+    peak = run_synth(synth)
+    if not os.path.isfile(wav):
+        raise SynthFailed("failed", "The song could not be made (the song engine wrote no sound). Try again; if it keeps failing, restart the Stack.")
     stage("save")
-    wav = os.path.join(workdir, "song.wav")
-    port.write_wav(wav, audio)
-    duration = float(audio.shape[0]) / SAMPLE_RATE
-    del audio, pipe
-    gc.collect()
-    mx.clear_cache()
+    duration = wav_seconds(wav)
     _encode(wav, request["output"], request["ffmpeg"], request.get("title"))
     transcript = None
     if request.get("transcribe"):
         transcript = _transcribe(request["output"], request.get("whisper_dir"), request.get("language"))
-    return {"duration_s": round(duration, 2), "seed": seed, "task": "text2music", "lrc": None, **({"transcript": transcript} if transcript is not None else {})}
+    return {"duration_s": round(duration, 2), "seed": request.get("seed"), "task": "text2music", "lrc": None, "peak_bytes": peak, **({"transcript": transcript} if transcript is not None else {})}
 
 
 def run(request):
     started = time.time()
-    workdir = tempfile.mkdtemp(prefix="yue2-", dir=request.get("workdir") or None)
+    workdir = (request.get("synth") or {}).get("workdir")
     try:
         out = generate(request, workdir)
-        import mlx.core as mx
-
-        out.update(ms=int((time.time() - started) * 1000), peak_bytes=int(mx.get_peak_memory()))
+        out["ms"] = int((time.time() - started) * 1000)
         return out
     finally:
-        shutil.rmtree(workdir, ignore_errors=True)
+        # The request file holds the song's words: it goes with the folder the moment the song is saved or has failed.
+        if workdir:
+            shutil.rmtree(workdir, ignore_errors=True)
 
 
 def classify(error):
     text = str(error)
     lowered = text.lower()
-    if isinstance(error, MemoryError) or "out of memory" in lowered or "insufficient memory" in lowered or "kiogpucommandbuffercallbackerror" in lowered or "memory limit" in lowered:
+    if isinstance(error, MemoryError) or "out of memory" in lowered or "insufficient memory" in lowered:
         return "out_of_memory", "The computer ran out of memory while making the song. Close other big apps and try again."
     if isinstance(error, FileNotFoundError):
         return "model_missing", "The song model is not installed. Install it in Settings, Models and storage, then try again."
     if isinstance(error, ValueError):
         return "bad_request", text
+    if isinstance(error, SynthFailed):
+        return error.code, text
     if isinstance(error, subprocess.CalledProcessError):
         return "failed", "The song could not be saved as a sound file. Try again; if it keeps failing, restart the Stack."
     return "failed", "The song could not be made (%s). Try again; if it keeps failing, restart the Stack." % type(error).__name__
@@ -263,6 +258,6 @@ def main():
 
 
 if __name__ == "__main__":
-    # The port prints to stdout in places; keep the protocol channel clean.
+    # The tool's text goes to a pipe this file reads; keep the protocol channel clean.
     sys.stdout = sys.stderr
     main()

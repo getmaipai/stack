@@ -252,6 +252,8 @@ export interface WorkerRequest {
   output: string; ckpt_dir: string; ffmpeg: string; cache_gb?: number; title?: string; lrc?: boolean;
   /** Which engine makes the song; set by the Stack (music/songEngine.ts), never by the caller. Absent means the base song engine. */
   engine?: "words";
+  /** The words engine's plan, made by the Stack from the fields above (packs/yue2-3b-q8-gguf): the program and arguments to run, the folder that holds the request file, and the sound file it writes. */
+  synth?: { argv: string[]; workdir: string; out: string };
 }
 export type WorkerEvent = { id: string | null; event: "stage"; stage: "load" | "plan" | "music" | "mix" | "save"; fraction?: number };
 export interface WorkerReply { id: string | null; ok: boolean; code?: string; error?: string; duration_s?: number; seed?: number | null; task?: string; lrc?: string | null; transcript?: string; ms?: number; peak_bytes?: number; }
@@ -304,7 +306,7 @@ export const defaultMusicGenDeps: MusicGenDeps = {
 };
 
 /** Wraps a spawned worker in the line protocol: one request at a time, stage events while it runs, one reply at the end. */
-export function workerHandle(child: { pid?: number; stdin: { write(data: string): unknown; flush?(): unknown }; stdout: ReadableStream<Uint8Array>; stderr: ReadableStream<Uint8Array>; exited: Promise<number>; kill(): void }, ledger = "music-worker"): WorkerHandle {
+export function workerHandle(child: { pid?: number; stdin: { write(data: string): unknown; flush?(): unknown }; stdout: ReadableStream<Uint8Array>; stderr: ReadableStream<Uint8Array>; exited: Promise<number>; kill(): void }, ledger = "music-worker", options: { pauseTree?: boolean } = {}): WorkerHandle {
   let ready: () => void = () => {};
   const started = new Promise<void>((resolve) => { ready = resolve; });
   const slot: { current: { id: string; onEvent: (event: WorkerEvent) => void; resolve: (reply: WorkerReply) => void } | null } = { current: null };
@@ -331,7 +333,7 @@ export function workerHandle(child: { pid?: number; stdin: { write(data: string)
     if (slot.current) slot.current.resolve({ id: slot.current.id, ok: false, code: "worker_stopped", error: "The music engine stopped before the song was finished. Try again." });
     return code;
   });
-  const pausable = new PausableProcess(child.pid ?? null, child.exited);
+  const pausable = new PausableProcess(child.pid ?? null, child.exited, { tree: options.pauseTree === true });
   const tree = new TreeSnapshot(child.pid ?? -1); tree.refresh();
   const owned = registerOwned(ledger, tree);
   const stopTree = (graceMs: number) => pausable.killAfterResume(() => { const members = tree.refresh().length; void tree.stopAll(graceMs).then(() => { owned.finished(); const survivors = tree.survivors().length; if (members > 1) log(JSON.stringify({ event: "worker.tree_stopped", role: "music", members, survivors })); }); });

@@ -39,8 +39,10 @@ describe("tier resolver", () => {
     // Boost picks the same MiniMax H3-Image as Standard, so the ladder collapses the rung (Z-Image stays a pickable Boost candidate).
     expect(pic64[1]?.resolved?.model).toBe("minimax-h3-image");
     expect(pic64[1]?.hiddenReason).toBe("same_as_below");
-    // Measured 16.4 GB music peak: Standard needs 0.6 R, so R = 24 GB is still short and R = 28 GB holds it. Boost and Max music stay empty.
-    expect(resolveLadder("music", "p64", 24 * GB).map((row) => row.resolved?.model ?? null)).toEqual([null, null, null]);
+    // The song maker's measured peak is 10 GB (yue2.cpp Q8_0, music/songEngine.ts) and the base music engine's is 16.4 GB: Standard needs 0.6 R, so R = 12 GB holds neither,
+    // R = 24 GB holds the song maker, and R = 28 GB holds the base engine as well (which the ladder prefers). Boost and Max music stay empty.
+    expect(resolveLadder("music", "p64", 12 * GB).map((row) => row.resolved?.model ?? null)).toEqual([null, null, null]);
+    expect(resolveLadder("music", "p64", 24 * GB).map((row) => row.resolved?.model ?? null)).toEqual(["yue2-3b-q8-gguf", null, null]);
     expect(resolveLadder("music", "p64", 28 * GB).map((row) => row.resolved?.model ?? null)).toEqual(["ace-step-1-5-turbo", null, null]);
   });
 

@@ -1,14 +1,15 @@
 // YUE2-STACK-01 (owner decision 2026-12-04; Home docs/design/music-engine-yue2-2026-12-04.md): the song-with-words engine and the choice
 // between it and the base song engine, behind the one `/v1/audio/music` text2music task. Callers never name an engine; the Stack picks:
 //
-//   a new song with words, up to 180 s, YuE2 installed  ->  YuE2-3B (8-bit MLX port), music/yue2_worker.py
+//   a new song with words, up to 180 s, YuE2 installed  ->  YuE2-3B (Q8_0 GGUF) on yue2.cpp, music/yue2_worker.py
 //   everything else (instrumental, cover, repaint, extend, edit, longer songs, YuE2 not installed)  ->  the base song engine, music/musicGen.ts
 //
-// It runs in its own small environment, song-gen (MLX, numpy, tiktoken, mlx-whisper, ffmpeg; no torch), with its own worker, which makes one song and exits, so the
-// model's memory goes back the moment the song is saved. MLX is limited to 36 GB inside the worker (an uncapped song peaked at 61 GB on
-// the Studio, 2026-12-04). The same job queue, governor admission, result store and sound file as every other song.
+// It runs in its own small environment, song-gen (mlx-whisper for the sung-word check, numpy, ffmpeg, CMake; no torch), with its own worker, which makes
+// one song and exits, so the model's memory goes back the moment the song is saved. The song itself is made by yue2.cpp's `yue-synth`, built once from pinned
+// source inside the environment's folder (packs/yue2-3b-q8-gguf/yue2cpp*.ts holds the pins, the caption hint for heavy genres and the arguments; model-specific
+// code stays in that pack). The same job queue, governor admission, result store and sound file as every other song.
 import { volumeReadyFor } from "@/lib/volumeGuard";
-import { existsSync, mkdirSync, writeFileSync } from "@/lib/fs";
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "@/lib/fs";
 import { join } from "node:path";
 import { getModel } from "@/lib/modelStore";
 import { STACK_MUSIC_WHISPER_ID, STACK_MUSIC_YUE2_ID } from "@/lib/modelCatalog";
@@ -17,10 +18,12 @@ import { lowDiskRefusal, diskAdmission } from "@/lib/diskState";
 import { getGovernorStatus, setWarmWorkerUnload } from "@/lib/governor";
 import { engineTagRoot } from "@/lib/store/layout";
 import { ensureUvEnvironment, managedEnv, uvEnvironmentReady, uvVenvPath, uvVenvPython, type UvEnvironmentSpec } from "@/lib/uvEnvironment";
+import { YUE2CPP_MAX_SECONDS, YUE2CPP_MODEL_FILES, synthArgv, synthRequest } from "@/packs/yue2-3b-q8-gguf/yue2cpp";
+import { ensureYue2cppBuilt, yue2cppPaths, yue2cppReady } from "@/packs/yue2-3b-q8-gguf/yue2cppBuild";
 import { readdirSync } from "@/lib/fs";
 import {
   MusicError, MusicGenService, musicGen, musicRoleState, workerHandle,
-  type MusicGenDeps, type MusicRunFields, type MusicState,
+  type MusicGenDeps, type MusicRunFields, type MusicState, type WorkerHandle,
 } from "./musicGen";
 import type { RoleStateRecord } from "@/roles";
 import workerScript from "./yue2_worker.py" with { type: "file" };
@@ -28,15 +31,21 @@ import darwinArm64Requirements from "./song-gen.darwin-arm64.requirements.txt" w
 
 // ---- the environment: its own small Python 3.12 environment (MLX, numpy, tiktoken, mlx-whisper, the ffmpeg binary), no torch ----
 export const SONG_GEN_NAME = "song-gen";
-export const SONG_GEN_VERSION = "1.0.0";
+export const SONG_GEN_VERSION = "1.1.0";
 export function songRequirementsFileFor(platform = process.platform, arch = process.arch): string | null { return platform === "darwin" && arch === "arm64" ? darwinArm64Requirements : null; }
 export function songGenRoot(): string { return engineTagRoot(SONG_GEN_NAME, SONG_GEN_VERSION); }
 export function songGenProof(): string { return join(uvVenvPath(songGenRoot()), "lib", "python3.12", "site-packages", "mlx_whisper", "__init__.py"); }
-export function songGenEnvironmentReady(): boolean { return uvEnvironmentReady({ name: SONG_GEN_NAME, version: SONG_GEN_VERSION, root: songGenRoot(), proof: songGenProof() }); }
+/** The environment is ready when its packages are in and yue-synth is built from the pinned sources. */
+export function songGenEnvironmentReady(): boolean { return uvEnvironmentReady({ name: SONG_GEN_NAME, version: SONG_GEN_VERSION, root: songGenRoot(), proof: songGenProof() }) && yue2cppReady(songGenRoot()); }
+/** CMake from the environment's pinned wheel: the build tool for yue2.cpp. */
+export function songCmakePath(root = songGenRoot()): string { return join(uvVenvPath(root), "bin", "cmake"); }
+/** The built tool, or null before the first build. */
+export function songSynthPath(root = songGenRoot()): string | null { return yue2cppReady(root) ? yue2cppPaths(root).synth : null; }
 const songSpec = (): UvEnvironmentSpec => ({ name: SONG_GEN_NAME, version: SONG_GEN_VERSION, root: songGenRoot(), requirements: songRequirementsFileFor(), noDeps: true, proof: songGenProof() });
 export async function ensureSongGenEnvironment(onProgress: (phase: string) => void = () => {}, options: { signal?: AbortSignal } = {}): Promise<void> {
   if (!songRequirementsFileFor()) throw new Error(`Songs with words are not available on ${process.platform} ${process.arch} yet.`);
   await ensureUvEnvironment(songSpec(), onProgress, options);
+  await ensureYue2cppBuilt(songGenRoot(), songCmakePath(), onProgress, options.signal);
 }
 /** The ffmpeg bundled with this environment (imageio-ffmpeg, the AAC encoder) or the one MUSIC_FFMPEG names. */
 export function songFfmpegPath(root = songGenRoot()): string | null {
@@ -52,22 +61,19 @@ export function songFfmpegPath(root = songGenRoot()): string | null {
 /** The ledger name of this engine's worker in the governor and the owned-process table. */
 export const YUE2_LEDGER = "music-song-worker";
 /** The longest song this engine is asked for: 4500 codec frames of 40 ms. */
-export const YUE2_MAX_SECONDS = 180;
-/** MLX's memory limit inside the worker, in GB (not a setting: the cap is what keeps one song from taking the whole computer). */
-export const YUE2_MEMORY_LIMIT_GB = 36;
-/** What a song holds from the first byte loaded to the last sample saved: the measured process footprint was 11.5 to 12.2 GB for 30 to 180 s
- * songs under the 36 GB cap on the Studio (2026-12-04, MLX peak 9.4 to 10.6 GB), with headroom for the long-song cache. */
-export const YUE2_PEAK_BYTES = 16_000_000_000;
+export const YUE2_MAX_SECONDS = YUE2CPP_MAX_SECONDS;
+/** What a song holds from the first byte loaded to the last sample saved, and what the governor is asked to admit. yue2.cpp has no memory-limit setting; its footprint is the model (about 4.4 GB for Q8_0 and the VAE) plus the KV cache and the working graphs, measured under the governor on the Studio 2026-12-04 (see the proof in docs/integrations.md). */
+export const YUE2_PEAK_BYTES = 10_000_000_000;
 /** The sung-word check (Whisper) runs after the model is gone from memory, so it adds nothing to the peak. */
 export const YUE2_ENGINE = "words" as const;
 
 export type SongEngine = "base" | typeof YUE2_ENGINE;
 
-/** The folder the worker is handed: the installed, verified YuE2 model folder (the port's source files and the `8bit/` package), or null. */
+/** The folder the worker is handed: the installed, verified YuE2 model folder (the Q8_0 backbone and the F32 VAE), or null. */
 export function yue2ModelDir(): string | null {
   const model = getModel(STACK_MUSIC_YUE2_ID);
   if (!model?.modelPath || !model.verifiedAt || !volumeReadyFor(model.modelPath)) return null;
-  return existsSync(join(model.modelPath, "8bit", "model.safetensors")) && existsSync(join(model.modelPath, "generate.py")) ? model.modelPath : null;
+  return Object.values(YUE2CPP_MODEL_FILES).every((file) => existsSync(join(model.modelPath!, file))) ? model.modelPath : null;
 }
 export function yue2Installed(): boolean { return yue2ModelDir() !== null; }
 
@@ -105,6 +111,7 @@ export const yue2Deps: MusicGenDeps = {
   runtime: () => {
     const dir = yue2ModelDir();
     if (!dir) throw new MusicError("model_missing", "The song model is not installed yet. Install it from Home's Engines page, then try again.", 503);
+    if (!songSynthPath()) throw new MusicError("model_missing", "The song engine is not built on this computer yet. Install the song maker from Home's Engines page, then try again.", 503);
     const ffmpeg = songFfmpegPath();
     if (!ffmpeg) throw new MusicError("failed", "The music tools are not installed on this computer, so the song cannot be saved as a sound file. Install music from Home's Engines page.", 503);
     const whisper = getModel(STACK_MUSIC_WHISPER_ID);
@@ -114,19 +121,43 @@ export const yue2Deps: MusicGenDeps = {
   },
   spawn: async () => {
     const root = songGenRoot();
+    const synth = songSynthPath(root);
+    if (!synth) throw new MusicError("model_missing", "The song engine is not built on this computer yet. Install the song maker from Home's Engines page, then try again.", 503);
     const script = join(root, "yue2_worker.py");
     mkdirSync(join(root, "run"), { recursive: true });
     writeFileSync(script, await Bun.file(workerScript).text());
     const env = managedEnv({
       PYTHONUNBUFFERED: "1", PYTHONDONTWRITEBYTECODE: "1", HF_HUB_OFFLINE: "1", TRANSFORMERS_OFFLINE: "1", HF_HUB_DISABLE_TELEMETRY: "1", HF_HUB_DISABLE_PROGRESS_BARS: "1",
-      TQDM_DISABLE: "1", TOKENIZERS_PARALLELISM: "false", YUE2_MEMORY_LIMIT_GB: String(YUE2_MEMORY_LIMIT_GB), YUE2_CACHE_LIMIT_GB: "2",
+      TQDM_DISABLE: "1", TOKENIZERS_PARALLELISM: "false",
     });
     delete env.HF_TOKEN; delete env.HUGGING_FACE_HUB_TOKEN;
     const python = process.env.YUE2_PYTHON ?? process.env.MUSIC_GEN_PYTHON ?? uvVenvPython(root);
     const child = Bun.spawn([python, "-s", script], { cwd: join(root, "run"), stdin: "pipe", stdout: "pipe", stderr: "pipe", env });
-    return workerHandle(child, YUE2_LEDGER);
+    // The tool is the worker's child, so a pause for chat (heavyGate) must reach the whole tree, not only the Python process.
+    return plannedWorker(workerHandle(child, YUE2_LEDGER, { pauseTree: true }), synth, join(root, "run"));
   },
 };
+
+/** Wraps the worker handle so each song carries its plan: the request file (the words of the song, in a private folder that the worker removes the moment the song is
+ * saved or has failed), the arguments for the tool and the sound file it writes. The plan is made here, from the pack (packs/yue2-3b-q8-gguf/yue2cpp.ts). */
+export function plannedWorker(inner: WorkerHandle, synth: string, runDir: string): WorkerHandle {
+  return {
+    ...inner,
+    send: async (request, options) => {
+      mkdirSync(runDir, { recursive: true });
+      const workdir = mkdtempSync(join(runDir, "song-"));
+      try {
+        let fields: ReturnType<typeof synthRequest>;
+        try { fields = synthRequest(request); } catch (error) { return { id: request.id, ok: false, code: "bad_request", error: (error as Error).message }; }
+        const requestFile = join(workdir, "request.json");
+        const out = join(workdir, "song.wav");
+        writeFileSync(requestFile, JSON.stringify(fields), { mode: 0o600 });
+        const reply = await inner.send({ ...request, seed: fields.seed, synth: { argv: synthArgv({ synth, modelsDir: request.ckpt_dir, request: requestFile, out }), workdir, out } }, options);
+        return { ...reply, seed: reply.seed ?? fields.seed };
+      } finally { rmSync(workdir, { recursive: true, force: true }); }
+    },
+  };
+}
 
 /** The song-with-words service: one worker per song, the same run/queue/lease behaviour as the the base song engine service. */
 export const yueSong = new MusicGenService(yue2Deps, YUE2_LEDGER);

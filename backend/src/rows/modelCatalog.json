@@ -952,49 +952,14 @@
   },
   "MUSIC_YUE2_FILES": [
     {
-      "path": "8bit/model.safetensors",
-      "sha256": "bb6ff9895114be4aaa6e1b3a7d272eee55b54c9e619716c67355b45673fe3d7c",
-      "bytes": 4264488042
+      "path": "YuE2-3B-Q8_0.gguf",
+      "sha256": "41121ce97786d7795a325bcf123ca196956c03bb252c9e75384cfc1f2fc19e6b",
+      "bytes": 3810232064
     },
     {
-      "path": "8bit/vae.safetensors",
-      "sha256": "dc7bea8e4f8e764be6ee2ce3291606a5381aaa20f5c4eb26e86ca81dd1eeac6e",
-      "bytes": 265441814
-    },
-    {
-      "path": "8bit/qwen.tiktoken",
-      "sha256": "b2b1b8dfb5cc5f024bafc373121c6aba3f66f9a5a0269e243470a1de16a33186",
-      "bytes": 2561218
-    },
-    {
-      "path": "8bit/config.json",
-      "sha256": "0240917587f4a46c843da7b353a4835f222b6205c2ec33b3f009ce2147f22ea9",
-      "bytes": 1042
-    },
-    {
-      "path": "8bit/vae_config.json",
-      "sha256": "f0191bb9694009956de44e0c361a6f1334760be4c8f848e599bde242a54a0970",
-      "bytes": 1378
-    },
-    {
-      "path": "8bit/yue2_generation_config.json",
-      "sha256": "203830cebde6e3644eb291925362990d198e66c3b6006cd11f1aaa21904bcc61",
-      "bytes": 466
-    },
-    {
-      "path": "generate.py",
-      "sha256": "5de06be8d3db45dc72c7cd780ed50e6bbac9453b272992b32a1c81d8e042fc0d",
-      "bytes": 14916
-    },
-    {
-      "path": "yue2_model.py",
-      "sha256": "ef5230b3dea7f5b4823c1c1de159228c7199266b30ea68ca79ced4f0c7d0190e",
-      "bytes": 8983
-    },
-    {
-      "path": "yue2_vae.py",
-      "sha256": "f45e397485be682649b36257e9c76b9184fa460f0abedf05ff3bb21c66ab216b",
-      "bytes": 2945
+      "path": "YuE2-Vae-F32.gguf",
+      "sha256": "93e49dfb1970e89ad64cacb17cf13b5d05f6bb30ef7ed3adae3050bcb728638a",
+      "bytes": 530497344
     }
   ]
 }

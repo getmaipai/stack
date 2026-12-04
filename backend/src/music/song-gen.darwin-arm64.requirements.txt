@@ -4,6 +4,7 @@
 # Compiled 2026-12-04 with uv (Homebrew, aarch64-apple-darwin), the same recipe as music-gen and score-gen:
 #    MACOSX_DEPLOYMENT_TARGET=14.0 uv pip compile requirements.in --generate-hashes --no-annotate --python-platform aarch64-apple-darwin --python-version 3.12
 # with requirements.in = mlx==0.30.6, mlx-metal==0.30.6, numpy==2.3.5, tiktoken==0.12.0, regex, soundfile==0.13.1, mlx-whisper==0.4.3, imageio-ffmpeg==0.6.0
+# plus cmake==3.31.10 (added 2026-12-04, YUE2CPP-01: the build tool for yue2.cpp, the universal2 wheel only), then the same removals
 # (mlx 0.30.6 is the version music-gen pins and the one the 2026-12-04 proof ran on), then torch, sympy, networkx, mpmath, setuptools, jinja2
 # and markupsafe removed from the set (checked: every import the worker and mlx_whisper.transcribe make resolves without them).
 anyio==4.16.0 \
@@ -289,6 +290,8 @@ charset-normalizer==3.5.3 \
 click==8.5.1 \
     --hash=sha256:8bb5376d2006950386f8c6427613334a2acadc5f559cb80e638d00b4df957e37 \
     --hash=sha256:9bbfada76703fd1d784b83eea012e3e8c6a001a876543ef104fa56aaaeb072b4
+cmake==3.31.10 \
+    --hash=sha256:ad697643a00d9ba85179590a383c4f7401169b55ebf4b8b2938daf28c6bdeb6d
 filelock==4.3.2 \
     --hash=sha256:02a8801bc6b2a80921bf3d7895c63084d53bae2a3c86783adce5ae2b89a1825b \
     --hash=sha256:4f0a21c70447782453c06bb20a9863ee385ead1abaef22049af79289496851b3

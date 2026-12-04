@@ -18,13 +18,13 @@
     "p32.ai_required_free_bytes": 49033267826,
     "p64.required_free_bytes": 195377408111,
     "p64.minimum_required_free_bytes": 37445360338,
-    "p64.everything_required_free_bytes": 318734076404,
+    "p64.everything_required_free_bytes": 318762926729,
     "p64.needed_bytes": 163958729171,
     "p64.home_required_free_bytes": 3176323277,
     "p64.ai_required_free_bytes": 192201084835,
     "p128.required_free_bytes": 228223960707,
     "p128.minimum_required_free_bytes": 71260479323,
-    "p128.everything_required_free_bytes": 769073708141,
+    "p128.everything_required_free_bytes": 769102558466,
     "p128.needed_bytes": 191243063806,
     "p128.home_required_free_bytes": 3176323277,
     "p128.ai_required_free_bytes": 225047637430
@@ -1784,11 +1784,11 @@
           "kind": "model",
           "need": "optional",
           "selectable": true,
-          "download_bytes": 4532520804,
-          "installed_bytes": 4532520804,
+          "download_bytes": 4340729408,
+          "installed_bytes": 4340729408,
           "peak_temp_bytes": 0,
           "model_ids": [
-            "yue2-3b-mlx-8bit"
+            "yue2-3b-q8-gguf"
           ],
           "engines": [
             "engine:song",
@@ -2227,9 +2227,9 @@
           "kind": "engine",
           "need": "required",
           "selectable": false,
-          "download_bytes": 180000000,
-          "installed_bytes": 480000000,
-          "peak_temp_bytes": 180000000,
+          "download_bytes": 235000000,
+          "installed_bytes": 650000000,
+          "peak_temp_bytes": 235000000,
           "model_ids": [],
           "engines": [],
           "installed": false,
@@ -2355,11 +2355,11 @@
         "required_free_bytes": 37445360338
       },
       "everything": {
-        "download_bytes": 247608925872,
-        "installed_bytes": 254802448055,
-        "peak_temp_bytes": 12971138738,
-        "needed_bytes": 267773586793,
-        "required_free_bytes": 318734076404
+        "download_bytes": 247472134476,
+        "installed_bytes": 254780656659,
+        "peak_temp_bytes": 13026138738,
+        "needed_bytes": 267806795397,
+        "required_free_bytes": 318762926729
       },
       "measured_on": "2026-10-17",
       "default_selected": [
@@ -2961,11 +2961,11 @@
           "kind": "model",
           "need": "optional",
           "selectable": true,
-          "download_bytes": 4532520804,
-          "installed_bytes": 4532520804,
+          "download_bytes": 4340729408,
+          "installed_bytes": 4340729408,
           "peak_temp_bytes": 0,
           "model_ids": [
-            "yue2-3b-mlx-8bit"
+            "yue2-3b-q8-gguf"
           ],
           "engines": [
             "engine:song",
@@ -3590,9 +3590,9 @@
           "kind": "engine",
           "need": "required",
           "selectable": false,
-          "download_bytes": 180000000,
-          "installed_bytes": 480000000,
-          "peak_temp_bytes": 180000000,
+          "download_bytes": 235000000,
+          "installed_bytes": 650000000,
+          "peak_temp_bytes": 235000000,
           "model_ids": [],
           "engines": [],
           "installed": false,
@@ -3735,11 +3735,11 @@
         "required_free_bytes": 71260479323
       },
       "everything": {
-        "download_bytes": 620588190006,
-        "installed_bytes": 629391580467,
-        "peak_temp_bytes": 13803811580,
-        "needed_bytes": 643195392047,
-        "required_free_bytes": 769073708141
+        "download_bytes": 620451398610,
+        "installed_bytes": 629369789071,
+        "peak_temp_bytes": 13858811580,
+        "needed_bytes": 643228600651,
+        "required_free_bytes": 769102558466
       },
       "measured_on": "2026-10-17",
       "default_selected": [

@@ -1,7 +1,7 @@
 {
-  "id": "yue2-3b-mlx-8bit-pack",
+  "id": "yue2-3b-q8-gguf-pack",
   "version": "1.0.0",
-  "part": "yue2-3b-mlx-8bit",
+  "part": "yue2-3b-q8-gguf",
   "jobs": [
     {
       "job": "song",
@@ -25,7 +25,7 @@
       "peaks": [
         {
           "level": "standard",
-          "bytes": 16000000000,
+          "bytes": 10000000000,
           "status": "measured",
           "measured_on": "2026-12-04"
         }

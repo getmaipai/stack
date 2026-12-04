@@ -201,6 +201,12 @@ are never copied. Nothing migrates Home until STACK-16.
   `yue2-3b-mlx-8bit` model, `music/songEngine.ts` (engine choice behind `/v1/audio/music`), the part, pack and tier rows, `song_model` on
   `GET /stack/v1/music`; tests `tests/songEngine.test.ts`; proof `scripts/prove-song-yue2.sh`. Open: no `lrc` from this engine (Home aligns through
   `/v1/audio/align`); no true instrumental; songs over 180 s stay on the base engine.
+- [ ] **YUE2CPP-01 (M): the song engine runs YuE2 through yue2.cpp (Q8_0 GGUF), not the MLX port.** Owner listening 2026-12-04: the yue2.cpp Q8 build sounds
+  better, and the MLX 8-bit port had a slight keyboard tone in distorted guitars. Pack `src/packs/yue2-3b-q8-gguf/` (renamed from `yue2-3b-mlx-8bit`):
+  `yue2cpp.ts` (pins, request, arguments, build commands, the heavy-genre caption hint), `yue2cppBuild.ts` (download, check, build `yue-synth` once under
+  the `song-gen` environment, now 1.1.0 with a pinned CMake wheel). Pinned yue2.cpp `e646d52` and ggml `ef4555b` by archive sha256; pinned GGUF files
+  (`Serveurperso/YuE2-GGUF`, 4.3 GB). The worker (`music/yue2_worker.py`) only runs the planned command; peak memory comes from `/usr/bin/time -l`.
+  Tests `tests/yue2cpp.test.ts`, `tests/songEngine.test.ts`; proof `scripts/prove-song-yue2.sh` on a private Stack from nothing. Not shipped to the live Stack. Open: the 60 s and 180 s song peaks under the governor on a private Stack (the install, build and a stand-in-tool song are proven; the real song waits for the machine's local-model queue to go idle).
 - [x] **STACK-99 (M): the music role on ACE-Step 1.5.** ACE-Step 1.5
   as a managed engine through the uv pattern (MIT code and weights,
   the official MLX backend, its REST server acestep-api, an ungated

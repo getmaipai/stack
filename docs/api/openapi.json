@@ -56685,7 +56685,7 @@
                             "peak_gb",
                             "memory_limit_gb"
                           ],
-                          "description": "YUE2-STACK-01: the model that makes a new song with words (YuE2-3B, 8-bit MLX port) and what it is used for. While it is installed, a text2music request with lyrics, no instrumental flag and `duration_s` up to `max_seconds` runs on it; every other request (instrumental, cover, repaint, extend, edit, longer songs) runs on the the base song model song model. `quality` does not apply to it. A finished song says which model made it in `model`."
+                          "description": "YUE2-STACK-01: the model that makes a new song with words (YuE2-3B, 8-bit GGUF, run by yue2.cpp) and what it is used for. While it is installed, a text2music request with lyrics, no instrumental flag and `duration_s` up to `max_seconds` runs on it; every other request (instrumental, cover, repaint, extend, edit, longer songs) runs on the the base song model song model. `quality` does not apply to it. A finished song says which model made it in `model`."
                         },
                         "install": {
                           "type": "object",

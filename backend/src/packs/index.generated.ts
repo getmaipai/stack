@@ -33,8 +33,8 @@ import recipe8_0 from "./minimax-h3-image/recipes/character-sheet.md" with { typ
 import recipe8_1 from "./minimax-h3-image/recipes/contact-sheet.md" with { type: "text" };
 import recipe8_2 from "./minimax-h3-image/recipes/picture.md" with { type: "text" };
 import recipe8_3 from "./minimax-h3-image/recipes/picture_edit.md" with { type: "text" };
-import pack9 from "./yue2-3b-mlx-8bit/model-pack.json" with { type: "json" };
-import recipe9_0 from "./yue2-3b-mlx-8bit/recipes/song.md" with { type: "text" };
+import pack9 from "./yue2-3b-q8-gguf/model-pack.json" with { type: "json" };
+import recipe9_0 from "./yue2-3b-q8-gguf/recipes/song.md" with { type: "text" };
 
 export const PACK_SOURCES: ReadonlyArray<{ dir: string; pack: unknown; recipes: Readonly<Record<string, string>> }> = [
   { dir: "ace-step-1-5-turbo", pack: pack0, recipes: { "recipes/song-edit.md": recipe0_0, "recipes/song.md": recipe0_1 } },
@@ -46,5 +46,5 @@ export const PACK_SOURCES: ReadonlyArray<{ dir: string; pack: unknown; recipes: 
   { dir: "ltx-2-5-q8-distilled-mlx", pack: pack6, recipes: { "recipes/clip.child-g.md": recipe6_0, "recipes/clip.md": recipe6_1, "recipes/clip.teen-pg13.md": recipe6_2, "recipes/companion_take.md": recipe6_3 } },
   { dir: "minimax-h3", pack: pack7, recipes: { "recipes/clip.md": recipe7_0, "recipes/companion_take.md": recipe7_1, "recipes/swap.md": recipe7_2 } },
   { dir: "minimax-h3-image", pack: pack8, recipes: { "recipes/character-sheet.md": recipe8_0, "recipes/contact-sheet.md": recipe8_1, "recipes/picture.md": recipe8_2, "recipes/picture_edit.md": recipe8_3 } },
-  { dir: "yue2-3b-mlx-8bit", pack: pack9, recipes: { "recipes/song.md": recipe9_0 } },
+  { dir: "yue2-3b-q8-gguf", pack: pack9, recipes: { "recipes/song.md": recipe9_0 } },
 ];
