@@ -19910,6 +19910,107 @@
                         "minimum": 0,
                         "maximum": 120
                       },
+                      "brief": {
+                        "type": "object",
+                        "properties": {
+                          "v": {
+                            "type": "number",
+                            "enum": [
+                              1
+                            ]
+                          },
+                          "subject": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 300
+                          },
+                          "action": {
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 300
+                            },
+                            "minItems": 1,
+                            "maxItems": 3
+                          },
+                          "setting": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 300
+                          },
+                          "light": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 300
+                          },
+                          "camera": {
+                            "type": "object",
+                            "properties": {
+                              "framing": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 300
+                              },
+                              "angle": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 300
+                              },
+                              "move": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 300
+                              },
+                              "after": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 300
+                              }
+                            },
+                            "additionalProperties": false
+                          },
+                          "look": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 300
+                          },
+                          "mood_cues": {
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 300
+                            },
+                            "minItems": 1,
+                            "maxItems": 3
+                          },
+                          "avoid": {
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 80
+                            },
+                            "minItems": 1,
+                            "maxItems": 8
+                          },
+                          "text_in_picture": {
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 300
+                            },
+                            "minItems": 1,
+                            "maxItems": 4
+                          }
+                        },
+                        "required": [
+                          "v"
+                        ],
+                        "additionalProperties": false
+                      },
                       "inputs": {
                         "type": "array",
                         "items": {
@@ -20093,6 +20194,107 @@
                         "type": "integer",
                         "minimum": 0,
                         "maximum": 120
+                      },
+                      "brief": {
+                        "type": "object",
+                        "properties": {
+                          "v": {
+                            "type": "number",
+                            "enum": [
+                              1
+                            ]
+                          },
+                          "subject": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 300
+                          },
+                          "action": {
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 300
+                            },
+                            "minItems": 1,
+                            "maxItems": 3
+                          },
+                          "setting": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 300
+                          },
+                          "light": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 300
+                          },
+                          "camera": {
+                            "type": "object",
+                            "properties": {
+                              "framing": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 300
+                              },
+                              "angle": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 300
+                              },
+                              "move": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 300
+                              },
+                              "after": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 300
+                              }
+                            },
+                            "additionalProperties": false
+                          },
+                          "look": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 300
+                          },
+                          "mood_cues": {
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 300
+                            },
+                            "minItems": 1,
+                            "maxItems": 3
+                          },
+                          "avoid": {
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 80
+                            },
+                            "minItems": 1,
+                            "maxItems": 8
+                          },
+                          "text_in_picture": {
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 300
+                            },
+                            "minItems": 1,
+                            "maxItems": 4
+                          }
+                        },
+                        "required": [
+                          "v"
+                        ],
+                        "additionalProperties": false
                       },
                       "operation": {
                         "type": "string",
