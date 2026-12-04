@@ -253,7 +253,7 @@ for (const action of ["start", "stop", "restart"] as const) enginesRoutes.openap
   }
   // The music worker is the music service's, started by the first song and stopped after five idle minutes.
   if (name === MUSIC_GEN_NAME) {
-    if (action === "stop" || action === "restart") { musicGen.stop(); return c.json({ ok: true }, 200); }
+    if (action === "stop" || action === "restart") { musicGen.stop(); void import("@/music/songEngine").then((m) => m.yueSong.stop()); return c.json({ ok: true }, 200); }
     return c.json({ ok: true, reason: "The music engine starts by itself when a song is made." }, 200);
   }
   const role = engineRole(name);

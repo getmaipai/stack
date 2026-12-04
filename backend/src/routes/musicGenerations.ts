@@ -29,6 +29,7 @@ import {
   memoryVerdict, MUSIC_DEFAULT_SECONDS, MUSIC_MAX_BPM, MUSIC_MAX_EXTEND_SECONDS, MUSIC_MAX_SOURCE_BYTES, MUSIC_MAX_TEXT_CHARS, MUSIC_MIN_BPM, MUSIC_MIN_EXTEND_SECONDS, MUSIC_MIN_SECONDS, MUSIC_LM, MUSIC_MAX_GUIDANCE, MUSIC_MAX_STEPS, MUSIC_QUEUE_MAX,
   musicGen, musicDitFor, musicQualityFor, tierAvailability, tierLimits, type MusicQuality, type MusicRunFields,
 } from "@/music/musicGen";
+import { chooseSongEngine, yue2MemoryVerdict, YUE2_ENGINE } from "@/music/songEngine";
 import { musicFailure, musicHistoryKey, musicTracker, MUSIC_EDIT_JOB_KIND, MUSIC_JOB_KIND, isMusicJob, stashSong, unstashSong } from "@/music/jobs";
 
 const DEFAULT_WAIT_MS = 60_000;
@@ -246,14 +247,16 @@ musicV1Routes.openapi(postRoute, async (c) => {
     if (body.source_sha256 !== undefined && body.source_sha256.toLowerCase() !== sha256Hex(source)) return fail(c, 422, "bad_request", "source_sha256 does not match the song sent. Send the stored bytes unchanged, with their own hash.");
     if (!wasMadeHere(source)) return fail(c, 422, "source_not_made_here", NOT_MADE_HERE);
   }
-  if (!musicGen.hasModels()) return fail(c, 503, "not_installed", "The music model is not installed yet. Install it from Home's Engines page, then try again.");
+  // YUE2-STACK-01: a new song with words goes to the song-with-words engine when it is installed; everything else stays on base.
+  const engine = chooseSongEngine(checked.fields);
+  if (engine === "base" && !musicGen.hasModels()) return fail(c, 503, "not_installed", "The music model is not installed yet. Install it from Home's Engines page, then try again.");
   const edit = body.task === "edit";
   if (!edit) {
     if (activeSongs() >= MUSIC_QUEUE_MAX) return fail(c, 429, "queue_full", `${MUSIC_QUEUE_MAX} songs are already waiting. Try again when one finishes.`);
-    const verdict = governorDecides(body.tier) ? { ok: true as const } : await memoryVerdict(checked.fields.dit, checked.fields.transcribe);
+    const verdict = governorDecides(body.tier) ? { ok: true as const } : engine === YUE2_ENGINE ? await yue2MemoryVerdict() : await memoryVerdict(checked.fields.dit, checked.fields.transcribe);
     if (!verdict.ok) return fail(c, 503, verdict.kind === "disk" ? "disk" : "no_memory", verdict.reason, undefined, verdict.kind);
   }
-  const fields = checked.fields;
+  const fields = engine === YUE2_ENGINE ? { ...checked.fields, engine: YUE2_ENGINE } : checked.fields;
   const seed = edit ? undefined : fields.seed ?? Math.floor(Math.random() * 2 ** 32);
   const token = crypto.randomUUID();
   stashSong(token, { fields: { ...fields, ...(seed !== undefined ? { seed } : {}) }, source, historyKey: musicHistoryKey(body.task, fields.duration_s) });

@@ -56565,6 +56565,104 @@
                           ],
                           "description": "MUSIC-MAX-01: the Max song model (ACE-Step XL SFT) and its 4B planning model, with the pins to pull; null on a computer that offers no max quality. Without them max songs run as detailed. Additive."
                         },
+                        "song_model": {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string"
+                            },
+                            "installed": {
+                              "type": "boolean"
+                            },
+                            "models": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "id": {
+                                    "type": "string"
+                                  },
+                                  "role": {
+                                    "type": "string"
+                                  },
+                                  "repo": {
+                                    "type": "string"
+                                  },
+                                  "url": {
+                                    "type": "string"
+                                  },
+                                  "sha256": {
+                                    "type": "string"
+                                  },
+                                  "approx_bytes": {
+                                    "type": "integer"
+                                  },
+                                  "licence": {
+                                    "type": "string"
+                                  },
+                                  "revision": {
+                                    "type": "string"
+                                  },
+                                  "engine": {
+                                    "type": "string"
+                                  },
+                                  "archive": {
+                                    "type": "boolean"
+                                  },
+                                  "hub_file": {
+                                    "type": "string"
+                                  },
+                                  "component": {
+                                    "type": "string"
+                                  },
+                                  "starter": {
+                                    "type": "boolean"
+                                  },
+                                  "installed": {
+                                    "type": "boolean"
+                                  }
+                                },
+                                "required": [
+                                  "id",
+                                  "role",
+                                  "url",
+                                  "sha256",
+                                  "approx_bytes",
+                                  "licence",
+                                  "revision",
+                                  "starter",
+                                  "installed"
+                                ]
+                              }
+                            },
+                            "remaining_bytes": {
+                              "type": "integer"
+                            },
+                            "max_seconds": {
+                              "type": "number"
+                            },
+                            "used_for": {
+                              "type": "string"
+                            },
+                            "peak_gb": {
+                              "type": "number"
+                            },
+                            "memory_limit_gb": {
+                              "type": "number"
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "installed",
+                            "models",
+                            "remaining_bytes",
+                            "max_seconds",
+                            "used_for",
+                            "peak_gb",
+                            "memory_limit_gb"
+                          ],
+                          "description": "YUE2-STACK-01: the model that makes a new song with words (YuE2-3B, 8-bit MLX port) and what it is used for. While it is installed, a text2music request with lyrics, no instrumental flag and `duration_s` up to `max_seconds` runs on it; every other request (instrumental, cover, repaint, extend, edit, longer songs) runs on the the base song model song model. `quality` does not apply to it. A finished song says which model made it in `model`."
+                        },
                         "install": {
                           "type": "object",
                           "properties": {
@@ -56657,6 +56755,7 @@
                         "environment",
                         "boost_model",
                         "max_model",
+                        "song_model",
                         "install"
                       ]
                     }

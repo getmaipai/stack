@@ -11,11 +11,12 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "@/li
 import { join } from "node:path";
 import { registerJobRunner, type Job, type JobProgress } from "@/lib/jobs";
 import { heavyGate } from "@/lib/heavyGate";
-import { STACK_MUSIC_MODEL_ID } from "@/lib/modelCatalog";
+import { STACK_MUSIC_MODEL_ID, STACK_MUSIC_YUE2_ID } from "@/lib/modelCatalog";
 import { GenTracker, recordRun } from "@/lib/genProgress";
 import { commitResult, rememberLrc, rememberTranscript, workDir, type MusicResultMeta } from "./results";
 import { recordMadeSong } from "./provenance";
 import { musicAdmissionBytes, MusicError, musicGen, SONG_FILE, type MusicRunFields } from "./musicGen";
+import { songAdmissionBytes, yueSong, YUE2_ENGINE } from "./songEngine";
 
 export const MUSIC_JOB_KIND = "music_generation";
 export const MUSIC_EDIT_JOB_KIND = "music_edit";
@@ -86,7 +87,8 @@ async function runSong(job: Job, signal: AbortSignal, update: JobProgress): Prom
     const pacing = heavyGate.pacing(job.id);
     const tracker = new GenTracker("music", song.historyKey, pacing.now, 1, pacing.paused);
     remember(trackers, job.id, tracker);
-    const result = await musicGen.run({ fields: { ...song.fields, ...(sourcePath ? { source: sourcePath } : {}) }, outputDir }, {
+    const viaYue = song.fields.engine === YUE2_ENGINE;
+    const result = await (viaYue ? yueSong : musicGen).run({ fields: { ...song.fields, ...(sourcePath ? { source: sourcePath } : {}) }, outputDir }, {
       jobId: job.id, signal,
       onStage: (stage, fraction) => {
         tracker.enter(stage, fraction === null ? null : Math.round(fraction * 1000), fraction === null ? null : 1000);
@@ -101,7 +103,7 @@ async function runSong(job: Job, signal: AbortSignal, update: JobProgress): Prom
     const edit = song.fields.op === "edit";
     const meta: MusicResultMeta = {
       job: job.id, created: Math.floor(new Date(job.createdAt).getTime() / 1000), task: result.task, duration_s: result.duration_s, seed: result.seed,
-      model: edit ? "none" : STACK_MUSIC_MODEL_ID, ms: Date.now() - started, bytes: bytes.length, mlx_peak_gb: result.peakBytes === null ? null : Math.round(result.peakBytes / 1e8) / 10,
+      model: edit ? "none" : viaYue ? STACK_MUSIC_YUE2_ID : STACK_MUSIC_MODEL_ID, ms: Date.now() - started, bytes: bytes.length, mlx_peak_gb: result.peakBytes === null ? null : Math.round(result.peakBytes / 1e8) / 10,
     };
     update({ status: "ready", percent: 100 });
     commitResult(meta, outputDir);
@@ -119,6 +121,6 @@ async function runSong(job: Job, signal: AbortSignal, update: JobProgress): Prom
 }
 
 export function registerMusicJobs(): void {
-  registerJobRunner(MUSIC_JOB_KIND, runSong, { generator: { role: "music", memory: (job) => { const fields = peekSong(String((job.input as { token?: string } | null)?.token ?? ""))?.fields; const bytes = musicAdmissionBytes(undefined, fields?.dit, fields?.transcribe); return { requestedBytes: bytes, measuredPeakBytes: bytes, engine: "music-gen" }; } } });
+  registerJobRunner(MUSIC_JOB_KIND, runSong, { generator: { role: "music", memory: (job) => { const fields = peekSong(String((job.input as { token?: string } | null)?.token ?? ""))?.fields; const bytes = songAdmissionBytes(fields?.engine, () => musicAdmissionBytes(undefined, fields?.dit, fields?.transcribe)); return { requestedBytes: bytes, measuredPeakBytes: bytes, engine: "music-gen" }; } } });
   registerJobRunner(MUSIC_EDIT_JOB_KIND, runSong, { generator: { role: "music", memory: () => { const bytes = musicAdmissionBytes(); return { requestedBytes: bytes, measuredPeakBytes: bytes, engine: "music-gen" }; } } });
 }

@@ -44,6 +44,7 @@ import { heavyGate, recoverPausedWorkers } from "@/lib/heavyGate";
 import { hostLimiter } from "@/media/hosts";
 import { videoGen } from "@/video/videoGen";
 import { musicGen } from "@/music/musicGen";
+import { yueSong } from "@/music/songEngine";
 import { sfxGen } from "@/sound/sfxGen";
 import { stopScoreWorkers } from "@/score/scoreGen";
 import { imageGen } from "@/images/imageEngine";
@@ -242,6 +243,7 @@ async function serve(): Promise<void> {
     lookService.stop();
     videoGen.stop();
     musicGen.stop();
+    yueSong.stop();
     sfxGen.stop();
     stopScoreWorkers();
     imageGen.stop();

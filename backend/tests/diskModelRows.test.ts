@@ -42,6 +42,7 @@ const PICTURES_QWEN = r("pictures-qwen", "Qwen-Image 20B", "The best picture mod
 const PICTURES_CLEARER = r("pictures-clearer", "SeedVR2 3B", "The most careful repair for old, soft or damaged pictures, used by the Best level of Make clearer.", "optional", ["seedvr2-3b", "seedvr2-3b-ema-vae-fp16"]);
 const VIDEO = r("video", "Silent video", "Makes short silent clips.", "optional", ["fastwan2-2-ti2v-5b-mlx-bf16", "video-umt5-tokenizer"]);
 const MUSIC = r("music", "ACE-Step 1.5", "Makes and changes songs in chat.", "optional", ["ace-step-1-5-turbo", "ace-step-1-5-lm-0-6b"]);
+const MUSIC_SONG = r("music-song", "YuE2-3B", "Makes new songs with sung words, up to three minutes. Used first for songs with lyrics.", "optional", ["yue2-3b-mlx-8bit"]);
 const MUSIC_TRANSCRIBE = r("music-transcribe", "Whisper Large v3 Turbo", "Transcribes finished songs so Home can check the words.", "optional", ["whisper-large-v3-turbo"]);
 const MUSIC_BOOST = r("music-boost", "ACE-Step XL Turbo", "A larger song model with clearer voices, used for Boost songs.", "optional", ["ace-step-1-5-xl-turbo-bf16", "ace-step-1-5-xl-turbo-config"]);
 const MUSIC_MAX = r("music-max", "ACE-Step XL SFT", "The best song model, with its larger planning model, used for Max songs.", "optional", ["ace-step-1-5-xl-sft-bf16", "ace-step-1-5-xl-sft-config", "ace-step-1-5-lm-4b"]);
@@ -77,6 +78,7 @@ const ENGINE_ROWS: Record<string, SnapRow> = {
   "video-ltx25-max": r("engine:video-ltx25-max", "LTX-2.5 Max video engine tools", "What the LTX-2.5 Max videos run on.", "required"),
   "video-mask": r("engine:video-mask", "SAM 2.1 mask tools", "What tracking a subject through a clip runs on.", "required"),
   music: r("engine:music", "Music engine tools", "What making songs runs on.", "required"),
+  song: r("engine:song", "Song engine tools", "What making songs with words runs on.", "required"),
   "sound-effects": r("engine:sound-effects", "Sound effects engine tools", "What making sound effects runs on.", "required"),
   score: r("engine:score", "Score engine tools", "What turning audio into notes runs on.", "required"),
   "swap-composite": r("engine:swap-composite", "Swap composite tools", "What putting a new head into a clip and keeping the rest runs on.", "required"),
@@ -93,10 +95,10 @@ const SNAPSHOT: Record<string, SnapRow[]> = {
     ...eng("python", "voice", "image-tools", "score", "stems", "align", "voice-convert", "recorded-speech")],
   p32: [HOME, CHAT, JUDGE, EMBED, STT_SMALL, VOICE_SMALL, VOXCPM2_REDUCED, IMAGE_TOOLS, TOOL_LOOK, SOUND_EFFECTS, SCORE, STEMS, STEMS_FT, STEMS_6S, ALIGN, VOICE_CONVERT, RECORDED_SPEECH, FFMPEG, SHAZAM, SPONSORSIEVE, SEARCH,
     ...eng("python", "voice", "voice-voxcpm2", "image-tools", "sound-effects", "score", "stems", "align", "voice-convert", "recorded-speech")],
-  p64: [HOME, CHAT, SPLASH_QWEN36, JUDGE, CODING, EMBED, STT_BIG, VOICE_BIG, VOICE_BETTER, VOXCPM2, VOXCPM2_REDUCED, IMAGE_TOOLS, TOOL_LOOK, TALKING_PICTURES, PICTURES, PICTURES_ERNIE, PICTURES_H3, PICTURES_KLEIN3, PICTURES_CLEARER, MUSIC, MUSIC_TRANSCRIBE, SOUND_EFFECTS, SCORE, STEMS, STEMS_FT, STEMS_6S, ALIGN, VOICE_CONVERT, RECORDED_SPEECH, FFMPEG, SHAZAM, SPONSORSIEVE, SEARCH,
-    ...eng("python", "voice", "voice-better", "voice-voxcpm2", "pictures", "pictures-h3", "image-tools", "liveportrait", "music", "sound-effects", "score", "stems", "align", "voice-convert", "recorded-speech")],
-  p128: [HOME, CHAT, SPLASH_QWEN36, SPLASH_FLASH, VISION, JUDGE, CODING, EMBED, STT_BIG, VOICE_BIG, VOICE_BETTER, VOXCPM2, VOXCPM2_REDUCED, IMAGE_TOOLS, TOOL_LOOK, TALKING_PICTURES, PICTURES, PICTURES_ERNIE, PICTURES_H3, PICTURES_KLEIN3, PICTURES_ZIMAGE, PICTURES_QWEN, PICTURES_CLEARER, VIDEO, MUSIC, MUSIC_TRANSCRIBE, MUSIC_BOOST, MUSIC_MAX, VIDEO_LTX25, VIDEO_LTX25_MAX, VIDEO_H3, VIDEO_MASK, SOUND_EFFECTS, SCORE, STEMS, STEMS_FT, STEMS_6S, ALIGN, VOICE_CONVERT, RECORDED_SPEECH, FFMPEG, SHAZAM, SPONSORSIEVE, SEARCH,
-    ...eng("python", "voice", "voice-better", "voice-voxcpm2", "pictures", "pictures-h3", "image-tools", "liveportrait", "video", "video-ltx25", "video-ltx25-max", "video-mask", "music", "sound-effects", "score", "swap-composite", "stems", "align", "voice-convert", "recorded-speech")],
+  p64: [HOME, CHAT, SPLASH_QWEN36, JUDGE, CODING, EMBED, STT_BIG, VOICE_BIG, VOICE_BETTER, VOXCPM2, VOXCPM2_REDUCED, IMAGE_TOOLS, TOOL_LOOK, TALKING_PICTURES, PICTURES, PICTURES_ERNIE, PICTURES_H3, PICTURES_KLEIN3, PICTURES_CLEARER, MUSIC, MUSIC_SONG, MUSIC_TRANSCRIBE, SOUND_EFFECTS, SCORE, STEMS, STEMS_FT, STEMS_6S, ALIGN, VOICE_CONVERT, RECORDED_SPEECH, FFMPEG, SHAZAM, SPONSORSIEVE, SEARCH,
+    ...eng("python", "voice", "voice-better", "voice-voxcpm2", "pictures", "pictures-h3", "image-tools", "liveportrait", "music", "song", "sound-effects", "score", "stems", "align", "voice-convert", "recorded-speech")],
+  p128: [HOME, CHAT, SPLASH_QWEN36, SPLASH_FLASH, VISION, JUDGE, CODING, EMBED, STT_BIG, VOICE_BIG, VOICE_BETTER, VOXCPM2, VOXCPM2_REDUCED, IMAGE_TOOLS, TOOL_LOOK, TALKING_PICTURES, PICTURES, PICTURES_ERNIE, PICTURES_H3, PICTURES_KLEIN3, PICTURES_ZIMAGE, PICTURES_QWEN, PICTURES_CLEARER, VIDEO, MUSIC, MUSIC_SONG, MUSIC_TRANSCRIBE, MUSIC_BOOST, MUSIC_MAX, VIDEO_LTX25, VIDEO_LTX25_MAX, VIDEO_H3, VIDEO_MASK, SOUND_EFFECTS, SCORE, STEMS, STEMS_FT, STEMS_6S, ALIGN, VOICE_CONVERT, RECORDED_SPEECH, FFMPEG, SHAZAM, SPONSORSIEVE, SEARCH,
+    ...eng("python", "voice", "voice-better", "voice-voxcpm2", "pictures", "pictures-h3", "image-tools", "liveportrait", "video", "video-ltx25", "video-ltx25-max", "video-mask", "music", "song", "sound-effects", "score", "swap-composite", "stems", "align", "voice-convert", "recorded-speech")],
 };
 
 // The 128 GB recommended preset is the owner's lineup (2026-11-27): chat is the 35B Huihui with its draft, the voice is VoxCPM2, pictures are FLUX 3 Image Klein.

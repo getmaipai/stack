@@ -24,7 +24,7 @@ import { createJob, finishJob, getJob, jobSignal, listJobs, updateJob } from "@/
 import { emit } from "@/lib/events";
 import { raise, resolve as resolveHealth } from "@/lib/health";
 import { getModel, installCatalogModel, removeModel, removeModelsAtomically, type CatalogModelLike, type DownloadModelOptions } from "@/lib/modelStore";
-import { SPLASH_LOCAL_CHAT_MODELS, STACK_SPONSORSIEVE_MODEL, STACK_SPONSORSIEVE_MODEL_ID, H3_LICENCE_NOTICE, STACK_TTS_VOXCPM2_STT_MODELS, VOXCPM2_ENGINE, VOXCPM2_REDUCED_ENGINE, KLEIN3_LICENCE_NOTICE, STACK_IMAGE_KLEIN3_ID, STACK_IMAGE_KLEIN3_MODELS, STACK_IMAGE_H3_ID, STACK_IMAGE_H3_MODELS, STACK_IMAGE_ERNIE_MODELS, STACK_IMAGE_KLEIN_MODELS, STACK_IMAGE_QWEN_MODELS, STACK_IMAGE_RESTORE_MODELS, STACK_IMAGE_RESTORE_ID, STACK_IMAGE_TOOL_MODELS, STACK_IMAGE_ZIMAGE_MODELS, STACK_LIVEPORTRAIT_MODELS, LTX_LICENCE_NOTICE, H3_VIDEO_LICENSE_NOTICE, STACK_VIDEO_H3_MODEL, STACK_VIDEO_H3_MODEL_ID, SFX_LICENCE_NOTICE, STACK_SFX_MODELS, STACK_MODELS, STACK_MUSIC_MODELS, STACK_MUSIC_WHISPER, STACK_MUSIC_MAX_MODELS, STACK_MUSIC_SFT_ID, STACK_MUSIC_XL_ID, STACK_MUSIC_XL_MODELS, STACK_ALIGN_MODELS, STACK_STEMS_MODELS, STACK_RECORDED_SPEECH_MODELS, STACK_VIDEO_LTX25_MAX_MODELS, STACK_VIDEO_LTX25_MAX_MODEL_ID, STACK_VIDEO_LTX25_MODELS, STACK_VIDEO_LTX25_MODEL_ID, STACK_VIDEO_MASK_MODELS, STACK_VIDEO_MASK_MODEL_ID, STACK_VIDEO_MODELS } from "@/lib/modelCatalog";
+import { SPLASH_LOCAL_CHAT_MODELS, STACK_SPONSORSIEVE_MODEL, STACK_SPONSORSIEVE_MODEL_ID, H3_LICENCE_NOTICE, STACK_TTS_VOXCPM2_STT_MODELS, VOXCPM2_ENGINE, VOXCPM2_REDUCED_ENGINE, KLEIN3_LICENCE_NOTICE, STACK_IMAGE_KLEIN3_ID, STACK_IMAGE_KLEIN3_MODELS, STACK_IMAGE_H3_ID, STACK_IMAGE_H3_MODELS, STACK_IMAGE_ERNIE_MODELS, STACK_IMAGE_KLEIN_MODELS, STACK_IMAGE_QWEN_MODELS, STACK_IMAGE_RESTORE_MODELS, STACK_IMAGE_RESTORE_ID, STACK_IMAGE_TOOL_MODELS, STACK_IMAGE_ZIMAGE_MODELS, STACK_LIVEPORTRAIT_MODELS, LTX_LICENCE_NOTICE, H3_VIDEO_LICENSE_NOTICE, STACK_VIDEO_H3_MODEL, STACK_VIDEO_H3_MODEL_ID, SFX_LICENCE_NOTICE, STACK_SFX_MODELS, STACK_MODELS, STACK_MUSIC_MODELS, STACK_MUSIC_YUE2, STACK_MUSIC_YUE2_MODELS, STACK_MUSIC_WHISPER, STACK_MUSIC_MAX_MODELS, STACK_MUSIC_SFT_ID, STACK_MUSIC_XL_ID, STACK_MUSIC_XL_MODELS, STACK_ALIGN_MODELS, STACK_STEMS_MODELS, STACK_RECORDED_SPEECH_MODELS, STACK_VIDEO_LTX25_MAX_MODELS, STACK_VIDEO_LTX25_MAX_MODEL_ID, STACK_VIDEO_LTX25_MODELS, STACK_VIDEO_LTX25_MODEL_ID, STACK_VIDEO_MASK_MODELS, STACK_VIDEO_MASK_MODEL_ID, STACK_VIDEO_MODELS } from "@/lib/modelCatalog";
 import { licenceAcceptance, recordLicenceAcceptance, type LicenceNotice } from "@/lib/licenceAcceptance";
 import { buildInstallPlan } from "@/lib/installPlan";
 import { diskPlanForTier, diskTotalsFor, engineDownloadBytes, type DiskPlan } from "@/lib/diskPlan";
@@ -45,6 +45,7 @@ import { imageLoras } from "@/images/loras";
 import { ensureH3GenEnvironment, H3_GEN_NAME, h3GenEnvironmentReady, h3GenRoot } from "@/images/h3Engine";
 import { ensureLtx25Environment, ensureLtx25MaxEnvironment, ltx25EnvironmentReady, ltx25GenRoot, ltx25MaxEnvironmentReady, ltx25MaxGenRoot, LTX25_GEN_NAME, LTX25_MAX_GEN_NAME } from "@/video/ltx25";
 import { ensureVideoGenEnvironment, tierAvailability as videoAvailability, videoGen, videoGenEnvironmentReady, videoGenRoot, VIDEO_GEN_NAME } from "@/video/videoGen";
+import { yueSong, ensureSongGenEnvironment, songGenEnvironmentReady, songGenRoot, SONG_GEN_NAME } from "@/music/songEngine";
 import { ensureMusicGenEnvironment, tierAvailability as musicAvailability, musicGen, musicGenEnvironmentReady, musicGenRoot, MUSIC_GEN_NAME } from "@/music/musicGen";
 import { ensureSfxGenEnvironment, sfxGen, sfxGenEnvironmentReady, sfxGenRoot, sfxTierAvailability, SFX_GEN_NAME } from "@/sound/sfxGen";
 import { SOUND_JOB_KIND } from "@/sound/jobs";
@@ -174,7 +175,7 @@ const envMask: EnvDef = { name: MASK_GEN_NAME, approxBytes: ENV_BYTES.mask, root
 /** The swap's head-only composite (numpy and OpenCV). Built on the first swap, never at install: about 0.1 GB, and only a swap needs it. */
 const envCompositeSwap: EnvDef = { name: COMPOSITE_SWAP_NAME, approxBytes: engineDownloadBytes(COMPOSITE_SWAP_NAME) ?? 0.15 * GB, root: compositeSwapRoot, ready: compositeSwapEnvironmentReady, lazy: true, build: (onPhase, signal) => ensureCompositeSwapEnvironment(onPhase, signal) };
 const envMusic: EnvDef = {
-  name: MUSIC_GEN_NAME, approxBytes: ENV_BYTES.music, root: musicGenRoot, ready: musicGenEnvironmentReady, link: engineCurrentPath(MUSIC_GEN_NAME), stop: () => musicGen.stop(),
+  name: MUSIC_GEN_NAME, approxBytes: ENV_BYTES.music, root: musicGenRoot, ready: musicGenEnvironmentReady, link: engineCurrentPath(MUSIC_GEN_NAME), stop: () => { musicGen.stop(); yueSong.stop(); },
   build: async (onPhase, signal) => {
     const pin = selectEngineBinary(await detectHardware(), MUSIC_GEN_NAME);
     if (!pin) throw new Error("No pinned music engine build exists for this computer.");
@@ -193,6 +194,7 @@ const envSfx: EnvDef = {
     await ensureSfxGenEnvironment(onPhase, { signal });
   },
 };
+const envSong: EnvDef = { name: SONG_GEN_NAME, approxBytes: engineDownloadBytes(SONG_GEN_NAME) ?? 0.25 * GB, root: songGenRoot, ready: songGenEnvironmentReady, link: engineCurrentPath(SONG_GEN_NAME), stop: () => yueSong.stop(), build: (onPhase, signal) => ensureSongGenEnvironment(onPhase, { signal }) };
 const envScore: EnvDef = { name: SCORE_GEN_NAME, approxBytes: engineDownloadBytes(SCORE_GEN_NAME) ?? 180 * 1024 * 1024, root: scoreGenRoot, ready: scoreGenEnvironmentReady, build: (onPhase, signal) => ensureScoreGenEnvironment(onPhase, signal) };
 const envAlign: EnvDef = { name: ALIGN_NAME, approxBytes: ENV_BYTES.align, root: alignRoot, ready: alignEnvironmentReady, build: (onPhase, signal) => ensureAlignEnvironment(onPhase, signal), stop: () => align.stop() };
 const envBeats: EnvDef = { name: BEATS_NAME, approxBytes: ENV_BYTES.beats, root: beatsRoot, ready: beatsEnvironmentReady, build: (onPhase, signal) => ensureBeatsEnvironment(onPhase, signal), stop: () => beats.stop() };
@@ -384,6 +386,16 @@ export function componentDefs(): UnitDef[] {
     usedBy: () => ["Songs in chat"],
     busy: () => {
       const state = musicGen.status().state;
+      if (state === "running" || state === "building") return "A song is being made right now.";
+      return activeJobFor((kind) => kind.startsWith("music")) ? "A song is waiting or being made right now." : null;
+    },
+  });
+  units.push({
+    id: STACK_MUSIC_YUE2.id, label: partLabel(STACK_MUSIC_YUE2.id), summary: partDef(STACK_MUSIC_YUE2.id)!.description, ...unitMeta(STACK_MUSIC_YUE2.id), pins: STACK_MUSIC_YUE2_MODELS, envs: [envSong],
+    platformBlock: () => musicAvailability().code === "unsupported" ? musicAvailability().reason : null,
+    usedBy: () => ["New songs with words in chat and the Music app"],
+    busy: () => {
+      const state = yueSong.status().state;
       if (state === "running" || state === "building") return "A song is being made right now.";
       return activeJobFor((kind) => kind.startsWith("music")) ? "A song is waiting or being made right now." : null;
     },

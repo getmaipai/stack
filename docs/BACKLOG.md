@@ -196,6 +196,11 @@ are never copied. Nothing migrates Home until STACK-16.
   Mirror: the tts live table. Out of scope: any code change; if the
   run finds one, it is its own item. Exit: `bash scripts/check.sh
   --docs` and the table in `dev.md`.
+- [x] **YUE2-STACK-01 (M): new songs with words run on YuE2-3B.** Owner decision 2026-12-04 after a 9 of 9 blind listening test (Home
+  `docs/design/music-engine-yue2-2026-12-04.md`). The `song-gen` environment, `music/yue2_worker.py` (one song per process, MLX limit 36 GB), the pinned
+  `yue2-3b-mlx-8bit` model, `music/songEngine.ts` (engine choice behind `/v1/audio/music`), the part, pack and tier rows, `song_model` on
+  `GET /stack/v1/music`; tests `tests/songEngine.test.ts`; proof `scripts/prove-song-yue2.sh`. Open: no `lrc` from this engine (Home aligns through
+  `/v1/audio/align`); no true instrumental; songs over 180 s stay on the base engine.
 - [x] **STACK-99 (M): the music role on ACE-Step 1.5.** ACE-Step 1.5
   as a managed engine through the uv pattern (MIT code and weights,
   the official MLX backend, its REST server acestep-api, an ungated

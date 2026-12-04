@@ -101,6 +101,12 @@
       "peak_temp_bytes": 165804267,
       "basis": "measured"
     },
+    "song-gen": {
+      "installed_bytes": 480000000,
+      "download_bytes": 180000000,
+      "peak_temp_bytes": 180000000,
+      "basis": "estimate"
+    },
     "score-gen": {
       "installed_bytes": 350000000,
       "download_bytes": 180000000,
@@ -469,6 +475,10 @@
     "ace-step-1-5-turbo": {
       "download_bytes": 10091986191,
       "installed_bytes": 10091986191
+    },
+    "yue2-3b-mlx-8bit": {
+      "download_bytes": 4532520804,
+      "installed_bytes": 4532520804
     },
     "ace-step-1-5-lm-0-6b": {
       "download_bytes": 1372695114,

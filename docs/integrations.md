@@ -1076,6 +1076,23 @@ runs with `HF_HUB_OFFLINE=1`, and makes no network request. Tiers: `p128` (songs
 120 s, `quick` only); `p16` and `p32` answer 503 `not_available_on_this_computer`. Quality is the planning model: `quick` the 0.6B one, `detailed` the 1.7B one.
 Design and the measurements: Home `docs/design/music-generation-2026-10-17.md`, sections 3, 4 and 12.
 
+### Song engine choice (YUE2-STACK-01, owner decision 2026-12-04)
+
+`POST /v1/audio/music` keeps one shape. The Stack picks the engine; a caller never names one. A request runs on the **words engine** when it is
+`task: "text2music"`, has non-empty `lyrics`, is not `instrumental`, asks for at most 180 s, and the song model is installed. Everything else (an
+instrumental, `cover`, `repaint`, `extend`, `edit`, a song over 180 s, or no song model installed) runs on the base engine above. `quality` does not
+apply to a words-engine song. The finished song's `model` is the pin that made it (`yue2-3b-mlx-8bit` or the base model), and `GET /stack/v1/music`
+carries `song_model` (`id`, `installed`, `models`, `remaining_bytes`, `max_seconds: 180`, `used_for`, `peak_gb`, `memory_limit_gb`) beside `boost_model`
+and `max_model`. The words engine cannot make a true instrumental (the 2026-12-04 EDM song got empty intro and outro words), so those stay on the base engine.
+
+The words engine is YuE2-3B in the 8-bit MLX port (`ahmadw/YuE2-3B-MLX`, pinned to one commit, nine files each hashed, 4.5 GB, downloaded and never
+vendored). It runs in its own small environment `song-gen` (Python 3.12, MLX 0.30.6, numpy, tiktoken, mlx-whisper, the ffmpeg binary; no torch;
+about 0.45 GB), built by uv from a hashed requirements file the first time a song is asked for or when the component is installed
+(`POST /stack/v1/components/yue2-3b-mlx-8bit/install`). Its worker (`music/yue2_worker.py`) makes one song and exits, so the model's memory goes back
+at once. MLX is limited to 36 GB inside it (an unlimited song peaked at 61 GB on the Studio); measured: process footprint 11.5 to 12.2 GB, MLX peak
+9.4 to 10.6 GB, 75 to 145 s for a 120 to 180 s song. A song holds a 16 GB governor admission. It returns no `lrc`; the sung-word check
+(`transcribe: true`) uses the same Whisper pin as the base engine. Proof from nothing: `scripts/prove-song-yue2.sh`.
+
 `POST /v1/audio/stems` accepts `{ source, source_sha256, model: "htdemucs", timeout_ms? }`. `source` is base64 of an unchanged m4a this Stack made; both the hash and made-here ledger entry must match. A successful response's `data` lists the present stems as AAC `audio/mp4` files at 44.1 kHz stereo; stems below RMS `1e-4` are omitted. The queued job reports `loading`, `splitting` and `encoding`, supports `DELETE /v1/audio/stems/{job}`, and returns 202 with an empty `data` array when it outlasts the wait. Results share music's ten-minute, newest-six retention. `GET /stack/v1/stems` reports model installation and the 2 GB governor admission. Demucs 4.1.0 loads the pinned safetensors model through its own `demucs.hf.load_safetensors_model` loader; the YAML manifest, checkpoint revision and checksums are pinned in the Stack catalog.
 
 ### Score transcription (SCORE-STACK-01)

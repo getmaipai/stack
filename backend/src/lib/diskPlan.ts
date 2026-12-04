@@ -18,7 +18,7 @@ import { PROFILE_TIERS, type ProfileTier } from "@/profiles";
 import {
   SPLASH_LOCAL_CHAT_MODELS, STACK_SPONSORSIEVE_MODEL_ID, voxcpm2PackFor, VOXCPM2_ENGINE, VOXCPM2_REDUCED_ENGINE,
   CHATTERBOX_ENGINE, STACK_IMAGE_ERNIE_MODELS, STACK_IMAGE_H3_MODELS, STACK_IMAGE_KLEIN3_MODELS, STACK_IMAGE_KLEIN_MODELS, STACK_IMAGE_QWEN_MODELS, STACK_IMAGE_RESTORE_MODELS, STACK_IMAGE_TOOL_MODELS, STACK_IMAGE_ZIMAGE_MODELS, STACK_LIVEPORTRAIT_MODELS,
-  STACK_MODELS, STACK_MUSIC_MODELS, STACK_MUSIC_WHISPER, STACK_MUSIC_MAX_MODELS, STACK_MUSIC_XL_MODELS, STACK_ALIGN_MODELS, STACK_SFX_MODELS, STACK_STEMS_MODELS, STACK_RECORDED_SPEECH_MODELS, STACK_VIDEO_MODELS, STACK_VIDEO_LTX25_MAX_MODELS, STACK_VIDEO_LTX25_MODELS, STACK_VIDEO_H3_MODELS, STACK_VIDEO_MASK_MODELS,
+  STACK_MODELS, STACK_MUSIC_MODELS, STACK_MUSIC_YUE2_MODELS, STACK_MUSIC_WHISPER, STACK_MUSIC_MAX_MODELS, STACK_MUSIC_XL_MODELS, STACK_ALIGN_MODELS, STACK_SFX_MODELS, STACK_STEMS_MODELS, STACK_RECORDED_SPEECH_MODELS, STACK_VIDEO_MODELS, STACK_VIDEO_LTX25_MAX_MODELS, STACK_VIDEO_LTX25_MODELS, STACK_VIDEO_H3_MODELS, STACK_VIDEO_MASK_MODELS,
 } from "@/lib/modelCatalog";
 import { plannedPinsFor } from "@/lib/installPlan";
 import type { CatalogModelLike } from "@/lib/modelStore";
@@ -99,7 +99,7 @@ const DISK_MODEL_ROWS = diskModelRowsJson as DiskModelRow[];
 /** The pin sets a model row installs, under the names rows/diskModelRows.json gives them. A single pin is listed as a one-item set. */
 const PIN_SETS: Record<string, readonly CatalogModelLike[]> = {
   STACK_IMAGE_ERNIE_MODELS, STACK_IMAGE_H3_MODELS, STACK_IMAGE_KLEIN3_MODELS, STACK_IMAGE_KLEIN_MODELS, STACK_IMAGE_QWEN_MODELS, STACK_IMAGE_RESTORE_MODELS, STACK_IMAGE_ZIMAGE_MODELS,
-  STACK_LIVEPORTRAIT_MODELS, STACK_MUSIC_MAX_MODELS, STACK_MUSIC_MODELS, STACK_MUSIC_WHISPER: [STACK_MUSIC_WHISPER], STACK_MUSIC_XL_MODELS, STACK_SFX_MODELS,
+  STACK_LIVEPORTRAIT_MODELS, STACK_MUSIC_MAX_MODELS, STACK_MUSIC_MODELS, STACK_MUSIC_YUE2_MODELS, STACK_MUSIC_WHISPER: [STACK_MUSIC_WHISPER], STACK_MUSIC_XL_MODELS, STACK_SFX_MODELS,
   STACK_VIDEO_H3_MODELS, STACK_VIDEO_LTX25_MAX_MODELS, STACK_VIDEO_LTX25_MODELS, STACK_VIDEO_MASK_MODELS, STACK_VIDEO_MODELS,
 };
 
@@ -168,6 +168,7 @@ const ENGINE_ROWS: Record<string, () => DiskRow> = {
   "engine:minimax-h3-video-gen": () => engineRow("engine:minimax-h3-video-gen", "minimax-h3-video-gen", "H3 video engine tools", "What the H3 videos run on."),
   "engine:video-mask": () => engineRow("engine:video-mask", "mask-gen", "SAM 2.1 mask tools", "What tracking a subject through a clip runs on."),
   "engine:music": () => engineRow("engine:music", "music-gen", "Music engine tools", "What making songs runs on."),
+  "engine:song": () => engineRow("engine:song", "song-gen", "Song engine tools", "What making songs with words runs on."),
   "engine:sound-effects": () => engineRow("engine:sound-effects", "sfx-gen", "Sound effects engine tools", "What making sound effects runs on."),
   "engine:swap-composite": () => engineRow("engine:swap-composite", "composite-swap", "Swap composite tools", "What putting a new head into a clip and keeping the rest runs on."),
   "engine:score": () => engineRow("engine:score", "score-gen", "Score engine tools", "What turning audio into notes runs on."),
@@ -178,7 +179,7 @@ const ENGINE_ROWS: Record<string, () => DiskRow> = {
   "engine:recorded-speech": () => engineRow("engine:recorded-speech", "recorded-speech", "Recorded speech tools", "What recorded speech rendering runs on."),
   "engine:chat-mlx": () => engineRow("engine:chat-mlx", "omlx", "Faster chat engine tools (oMLX)", "What the faster chat engine runs on. llama.cpp stays as the fallback."),
 };
-const PYTHON_ENGINES = ["engine:chat-mlx", "engine:voice", "engine:voice-better", "engine:voice-voxcpm2", "engine:pictures", "engine:pictures-h3", "engine:image-tools", "engine:liveportrait", "engine:video", "engine:video-ltx25", "engine:video-ltx25-max", "engine:minimax-h3-video-gen", "engine:video-mask", "engine:music", "engine:sound-effects", "engine:score", "engine:swap-composite", "engine:stems", "engine:align", "engine:beats", "engine:voice-convert", "engine:recorded-speech"];
+const PYTHON_ENGINES = ["engine:chat-mlx", "engine:voice", "engine:voice-better", "engine:voice-voxcpm2", "engine:pictures", "engine:pictures-h3", "engine:image-tools", "engine:liveportrait", "engine:video", "engine:video-ltx25", "engine:video-ltx25-max", "engine:minimax-h3-video-gen", "engine:video-mask", "engine:music", "engine:song", "engine:sound-effects", "engine:score", "engine:swap-composite", "engine:stems", "engine:align", "engine:beats", "engine:voice-convert", "engine:recorded-speech"];
 
 function totals(rows: DiskRow[], selected: Set<string>, only?: "home" | "ai"): DiskTotals {
   const chosen = rows.filter((row) => selected.has(row.id));

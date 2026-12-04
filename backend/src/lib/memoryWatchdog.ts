@@ -216,6 +216,7 @@ async function defaultUnloadIdleWorkers(): Promise<string[]> {
   if (imageGen.stopIfIdle()) stopped.push("pictures");
   if (videoGen.stopIfIdle()) stopped.push("video");
   if (musicGen.stopIfIdle()) stopped.push("music");
+  if ((await import("@/music/songEngine")).yueSong.stopIfIdle()) stopped.push("songs");
   if (imageTools.stopIfIdle()) stopped.push("image tools");
   if (livePortrait.stopIfIdle()) stopped.push("talking pictures");
   if (lookService.stopIfIdle()) stopped.push("look");

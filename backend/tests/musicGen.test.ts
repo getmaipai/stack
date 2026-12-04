@@ -10,7 +10,7 @@ import { join } from "node:path";
 import { app } from "@/app";
 import { __resetGovernorForTests, __setGovernorTuningForTestsOnly, admit, getGovernorStatus } from "@/lib/governor";
 import { __resetJobsForTests, getJob, listJobs } from "@/lib/jobs";
-import { STACK_MODELS, STACK_MUSIC_LM_06, STACK_MUSIC_MODEL, STACK_MUSIC_MODELS, STACK_MUSIC_WHISPER, STACK_MUSIC_XL, STACK_MUSIC_XL_CONFIG, STACK_MUSIC_SFT, STACK_MUSIC_SFT_CONFIG, STACK_MUSIC_LM_4, STACK_MUSIC_MAX_MODELS } from "@/lib/modelCatalog";
+import { STACK_MODELS, STACK_MUSIC_LM_06, STACK_MUSIC_YUE2, STACK_MUSIC_MODEL, STACK_MUSIC_MODELS, STACK_MUSIC_WHISPER, STACK_MUSIC_XL, STACK_MUSIC_XL_CONFIG, STACK_MUSIC_SFT, STACK_MUSIC_SFT_CONFIG, STACK_MUSIC_LM_4, STACK_MUSIC_MAX_MODELS } from "@/lib/modelCatalog";
 import { PROFILE_TIERS } from "@/profiles";
 import { ENGINE_BINARIES, MANAGED_RUNTIMES } from "@/lib/engineCatalog";
 import { registerMusicJobs, musicHistoryKey, stashSong, unstashSong, musicTracker } from "@/music/jobs";
@@ -562,7 +562,7 @@ test("GET /stack/v1/music says what is installed, what a song may be and what to
   expect(status.music).toMatchObject({ available: true, tier: "p128", state: "needs-setup", code: null, reason: null, quality: ["quick", "detailed", "max"], default_quality: "detailed" });
   expect(status.music.limits).toMatchObject({ min_seconds: 10, max_seconds: 240, default_seconds: 60, min_bpm: 30, max_bpm: 300, max_text_chars: 4000, max_source_mb: 40 });
   expect(status.music.tasks).toEqual(["text2music", "cover", "repaint", "extend", "edit"]);
-  expect(status.music.install.models.map((model: { id: string }) => model.id)).toEqual([STACK_MUSIC_MODEL.id, STACK_MUSIC_LM_06.id, STACK_MUSIC_WHISPER.id]);
+  expect(status.music.install.models.map((model: { id: string }) => model.id)).toEqual([STACK_MUSIC_MODEL.id, STACK_MUSIC_LM_06.id, STACK_MUSIC_YUE2.id, STACK_MUSIC_WHISPER.id]);
   expect(status.music.transcribe).toEqual({ available: false });
   expect(status.music.worker.idle_exit_seconds).toBe(300);
   expect(status.music.memory).toMatchObject({ peak_gb: 33 });
@@ -669,7 +669,7 @@ test("the component is listed in the group music for p64 and p128, optional, wit
   expect(whisper).toMatchObject({ label: partDef("whisper-large-v3-turbo")!.label, group: "music", role: "music", tiers: ["p64", "p128"] });
   expect(whisper.pins.map((pin) => pin.id)).toEqual([STACK_MUSIC_WHISPER.id]);
   const catalog = collectComponentsCatalog();
-  expect(catalog.models.filter((pin) => pin.role === "music").map((pin) => pin.id)).toEqual([STACK_MUSIC_MODEL.id, STACK_MUSIC_LM_06.id, STACK_MUSIC_WHISPER.id, STACK_MUSIC_XL.id, STACK_MUSIC_XL_CONFIG.id, STACK_MUSIC_SFT.id, STACK_MUSIC_SFT_CONFIG.id, STACK_MUSIC_LM_4.id, "htdemucs", "htdemucs_ft", "htdemucs_6s", "mms-fa-align", "stable-audio-3-small-sfx", "soulx-singer-svc", "soulx-singer-rmvpe", "soulx-singer-whisper-base"]);
+  expect(catalog.models.filter((pin) => pin.role === "music").map((pin) => pin.id)).toEqual([STACK_MUSIC_MODEL.id, STACK_MUSIC_LM_06.id, STACK_MUSIC_YUE2.id, STACK_MUSIC_WHISPER.id, STACK_MUSIC_XL.id, STACK_MUSIC_XL_CONFIG.id, STACK_MUSIC_SFT.id, STACK_MUSIC_SFT_CONFIG.id, STACK_MUSIC_LM_4.id, "htdemucs", "htdemucs_ft", "htdemucs_6s", "mms-fa-align", "stable-audio-3-small-sfx", "soulx-singer-svc", "soulx-singer-rmvpe", "soulx-singer-whisper-base"]);
   const stemsPins = STACK_MODELS.filter((pin) => ["htdemucs", "htdemucs_ft", "htdemucs_6s"].includes(pin.id));
   expect(stemsPins.map((pin) => pin.download?.files?.map((file) => file.sha256))).toEqual([
     ["d9fa14133cfcc034a6758923bb3a8ca9f8dfd0b582134643bbf83f72c17576dd", "239c445d0b14454d541ad8bd9bb271c9e536d267e8a4625208744cbb2e7bb66c"],

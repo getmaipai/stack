@@ -18,13 +18,13 @@
     "p32.ai_required_free_bytes": 49033267826,
     "p64.required_free_bytes": 195377408111,
     "p64.minimum_required_free_bytes": 37445360338,
-    "p64.everything_required_free_bytes": 312539051440,
+    "p64.everything_required_free_bytes": 318734076404,
     "p64.needed_bytes": 163958729171,
     "p64.home_required_free_bytes": 3176323277,
     "p64.ai_required_free_bytes": 192201084835,
     "p128.required_free_bytes": 228223960707,
     "p128.minimum_required_free_bytes": 71260479323,
-    "p128.everything_required_free_bytes": 762878683176,
+    "p128.everything_required_free_bytes": 769073708141,
     "p128.needed_bytes": 191243063806,
     "p128.home_required_free_bytes": 3176323277,
     "p128.ai_required_free_bytes": 225047637430
@@ -1778,6 +1778,28 @@
           "minors_only": false
         },
         {
+          "id": "music-song",
+          "label": "YuE2-3B",
+          "note": "Makes new songs with sung words, up to three minutes. Used first for songs with lyrics.",
+          "kind": "model",
+          "need": "optional",
+          "selectable": true,
+          "download_bytes": 4532520804,
+          "installed_bytes": 4532520804,
+          "peak_temp_bytes": 0,
+          "model_ids": [
+            "yue2-3b-mlx-8bit"
+          ],
+          "engines": [
+            "engine:song",
+            "engine:python"
+          ],
+          "installed": false,
+          "basis": "pins",
+          "feature": null,
+          "minors_only": false
+        },
+        {
           "id": "music-transcribe",
           "label": "Whisper Large v3 Turbo",
           "note": "Transcribes finished songs so Home can check the words.",
@@ -2199,6 +2221,23 @@
           "minors_only": false
         },
         {
+          "id": "engine:song",
+          "label": "Song engine tools",
+          "note": "What making songs with words runs on.",
+          "kind": "engine",
+          "need": "required",
+          "selectable": false,
+          "download_bytes": 180000000,
+          "installed_bytes": 480000000,
+          "peak_temp_bytes": 180000000,
+          "model_ids": [],
+          "engines": [],
+          "installed": false,
+          "basis": "estimate",
+          "feature": null,
+          "minors_only": false
+        },
+        {
           "id": "engine:sound-effects",
           "label": "Sound effects engine tools",
           "note": "What making sound effects runs on.",
@@ -2316,11 +2355,11 @@
         "required_free_bytes": 37445360338
       },
       "everything": {
-        "download_bytes": 242896405068,
-        "installed_bytes": 249789927251,
-        "peak_temp_bytes": 12791138738,
-        "needed_bytes": 262581065989,
-        "required_free_bytes": 312539051440
+        "download_bytes": 247608925872,
+        "installed_bytes": 254802448055,
+        "peak_temp_bytes": 12971138738,
+        "needed_bytes": 267773586793,
+        "required_free_bytes": 318734076404
       },
       "measured_on": "2026-10-17",
       "default_selected": [
@@ -2913,6 +2952,28 @@
           "installed": false,
           "basis": "pins",
           "feature": "music",
+          "minors_only": false
+        },
+        {
+          "id": "music-song",
+          "label": "YuE2-3B",
+          "note": "Makes new songs with sung words, up to three minutes. Used first for songs with lyrics.",
+          "kind": "model",
+          "need": "optional",
+          "selectable": true,
+          "download_bytes": 4532520804,
+          "installed_bytes": 4532520804,
+          "peak_temp_bytes": 0,
+          "model_ids": [
+            "yue2-3b-mlx-8bit"
+          ],
+          "engines": [
+            "engine:song",
+            "engine:python"
+          ],
+          "installed": false,
+          "basis": "pins",
+          "feature": null,
           "minors_only": false
         },
         {
@@ -3523,6 +3584,23 @@
           "minors_only": false
         },
         {
+          "id": "engine:song",
+          "label": "Song engine tools",
+          "note": "What making songs with words runs on.",
+          "kind": "engine",
+          "need": "required",
+          "selectable": false,
+          "download_bytes": 180000000,
+          "installed_bytes": 480000000,
+          "peak_temp_bytes": 180000000,
+          "model_ids": [],
+          "engines": [],
+          "installed": false,
+          "basis": "estimate",
+          "feature": null,
+          "minors_only": false
+        },
+        {
           "id": "engine:sound-effects",
           "label": "Sound effects engine tools",
           "note": "What making sound effects runs on.",
@@ -3657,11 +3735,11 @@
         "required_free_bytes": 71260479323
       },
       "everything": {
-        "download_bytes": 615875669202,
-        "installed_bytes": 624379059663,
-        "peak_temp_bytes": 13623811580,
-        "needed_bytes": 638002871243,
-        "required_free_bytes": 762878683176
+        "download_bytes": 620588190006,
+        "installed_bytes": 629391580467,
+        "peak_temp_bytes": 13803811580,
+        "needed_bytes": 643195392047,
+        "required_free_bytes": 769073708141
       },
       "measured_on": "2026-10-17",
       "default_selected": [

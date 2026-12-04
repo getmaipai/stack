@@ -1,0 +1,157 @@
+// YUE2-STACK-01: the song-with-words engine and the choice between it and the base song engine behind POST /v1/audio/music.
+// Driven by scripted workers (no model, no GPU). The real worker on real weights is the bench lane: scripts/bench/yue2-song.md.
+import { afterEach, beforeEach, expect, test } from "bun:test";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { app } from "@/app";
+import { __resetGovernorForTests, __setGovernorTuningForTestsOnly } from "@/lib/governor";
+import { __resetJobsForTests } from "@/lib/jobs";
+import { STACK_MODELS, STACK_MUSIC_MODEL, STACK_MUSIC_YUE2, STACK_MUSIC_YUE2_ID } from "@/lib/modelCatalog";
+import { clearModelsForTests, upsertModel } from "@/lib/modelStore";
+import { registerMusicJobs } from "@/music/jobs";
+import { __resetMusicProvenanceForTests } from "@/music/provenance";
+import { musicGen, type MusicGenDeps, type WorkerHandle, type WorkerReply, type WorkerRequest } from "@/music/musicGen";
+import { chooseSongEngine, songAdmissionBytes, yue2Deps, yue2Installed, YUE2_MAX_SECONDS, YUE2_MEMORY_LIMIT_GB, YUE2_PEAK_BYTES, yueSong } from "@/music/songEngine";
+import { dataDir } from "@/lib/paths";
+import { partDef } from "@/lib/partDefs";
+import { packFor } from "@/packs/loader";
+import { MUSIC_PEAK_BYTES } from "@/music/musicGen";
+
+const GB = 1_073_741_824;
+const fakeM4a = (seed: string): Uint8Array => new TextEncoder().encode(`\u0000\u0000\u0000 ftypM4A \u0000\u0000\u0000\u0000M4A mp42isom fake-audio-${seed}`);
+const base: WorkerRequest[] = [];
+const words: WorkerRequest[] = [];
+
+function scripted(into: WorkerRequest[]): MusicGenDeps {
+  return {
+    supported: () => true, ensureEnvironment: async () => {}, installed: () => true,
+    runtime: () => ({ ckptDir: "/models/music", ffmpeg: "/bin/ffmpeg" }),
+    spawn: async (): Promise<WorkerHandle> => {
+      let end!: (code: number) => void;
+      const exited = new Promise<number>((done) => { end = done; });
+      return {
+        exited, kill: () => end(143),
+        send: async (request) => {
+          into.push(request);
+          writeFileSync(request.output, fakeM4a(request.id));
+          return { id: request.id, ok: true, duration_s: request.duration_s ?? 30, seed: request.seed ?? 5, task: request.task, lrc: null, ms: 10, peak_bytes: 10_000_000_000 } satisfies WorkerReply;
+        },
+      };
+    },
+  };
+}
+
+let modelRoot = "";
+function installSongModel(): void {
+  modelRoot = mkdtempSync(join(tmpdir(), "yue2-model-"));
+  mkdirSync(join(modelRoot, "8bit"), { recursive: true });
+  writeFileSync(join(modelRoot, "8bit", "model.safetensors"), "x");
+  writeFileSync(join(modelRoot, "generate.py"), "x");
+  const now = new Date().toISOString();
+  upsertModel({ id: STACK_MUSIC_YUE2_ID, roles: ["music"], source: "catalog", provenance: {}, revision: STACK_MUSIC_YUE2.revision!, sha256: STACK_MUSIC_YUE2.download!.sha256, licence: "x", installedAt: now, verifiedAt: now, modelPath: modelRoot });
+}
+
+function clean(): void {
+  musicGen.useDeps(null); yueSong.useDeps(null);
+  __resetJobsForTests(); __resetGovernorForTests(); __resetMusicProvenanceForTests(); clearModelsForTests();
+  rmSync(join(dataDir, "music"), { recursive: true, force: true });
+  rmSync(join(dataDir, "tmp", "music"), { recursive: true, force: true });
+  if (modelRoot) rmSync(modelRoot, { recursive: true, force: true });
+  modelRoot = "";
+}
+beforeEach(() => {
+  base.length = 0; words.length = 0; clean();
+  __setGovernorTuningForTestsOnly({ totalMemoryBytes: 128 * GB, freeMemoryBytes: 90 * GB, tier: "p128" });
+  registerMusicJobs();
+  musicGen.useDeps(scripted(base)); yueSong.useDeps(scripted(words));
+});
+afterEach(clean);
+
+const post = (body: Record<string, unknown>) => app.request("/v1/audio/music", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+const song = { task: "text2music", caption: "folk, warm, acoustic guitar", lyrics: "[Verse]\nSaturday pancakes", duration_s: 60, timeout_ms: 5000 };
+type Made = { job: string; data: Array<{ model: string; duration_s: number }> };
+
+test("the choice: a new song with words up to 180 s goes to the song-with-words engine; everything else stays on the base engine", () => {
+  const f = (over: Record<string, unknown>) => chooseSongEngine({ task: "text2music", lyrics: "[Verse]\nhello", duration_s: 60, ...over } as never, true);
+  expect(f({})).toBe("words");
+  expect(f({ duration_s: YUE2_MAX_SECONDS })).toBe("words");
+  expect(f({ duration_s: undefined })).toBe("words");
+  expect(f({ duration_s: YUE2_MAX_SECONDS + 1 })).toBe("base");
+  expect(f({ instrumental: true })).toBe("base");
+  expect(f({ lyrics: undefined })).toBe("base");
+  expect(f({ lyrics: "   " })).toBe("base");
+  for (const task of ["cover", "repaint", "extend", "edit"]) expect(f({ task })).toBe("base");
+  expect(f({ op: "edit", task: "edit" })).toBe("base");
+  expect(chooseSongEngine({ task: "text2music", lyrics: "[Verse]\nhello" }, false)).toBe("base");
+});
+
+test("with the model installed a song with lyrics runs on the words engine and says so; the base engine is untouched", async () => {
+  installSongModel();
+  expect(yue2Installed()).toBe(true);
+  const response = await post({ ...song, seed: 9 });
+  expect(response.status).toBe(200);
+  const body = await response.json() as Made;
+  expect(body.data[0]!.model).toBe(STACK_MUSIC_YUE2_ID);
+  expect(words).toHaveLength(1);
+  expect(words[0]).toMatchObject({ task: "text2music", engine: "words", seed: 9, duration_s: 60, caption: song.caption, lyrics: song.lyrics, ckpt_dir: "/models/music" });
+  expect(base).toHaveLength(0);
+});
+
+test("instrumental, cover, a long song and a song without the model installed all run on the base engine", async () => {
+  const first = await post({ ...song });
+  expect((await first.json() as Made).data[0]!.model).toBe(STACK_MUSIC_MODEL.id);
+  expect(words).toHaveLength(0);
+  installSongModel();
+  const instrumental = await post({ ...song, lyrics: undefined, instrumental: true });
+  expect((await instrumental.json() as Made).data[0]!.model).toBe(STACK_MUSIC_MODEL.id);
+  const long = await post({ ...song, duration_s: 200 });
+  expect((await long.json() as Made).data[0]!.model).toBe(STACK_MUSIC_MODEL.id);
+  expect(words).toHaveLength(0);
+  expect(base).toHaveLength(3);
+  expect(base.every((request) => request.engine === undefined)).toBe(true);
+});
+
+test("a song with words and no installed song model on a computer without the base model is the usual not_installed", async () => {
+  musicGen.useDeps({ ...scripted(base), installed: () => false });
+  const response = await post({ ...song });
+  expect(response.status).toBe(503);
+  expect(await response.json()).toMatchObject({ code: "not_installed" });
+  installSongModel();
+  expect((await post({ ...song })).status).toBe(200);
+});
+
+test("the words engine is admitted at 16 GB, not at the base engine's peak, and its MLX limit is 36 GB", () => {
+  expect(YUE2_PEAK_BYTES).toBe(16_000_000_000);
+  expect(YUE2_MEMORY_LIMIT_GB).toBe(36);
+  expect(songAdmissionBytes("words", () => MUSIC_PEAK_BYTES)).toBe(16_000_000_000);
+  expect(songAdmissionBytes(undefined, () => MUSIC_PEAK_BYTES)).toBe(MUSIC_PEAK_BYTES);
+  const worker = readFileSync(join(import.meta.dir, "..", "src", "music", "yue2_worker.py"), "utf8");
+  expect(worker).toContain("mx.set_memory_limit(int(MEMORY_LIMIT_GB * GIB))");
+  expect(worker).toContain('"YUE2_MEMORY_LIMIT_GB", "36"');
+  expect(worker.indexOf("limit_memory()")).toBeLessThan(worker.indexOf("Yue2Pipeline(package"));
+  expect(yue2Deps.supported()).toBe(process.platform === "darwin" && process.arch === "arm64");
+  const requirements = readFileSync(join(import.meta.dir, "..", "src", "music", "song-gen.darwin-arm64.requirements.txt"), "utf8");
+  expect(requirements).toContain("mlx==0.30.6");
+  expect(requirements).not.toMatch(/^torch==/m);
+});
+
+test("the pin is exact: one commit, every file hashed, sizes add up, the port's source files and the 8-bit package, in the music group", () => {
+  expect(STACK_MUSIC_YUE2.revision).toMatch(/^[0-9a-f]{40}$/);
+  expect(STACK_MUSIC_YUE2.repo).toBe("ahmadw/YuE2-3B-MLX");
+  const files = STACK_MUSIC_YUE2.download!.files!;
+  expect(files.map((file) => file.path).sort()).toEqual(["8bit/config.json", "8bit/model.safetensors", "8bit/qwen.tiktoken", "8bit/vae.safetensors", "8bit/vae_config.json", "8bit/yue2_generation_config.json", "generate.py", "yue2_model.py", "yue2_vae.py"]);
+  for (const file of files) { expect(file.sha256).toMatch(/^[0-9a-f]{64}$/); expect(file.bytes).toBeGreaterThan(0); }
+  expect(STACK_MUSIC_YUE2.download!.approx_bytes).toBe(files.reduce((sum, file) => sum + file.bytes, 0));
+  expect(STACK_MUSIC_YUE2.download!.url).toContain(`/resolve/${STACK_MUSIC_YUE2.revision}/8bit/model.safetensors`);
+  expect(STACK_MODELS.map((pin) => pin.id)).toContain(STACK_MUSIC_YUE2_ID);
+  expect(partDef(STACK_MUSIC_YUE2_ID)!.category).toBe("music");
+  expect(packFor(STACK_MUSIC_YUE2_ID)!.pack.jobs[0]).toMatchObject({ job: "song", limits: { max_seconds: { standard: 180 } } });
+});
+
+test("GET /stack/v1/music names the song model, what it is used for and what is left to install", async () => {
+  const before = await (await app.request("/stack/v1/music")).json() as { music: { song_model: Record<string, unknown>; install: { models: Array<{ id: string }> } } };
+  expect(before.music.song_model).toMatchObject({ id: STACK_MUSIC_YUE2_ID, installed: false, max_seconds: 180, used_for: "new songs with words", peak_gb: 16, memory_limit_gb: 36 });
+  expect(before.music.song_model.remaining_bytes).toBe(STACK_MUSIC_YUE2.download!.approx_bytes);
+  expect(before.music.install.models.map((model) => model.id)).toContain(STACK_MUSIC_YUE2_ID);
+});

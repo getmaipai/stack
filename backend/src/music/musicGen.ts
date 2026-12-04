@@ -250,6 +250,8 @@ export interface WorkerRequest {
   lm?: string; dit?: string; steps?: number; guidance?: number; source?: string; from_s?: number; to_s?: number; add_s?: number; at?: "start" | "end"; strength?: number;
   edit?: { op: "trim" | "fade" | "loudness"; from_s?: number; to_s?: number; seconds?: number; where?: "in" | "out" | "both"; lufs?: number };
   output: string; ckpt_dir: string; ffmpeg: string; cache_gb?: number; title?: string; lrc?: boolean;
+  /** Which engine makes the song; set by the Stack (music/songEngine.ts), never by the caller. Absent means the base song engine. */
+  engine?: "words";
 }
 export type WorkerEvent = { id: string | null; event: "stage"; stage: "load" | "plan" | "music" | "mix" | "save"; fraction?: number };
 export interface WorkerReply { id: string | null; ok: boolean; code?: string; error?: string; duration_s?: number; seed?: number | null; task?: string; lrc?: string | null; transcript?: string; ms?: number; peak_bytes?: number; }
@@ -302,7 +304,7 @@ export const defaultMusicGenDeps: MusicGenDeps = {
 };
 
 /** Wraps a spawned worker in the line protocol: one request at a time, stage events while it runs, one reply at the end. */
-export function workerHandle(child: { pid?: number; stdin: { write(data: string): unknown; flush?(): unknown }; stdout: ReadableStream<Uint8Array>; stderr: ReadableStream<Uint8Array>; exited: Promise<number>; kill(): void }): WorkerHandle {
+export function workerHandle(child: { pid?: number; stdin: { write(data: string): unknown; flush?(): unknown }; stdout: ReadableStream<Uint8Array>; stderr: ReadableStream<Uint8Array>; exited: Promise<number>; kill(): void }, ledger = "music-worker"): WorkerHandle {
   let ready: () => void = () => {};
   const started = new Promise<void>((resolve) => { ready = resolve; });
   const slot: { current: { id: string; onEvent: (event: WorkerEvent) => void; resolve: (reply: WorkerReply) => void } | null } = { current: null };
@@ -331,7 +333,7 @@ export function workerHandle(child: { pid?: number; stdin: { write(data: string)
   });
   const pausable = new PausableProcess(child.pid ?? null, child.exited);
   const tree = new TreeSnapshot(child.pid ?? -1); tree.refresh();
-  const owned = registerOwned("music-worker", tree);
+  const owned = registerOwned(ledger, tree);
   const stopTree = (graceMs: number) => pausable.killAfterResume(() => { const members = tree.refresh().length; void tree.stopAll(graceMs).then(() => { owned.finished(); const survivors = tree.survivors().length; if (members > 1) log(JSON.stringify({ event: "worker.tree_stopped", role: "music", members, survivors })); }); });
   return {
     exited,
@@ -374,7 +376,8 @@ export class MusicGenService {
   private chain: Promise<unknown> = Promise.resolve();
   private lastSuccessAt: number | null = null;
   private deps: MusicGenDeps;
-  constructor(deps: MusicGenDeps = defaultMusicGenDeps) { this.deps = deps; }
+  /** The name this service's worker goes by in the resource ledger and the idle table; the song-with-words service has its own. */
+  constructor(deps: MusicGenDeps = defaultMusicGenDeps, private readonly ledger = "music-worker") { this.deps = deps; }
 
   /** The suite swaps in a scripted worker; null puts the real one back. */
   useDeps(deps: MusicGenDeps | null): void { this.stopWorker(); this.chain = Promise.resolve(); this.deps = deps ?? defaultMusicGenDeps; }
@@ -394,7 +397,7 @@ export class MusicGenService {
 
   /** Runs one song or edit, one at a time. The caller (the job runner) holds the governor admission for a song. Throws a MusicError that says what to do. */
   run(input: MusicRunInput, options: MusicRunOptions): Promise<MusicRunResult> {
-    setIdleTtlSeconds("music-worker", Math.ceil(idleMs() / 1000));
+    setIdleTtlSeconds(this.ledger, Math.ceil(idleMs() / 1000));
     const next = this.chain.then(() => this.execute(input, options), () => this.execute(input, options));
     this.chain = next.catch(() => {});
     return next;
@@ -422,8 +425,8 @@ export class MusicGenService {
   private stopWorker(graceMs = 5_000): void {
     if (this.idleTimer) { clearTimeout(this.idleTimer); this.idleTimer = null; }
     const worker = this.worker; this.worker = null;
-    if (worker) void worker.exited.finally(() => forgetLoadedItem("music-worker"));
-    else forgetLoadedItem("music-worker");
+    if (worker) void worker.exited.finally(() => forgetLoadedItem(this.ledger));
+    else forgetLoadedItem(this.ledger);
     worker?.kill(graceMs);
   }
 
@@ -433,7 +436,7 @@ export class MusicGenService {
   /** Stops the worker only when it is loaded and not working (the memory watchdog's way to give memory back); true when it stopped one. */
   stopIfIdle(): boolean {
     // No worker alive: nothing holds the memory, so the ledger entry goes at once.
-    if (!this.worker) { forgetLoadedItem("music-worker"); return false; }
+    if (!this.worker) { forgetLoadedItem(this.ledger); return false; }
     if (!this.worker || this.busy > 0) return false;
     this.stopWorker();
     return true;
