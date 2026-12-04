@@ -1796,7 +1796,7 @@
           ],
           "installed": false,
           "basis": "pins",
-          "feature": null,
+          "feature": "music",
           "minors_only": false
         },
         {
@@ -2973,7 +2973,7 @@
           ],
           "installed": false,
           "basis": "pins",
-          "feature": null,
+          "feature": "music",
           "minors_only": false
         },
         {
