@@ -107,13 +107,13 @@ test("a Flash Next that does not start returns to the residents and stays in Nor
   expect(selectedModel("coding")?.id).not.toBe(FLASH.id);
 });
 
-test("the coding launch keeps Flash Next's pinned 32K window", async () => {
+test("the coding launch uses the Max chat window setting (default 262,144), never below Flash Next's 32K pin", async () => {
   // The everyday coding pair is installed on every hub; it is what makes Splash the coding engine.
   installPin(FLASH); installPin(DRAFT); installPin(CODING); installPin(CODING_DRAFT);
   const { getModel } = await import("@/lib/modelStore");
   const plan = await launchPlan("coding", getModel(FLASH.id)!, 8812);
-  expect(plan.contextLength).toBe(32_768);
-  expect(plan.command[plan.command.indexOf("--max-context") + 1]).toBe("32768");
+  expect(plan.contextLength).toBe(262_144);
+  expect(plan.command[plan.command.indexOf("--max-context") + 1]).toBe("262144");
   expect(plan.command).toContain("--model-dir");
 });
 
