@@ -30,11 +30,31 @@ test("the old route's body comes from the pack: part id, pixel size, seed, count
   const body = pictureBody(request(), planned());
   expect(body).toMatchObject({ model: "flux3-image-klein", size: "1024x1024", n: 2, seed: 7, audience: "adult", prompt: "a red barn" });
 });
+test("the Klein picture route renders a brief and preserves the words addendum byte for byte", () => {
+  const req = request({ brief: { v: 1, subject: "a lighthouse", action: ["stands above the waves"], look: "watercolor painting", setting: "a rocky coast at golden hour", light: "Low golden sun from the right.", mood_cues: ["calm and still"] }, words: "OPEN" });
+  const prompt = String(pictureBody(req, planned(req)).prompt);
+  expect(prompt.startsWith("A lighthouse stands above the waves. The style is watercolor painting. The setting is a rocky coast at golden hour. Low golden sun from the right. Calm and still.")).toBe(true);
+  expect(prompt.endsWith('\n\nSpell every word exactly as written, letter for letter, in a clean bold sans-serif typeface, large and high contrast, no other text anywhere, no extra letters, no misspellings. The exact words: "OPEN"')).toBe(true);
+});
 test("exact words add the pack's spelling addendum and nothing else changes", () => {
   const body = pictureBody(request({ words: "OPEN" }), planned(request({ words: "OPEN" })));
   expect(String(body.prompt)).toContain('"OPEN"');
   expect(String(body.prompt)).toContain("Spell every word exactly as written");
   expect(body.size).toBe("1024x1024");
+});
+test("a song caption keeps its existing brief fields and style words in order", () => {
+  const req = { job: "song", audience: "adult", description: "<description>", style_words: ["folk", "acoustic guitar", "mid tempo"], seconds: 60, bpm: 100, key: "G major", language: "Spanish" } as StackMakeRequest;
+  expect(songBody(req as never, musicPlan(req)).caption).toBe("<description>, 100 beats per minute, G major key, Spanish vocals, folk, acoustic guitar, mid tempo");
+});
+test("a song caption with no style words or tempo keeps only its description", () => {
+  const req = { job: "song", audience: "adult", description: "<description>", seconds: 60 } as StackMakeRequest;
+  expect(songBody(req as never, musicPlan(req)).caption).toBe("<description>");
+});
+test("the MiniMax H3 image pack ignores a picture brief", () => {
+  const req = request({ brief: { v: 1, subject: "a lighthouse", action: ["stands above the waves"] } });
+  const p = planMake(req, [ready("minimax-h3-image")]);
+  if (!p.ok) throw new Error("not planned");
+  expect(pictureBody(req, p).prompt).toBe(req.description);
 });
 test("a minor's request goes to the old route as all-ages", () => {
   const req = request({ audience: "minor" });

@@ -19,6 +19,7 @@ import { isLoraId } from "@/video/loras";
 import { statSync } from "@/lib/fs";
 import { sha256OfFile } from "@/lib/fileHash";
 import { composeSheet, SheetComposeError } from "@/media/sheetCompose";
+import { pictureWriterData, renderPicture } from "@/image/pictureWriter";
 
 export const WIRED_JOBS: ReadonlySet<string> = new Set(["picture", "picture_edit", "clip", "swap", "song", "song_edit", "stems", "character_sheet", "contact_sheet"]);
 
@@ -36,8 +37,10 @@ export function withWait(body: Record<string, unknown>, wait: number | undefined
 export function pictureBody(request: Extract<StackMakeRequest, { job: "picture" }>, plan: Planned): Record<string, unknown> {
   const pixels = (plan.serving.job.limits.shapes as Record<string, Record<string, { width: number; height: number } | undefined> | undefined> | undefined)?.[request.shape]?.[plan.level];
   const recipe = plan.serving.pack.recipes[plan.serving.job.recipe] ?? "{description}";
+  const data = pictureWriterData(recipe);
+  const description = data && request.brief ? renderPicture(request.brief, request.description, data).text : request.description;
   return {
-    model: plan.serving.part.id, prompt: fillRecipe(recipe, { description: request.description, words: request.words }),
+    model: plan.serving.part.id, prompt: fillRecipe(recipe, { description, words: request.words }),
     ...(pixels ? { size: `${pixels.width}x${pixels.height}` } : {}), ...(request.count ? { n: request.count } : {}), ...(request.seed !== undefined ? { seed: request.seed } : {}),
     audience: request.audience === "adult" ? "adult" : "all-ages", ...stylesAsLoras(request.styles),
   };

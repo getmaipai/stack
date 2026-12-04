@@ -66,7 +66,7 @@ function instructionLine(input: WriterInput): string | null {
 }
 
 /** Drops every description sentence that carries a negation. Dialogue is never passed through here. */
-function keptSentences(description: string): { sentences: string[]; dropped: number } {
+export function keptSentences(description: string): { sentences: string[]; dropped: number } {
   const all = description.trim().split(/(?<=[.!?])(?:\s+|$)/).map((s) => s.trim()).filter((s) => s !== "");
   const sentences = all.filter((s) => !NEGATION.test(s));
   return { sentences, dropped: all.length - sentences.length };
