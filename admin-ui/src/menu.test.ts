@@ -17,7 +17,7 @@ describe("the admin menu matches spec/stack/screens.json", () => {
   test("the groups are the Stack tabs of Home's settings, in order, minus tabs with no screen", () => {
     const withScreens = SPEC_TABS.filter((t) => SPEC_SCREENS.some((s) => s.tab === t.id && IMPLEMENTED.includes(s.id)));
     expect(MENU.map((g) => [g.id, g.label])).toEqual(withScreens.map((t) => [t.id, t.label]));
-    expect(SPEC_TABS.map((t) => t.label)).toEqual(["General", "Models", "Styles", "Monitor", "Maintain"]);
+    expect(SPEC_TABS.map((t) => t.label)).toEqual(["General", "Models", "Engines", "Styles", "Monitor", "Maintain"]);
   });
   test("every old address that points at another screen lands on a real one", () => {
     for (const target of Object.values(NOT_YET)) if (target) expect(IMPLEMENTED).toContain(target);
