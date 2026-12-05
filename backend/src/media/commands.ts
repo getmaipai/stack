@@ -8,7 +8,14 @@ import { z } from "zod";
 const Path = z.string().min(1).max(4096);
 export const ProbeInput = z.object({ path: Path }).strict();
 export type ProbeInput = z.infer<typeof ProbeInput>;
-export const CheckInput = z.object({ path: Path, fps: z.number().min(1).max(30).default(12), flow: z.boolean().default(false), planned_cuts_s: z.array(z.number().nonnegative().max(86_400)).max(200).optional(), expected_duration_s: z.number().positive().max(86_400).optional(), expected_width: z.number().int().positive().max(16_384).optional(), expected_height: z.number().int().positive().max(16_384).optional(), takes: z.array(z.object({ take: z.number().int().positive(), score: z.number().min(0).max(10), ok: z.boolean().optional() }).strict()).max(100).optional() }).strict();
+export const CheckInput = z.object({ path: Path, command: z.enum(["check", "beats"]).default("check"), fps: z.number().min(1).max(30).default(12), flow: z.boolean().default(false), planned_cuts_s: z.array(z.number().nonnegative().max(86_400)).max(200).optional(), expected_duration_s: z.number().positive().max(86_400).optional(), expected_width: z.number().int().positive().max(16_384).optional(), expected_height: z.number().int().positive().max(16_384).optional(), takes: z.array(z.object({ take: z.number().int().positive(), score: z.number().min(0).max(10), ok: z.boolean().optional() }).strict()).max(100).optional() }).strict();
+export function checkInputProblem(value: unknown): string | null {
+  const raw = (value ?? {}) as Record<string, unknown>;
+  if (raw.command === "beats" && Object.keys(raw).some((key) => key !== "path" && key !== "command")) return "The beats command takes only a clip path. Use command \"check\" for video QA options.";
+  const parsed = CheckInput.safeParse(value);
+  if (parsed.success) return null;
+  return parsed.error.issues[0]?.message ?? "The media check request is not valid.";
+}
 export type CheckInput = z.infer<typeof CheckInput>;
 
 export const FetchInput = z.object({

@@ -18,7 +18,7 @@ export const TRANSITION_KINDS = ["fade", "dissolve", "speckle", "wipeleft", "wip
 export const FILM_LOOK_PRESETS = ["70s_color", "noir", "teal_orange", "bleach_bypass", "technicolor", "faded_vintage", "cool_thriller", "night"] as const;
 export const CAPTURE_LOOK_PRESETS = ["phone", "security_cam", "camcorder_tape", "broadcast", "cinema_film", "drawn_on_twos"] as const;
 export const LETTERBOX_RATIOS = ["2.39:1", "2:1", "1.85:1", "1.33:1"] as const;
-export const EDIT_OPS = ["trim", "concat", "mute", "frame", "audio_overlay", "fade", "crossfade", "gain", "reframe", "grade", "film_look", "capture_look", "letterbox", "speed", "speed_ramp", "reverse", "freeze", "loop", "kenburns", "fps_boost", "flip", "rotate", "sharpen", "denoise", "ripple", "upscale", "pip", "captions", "transition", "title_card", "credits", "cutout", "spatial_sound"] as const;
+export const EDIT_OPS = ["trim", "concat", "mute", "frame", "audio_overlay", "fade", "crossfade", "gain", "reframe", "grade", "film_look", "capture_look", "letterbox", "speed", "speed_ramp", "reverse", "freeze", "loop", "kenburns", "fps_boost", "flip", "rotate", "sharpen", "denoise", "ripple", "upscale", "pip", "captions", "transition", "title_card", "credits", "cutout", "region_edit", "spatial_sound"] as const;
 export const MIN_CROSSFADE_S = 0.3;
 export const MAX_CROSSFADE_S = 1.0;
 export const MAX_CROSSFADE_CLIPS = 6;
@@ -104,8 +104,9 @@ const CutoutOp = z.object({ op: z.literal("cutout"), background: z.union([z.enum
 
 /** SPATIAL-03: direction (and optionally a 5.1 sibling file) for the clip's own sound. The positions are found inside the job, never taken from the request. */
 const SpatialSoundOp = z.object({ op: z.literal("spatial_sound"), surround: z.boolean().optional(), side: z.enum(["left", "right"]).optional() }).strict();
+const RegionEditOp = z.object({ op: z.literal("region_edit"), x: z.number().min(0).max(1), y: z.number().min(0).max(1), w: z.number().gt(0).max(1), h: z.number().gt(0).max(1), from_s: Seconds.default(0), to_s: z.number().gt(0).max(MAX_EDIT_SECONDS), effect: z.enum(["blur", "brighten", "mute-colour"]) }).strict().refine((op) => op.x + op.w <= 1 && op.y + op.h <= 1 && op.to_s > op.from_s, { message: "region and time range must fit inside the clip" });
 
-export const EditOp = z.union([TrimOp, ConcatOp, MuteOp, FrameOp, AudioOverlayOp, FadeOp, CrossfadeOp, GainOp, ReframeOp, GradeOp, FilmLookOp, CaptureLookOp, LetterboxOp, SpeedOp, SpeedRampOp, ReverseOp, FreezeOp, LoopOp, KenBurnsOp, FpsBoostOp, FlipOp, RotateOp, SharpenOp, DenoiseOp, RippleOp, UpscaleOp, PipOp, CaptionsOp, TransitionOp, TitleCardOp, CreditsOp, CutoutOp, SpatialSoundOp]);
+export const EditOp = z.union([TrimOp, ConcatOp, MuteOp, FrameOp, AudioOverlayOp, FadeOp, CrossfadeOp, GainOp, ReframeOp, GradeOp, FilmLookOp, CaptureLookOp, LetterboxOp, SpeedOp, SpeedRampOp, ReverseOp, FreezeOp, LoopOp, KenBurnsOp, FpsBoostOp, FlipOp, RotateOp, SharpenOp, DenoiseOp, RippleOp, UpscaleOp, PipOp, CaptionsOp, TransitionOp, TitleCardOp, CreditsOp, CutoutOp, SpatialSoundOp, RegionEditOp]);
 export type EditOp = z.infer<typeof EditOp>;
 
 export const EditInput = z.object({

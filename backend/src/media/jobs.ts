@@ -7,7 +7,7 @@
 import { closeSync, copyFileSync, createReadStream, createWriteStream, existsSync, openSync, readSync, readdirSync, renameSync, rmSync, statSync, writeFileSync, writeSync, statfsSync } from "@/lib/fs";
 import { basename, dirname, extname, join } from "node:path";
 import { finishJob, getJob, JobFailure, registerJobRunner, type Job, type JobLane, type JobProgress, type JobRefusal } from "@/lib/jobs";
-import { CheckInput, clipArgs, CompanionClipInput, FetchInput, fetchArgs, inputProblem, parseFetchProgress, parseFetchedItem, parseProgressSeconds, PreviewInput, ProbeInput, SetupInput, storyboardArgs, thumbnailArgs, TranscodeInput, transcodePlan, type FetchedItem } from "./commands";
+import { CheckInput, checkInputProblem, clipArgs, CompanionClipInput, FetchInput, fetchArgs, inputProblem, parseFetchProgress, parseFetchedItem, parseProgressSeconds, PreviewInput, ProbeInput, SetupInput, storyboardArgs, thumbnailArgs, TranscodeInput, transcodePlan, type FetchedItem } from "./commands";
 import { classifyFetchFailure, hostKey, hostLimiter, type HostLimiter } from "./hosts";
 import { archivesDir, jobDir, MediaPathError, resolveReadable, resolveWritableDir, safeName } from "./paths";
 import { probeFile, type ProbeResult } from "./probe";
@@ -37,6 +37,8 @@ import { z } from "zod";
 import { resolveEgress } from "@/egress/resolve";
 import { loadForResolve } from "@/egress/store";
 import { startRelay, issueRelayToken } from "@/egress/relay";
+import { detectBeats } from "./beats";
+import { regionEditArgs } from "./regionEdit";
 
 export const FILE_DOWNLOAD_KIND = "file.download";
 export const MEDIA_KINDS = ["media.probe", "media.check", "media.fetch", "media.transcode", "media.preview", "media.companion_clip", "media.edit", "media.tts", "media.mix", "media.verify", "media.rough_cut", "media.setup", ...COMPANION_MAKER_KINDS] as const;
@@ -172,7 +174,7 @@ export function precheck(kind: MediaKind): (input: Record<string, unknown>) => J
   return (input) => {
     try {
       if (kind === "media.probe") resolveReadable(ProbeInput.parse(input).path);
-      else if (kind === "media.check") resolveReadable(CheckInput.parse(input).path);
+      else if (kind === "media.check") { const issue = checkInputProblem(input); if (issue) return { reason: issue, code: "bad_input", status: 422 }; resolveReadable(CheckInput.parse(input).path); }
       else if (kind === "media.transcode") { const parsed = TranscodeInput.parse(input); resolveReadable(parsed.path); if (parsed.output_dir) resolveWritableDir(parsed.output_dir); if (parsed.output_name) safeName(parsed.output_name, ""); }
       else if (kind === "media.preview") { const parsed = PreviewInput.parse(input); resolveReadable(parsed.path); if (parsed.output_dir) resolveWritableDir(parsed.output_dir); }
       else if (kind === "media.companion_clip") { const parsed = CompanionClipInput.parse(input); resolveReadable(parsed.path); if (parsed.output_dir) resolveWritableDir(parsed.output_dir); if (parsed.output_name) safeName(parsed.output_name, ""); }
@@ -233,7 +235,7 @@ async function runProbe(job: Job, signal: AbortSignal, progress: JobProgress): P
   try { return { ...await probeFile(mediaDeps.run, tools.ffprobe!, path, signal), elapsed_ms: mediaDeps.now() - started }; } catch (error) { if (signal.aborted) throw error; throw fail({ code: "unreadable", message: error instanceof Error ? error.message : String(error) }); }
 }
 
-export interface CheckResult { duration_s: number; fps: number; frames: number; width: number; height: number; luma: number[]; diff: number[]; sharpness: number[]; findings: TakeQaFinding[]; problems: TakeQaFinding[]; notes: TakeQaFinding[]; cut_pick?: CutPick | null; flow?: Array<{ at_s: number; dx: number; dy: number; zoom: number }>; elapsed_ms: number; }
+export interface CheckResult { duration_s: number; fps: number; frames: number; width: number; height: number; luma: number[]; diff: number[]; sharpness: number[]; findings: TakeQaFinding[]; problems: TakeQaFinding[]; notes: TakeQaFinding[]; cut_pick?: CutPick | null; flow?: Array<{ at_s: number; dx: number; dy: number; zoom: number }>; beats?: number[]; elapsed_ms: number; }
 async function readRawFrames(args: string[], frameSize: number, signal: AbortSignal, onFrame: (frame: Uint8Array) => void): Promise<RunResult> {
   const child = Bun.spawn(idleArgv(args), { stdin: "ignore", stdout: "pipe", stderr: "pipe" });
   let aborted = false; const kill = () => { aborted = true; try { child.kill("SIGTERM"); } catch { /* exited */ } };
@@ -256,6 +258,13 @@ async function runCheck(job: Job, signal: AbortSignal, progress: JobProgress): P
   let path: string;
   try { path = resolveReadable(input.path); } catch (error) { throw pathFailure(error) ?? error; }
   const tools = await toolPaths(["ffmpeg", "ffprobe"], progress, signal);
+  if (input.command === "beats") {
+    progress({ status: "finding audio onsets" });
+    try {
+      const beats = await detectBeats(path, { run: mediaDeps.run, ffmpeg: tools.ffmpeg!, signal, workDir: jobDir(job.id) });
+      return { duration_s: 0, fps: 0, frames: 0, width: 0, height: 0, luma: [], diff: [], sharpness: [], findings: [], problems: [], notes: [], beats, elapsed_ms: mediaDeps.now() - started };
+    } catch (error) { if (signal.aborted) throw error; throw fail({ code: "unreadable", message: "The clip's sound could not be analysed. Choose a clip with readable audio." }); }
+  }
   let probe: ProbeResult;
   try { probe = await probeFile(mediaDeps.run, tools.ffprobe!, path, signal); } catch (error) { if (signal.aborted) throw error; throw fail({ code: "unreadable", message: error instanceof Error ? error.message : String(error) }); }
   if (!probe.has_video || !probe.width || !probe.height) throw fail({ code: "bad_input", message: "This file has no video track to check. Choose a video file and try again." });
@@ -955,6 +964,10 @@ async function runEdit(job: Job, signal: AbortSignal, progress: JobProgress): Pr
         action = spatial.applied ? "spatial_sound" : "spatial_sound_unchanged";
         const made = await probe(target, `The result of step ${i + 1}`);
         clip = { path: target, probe: made }; steps.push({ op: op.op, action }); continue;
+      } else if (op.op === "region_edit") {
+        needsVideo("region_edit");
+        if (op.to_s > (clip.probe.duration_s ?? 0) && (clip.probe.duration_s ?? 0) > 0) throw fail({ code: "bad_input", message: `Step ${i + 1} (region_edit) ends at ${op.to_s} s but the clip is only ${Math.round((clip.probe.duration_s ?? 0) * 100) / 100} s long.` });
+        args = regionEditArgs(ffmpeg, clip, target, op);
       } else if (op.op === "upscale") {
         needsVideo("upscale");
         const limit = upscaleProblem(clip.probe);
