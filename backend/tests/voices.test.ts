@@ -82,3 +82,12 @@ test("preset voices declare a description and a gender when known, and say unkno
   for (const voice of voices) expect(["female", "male", "neutral", "unknown"]).toContain(voice.gender);
   expect(Object.keys(PRESET_GENDER).length).toBeGreaterThan(5);
 });
+
+test("voices carry an audience and a group; the four volunteer recordings are grouped apart, none are hidden", () => {
+  const voices = listVoices("pocket");
+  expect(voices.every((voice) => voice.audience === "everyone")).toBe(true);
+  const recordings = voices.filter((voice) => voice.group === "recordings").map((voice) => voice.id).sort();
+  expect(recordings).toEqual(["pocket-tts-voice-bill_boerst", "pocket-tts-voice-caro_davy", "pocket-tts-voice-peter_yearsley", "pocket-tts-voice-stuart_bell"]);
+  expect(voices.find((voice) => voice.id === "pocket-tts-voice-alba")!.group).toBe("standard");
+  expect(voices.length).toBeGreaterThan(20);
+});

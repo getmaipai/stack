@@ -15,6 +15,10 @@ export const Voice = z.object({
   onDisk: z.boolean(),
   licence: z.string().nullable(),
   revision: z.string().min(1),
+  /** Additive: who the voice is for. `everyone` voices show in every picker; `admin` voices only where an admin manages voices. */
+  audience: z.enum(["everyone", "admin"]).optional(),
+  /** Additive: `standard` for the Stack's own voices, `recordings` for voices that are real people's volunteer recordings, so a picker can group them apart. */
+  group: z.enum(["standard", "recordings"]).optional(),
   /** The engine that renders this voice (`pocket-tts`, `chatterbox-turbo`); Home's StackVoice reads it. */
   engine: z.string().min(1).optional(),
   /** The tts capability flag (VOICE-STUDIO-01): the tags this voice's engine renders as sounds, written by

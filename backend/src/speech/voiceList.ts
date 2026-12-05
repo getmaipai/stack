@@ -23,6 +23,9 @@ export const PRESET_GENDER: Record<string, { gender: Voice["gender"] }> = {
   estelle: { gender: "female" }, eve: { gender: "female" }, fantine: { gender: "female" }, george: { gender: "male" }, giovanni: { gender: "male" }, jane: { gender: "female" },
 };
 
+/** The four presets that are volunteer readers' recordings, not studio voices. */
+export const RECORDING_PRESETS = new Set(["bill_boerst", "caro_davy", "peter_yearsley", "stuart_bell"]);
+
 function presetName(name: string): string {
   return name.split("_").map((word) => word.charAt(0).toUpperCase() + word.slice(1)).join(" ");
 }
@@ -40,7 +43,7 @@ export function listVoices(engine: TtsEngineId = ttsEngineInEffect()): Voice[] {
     const definition = TTS_ENGINES[engine];
     const pin = STACK_TTS_CHATTERBOX_MODEL;
     return [{
-      id: CHATTERBOX_DEFAULT_VOICE_ID, name: "Chatterbox default", description: "unknown", language: "en", country: "unknown", gender: "unknown", source: "preset",
+      id: CHATTERBOX_DEFAULT_VOICE_ID, name: "Chatterbox default", description: "unknown", language: "en", country: "unknown", gender: "unknown", audience: "everyone", group: "standard", source: "preset",
       onDisk: ttsEngineInstalled(engine), licence: pin.license ?? null, revision: pin.revision ?? "unknown",
       engine: definition.catalogEngine, tts: { engine: definition.catalogEngine, tags: [...definition.tags] },
     }];
@@ -50,7 +53,7 @@ export function listVoices(engine: TtsEngineId = ttsEngineInEffect()): Voice[] {
     const definition = TTS_ENGINES[engine];
     const pin = STACK_TTS_VOXCPM2_MODELS.find((model) => model.engine === engine);
     return [{
-      id: `${engine}-voice-default`, name: "VoxCPM2 default", description: "unknown", language: "en", country: "unknown", gender: "unknown", source: "preset",
+      id: `${engine}-voice-default`, name: "VoxCPM2 default", description: "unknown", language: "en", country: "unknown", gender: "unknown", audience: "everyone", group: "standard", source: "preset",
       onDisk: ttsEngineInstalled(engine), licence: pin?.license ?? null, revision: pin?.revision ?? "unknown",
       engine: definition.catalogEngine, tts: { engine: definition.catalogEngine, tags: [...definition.tags] },
     }];
@@ -67,6 +70,8 @@ export function listVoices(engine: TtsEngineId = ttsEngineInEffect()): Voice[] {
       language: "en",
       country: "unknown",
       gender: PRESET_GENDER[name]?.gender ?? "unknown",
+      audience: "everyone",
+      group: RECORDING_PRESETS.has(name) ? "recordings" : "standard",
       source: "preset",
       onDisk: presetOnDisk(name),
       licence: voiceLicence(repo, path, model.license ?? null),
