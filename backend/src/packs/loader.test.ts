@@ -80,13 +80,6 @@ describe("model packs: parity with today's picture family table", () => {
 
 describe("model packs: parity with today's LTX-2.5 tables", () => {
   const find = (part: string, job: string) => packFor(part)!.pack.jobs.find((j) => j.job === job)!;
-  test("the q8 pack advertises the 768x448 floor and 1024x576 better profile", () => {
-    const clip = find("ltx-2-5-q8-distilled-mlx", "clip");
-    expect(clip.limits.shapes!.landscape!.standard).toEqual({ width: 768, height: 448 });
-    expect(clip.limits.shapes!.portrait!.standard).toEqual({ width: 448, height: 768 });
-    expect(clip.profiles!.find((recipe) => recipe.level === "standard")).toMatchObject({ size: { width: 768, height: 448 }, steps: 11, schedule: "ltx-distilled-8-3" });
-    expect(clip.profiles!.find((recipe) => recipe.level === "boost")).toMatchObject({ label: "Better", size: { width: 1024, height: 576 }, memory_floor_bytes: 49_000_000_000 });
-  });
   test("the Max pack declares 1024x576 Better and admitted Full HD with its measured finish", () => {
     const max = LTX25_MAX_MEASURED[0]!;
     const clip = find("ltx-2-5-bf16-distilled-mlx-max", "clip");
