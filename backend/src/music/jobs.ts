@@ -60,6 +60,26 @@ export function musicHistoryKey(task: string, durationS: number | undefined): st
   return `music:text2music:${seconds <= 30 ? 30 : seconds <= 60 ? 60 : seconds <= 120 ? 120 : 240}`;
 }
 
+/** R12d: the request of a new song that did not finish, kept in memory only (its words never reach a disk, a record or a log) so `resume_from` can make it again.
+ * yue-synth keeps no checkpoint, so a resume makes the whole song again with the same seed. Held half an hour, twenty at most; a finished song is forgotten at once. */
+const RESUME_TTL_MS = 30 * 60_000;
+const RESUME_MAX = 20;
+const resumable = new Map<string, { request: Record<string, unknown>; at: number }>();
+export function rememberResumable(job: string, request: Record<string, unknown>): void {
+  const now = Date.now();
+  for (const [key, value] of resumable) if (now - value.at > RESUME_TTL_MS) resumable.delete(key);
+  resumable.set(job, { request, at: now });
+  while (resumable.size > RESUME_MAX) resumable.delete(resumable.keys().next().value as string);
+}
+export function resumableRequest(job: string): Record<string, unknown> | null {
+  const kept = resumable.get(job);
+  if (!kept) return null;
+  if (Date.now() - kept.at > RESUME_TTL_MS) { resumable.delete(job); return null; }
+  return kept.request;
+}
+export function forgetResumable(job: string): void { resumable.delete(job); }
+export function __resetResumableForTests(): void { resumable.clear(); }
+
 const failures = new Map<string, { code: string; message: string; status: number }>();
 export function musicFailure(job: string): { code: string; message: string; status: number } | null { return failures.get(job) ?? null; }
 /** Stages of the songs in flight, for the status route. */
@@ -108,6 +128,7 @@ async function runSong(job: Job, signal: AbortSignal, update: JobProgress): Prom
       ...(edit ? {} : { profile: { engine: viaYue ? "words" as const : "base" as const, model: viaYue ? STACK_MUSIC_YUE2_ID : STACK_MUSIC_MODEL_ID, asked_duration_s: song.fields.duration_s ?? null, steps: typeof song.fields.steps === "number" ? song.fields.steps : null } }),
     };
     update({ status: "ready", percent: 100 });
+    forgetResumable(job.id);
     commitResult(meta, outputDir);
     if (song.fields.transcribe && typeof result.transcript === "string") rememberTranscript(job.id, result.transcript);
     rememberLrc(job.id, result.lrc);

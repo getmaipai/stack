@@ -31,7 +31,7 @@ import {
 } from "@/music/musicGen";
 import { STACK_MODELS } from "@/lib/modelCatalog";
 import { chooseSongEngine, yue2MemoryVerdict, YUE2_ENGINE } from "@/music/songEngine";
-import { musicFailure, musicHistoryKey, musicTracker, MUSIC_EDIT_JOB_KIND, MUSIC_JOB_KIND, isMusicJob, stashSong, unstashSong } from "@/music/jobs";
+import { musicFailure, musicHistoryKey, musicTracker, MUSIC_EDIT_JOB_KIND, MUSIC_JOB_KIND, isMusicJob, stashSong, unstashSong, rememberResumable, resumableRequest } from "@/music/jobs";
 
 const DEFAULT_WAIT_MS = 60_000;
 const MAX_WAIT_MS = 30 * 60_000;
@@ -71,6 +71,7 @@ const MusicRequestSchema = z.object({
     sha256: z.string().regex(/^[0-9a-fA-F]{64}$/),
     role: z.enum(["style", "timbre"]),
   }).optional().openapi({ description: "Additive and optional. A recording the person owns, to steer the style or the voice colour. It is checked (size, hash) and then ignored: no engine here uses it yet. It is never stored." }),
+  resume_from: z.string().optional().openapi({ description: "text2music only: the job id of a new song that failed or was cancelled. The Stack made the song again from the request it kept in memory (same words, same seed; fields sent here win). The engine keeps no checkpoint, so the whole song is made again. 404 `resume_unknown` when it was finished, deleted, held over half an hour, or the Stack restarted." }),
   timeout_ms: z.number().int().positive().max(MAX_WAIT_MS).optional().openapi({ description: `How long this request waits for the song before answering 202 with the job id. Default ${DEFAULT_WAIT_MS}. A minute-long song takes about half a minute warm.` }),
 });
 const MusicDataSchema = z.object({
@@ -87,7 +88,7 @@ const MusicDataSchema = z.object({
   replay: z.object({ task: z.string(), seed: z.number().int().nullable(), engine: z.enum(["base", "words"]), model: z.string(), duration_s: z.number().nullable(), steps: z.number().nullable() }).optional().openapi({ description: "The numbers that make this song again: send them back with the same words and description (the Stack keeps neither). Absent for an edit." }),
   transcript: z.string().optional().openapi({ description: "When requested, the locally transcribed words, returned once to the caller of this job and never persisted or logged." }),
 });
-const MusicResponseSchema = z.object({ created: z.number().int(), job: z.string(), data: z.array(MusicDataSchema) });
+const MusicResponseSchema = z.object({ created: z.number().int(), job: z.string(), resumed_from: z.string().optional().openapi({ description: "Present when this song was made again with `resume_from`: the job it continues." }), data: z.array(MusicDataSchema) });
 const ErrorBody = z.object({ error: z.string(), code: z.string(), kind: z.literal("disk").optional(), job: z.string().optional() });
 const JobStatusSchema = z.object({
   job: z.string(),
@@ -109,6 +110,7 @@ const postRoute = createRoute({ method: "post", path: "/", tags: ["Music"], summ
   200: { content: { "application/json": { schema: MusicResponseSchema } }, description: "The song is ready; `data[0].url` is where to fetch it." },
   202: { content: { "application/json": { schema: MusicResponseSchema } }, description: "Still going past timeout_ms (`data` is empty); poll GET /v1/audio/music/{job}." },
   413: { content: { "application/json": { schema: ErrorBody } }, description: "The source song is larger than 40 MB (too_large)." },
+  404: { content: { "application/json": { schema: ErrorBody } }, description: "resume_unknown: the song named by resume_from cannot be continued; send the whole request again." },
   422: { content: { "application/json": { schema: ErrorBody } }, description: "The request cannot be done: bad_request, bad_range, too_long, source_not_made_here; `error` says what to change." },
   429: { content: { "application/json": { schema: ErrorBody } }, description: "Four songs are already waiting (queue_full)." },
   499: { content: { "application/json": { schema: ErrorBody } }, description: "The job was cancelled." },
@@ -260,7 +262,12 @@ function statusOf(job: Job) {
 export const musicV1Routes = apiRouter<AppEnv>();
 
 musicV1Routes.openapi(postRoute, async (c) => {
-  const body = c.req.valid("json");
+  const posted = c.req.valid("json");
+  if (posted.resume_from !== undefined && posted.task !== "text2music") return fail(c, 422, "bad_request", "resume_from continues a new song: use task text2music.");
+  const kept = posted.resume_from === undefined ? null : resumableRequest(posted.resume_from);
+  if (posted.resume_from !== undefined && !kept) return fail(c, 404, "resume_unknown", "That song cannot be continued: it finished, was deleted, was held over half an hour, or the Stack restarted. Send the whole request again.");
+  const { resume_from: resumedFrom, ...rest } = posted;
+  const body = (kept ? { ...kept, ...rest } : rest) as typeof posted;
   const availability = tierAvailability();
   if (!availability.available) return fail(c, 503, availability.code ?? "unsupported", availability.reason ?? "Music is not available on this computer.");
   if (!hasJobRunner(MUSIC_JOB_KIND)) return fail(c, 503, "unsupported", "Music is not available on this machine.");
@@ -302,9 +309,10 @@ musicV1Routes.openapi(postRoute, async (c) => {
   // The job record holds the task, length, quality and seed, never a word of the request.
   const submitted = submitJob({ caller: admissionCaller(c), kind: edit ? MUSIC_EDIT_JOB_KIND : MUSIC_JOB_KIND, role: "music", input: { token, task: body.task, ...(fields.transcribe ? { transcribe: true } : {}), ...(fields.duration_s !== undefined ? { duration_s: fields.duration_s } : {}), ...(checked.quality ? { quality: checked.quality } : {}), ...(seed !== undefined ? { seed } : {}), ...(typeof checked.fields.lyrics === "string" && sectionCount(checked.fields.lyrics) > 0 ? { sections: sectionCount(checked.fields.lyrics) } : {}), ...tierInput(body.tier) } });
   if ("refused" in submitted) { unstashSong(token); return fail(c, 503, submitted.code ?? "unsupported", submitted.reason); }
+  if (body.task === "text2music") { const { source: _source, reference_audio: _reference, timeout_ms: _timeout, ...request } = body; rememberResumable(submitted.job.id, { ...request, ...(seed !== undefined ? { seed } : {}) }); }
   const settled = await waitForJob(submitted.job.id, body.timeout_ms ?? DEFAULT_WAIT_MS);
   const created = Math.floor(new Date(submitted.job.createdAt).getTime() / 1000);
-  if (!settled || settled.state === "queued" || settled.state === "running" || settled.state === "stalled") return reply(c, { created, job: submitted.job.id, data: [] }, 202);
+  if (!settled || settled.state === "queued" || settled.state === "running" || settled.state === "stalled") return reply(c, { created, job: submitted.job.id, ...(resumedFrom ? { resumed_from: resumedFrom } : {}), data: [] }, 202);
   if (settled.state === "cancelled" && settled.status === PAUSED_LOW_MEMORY) return fail(c, 503, "no_memory", settled.reason ?? "Paused: this computer is low on memory.", settled.id);
   if (settled.state === "cancelled") return fail(c, 499, "cancelled", "The song was cancelled.", settled.id);
   if (settled.state === "failed" && settled.status === "never_fits") return fail(c, 503, "never_fits", settled.reason ?? "This is too big for this computer even with everything else paused.", settled.id);
@@ -315,7 +323,7 @@ musicV1Routes.openapi(postRoute, async (c) => {
   }
   const meta = readResult(settled.id);
   if (!meta) return fail(c, 500, "expired", "The song is no longer held. Make it again.", settled.id);
-  return reply(c, { created, job: settled.id, data: [entry(meta)] }, 200);
+  return reply(c, { created, job: settled.id, ...(resumedFrom ? { resumed_from: resumedFrom } : {}), data: [entry(meta)] }, 200);
 });
 
 musicV1Routes.openapi(getRoute, (c) => {

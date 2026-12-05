@@ -1085,6 +1085,13 @@ apply to a words-engine song. The finished song's `model` is the pin that made i
 carries `song_model` (`id`, `installed`, `models`, `remaining_bytes`, `max_seconds: 180`, `used_for`, `peak_gb`, `memory_limit_gb`) beside `boost_model`
 and `max_model`. The words engine cannot make a true instrumental (the 2026-12-04 EDM song got empty intro and outro words), so those stay on the base engine.
 
+**Songs that run short of memory or stop (R12d, R12f).** A new song that runs out of memory is made again on a fresh worker one length shorter (180, 90, 60,
+30 s) instead of failing; the result's `duration_s` is what was made and `profile.asked_duration_s` what was asked. The measured peak per length lives in
+`YUE2CPP_MEMORY_TABLE` (pack `yue2-3b-q8-gguf`; `null` until `scripts/measure-song-memory.sh` is run in a quiet window), and a length whose measured peak does
+not fit beside what else is resident starts one rung shorter. `resume_from: <job>` on a new song makes a failed or cancelled song again from the request the
+Stack kept in memory (same words and seed, half an hour, never on disk; fields sent with it win). yue-synth keeps no checkpoint, so the whole song is made
+again; the answer carries `resumed_from`. An unknown job answers 404 `resume_unknown`.
+
 The words engine is YuE2-3B as an 8-bit GGUF (`Serveurperso/YuE2-GGUF`, pinned to one commit: the Q8_0 backbone and the F32 VAE, each file hashed,
 4.3 GB, downloaded and never vendored), run by yue2.cpp (YUE2CPP-01, 2026-12-04: the Q8 build sounded better than the 8-bit MLX port, which had a slight
 keyboard tone in distorted guitars). `yue-synth` is built on the computer from two pinned source archives (yue2.cpp and its ggml tree, one commit and
