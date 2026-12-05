@@ -66,6 +66,11 @@ const MusicRequestSchema = z.object({
   edit: EditSchema.optional(),
   tier: TierFieldSchema,
   title: z.string().optional().openapi({ description: `Written into the file as its title. At most ${MAX_TITLE_CHARS} characters.` }),
+  reference_audio: z.object({
+    source: z.string().openapi({ description: "base64 of a recording to take the style from, at most the source size limit." }),
+    sha256: z.string().regex(/^[0-9a-fA-F]{64}$/),
+    role: z.enum(["style", "timbre"]),
+  }).optional().openapi({ description: "Additive and optional. A recording the person owns, to steer the style or the voice colour. It is checked (size, hash) and then ignored: no engine here uses it yet. It is never stored." }),
   timeout_ms: z.number().int().positive().max(MAX_WAIT_MS).optional().openapi({ description: `How long this request waits for the song before answering 202 with the job id. Default ${DEFAULT_WAIT_MS}. A minute-long song takes about half a minute warm.` }),
 });
 const MusicDataSchema = z.object({
@@ -78,6 +83,7 @@ const MusicDataSchema = z.object({
   revision: z.string().optional().openapi({ description: "The pinned revision of the model that made the song (absent for an edit that ran no model). Callers stamp provenance from this instead of keeping a model table." }),
   licence: z.string().optional().openapi({ description: "The licence of that model as the Stack pins it." }),
   lrc: z.string().nullable().openapi({ description: "Lyric timings (LRC) for a sung song, held in memory only for as long as the song is held; null for an instrumental, an edit, or after a restart." }),
+  profile: z.object({ engine: z.enum(["base", "words"]), model: z.string(), asked_duration_s: z.number().nullable(), steps: z.number().nullable() }).optional().openapi({ description: "What the Stack applied for a new song or a cover: the engine, the pinned model, the length asked for and the step count when one was set. Absent for an edit." }),
   transcript: z.string().optional().openapi({ description: "When requested, the locally transcribed words, returned once to the caller of this job and never persisted or logged." }),
 });
 const MusicResponseSchema = z.object({ created: z.number().int(), job: z.string(), data: z.array(MusicDataSchema) });
@@ -137,7 +143,7 @@ function pinFacts(model: string): { revision?: string; licence?: string } {
 
 function entry(meta: MusicResultMeta) {
   const transcript = takeTranscript(meta.job);
-  return { url: `/v1/audio/music/${meta.job}/file`, content_type: "audio/mp4" as const, duration_s: meta.duration_s, seed: meta.seed, model: meta.model, task: meta.task, ms: meta.ms, bytes: meta.bytes, ...(meta.lufs !== undefined ? { lufs: meta.lufs } : {}), ...(meta.true_peak_db !== undefined ? { true_peak_db: meta.true_peak_db } : {}), ...pinFacts(meta.model), lrc: lrcOf(meta.job), ...(transcript !== undefined ? { transcript } : {}) };
+  return { url: `/v1/audio/music/${meta.job}/file`, content_type: "audio/mp4" as const, duration_s: meta.duration_s, seed: meta.seed, model: meta.model, task: meta.task, ms: meta.ms, bytes: meta.bytes, ...(meta.lufs !== undefined ? { lufs: meta.lufs } : {}), ...(meta.true_peak_db !== undefined ? { true_peak_db: meta.true_peak_db } : {}), ...pinFacts(meta.model), ...(meta.profile ? { profile: meta.profile } : {}), lrc: lrcOf(meta.job), ...(transcript !== undefined ? { transcript } : {}) };
 }
 
 /** Bytes of a base64 or data: URL song, or null when it is not valid base64. */
@@ -245,6 +251,13 @@ musicV1Routes.openapi(postRoute, async (c) => {
   const availability = tierAvailability();
   if (!availability.available) return fail(c, 503, availability.code ?? "unsupported", availability.reason ?? "Music is not available on this computer.");
   if (!hasJobRunner(MUSIC_JOB_KIND)) return fail(c, 503, "unsupported", "Music is not available on this machine.");
+  if (body.reference_audio) {
+    const ref = body.reference_audio;
+    const bytes = decodeSource(ref.source);
+    if (!bytes) return fail(c, 422, "bad_request", "The reference recording could not be read. Send it as base64.");
+    if (bytes.length > MUSIC_MAX_SOURCE_BYTES) return fail(c, 413, "too_large", `The reference recording is larger than ${MUSIC_MAX_SOURCE_BYTES / 1024 / 1024} MB.`);
+    if (ref.sha256.toLowerCase() !== sha256Hex(bytes)) return fail(c, 422, "bad_request", "reference_audio.sha256 does not match the recording sent. Send its own hash.");
+  }
   const checked = validateMusicRequest(body, availability.tier);
   if ("status" in checked) return fail(c, checked.status, checked.code, checked.error);
   // The source: a song this Stack made, sent back unchanged (Home's note, section 9: no uploaded audio, no real voice).

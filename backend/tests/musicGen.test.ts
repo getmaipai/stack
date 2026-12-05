@@ -929,3 +929,26 @@ test("a cover of a file the person owns is accepted with its words, refused with
   expect((await post({ ...owned, origin: undefined })).status).toBe(422);
   for (const task of ["repaint", "extend", "edit"]) expect([task, (await post({ ...owned, task, from_s: 0, to_s: 10, edit: { op: "fade" } })).status]).toEqual([task, 422]);
 });
+
+test("the result echoes the profile that was applied, and an edit carries none", async () => {
+  musicGen.useDeps(scripted());
+  const response = await post({ ...song, duration_s: 30 });
+  expect(response.status).toBe(200);
+  const body = await response.json() as { data: Array<{ profile?: { engine: string; model: string; asked_duration_s: number | null } }> };
+  expect(body.data[0]!.profile).toMatchObject({ engine: "base", asked_duration_s: 30 });
+  expect(body.data[0]!.profile!.model.length).toBeGreaterThan(0);
+  const made = await makeSong();
+  const edited = await (await post({ task: "edit", source: made.base64, edit: { op: "fade" }, timeout_ms: 5000 })).json() as { data: Array<{ profile?: unknown }> };
+  expect(edited.data[0]!.profile).toBeUndefined();
+});
+
+test("reference_audio is optional, checked for size and hash, and never stops a song", async () => {
+  musicGen.useDeps(scripted());
+  const bytes = Buffer.from("a reference recording");
+  const reference = { source: bytes.toString("base64"), sha256: sha256Hex(new Uint8Array(bytes)), role: "style" };
+  expect((await post({ ...song, reference_audio: reference })).status).toBe(200);
+  const wrong = await post({ ...song, reference_audio: { ...reference, sha256: "0".repeat(64) } });
+  expect(wrong.status).toBe(422);
+  expect(await wrong.json()).toMatchObject({ code: "bad_request", error: expect.stringContaining("reference_audio.sha256") });
+  expect((await post({ ...song, reference_audio: { ...reference, role: "mood" } })).status).toBe(400);
+});

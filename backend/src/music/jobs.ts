@@ -105,6 +105,7 @@ async function runSong(job: Job, signal: AbortSignal, update: JobProgress): Prom
       job: job.id, created: Math.floor(new Date(job.createdAt).getTime() / 1000), task: result.task, duration_s: result.duration_s, seed: result.seed,
       model: edit ? "none" : viaYue ? STACK_MUSIC_YUE2_ID : STACK_MUSIC_MODEL_ID, ms: Date.now() - started, bytes: bytes.length, mlx_peak_gb: result.peakBytes === null ? null : Math.round(result.peakBytes / 1e8) / 10,
       ...(result.lufs !== undefined ? { lufs: result.lufs } : {}), ...(result.true_peak_db !== undefined ? { true_peak_db: result.true_peak_db } : {}),
+      ...(edit ? {} : { profile: { engine: viaYue ? "words" as const : "base" as const, model: viaYue ? STACK_MUSIC_YUE2_ID : STACK_MUSIC_MODEL_ID, asked_duration_s: song.fields.duration_s ?? null, steps: typeof song.fields.steps === "number" ? song.fields.steps : null } }),
     };
     update({ status: "ready", percent: 100 });
     commitResult(meta, outputDir);

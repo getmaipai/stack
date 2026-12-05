@@ -22,6 +22,8 @@ export interface MusicResultMeta {
   mlx_peak_gb: number | null;
   lufs?: number;
   true_peak_db?: number;
+  /** What the Stack actually applied, so a caller that fitted its request to this computer can see the result. */
+  profile?: { engine: "base" | "words"; model: string; asked_duration_s: number | null; steps: number | null };
 }
 
 const JOB_RE = /^job-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
