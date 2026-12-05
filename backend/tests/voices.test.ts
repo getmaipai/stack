@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { app } from "@/app";
-import { isBuiltInVoice, listVoices } from "@/speech/voiceList";
+import { isBuiltInVoice, listVoices, PRESET_GENDER } from "@/speech/voiceList";
 import { POCKET_TTS_PRESET_VOICES } from "@/speech/voices";
  import { Voice } from "@/wire/voice";
  import { resetSupervisorForTests, scriptedProcess, setSupervisorFactoryForTests } from "@/lib/supervisor";
@@ -41,9 +41,8 @@ describe("GET /stack/v1/voices (STACK-101a)", () => {
   test("unknown metadata reads as unknown, never dropped", () => {
     const voices = listVoices();
     for (const voice of voices) {
-      expect(voice.description).toBe("unknown");
       expect(voice.country).toBe("unknown");
-      expect(voice.gender).toBe("unknown");
+      expect(voice.gender).toBe(PRESET_GENDER[voice.name.toLowerCase().replace(/ /g, "_")]?.gender ?? "unknown");
     }
   });
 });
@@ -71,4 +70,15 @@ describe("POST /stack/v1/voices/{id}/preview (STACK-101c)", () => {
     expect(response.status).toBe(404);
     expect(((await response.json()) as { error: string }).error).toMatch(/not one this engine can render/);
   });
+});
+
+test("preset voices declare a description and a gender when known, and say unknown otherwise", async () => {
+  const { listVoices, PRESET_GENDER } = await import("@/speech/voiceList");
+  const voices = listVoices("pocket");
+  const alba = voices.find((voice) => voice.id === "pocket-tts-voice-alba")!;
+  expect(alba.gender).toBe("female");
+  expect(alba.description).not.toBe("unknown");
+  expect(voices.find((voice) => voice.id === "pocket-tts-voice-charles")!.gender).toBe("male");
+  for (const voice of voices) expect(["female", "male", "neutral", "unknown"]).toContain(voice.gender);
+  expect(Object.keys(PRESET_GENDER).length).toBeGreaterThan(5);
 });

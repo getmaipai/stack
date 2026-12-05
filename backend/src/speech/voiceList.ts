@@ -17,6 +17,12 @@ export const CHATTERBOX_DEFAULT_VOICE_ID = "chatterbox-turbo-voice-default";
 /** A voice the engine speaks with no preset file to pin: Chatterbox's and VoxCPM2's one built-in voice. Only Pocket presets are named, pinned files (VOICE-VOXCPM2-01: previewing the VoxCPM2 default was refused as an unknown Pocket preset). */
 export const isBuiltInVoice = (voice: Pick<Voice, "engine">): boolean => voice.engine !== TTS_ENGINES.pocket.catalogEngine;
 
+/** Declared by the preset's own given name; a preset not listed here says "unknown" rather than a guess. */
+export const PRESET_GENDER: Record<string, { gender: Voice["gender"] }> = {
+  alba: { gender: "female" }, anna: { gender: "female" }, azelma: { gender: "female" }, bill_boerst: { gender: "male" }, charles: { gender: "male" }, cosette: { gender: "female" }, eponine: { gender: "female" },
+  estelle: { gender: "female" }, eve: { gender: "female" }, fantine: { gender: "female" }, george: { gender: "male" }, giovanni: { gender: "male" }, jane: { gender: "female" },
+};
+
 function presetName(name: string): string {
   return name.split("_").map((word) => word.charAt(0).toUpperCase() + word.slice(1)).join(" ");
 }
@@ -57,10 +63,10 @@ export function listVoices(engine: TtsEngineId = ttsEngineInEffect()): Voice[] {
     voices.push({
       id: model.id,
       name: presetName(name),
-      description: "unknown",
+      description: "A built-in English voice",
       language: "en",
       country: "unknown",
-      gender: "unknown",
+      gender: PRESET_GENDER[name]?.gender ?? "unknown",
       source: "preset",
       onDisk: presetOnDisk(name),
       licence: voiceLicence(repo, path, model.license ?? null),
