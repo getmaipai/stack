@@ -61,11 +61,14 @@ export async function dispatchSongEdit(request: SongEditRequest, plan: Planned, 
   return { status: sent.status, body: songResult("song_edit", plan, sent.json as never) };
 }
 
+/** The pack part that serves a split names the splitter the stems route runs. */
+const STEM_MODEL_OF_PART: Readonly<Record<string, string>> = { htdemucs: "htdemucs", "htdemucs-ft": "htdemucs_ft", "htdemucs-6s": "htdemucs_6s" };
+
 /** The splitter makes every stem its model knows; the request names the ones it wants and the rest are dropped from the answer. */
 export async function dispatchStems(request: StemsRequest, plan: Planned, read: PictureBytes, forward: Forward): Promise<{ status: number; body: unknown }> {
   const song = await read(request.song);
   if (!song) return unreadable;
-  const sent = await forward("/v1/audio/stems", { source: Buffer.from(song.bytes).toString("base64"), source_sha256: createHash("sha256").update(song.bytes).digest("hex"), model: "htdemucs", ...(request.origin ? { origin: request.origin } : {}) });
+  const sent = await forward("/v1/audio/stems", { source: Buffer.from(song.bytes).toString("base64"), source_sha256: createHash("sha256").update(song.bytes).digest("hex"), model: STEM_MODEL_OF_PART[plan.serving.part.id] ?? "htdemucs", ...(request.origin ? { origin: request.origin } : {}) });
   if (sent.status !== 200 && sent.status !== 202) return { status: sent.status, body: sent.json };
   const reply = sent.json as { job: string; data?: Array<{ stem: string; url: string }> };
   const wanted = new Set(request.stems);

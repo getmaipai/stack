@@ -289,6 +289,22 @@ test("stems send origin owned_file to the splitter only when asked", async () =>
   expect(await sendWith({ origin: "owned_file" })).toMatchObject({ origin: "owned_file" });
   expect(await sendWith({})).not.toHaveProperty("origin");
 });
+test("stems name the splitter by the part the plan chose, and the catalog lists the other splitters as alternatives", async () => {
+  const sendFor = async (id: string) => {
+    const req = { job: "stems", audience: "adult", song: "/v1/audio/music/s1/file", stems: ["vocals"], part: id } as StackMakeRequest;
+    const p = planMake(req, [ready("htdemucs"), ready("htdemucs-ft"), ready("htdemucs-6s")]);
+    if (!p.ok) throw new Error("not planned");
+    let sent: Record<string, unknown> = {};
+    await dispatchStems(req as never, p, async () => m4a, async (_p, body) => { sent = body as never; return { status: 202, json: { job: "t1" } }; });
+    return sent.model;
+  };
+  expect(await sendFor("htdemucs")).toBe("htdemucs");
+  expect(await sendFor("htdemucs-ft")).toBe("htdemucs_ft");
+  expect(await sendFor("htdemucs-6s")).toBe("htdemucs_6s");
+  const catalog = await jobsCatalog("adult");
+  const stems = catalog.jobs.find((j) => j.job === "stems") as { alternatives?: Array<{ part: string }> };
+  expect([...(stems.alternatives ?? []).map((a) => a.part)].sort()).toEqual(expect.arrayContaining(["htdemucs-6s", "htdemucs-ft"]));
+});
 test("wait becomes the route's timeout_ms; zero asks for the shortest wait so the answer is 202 with the id", () => {
   expect(withWait({ a: 1 }, 30)).toEqual({ a: 1, timeout_ms: 30_000 });
   expect(withWait({ a: 1 }, 0)).toEqual({ a: 1, timeout_ms: 1 });

@@ -1,0 +1,28 @@
+{
+  "id": "htdemucs-6s-pack",
+  "version": "1.0.0",
+  "part": "htdemucs-6s",
+  "jobs": [
+    {
+      "job": "stems",
+      "limits": {},
+      "audiences": [
+        "adult",
+        "minor"
+      ],
+      "capabilities": {
+        "text": false,
+        "end_picture": false,
+        "sound": true,
+        "keeps_likeness": false
+      },
+      "recipe": "recipes/stems.md",
+      "peaks": [
+        {
+          "bytes": 3000000000,
+          "status": "unverified"
+        }
+      ]
+    }
+  ]
+}
