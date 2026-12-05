@@ -40,6 +40,8 @@ FPS = 24
 MAX_PIXELS = 832 * 480
 MAX_REFERENCE_PIXELS = 40_000_000
 PREVIEW_SIDE = 480
+STEP_PREVIEW_SIDE = 256
+PREVIEW_EVERY_STEPS = 2
 
 # 10% of the 44.1 GB measured video footprint in memory-management-2026-10-25 section 4.1.
 MLX_CACHE_LIMIT_BYTES = int(4.41 * (1 << 30))
@@ -47,6 +49,38 @@ mx.set_cache_limit(MLX_CACHE_LIMIT_BYTES)
 
 _real_out = sys.stdout
 _current = {"id": None, "dmd_sigmas": [1.0, 0.757, 0.522, 0.0], "tokenizer_dir": None, "poster": None, "t": 0.0}
+
+
+def linear_latent_preview(latents, step, total, sigma, target):
+    """Write an inexpensive RGB preview from an estimated clean latent, without loading or calling the VAE."""
+    import numpy as np
+    from PIL import Image
+
+    # DMD predicts velocity v; x0 = x - sigma*v. The denoiser output is passed
+    # separately by the scheduler callback below; this helper receives x0.
+    values = latents
+    if values.ndim == 5:  # Wan video latent: batch, channel, frame, height, width
+        values = values[0, :, 0]
+    elif values.ndim == 4:  # Single image latent: batch, channel, height, width
+        values = values[0]
+    height, width = values.shape[-2:]
+    factor = max(1, int(max(height, width) / STEP_PREVIEW_SIDE))
+    pooled_h, pooled_w = max(1, height // factor), max(1, width // factor)
+    values = values[..., :pooled_h * factor, :pooled_w * factor]
+    if factor > 1:
+        values = values.reshape(*values.shape[:-2], pooled_h, factor, pooled_w, factor).mean(axis=(-3, -1))
+    # A fixed, bounded projection makes the first three latent channels visible
+    # as RGB. It is deliberately a rough progress image, not a VAE decode.
+    if values.shape[0] < 3:
+        values = np.repeat(values[:1], 3, axis=0)
+    rgb = np.moveaxis(values[:3], 0, -1)
+    rgb = np.clip((rgb * 0.25 + 0.5) * 255, 0, 255).astype(np.uint8)
+    image = Image.fromarray(rgb, "RGB")
+    image.thumbnail((STEP_PREVIEW_SIDE, STEP_PREVIEW_SIDE), Image.Resampling.LANCZOS)
+    temp = target + ".tmp"
+    image.save(temp, format="JPEG", quality=65)
+    os.replace(temp, target)
+    emit({"id": _current["id"], "event": "preview", "step": int(step), "steps": int(total), "kind": "linear_latent"})
 
 
 def emit(obj):
@@ -123,6 +157,13 @@ def _install_patches():
             sigma = self._sigmas[self._index]
             nxt = self._sigmas[self._index + 1]
             x0 = sample - sigma * model_output
+            preview = _current.get("preview")
+            step = self._index + 1
+            if preview and (step % PREVIEW_EVERY_STEPS == 0 or step == len(self._sigmas) - 1):
+                try:
+                    linear_latent_preview(x0, step, len(self._sigmas) - 1, sigma, preview)
+                except Exception:  # noqa: BLE001 - preview failure never fails generation
+                    pass
             self._index += 1
             if nxt <= 0.0:
                 return x0

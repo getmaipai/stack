@@ -633,6 +633,21 @@ test("the worker always passes aggressive tiling, three steps and no guidance (a
   expect(source).toContain('os.environ.setdefault("HF_HUB_OFFLINE", "1")');
 });
 
+test("video worker emits a pooled linear latent preview from the DMD step callback every two steps", async () => {
+  const source = await Bun.file(join(import.meta.dir, "../src/video/video_worker.py")).text();
+  expect(source).toContain("def linear_latent_preview(");
+  expect(source).toContain("STEP_PREVIEW_SIDE = 256");
+  expect(source).toContain("PREVIEW_EVERY_STEPS = 2");
+  expect(source).toContain("step % PREVIEW_EVERY_STEPS == 0 or step == len(self._sigmas) - 1");
+  expect(source).toContain('"kind": "linear_latent"');
+  // This route is intentionally independent of the VAE: a step image is a
+  // fixed RGB projection of pooled x0 and remains available during denoising.
+  const preview = source.slice(source.indexOf("def linear_latent_preview("), source.indexOf("def emit("));
+  expect(preview).toContain("values.reshape");
+  expect(preview).toContain("np.moveaxis(values[:3]");
+  expect(preview).not.toContain("vae");
+});
+
 // The real worker's request checks (no model needed), only where a prepared environment is named.
 const python = process.env.VIDEO_GEN_PYTHON;
 test.skipIf(!python)("the real worker refuses a clip above the limits and a model that is not installed, and stays up", async () => {
