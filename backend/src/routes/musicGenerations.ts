@@ -73,6 +73,7 @@ const MusicDataSchema = z.object({
   duration_s: z.number(), seed: z.number().int().nullable(), model: z.string().openapi({ description: "The pinned model id, or `none` for an edit that ran no model." }),
   task: z.string().openapi({ description: "text2music, cover, repaint, extend, or for an edit trim, fade or loudness." }),
   ms: z.number().int(), bytes: z.number().int(),
+  lufs: z.number().optional(), true_peak_db: z.number().optional(),
   revision: z.string().optional().openapi({ description: "The pinned revision of the model that made the song (absent for an edit that ran no model). Callers stamp provenance from this instead of keeping a model table." }),
   licence: z.string().optional().openapi({ description: "The licence of that model as the Stack pins it." }),
   lrc: z.string().nullable().openapi({ description: "Lyric timings (LRC) for a sung song, held in memory only for as long as the song is held; null for an instrumental, an edit, or after a restart." }),
@@ -135,7 +136,7 @@ function pinFacts(model: string): { revision?: string; licence?: string } {
 
 function entry(meta: MusicResultMeta) {
   const transcript = takeTranscript(meta.job);
-  return { url: `/v1/audio/music/${meta.job}/file`, content_type: "audio/mp4" as const, duration_s: meta.duration_s, seed: meta.seed, model: meta.model, task: meta.task, ms: meta.ms, bytes: meta.bytes, ...pinFacts(meta.model), lrc: lrcOf(meta.job), ...(transcript !== undefined ? { transcript } : {}) };
+  return { url: `/v1/audio/music/${meta.job}/file`, content_type: "audio/mp4" as const, duration_s: meta.duration_s, seed: meta.seed, model: meta.model, task: meta.task, ms: meta.ms, bytes: meta.bytes, ...(meta.lufs !== undefined ? { lufs: meta.lufs } : {}), ...(meta.true_peak_db !== undefined ? { true_peak_db: meta.true_peak_db } : {}), ...pinFacts(meta.model), lrc: lrcOf(meta.job), ...(transcript !== undefined ? { transcript } : {}) };
 }
 
 /** Bytes of a base64 or data: URL song, or null when it is not valid base64. */

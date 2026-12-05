@@ -27,6 +27,8 @@ import {
 } from "./musicGen";
 import type { RoleStateRecord } from "@/roles";
 import workerScript from "./yue2_worker.py" with { type: "file" };
+import finishAudioModule from "./finish_audio.py" with { type: "file" };
+import { packFor } from "@/packs/loader";
 import darwinArm64Requirements from "./song-gen.darwin-arm64.requirements.txt" with { type: "file" };
 
 // ---- the environment: its own small Python 3.12 environment (MLX, numpy, tiktoken, mlx-whisper, the ffmpeg binary), no torch ----
@@ -126,6 +128,7 @@ export const yue2Deps: MusicGenDeps = {
     const script = join(root, "yue2_worker.py");
     mkdirSync(join(root, "run"), { recursive: true });
     writeFileSync(script, await Bun.file(workerScript).text());
+    writeFileSync(join(root, "finish_audio.py"), await Bun.file(finishAudioModule).text());
     const env = managedEnv({
       PYTHONUNBUFFERED: "1", PYTHONDONTWRITEBYTECODE: "1", HF_HUB_OFFLINE: "1", TRANSFORMERS_OFFLINE: "1", HF_HUB_DISABLE_TELEMETRY: "1", HF_HUB_DISABLE_PROGRESS_BARS: "1",
       TQDM_DISABLE: "1", TOKENIZERS_PARALLELISM: "false",
@@ -152,7 +155,8 @@ export function plannedWorker(inner: WorkerHandle, synth: string, runDir: string
         const requestFile = join(workdir, "request.json");
         const out = join(workdir, "song.wav");
         writeFileSync(requestFile, JSON.stringify(fields), { mode: 0o600 });
-        const reply = await inner.send({ ...request, seed: fields.seed, synth: { argv: synthArgv({ synth, modelsDir: request.ckpt_dir, request: requestFile, out }), workdir, out } }, options);
+        const pack = packFor("yue2-3b-q8-gguf")?.pack as { finish?: { lufs: number; true_peak_db: number } } | undefined;
+        const reply = await inner.send({ ...request, ...(pack?.finish ? { finish: pack.finish } : {}), seed: fields.seed, synth: { argv: synthArgv({ synth, modelsDir: request.ckpt_dir, request: requestFile, out }), workdir, out } }, options);
         return { ...reply, seed: reply.seed ?? fields.seed };
       } finally { rmSync(workdir, { recursive: true, force: true }); }
     },

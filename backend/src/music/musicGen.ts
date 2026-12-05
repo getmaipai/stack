@@ -44,6 +44,8 @@ import type { RoleStateRecord } from "@/roles";
 import { READY_TTL_MS } from "@/roles";
 import darwinArm64Requirements from "./music-gen.darwin-arm64.requirements.txt" with { type: "file" };
 import workerScript from "./music_worker.py" with { type: "file" };
+import finishAudioModule from "./finish_audio.py" with { type: "file" };
+import { packFor } from "@/packs/loader";
 
 export const MUSIC_GEN_NAME = "music-gen";
 export const MUSIC_GEN_VERSION = MANAGED_RUNTIMES.find((runtime) => runtime.name === MUSIC_GEN_NAME)?.version ?? "ca1e85f";
@@ -249,14 +251,14 @@ export interface WorkerRequest {
   id: string; op?: "edit"; task: string; caption?: string; lyrics?: string; instrumental?: boolean; transcribe?: boolean; whisper_dir?: string; duration_s?: number; bpm?: number; key?: string; language?: string; seed?: number;
   lm?: string; dit?: string; steps?: number; guidance?: number; source?: string; from_s?: number; to_s?: number; add_s?: number; at?: "start" | "end"; strength?: number;
   edit?: { op: "trim" | "fade" | "loudness"; from_s?: number; to_s?: number; seconds?: number; where?: "in" | "out" | "both"; lufs?: number };
-  output: string; ckpt_dir: string; ffmpeg: string; cache_gb?: number; title?: string; lrc?: boolean;
+  output: string; ckpt_dir: string; ffmpeg: string; cache_gb?: number; title?: string; lrc?: boolean; finish?: { lufs: number; true_peak_db: number };
   /** Which engine makes the song; set by the Stack (music/songEngine.ts), never by the caller. Absent means the base song engine. */
   engine?: "words";
   /** The words engine's plan, made by the Stack from the fields above (packs/yue2-3b-q8-gguf): the program and arguments to run, the folder that holds the request file, and the sound file it writes. */
   synth?: { argv: string[]; workdir: string; out: string };
 }
 export type WorkerEvent = { id: string | null; event: "stage"; stage: "load" | "plan" | "music" | "mix" | "save"; fraction?: number };
-export interface WorkerReply { id: string | null; ok: boolean; code?: string; error?: string; duration_s?: number; seed?: number | null; task?: string; lrc?: string | null; transcript?: string; ms?: number; peak_bytes?: number; }
+export interface WorkerReply { id: string | null; ok: boolean; code?: string; error?: string; duration_s?: number; seed?: number | null; task?: string; lrc?: string | null; transcript?: string; ms?: number; peak_bytes?: number; lufs?: number; true_peak_db?: number; }
 export interface WorkerHandle { send(request: WorkerRequest, options: { onEvent: (event: WorkerEvent) => void; deadlineMs: number }): Promise<WorkerReply>; kill(graceMs?: number): void; exited: Promise<number>; /** ISOLATION-01: the process, for the gate that stops it while chat is working (absent on a scripted worker). */ pausable?: PausableWorker; }
 
 export interface MusicRuntime { ckptDir: string; ffmpeg: string; whisperDir?: string; }
@@ -292,6 +294,7 @@ export const defaultMusicGenDeps: MusicGenDeps = {
     assembleCheckpointDir(paths, checkpointDirPath());
     const script = join(root, "music_worker.py");
     writeFileSync(script, await Bun.file(workerScript).text());
+    writeFileSync(join(root, "finish_audio.py"), await Bun.file(finishAudioModule).text());
     const cwd = join(root, "run");
     mkdirSync(cwd, { recursive: true });
     const tier = getGovernorStatus().tier as (typeof MUSIC_TIERS)[number];
@@ -360,7 +363,7 @@ export type MusicState = "unsupported" | "off" | "not-installed" | "needs-setup"
 /** What a run asks the worker for: the request fields the route validated, and where the song goes. The service adds the id, the output path, the checkpoints folder and ffmpeg. */
 export type MusicRunFields = Omit<WorkerRequest, "id" | "output" | "ckpt_dir" | "ffmpeg" | "cache_gb">;
 export interface MusicRunInput { fields: MusicRunFields; outputDir: string; }
-export interface MusicRunResult { duration_s: number; seed: number | null; task: string; lrc: string | null; transcript?: string; ms: number; peakBytes: number | null; }
+export interface MusicRunResult { duration_s: number; seed: number | null; task: string; lrc: string | null; transcript?: string; ms: number; peakBytes: number | null; lufs?: number; true_peak_db?: number; }
 
 export interface MusicRunOptions {
   signal?: AbortSignal; jobId: string;
@@ -460,7 +463,8 @@ export class MusicGenService {
       mkdirSync(input.outputDir, { recursive: true, mode: 0o700 });
       const output = join(input.outputDir, SONG_FILE);
       const runtime = this.deps.runtime();
-      const request: WorkerRequest = { ...input.fields, id: options.jobId, output, ckpt_dir: runtime.ckptDir, ffmpeg: runtime.ffmpeg, ...(input.fields.transcribe && !input.fields.instrumental && runtime.whisperDir ? { whisper_dir: runtime.whisperDir } : {}), cache_gb: CACHE_GB } as WorkerRequest;
+      const pack = packFor("ace-step-1-5-turbo")?.pack as { finish?: { lufs: number; true_peak_db: number } } | undefined;
+      const request: WorkerRequest = { ...input.fields, id: options.jobId, output, ckpt_dir: runtime.ckptDir, ffmpeg: runtime.ffmpeg, ...(pack?.finish ? { finish: pack.finish } : {}), ...(input.fields.transcribe && !input.fields.instrumental && runtime.whisperDir ? { whisper_dir: runtime.whisperDir } : {}), cache_gb: CACHE_GB } as WorkerRequest;
       const aborted = new Promise<never>((_, reject) => {
         const stop = () => { this.stopWorker(2_000); reject(new MusicError("cancelled", "Cancelled.", 499)); };
         if (options.signal?.aborted) stop(); else options.signal?.addEventListener("abort", stop, { once: true });
@@ -484,7 +488,7 @@ export class MusicGenService {
         }
       }
       this.lastSuccessAt = Date.now();
-      return { duration_s: reply.duration_s ?? input.fields.duration_s ?? 0, seed: reply.seed ?? null, task: reply.task ?? input.fields.task, lrc: reply.lrc ?? null, ...(input.fields.transcribe ? { transcript } : {}), ms: reply.ms ?? 0, peakBytes: reply.peak_bytes ?? null };
+      return { duration_s: reply.duration_s ?? input.fields.duration_s ?? 0, seed: reply.seed ?? null, task: reply.task ?? input.fields.task, lrc: reply.lrc ?? null, ...(input.fields.transcribe ? { transcript } : {}), ms: reply.ms ?? 0, peakBytes: reply.peak_bytes ?? null, ...(reply.lufs !== undefined ? { lufs: reply.lufs } : {}), ...(reply.true_peak_db !== undefined ? { true_peak_db: reply.true_peak_db } : {}) };
     } finally {
       this.busy -= 1;
       lease?.detach();

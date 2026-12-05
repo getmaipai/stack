@@ -20,6 +20,8 @@ export interface MusicResultMeta {
   ms: number;
   bytes: number;
   mlx_peak_gb: number | null;
+  lufs?: number;
+  true_peak_db?: number;
 }
 
 const JOB_RE = /^job-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;

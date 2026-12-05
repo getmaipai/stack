@@ -2,6 +2,7 @@
   "id": "yue2-3b-q8-gguf-pack",
   "version": "1.0.0",
   "part": "yue2-3b-q8-gguf",
+  "finish": { "lufs": -14, "true_peak_db": -1 },
   "jobs": [
     {
       "job": "song",

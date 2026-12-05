@@ -70,7 +70,7 @@ function remember<T>(map: Map<string, T>, key: string, value: T): void {
   while (map.size > 200) map.delete(map.keys().next().value as string);
 }
 
-export interface MusicJobResult { job: string; model: string; task: string; duration_s: number; seed: number | null; ms: number; }
+export interface MusicJobResult { job: string; model: string; task: string; duration_s: number; seed: number | null; ms: number; lufs?: number; true_peak_db?: number; }
 
 async function runSong(job: Job, signal: AbortSignal, update: JobProgress): Promise<MusicJobResult> {
   const token = String((job.input as { token?: string } | null)?.token ?? "");
@@ -104,12 +104,13 @@ async function runSong(job: Job, signal: AbortSignal, update: JobProgress): Prom
     const meta: MusicResultMeta = {
       job: job.id, created: Math.floor(new Date(job.createdAt).getTime() / 1000), task: result.task, duration_s: result.duration_s, seed: result.seed,
       model: edit ? "none" : viaYue ? STACK_MUSIC_YUE2_ID : STACK_MUSIC_MODEL_ID, ms: Date.now() - started, bytes: bytes.length, mlx_peak_gb: result.peakBytes === null ? null : Math.round(result.peakBytes / 1e8) / 10,
+      ...(result.lufs !== undefined ? { lufs: result.lufs } : {}), ...(result.true_peak_db !== undefined ? { true_peak_db: result.true_peak_db } : {}),
     };
     update({ status: "ready", percent: 100 });
     commitResult(meta, outputDir);
     if (song.fields.transcribe && typeof result.transcript === "string") rememberTranscript(job.id, result.transcript);
     rememberLrc(job.id, result.lrc);
-    return { job: job.id, model: meta.model, task: meta.task, duration_s: meta.duration_s, seed: meta.seed, ms: meta.ms };
+    return { job: job.id, model: meta.model, task: meta.task, duration_s: meta.duration_s, seed: meta.seed, ms: meta.ms, ...(meta.lufs !== undefined ? { lufs: meta.lufs } : {}), ...(meta.true_peak_db !== undefined ? { true_peak_db: meta.true_peak_db } : {}) };
   } catch (error) {
     if (error instanceof MusicError && error.code === "transcript_unavailable" && existsSync(join(work, "out", SONG_FILE))) rmSync(join(work, "out", SONG_FILE), { force: true });
     if (!signal.aborted && error instanceof MusicError) remember(failures, job.id, { code: error.code, message: error.message, status: error.status });

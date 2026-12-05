@@ -21,6 +21,7 @@ import threading
 import time
 import wave
 from contextlib import redirect_stderr, redirect_stdout
+from finish_audio import finish_encode
 
 os.environ.setdefault("HF_HUB_OFFLINE", "1")
 os.environ.setdefault("TRANSFORMERS_OFFLINE", "1")
@@ -104,7 +105,7 @@ def _encode(wav_path, out_path, ffmpeg, title=None):
     args = [ffmpeg, "-nostdin", "-loglevel", "error", "-y", "-i", wav_path, "-map_metadata", "-1", "-vn", "-ac", "2", "-ar", str(SAMPLE_RATE), "-c:a", "aac", "-b:a", AAC_BITRATE, "-movflags", "+faststart"]
     if title:
         args += ["-metadata", "title=" + title[:200]]
-    subprocess.run(background_argv(args + [out_path]), check=True)
+    return finish_encode(wav_path, out_path, ffmpeg, _current.get("finish"), args, background_argv)
 
 
 def _transcribe(path, model_dir, language=None):
@@ -187,15 +188,16 @@ def generate(request, workdir):
         raise SynthFailed("failed", "The song could not be made (the song engine wrote no sound). Try again; if it keeps failing, restart the Stack.")
     stage("save")
     duration = wav_seconds(wav)
-    _encode(wav, request["output"], request["ffmpeg"], request.get("title"))
+    loudness = _encode(wav, request["output"], request["ffmpeg"], request.get("title"))
     transcript = None
     if request.get("transcribe"):
         transcript = _transcribe(request["output"], request.get("whisper_dir"), request.get("language"))
-    return {"duration_s": round(duration, 2), "seed": request.get("seed"), "task": "text2music", "lrc": None, "peak_bytes": peak, **({"transcript": transcript} if transcript is not None else {})}
+    return {"duration_s": round(duration, 2), "seed": request.get("seed"), "task": "text2music", "lrc": None, "peak_bytes": peak, **({"lufs": loudness["lufs"], "true_peak_db": loudness["true_peak_db"]} if loudness else {}), **({"transcript": transcript} if transcript is not None else {})}
 
 
 def run(request):
     started = time.time()
+    _current["finish"] = request.get("finish")
     workdir = (request.get("synth") or {}).get("workdir")
     try:
         out = generate(request, workdir)

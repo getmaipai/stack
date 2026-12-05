@@ -34,6 +34,7 @@ import time
 import traceback
 import threading
 from contextlib import redirect_stdout, redirect_stderr
+from finish_audio import finish_encode
 
 os.environ.setdefault("HF_HUB_OFFLINE", "1")
 os.environ.setdefault("TRANSFORMERS_OFFLINE", "1")
@@ -208,7 +209,7 @@ def _encode(wav_path, out_path, ffmpeg, title=None):
     args = [ffmpeg, "-nostdin", "-loglevel", "error", "-y", "-i", wav_path, "-map_metadata", "-1", "-vn", "-ac", "2", "-ar", str(SAMPLE_RATE), "-c:a", "aac", "-b:a", AAC_BITRATE, "-movflags", "+faststart"]
     if title:
         args += ["-metadata", "title=" + title[:200]]
-    subprocess.run(background_argv(args + [out_path]), check=True)
+    return finish_encode(wav_path, out_path, ffmpeg, _current.get("finish"), args, background_argv)
 
 
 def _write_wav(data, path):
@@ -267,8 +268,8 @@ def cheap_edit(request, workdir):
     stage("save")
     wav = os.path.join(workdir, "edited.wav")
     _write_wav(data, wav)
-    _encode(wav, request["output"], request["ffmpeg"], request.get("title"))
-    return {"duration_s": round(data.shape[0] / SAMPLE_RATE, 2), "seed": None, "task": op, "lrc": None}
+    loudness = _encode(wav, request["output"], request["ffmpeg"], request.get("title"))
+    return {"duration_s": round(data.shape[0] / SAMPLE_RATE, 2), "seed": None, "task": op, "lrc": None, **({"lufs": loudness["lufs"], "true_peak_db": loudness["true_peak_db"]} if loudness else {})}
 
 
 TEXT2MUSIC_SHIFT = 3.0
@@ -346,11 +347,11 @@ def generate(request, workdir):
         lrc = _lrc(result, params, request)
     stage("save")
     data = _read(audio["path"])
-    _encode(audio["path"], request["output"], request["ffmpeg"], request.get("title"))
+    loudness = _encode(audio["path"], request["output"], request["ffmpeg"], request.get("title"))
     transcript = None
     if request.get("transcribe"):
         transcript = "" if instrumental else _transcribe(request["output"], request.get("whisper_dir"), request.get("language"))
-    return {"duration_s": round(data.shape[0] / SAMPLE_RATE, 2), "seed": int(used_seed) if used_seed is not None else None, "task": task, "lrc": lrc, **({"transcript": transcript} if transcript is not None else {})}
+    return {"duration_s": round(data.shape[0] / SAMPLE_RATE, 2), "seed": int(used_seed) if used_seed is not None else None, "task": task, "lrc": lrc, **({"lufs": loudness["lufs"], "true_peak_db": loudness["true_peak_db"]} if loudness else {}), **({"transcript": transcript} if transcript is not None else {})}
 
 
 def _transcribe(path, model_dir, language=None):
@@ -423,6 +424,7 @@ def run(request):
     import mlx.core as mx
 
     started = time.time()
+    _current["finish"] = request.get("finish")
     workdir = tempfile.mkdtemp(prefix="music-", dir=request.get("workdir") or None)
     try:
         mx.reset_peak_memory()

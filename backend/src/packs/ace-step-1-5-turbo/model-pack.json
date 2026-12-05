@@ -2,6 +2,7 @@
   "id": "ace-step-1-5-turbo-pack",
   "version": "1.0.0",
   "part": "ace-step-1-5-turbo",
+  "finish": { "lufs": -14, "true_peak_db": -1 },
   "jobs": [
     {
       "job": "song",
