@@ -8,7 +8,7 @@ import { z } from "zod";
 const Path = z.string().min(1).max(4096);
 export const ProbeInput = z.object({ path: Path }).strict();
 export type ProbeInput = z.infer<typeof ProbeInput>;
-export const CheckInput = z.object({ path: Path, fps: z.number().min(1).max(30).default(12), flow: z.boolean().default(false) }).strict();
+export const CheckInput = z.object({ path: Path, fps: z.number().min(1).max(30).default(12), flow: z.boolean().default(false), planned_cuts_s: z.array(z.number().nonnegative().max(86_400)).max(200).optional(), expected_duration_s: z.number().positive().max(86_400).optional(), expected_width: z.number().int().positive().max(16_384).optional(), expected_height: z.number().int().positive().max(16_384).optional(), takes: z.array(z.object({ take: z.number().int().positive(), score: z.number().min(0).max(10), ok: z.boolean().optional() }).strict()).max(100).optional() }).strict();
 export type CheckInput = z.infer<typeof CheckInput>;
 
 export const FetchInput = z.object({

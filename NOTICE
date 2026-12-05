@@ -9,6 +9,8 @@ verified, and used under its own licence, which the Stack records with
 the download and reports before selection. Attributions for anything this
 repo redistributes are listed here as they are added.
 
+- FreeVideo (Apache-2.0) - https://github.com/FlashML-org/FreeVideo, commit 7611ebfc9ff2dbeba27a65e042018d60e8ef0ee1 (take QA thresholds and take/cut selection rules re-implemented from the project specification)
+
 - hono (MIT) - https://hono.dev (the backend HTTP framework)
 - @hono/zod-openapi (MIT) - https://github.com/honojs/middleware (OpenAPI schemas for the backend routes)
 - @scalar/hono-api-reference (MIT) - https://github.com/scalar/scalar (the in-browser API reference for the backend)

@@ -28,7 +28,7 @@ import { VerifyInput, runVerify } from "./verify";
 import { roughCutPrecheck, runRoughCut } from "./roughCut";
 import { COMPANION_MAKER_DEADLINES_MS, COMPANION_MAKER_KINDS, companionMakerPrecheck, companionMakerRunner, type CompanionMakerKind } from "./companionMaker";
 import { RECORDED_SPEECH_PEAK_BYTES } from "@/recordedSpeech/recordedSpeech";
-import { seriesFromFrames, takeQaFindings, type TakeQaFinding } from "./clipCheck";
+import { seriesFromFrames, takeQaFindings, pickCut, type CutPick, type TakeQaFinding } from "./clipCheck";
 import { registerSegmentsJob } from "@/segments/service/service";
 import { createHash } from "node:crypto";
 import { egressFetch } from "@/egress/door";
@@ -233,7 +233,7 @@ async function runProbe(job: Job, signal: AbortSignal, progress: JobProgress): P
   try { return { ...await probeFile(mediaDeps.run, tools.ffprobe!, path, signal), elapsed_ms: mediaDeps.now() - started }; } catch (error) { if (signal.aborted) throw error; throw fail({ code: "unreadable", message: error instanceof Error ? error.message : String(error) }); }
 }
 
-export interface CheckResult { duration_s: number; fps: number; frames: number; width: number; height: number; luma: number[]; diff: number[]; sharpness: number[]; findings: TakeQaFinding[]; problems: TakeQaFinding[]; notes: TakeQaFinding[]; flow?: Array<{ at_s: number; dx: number; dy: number; zoom: number }>; elapsed_ms: number; }
+export interface CheckResult { duration_s: number; fps: number; frames: number; width: number; height: number; luma: number[]; diff: number[]; sharpness: number[]; findings: TakeQaFinding[]; problems: TakeQaFinding[]; notes: TakeQaFinding[]; cut_pick?: CutPick | null; flow?: Array<{ at_s: number; dx: number; dy: number; zoom: number }>; elapsed_ms: number; }
 async function readRawFrames(args: string[], frameSize: number, signal: AbortSignal, onFrame: (frame: Uint8Array) => void): Promise<RunResult> {
   const child = Bun.spawn(idleArgv(args), { stdin: "ignore", stdout: "pipe", stderr: "pipe" });
   let aborted = false; const kill = () => { aborted = true; try { child.kill("SIGTERM"); } catch { /* exited */ } };
@@ -262,11 +262,12 @@ async function runCheck(job: Job, signal: AbortSignal, progress: JobProgress): P
   const width = 256; const height = Math.max(2, Math.round((probe.height * width / probe.width) / 2) * 2);
   const args = [tools.ffmpeg!, "-v", "error", "-i", path, "-map", "0:v:0", "-an", "-vf", `fps=${input.fps},scale=${width}:-2,format=gray`, "-f", "rawvideo", "-pix_fmt", "gray", "pipe:1"];
   progress({ status: "checking video frames", percent: 0 });
-  const frameSize = width * height; const luma: number[] = []; const diff: number[] = []; const sharpness: number[] = []; const flow: NonNullable<CheckResult["flow"]> = [];
+  const frameSize = width * height; const luma: number[] = []; const spread: number[] = []; const diff: number[] = []; const sharpness: number[] = []; const flow: NonNullable<CheckResult["flow"]> = [];
   let previous: Uint8Array<ArrayBufferLike> = new Uint8Array(0); let count = 0;
   const raw = await readRawFrames(args, frameSize, signal, (frame) => {
     const stats = seriesFromFrames([frame], width, height);
     luma.push(stats.luma[0]!);
+    spread.push(stats.spread![0]!);
     if (!count) diff.push(0); else { let total = 0; for (let i = 0; i < frame.length; i++) total += Math.abs(frame[i]! - previous[i]!); diff.push(total / frame.length); }
     sharpness.push(stats.sharpness[0]!);
     if (input.flow && count > 0 && count % 2 === 1) { const pair = seriesFromFrames([previous, frame], width, height, true, input.fps).flow![0]!; flow.push(pair); }
@@ -275,8 +276,11 @@ async function runCheck(job: Job, signal: AbortSignal, progress: JobProgress): P
   if (raw.aborted || signal.aborted) throw new Error("Cancelled.");
   if (raw.code !== 0 || count === 0) throw fail({ code: "unreadable", message: "The video frames could not be decoded. Choose another video file and try again." });
   const duration = probe.duration_s ?? count / input.fps;
-  const findings = takeQaFindings({ luma, diff, sharpness }, input.fps, duration);
-  return { duration_s: duration, fps: input.fps, frames: count, width, height, luma, diff, sharpness, findings, problems: findings.filter((finding) => finding.severity === "problem"), notes: findings.filter((finding) => finding.severity === "note"), ...(input.flow ? { flow } : {}), elapsed_ms: mediaDeps.now() - started };
+  const findings = takeQaFindings({ luma, spread, diff, sharpness }, input.fps, duration, { plannedCuts: input.planned_cuts_s, expectedDuration: input.expected_duration_s });
+  if (input.expected_width !== undefined && input.expected_height !== undefined && (width !== input.expected_width || probe.height !== input.expected_height)) findings.push({ code: "size_off", severity: "problem", message: "Clip dimensions differ from the planned size." });
+  const cut_pick = input.takes ? pickCut(input.takes) : undefined;
+  if (cut_pick?.flagged) findings.push({ code: "all_takes_bad", severity: "problem", message: "No take passed QA; the least-bad take is selected for review." });
+  return { duration_s: duration, fps: input.fps, frames: count, width, height, luma, diff, sharpness, findings, problems: findings.filter((finding) => finding.severity === "problem"), notes: findings.filter((finding) => finding.severity === "note"), ...(input.takes ? { cut_pick } : {}), ...(input.flow ? { flow } : {}), elapsed_ms: mediaDeps.now() - started };
 }
 
 // ---- media.fetch ----

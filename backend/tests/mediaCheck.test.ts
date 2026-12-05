@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { seriesFromFrames, takeQaFindings } from "@/media/clipCheck";
+import { seriesFromFrames, takeQaFindings, pickCut, detectCuts } from "@/media/clipCheck";
 import { afterEach, beforeEach } from "bun:test";
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -38,6 +38,9 @@ test("clip series reports black, frozen, and sudden-change stretches", () => {
   const result = seriesFromFrames([black, black.slice(), black.slice(), white], w, h);
   expect(result.luma.slice(0, 3)).toEqual([0, 0, 0]);
   expect(result.diff).toEqual([0, 0, 0, 255]);
+  expect(result.spread).toEqual([0, 0, 0, 0]);
+  const detailedDark = seriesFromFrames([frame(w, h, (x, y) => (x + y) % 2 ? 5 : 35)], w, h);
+  expect(detailedDark.spread![0]).toBeGreaterThan(10);
 });
 
 test("Laplacian variance separates a blurred patch from noise", () => {
@@ -58,13 +61,36 @@ test("global flow estimates a three pixel right shift", () => {
   expect(result.flow![0]!.dx).toBeCloseTo(3, 0);
 });
 
-test("take QA separates sustained black/frozen problems from abrupt-cut and short-take notes", () => {
-  const bad = takeQaFindings({ luma: [0, 0, 0, 0], diff: [0, 0, 0, 0], sharpness: [0, 0, 0, 0] }, 2, 1);
-  expect(bad.filter((finding) => finding.severity === "problem").map((finding) => finding.code)).toContain("take_black_frames");
-  expect(bad.filter((finding) => finding.severity === "problem").map((finding) => finding.code)).toContain("take_frozen_section");
-  expect(bad.filter((finding) => finding.severity === "note").map((finding) => finding.code)).toContain("take_short");
-  const cut = takeQaFindings({ luma: [80, 180], diff: [0, 120], sharpness: [1, 1] }, 12, 3);
-  expect(cut).toEqual([expect.objectContaining({ code: "take_visual_jump", severity: "note", at_s: 1 / 12 })]);
+test("finished-clip QA applies thresholded picture and cut findings with negative fixtures", () => {
+  const black = takeQaFindings({ luma: [10, 10, 10, 10], spread: [2, 2, 2, 2], diff: [0, 0, 0, 0], sharpness: [1, 1, 1, 1] }, 2, 2);
+  expect(black.map((f) => f.code)).toContain("black_picture");
+  const darkDetailed = takeQaFindings({ luma: [10, 10, 10, 10], spread: [11, 11, 11, 11], diff: [0, 0, 0, 0], sharpness: [1, 1, 1, 1] }, 2, 2);
+  expect(darkDetailed.map((f) => f.code)).not.toContain("black_picture");
+  const frozen = takeQaFindings({ luma: [80, 80, 80, 80], spread: [20, 20, 20, 20], diff: [0, 0, 0, 0], sharpness: [1, 1, 1, 1] }, 2, 3);
+  expect(frozen.map((f) => f.code)).toContain("frozen_picture");
+  const moving = takeQaFindings({ luma: [80, 80, 80, 80], spread: [20, 20, 20, 20], diff: [0, 1, 2, 3], sharpness: [1, 1, 1, 1] }, 2, 3);
+  expect(moving.map((f) => f.code)).not.toContain("frozen_picture");
+  const tail = takeQaFindings({ luma: Array(10).fill(80), spread: Array(10).fill(20), diff: [0, 0, 2, 0, 0, 0, 0, 0, 0, 0], sharpness: Array(10).fill(1) }, 10, 1, { expectedDuration: 3 });
+  expect(tail.map((f) => f.code)).toContain("still_tail"); expect(tail.map((f) => f.code)).toContain("duration_off");
+  const noTail = takeQaFindings({ luma: Array(10).fill(80), spread: Array(10).fill(20), diff: Array(10).fill(2), sharpness: Array(10).fill(1) }, 10, 1);
+  expect(noTail.map((f) => f.code)).not.toContain("still_tail");
+  const flicker = takeQaFindings({ luma: Array(8).fill(80), spread: Array(8).fill(20), diff: [0, 30, 1, 1, 1, 1, 1, 1], sharpness: Array(8).fill(1) }, 10, 1);
+  expect(flicker.map((f) => f.code)).toContain("edge_flicker");
+  expect(detectCuts([0, 0, 0, 1, 2, 0, 0, 0, 0], 10)).toEqual([]);
+  const spike = [0, 2, 0, 1, 0, 2, 0, 1, 0, 2, 0, 1, 30, 2, 0, 1, 0, 2, 0];
+  expect(detectCuts(spike, 10)).toEqual([{ at_s: 1.2, strength: 30 }]);
+  const cut = takeQaFindings({ luma: Array(19).fill(80), spread: Array(19).fill(20), diff: spike, sharpness: Array(19).fill(1) }, 10, 2, { plannedCuts: [2] });
+  expect(cut.map((f) => f.code)).toContain("extra_cut"); expect(cut.map((f) => f.code)).toContain("missing_cut");
+  const matched = takeQaFindings({ luma: Array(19).fill(80), spread: Array(19).fill(20), diff: spike, sharpness: Array(19).fill(1) }, 10, 2, { plannedCuts: [1.7] });
+  expect(matched.map((f) => f.code)).not.toContain("missing_cut");
+  const missing = takeQaFindings({ luma: Array(19).fill(80), spread: Array(19).fill(20), diff: Array(19).fill(0), sharpness: Array(19).fill(1) }, 10, 2, { plannedCuts: [1] });
+  expect(missing.map((f) => f.code)).toContain("missing_cut");
+});
+
+test("pickCut chooses the best usable take, lower take on ties, and least-bad when all fail", () => {
+  expect(pickCut([{ take: 1, score: 6 }, { take: 2, score: 8 }])).toEqual({ take: 2, score: 8, all_bad: false, flagged: false });
+  expect(pickCut([{ take: 4, score: 8 }, { take: 2, score: 8 }])?.take).toBe(2);
+  expect(pickCut([{ take: 1, score: 1, ok: false }, { take: 2, score: 4, ok: false }])).toEqual({ take: 2, score: 4, all_bad: true, flagged: true });
 });
 
 test("media.check refuses paths outside allowed folders", async () => {
