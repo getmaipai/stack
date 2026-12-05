@@ -18,7 +18,7 @@ import {
   memoryVerdict, MUSIC_DEFAULT_SECONDS, MUSIC_GEN_NAME, MUSIC_GEN_VERSION, MUSIC_MAX_BPM, MUSIC_MAX_EXTEND_SECONDS, MUSIC_MAX_SOURCE_BYTES, MUSIC_MAX_TEXT_CHARS, MUSIC_MIN_BPM, MUSIC_MIN_EXTEND_SECONDS,
   MUSIC_MIN_SECONDS, MUSIC_PEAK_BYTES, MUSIC_QUEUE_MAX, musicGen, musicGenEnvironmentReady, musicWhisperRuntimeAvailable, musicGenSourceInstalled, tierAvailability, tierLimits,
 } from "@/music/musicGen";
-import { musicStatusAll, songWorkerAlive, YUE2_MAX_SECONDS, YUE2_PEAK_BYTES } from "@/music/songEngine";
+import { musicStatusAll, songGenEnvironmentReady, songWorkerAlive, YUE2_MAX_SECONDS, YUE2_PEAK_BYTES } from "@/music/songEngine";
 import { STACK_MUSIC_YUE2_ID, STACK_MUSIC_MODEL_ID, STACK_MUSIC_SFT_ID, STACK_MUSIC_WHISPER_ID, STACK_MUSIC_XL_ID } from "@/lib/modelCatalog";
 
 const PlanModelSchema = z.object({
@@ -61,7 +61,7 @@ musicRoutes.openapi(statusRoute, async (c) => {
     state: status.state, available: availability.available, code: availability.code, reason: availability.reason, tier: availability.tier,
     memory: { fits: verdict.ok, reason: verdict.ok ? null : verdict.reason, peak_gb: Math.round(MUSIC_PEAK_BYTES / 1e8) / 10 },
     model: { id: STACK_MUSIC_MODEL_ID, installed: models.every((model) => model.installed) },
-    transcribe: { available: !!(() => { const model = getModel(STACK_MUSIC_WHISPER_ID); if (!model?.verifiedAt || !model.modelPath || !musicWhisperRuntimeAvailable() || !volumeReadyFor(model.modelPath)) return false; try { return Bun.file(join(model.modelPath, "weights.npz")).size > 0 && Bun.file(join(model.modelPath, "config.json")).size > 0; } catch { return false; } })() },
+    transcribe: { available: !!(() => { const model = getModel(STACK_MUSIC_WHISPER_ID); if (!model?.verifiedAt || !model.modelPath || !(musicWhisperRuntimeAvailable() || songGenEnvironmentReady()) || !volumeReadyFor(model.modelPath)) return false; try { return Bun.file(join(model.modelPath, "weights.npz")).size > 0 && Bun.file(join(model.modelPath, "config.json")).size > 0; } catch { return false; } })() },
     limits: {
       min_seconds: MUSIC_MIN_SECONDS, max_seconds: tierLimit?.max_seconds ?? 0, default_seconds: Math.min(MUSIC_DEFAULT_SECONDS, tierLimit?.max_seconds ?? 0), min_bpm: MUSIC_MIN_BPM, max_bpm: MUSIC_MAX_BPM,
       min_extend_seconds: MUSIC_MIN_EXTEND_SECONDS, max_extend_seconds: MUSIC_MAX_EXTEND_SECONDS, max_text_chars: MUSIC_MAX_TEXT_CHARS, max_source_mb: MUSIC_MAX_SOURCE_BYTES / 1024 / 1024, queue_max: MUSIC_QUEUE_MAX,
