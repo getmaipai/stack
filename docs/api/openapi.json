@@ -6764,6 +6764,12 @@
                     "type": "boolean",
                     "description": "LTX request option to anchor later shots to shot 1 when the worker has that reference."
                   },
+                  "anchor_image_path": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 4096,
+                    "description": "Local path to the first shot picture used with anchor_to_shot_1."
+                  },
                   "keep_latents": {
                     "type": "boolean",
                     "description": "Retain this clip's latent data when the selected worker exposes it."
