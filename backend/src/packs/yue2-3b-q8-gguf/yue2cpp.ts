@@ -32,6 +32,9 @@ export const YUE2CPP_MIN_SECONDS = 10;
 export const YUE2CPP_MAX_SECONDS = 180;
 export const YUE2CPP_DEFAULT_SECONDS = 60;
 export const YUE2CPP_MAX_TEXT_CHARS = 4000;
+/** R12f: the measured peak memory (bytes, as `/usr/bin/time -l` reports it) of a song of 30, 60, 90 and 180 s on an idle Studio. `null` means not measured yet: the length is trusted
+ * and an out-of-memory failure steps it down (music/memoryFit.ts). Filled by `scripts/measure-song-memory.sh` in an arm window; the 180 s entry is what a longer `max_seconds` may rest on. */
+export const YUE2CPP_MEMORY_TABLE: Record<30 | 60 | 90 | 180, { peakBytes: number | null }> = { 30: { peakBytes: null }, 60: { peakBytes: null }, 90: { peakBytes: null }, 180: { peakBytes: null } };
 
 // ---- the caption hint for heavy genres ----
 

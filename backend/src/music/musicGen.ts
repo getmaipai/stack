@@ -24,6 +24,7 @@
 import { volumeReadyFor } from "@/lib/volumeGuard";
 import { engineIdleMs } from "@/lib/engineIdle";
 import { lowMemoryRefusal } from "@/lib/memoryState";
+import { nextShorterSeconds } from "@/music/memoryFit";
 import { lowDiskRefusal } from "@/lib/diskState";
 import { diskAdmission } from "@/lib/diskState";
 import { existsSync, mkdirSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "@/lib/fs";
@@ -365,7 +366,7 @@ export type MusicState = "unsupported" | "off" | "not-installed" | "needs-setup"
 /** What a run asks the worker for: the request fields the route validated, and where the song goes. The service adds the id, the output path, the checkpoints folder and ffmpeg. */
 export type MusicRunFields = Omit<WorkerRequest, "id" | "output" | "ckpt_dir" | "ffmpeg" | "cache_gb">;
 export interface MusicRunInput { fields: MusicRunFields; outputDir: string; }
-export interface MusicRunResult { duration_s: number; seed: number | null; task: string; lrc: string | null; transcript?: string; ms: number; peakBytes: number | null; lufs?: number; true_peak_db?: number; }
+export interface MusicRunResult { duration_s: number; seed: number | null; task: string; lrc: string | null; transcript?: string; ms: number; peakBytes: number | null; lufs?: number; true_peak_db?: number; /** Set when an out-of-memory failure made the song shorter: the length asked for. */ steppedDownFrom?: number; }
 
 export interface MusicRunOptions {
   signal?: AbortSignal; jobId: string;
@@ -405,9 +406,26 @@ export class MusicGenService {
   /** Runs one song or edit, one at a time. The caller (the job runner) holds the governor admission for a song. Throws a MusicError that says what to do. */
   run(input: MusicRunInput, options: MusicRunOptions): Promise<MusicRunResult> {
     setIdleTtlSeconds(this.ledger, Math.ceil(idleMs() / 1000));
-    const next = this.chain.then(() => this.execute(input, options), () => this.execute(input, options));
+    const next = this.chain.then(() => this.executeWithStepDown(input, options), () => this.executeWithStepDown(input, options));
     this.chain = next.catch(() => {});
     return next;
+  }
+
+  /** R12f: a new song that runs out of memory is made again on a fresh worker one rung shorter (180, 90, 60, 30 s) instead of failing; at the shortest rung the failure stands. Edits and extends keep their length. */
+  private async executeWithStepDown(input: MusicRunInput, options: MusicRunOptions): Promise<MusicRunResult> {
+    const asked = input.fields.duration_s ?? MUSIC_DEFAULT_SECONDS;
+    let current = input;
+    for (;;) {
+      try {
+        const result = await this.execute(current, options);
+        return current === input ? result : { ...result, steppedDownFrom: asked };
+      } catch (error) {
+        const next = error instanceof MusicError && error.code === "out_of_memory" && input.fields.task === "text2music" && !input.fields.op ? nextShorterSeconds(current.fields.duration_s ?? MUSIC_DEFAULT_SECONDS) : null;
+        if (next === null || options.signal?.aborted) throw error;
+        log(JSON.stringify({ event: "music.step_down", from: current.fields.duration_s ?? MUSIC_DEFAULT_SECONDS, to: next }));
+        current = { ...input, fields: { ...input.fields, duration_s: next } };
+      }
+    }
   }
 
   private async ensureWorker(onStage: (stage: string, fraction: number | null) => void, signal?: AbortSignal): Promise<WorkerHandle> {

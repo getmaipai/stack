@@ -307,10 +307,10 @@ test("a second song waits behind the first with its position; the fifth is refus
 test("a failed song carries the worker's code and status; an out-of-memory failure restarts the worker for the next song", async () => {
   let first = true;
   musicGen.useDeps(scripted((request) => { if (first) { first = false; return { id: request.id, ok: false, code: "out_of_memory", error: "The computer ran out of memory while making the song. Close other big apps and try again." }; } return okReply(request); }));
-  const failed = await post(song);
+  const failed = await post({ ...song, duration_s: 30 });
   expect(failed.status).toBe(507);
   expect(await failed.json()).toMatchObject({ code: "out_of_memory", error: expect.stringContaining("Close other big apps") });
-  const again = await post(song);
+  const again = await post({ ...song, duration_s: 30 });
   expect(again.status).toBe(200);
   expect(spawned).toBe(2);
   musicGen.useDeps(scripted(() => ({ id: "x", ok: false, code: "bad_request", error: "a song can grow by 5 to 120 seconds, up to 240 seconds in all" }) as WorkerReply));

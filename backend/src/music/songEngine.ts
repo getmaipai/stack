@@ -14,11 +14,12 @@ import { join } from "node:path";
 import { getModel } from "@/lib/modelStore";
 import { STACK_MUSIC_WHISPER_ID, STACK_MUSIC_YUE2_ID } from "@/lib/modelCatalog";
 import { lowMemoryRefusal } from "@/lib/memoryState";
+import { fitSeconds } from "@/music/memoryFit";
 import { lowDiskRefusal, diskAdmission } from "@/lib/diskState";
 import { getGovernorStatus, setWarmWorkerUnload } from "@/lib/governor";
 import { engineTagRoot } from "@/lib/store/layout";
 import { ensureUvEnvironment, managedEnv, uvEnvironmentReady, uvVenvPath, uvVenvPython, type UvEnvironmentSpec } from "@/lib/uvEnvironment";
-import { YUE2CPP_MAX_SECONDS, YUE2CPP_MODEL_FILES, synthArgv, synthRequest } from "@/packs/yue2-3b-q8-gguf/yue2cpp";
+import { YUE2CPP_MAX_SECONDS, YUE2CPP_MEMORY_TABLE, YUE2CPP_MODEL_FILES, synthArgv, synthRequest } from "@/packs/yue2-3b-q8-gguf/yue2cpp";
 import { ensureYue2cppBuilt, yue2cppPaths, yue2cppReady } from "@/packs/yue2-3b-q8-gguf/yue2cppBuild";
 import { readdirSync } from "@/lib/fs";
 import {
@@ -140,6 +141,14 @@ export const yue2Deps: MusicGenDeps = {
   },
 };
 
+/** R12f: the length a song is made at, stepped down from the one asked when the measured peak of that length does not fit beside what else is resident now. Without a measured table (or room), the length asked. */
+export function fitDuration(asked: number | undefined, table = YUE2CPP_MEMORY_TABLE): number | undefined {
+  if (asked === undefined) return undefined;
+  const status = getGovernorStatus();
+  const others = status.loaded.filter((item) => item.kind === "resident" && item.id !== YUE2_LEDGER).reduce((sum, item) => sum + item.peakBytes, 0);
+  return fitSeconds(asked, status.capBytes - others, table).seconds;
+}
+
 /** Wraps the worker handle so each song carries its plan: the request file (the words of the song, in a private folder that the worker removes the moment the song is
  * saved or has failed), the arguments for the tool and the sound file it writes. The plan is made here, from the pack (packs/yue2-3b-q8-gguf/yue2cpp.ts). */
 export function plannedWorker(inner: WorkerHandle, synth: string, runDir: string): WorkerHandle {
@@ -150,7 +159,7 @@ export function plannedWorker(inner: WorkerHandle, synth: string, runDir: string
       const workdir = mkdtempSync(join(runDir, "song-"));
       try {
         let fields: ReturnType<typeof synthRequest>;
-        try { fields = synthRequest(request); } catch (error) { return { id: request.id, ok: false, code: "bad_request", error: (error as Error).message }; }
+        try { fields = synthRequest({ ...request, duration_s: fitDuration(request.duration_s) }); } catch (error) { return { id: request.id, ok: false, code: "bad_request", error: (error as Error).message }; }
         const requestFile = join(workdir, "request.json");
         const out = join(workdir, "song.wav");
         writeFileSync(requestFile, JSON.stringify(fields), { mode: 0o600 });
