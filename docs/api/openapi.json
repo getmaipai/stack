@@ -55787,7 +55787,7 @@
                               "ltx-2.3",
                               "ltx-2.5"
                             ],
-                            "description": "The video model the LoRA was made for. `ltx-2.3` marks a LoRA made for LTX 2.3; the 2.3 video model itself is retired."
+                            "description": "The video model the LoRA was made for. The retired 2.3 base marks a LoRA made for that version."
                           },
                           "licence": {
                             "type": "string"
@@ -56003,7 +56003,7 @@
                         "ltx-2.3",
                         "ltx-2.5"
                       ],
-                      "description": "The video model the LoRA was made for. `ltx-2.3` marks a LoRA made for LTX 2.3; the 2.3 video model itself is retired."
+                      "description": "The video model the LoRA was made for. The retired 2.3 base marks a LoRA made for that version."
                     },
                     "licence": {
                       "type": "string"
@@ -56436,7 +56436,7 @@
                         "ltx-2.3",
                         "ltx-2.5"
                       ],
-                      "description": "The video model the LoRA was made for. `ltx-2.3` marks a LoRA made for LTX 2.3; the 2.3 video model itself is retired."
+                      "description": "The video model the LoRA was made for. The retired 2.3 base marks a LoRA made for that version."
                     },
                     "licence": {
                       "type": "string"

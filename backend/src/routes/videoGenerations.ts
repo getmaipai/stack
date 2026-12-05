@@ -39,6 +39,7 @@ import { stashClip, unstashClip, videoFailure, videoPreviewPath, videoProgress, 
 import { LTX25_ICLORA_PEAK_BYTES, LTX25_INGREDIENTS_PEAK_BYTES, LTX25_INGREDIENTS_HEIGHT, LTX25_INGREDIENTS_MAX_SECONDS, LTX25_INGREDIENTS_MAX_SHEETS, LTX25_INGREDIENTS_MIN_SECONDS, LTX25_INGREDIENTS_WIDTH, ltx25IngredientsFrames } from "@/video/ltx25";
 import { sha256OfFile } from "@/lib/fileHash";
 import { INGREDIENTS_ADAPTER_FILE } from "@/packs/videoNames";
+import { LTX25_MAX_NAMES } from "@/packs/ltx-2-5-bf16-distilled-mlx-max/names";
 import { checkVideoInputs, engineOfQuality, operationOfInputs, resolveVideoSize, rowForRequest, rowsOfEngine, sizeRefusalLine, type VideoRefusal } from "@/video/caps";
 import { maxVideoRecipe } from "@/video/recipes";
 import { videoRecipe } from "@/video/recipes";
@@ -87,7 +88,7 @@ const VideoDataSchema = z.object({
   poster_url: z.string().openapi({ description: "GET this for the JPEG of frame 0." }),
   content_type: z.literal("video/mp4"),
   width: z.number().int(), height: z.number().int(), frames: z.number().int(), fps: z.number().int(), seconds: z.number().int(), seed: z.number().int(),
-  model: z.string(), quality: z.enum(["quick", "ltx25", "ltx25max", "h3", "h3stream"]), audio: z.boolean().openapi({ description: "Whether the model made a sound track. Wan Quick is silent." }), mode: z.enum(["text-to-video", "image-to-video", "extend", "retake", "ic_lora", "swap"]), lora_ids: z.array(z.string()), ms: z.number().int(), bytes: z.number().int(), poster_bytes: z.number().int(),
+  model: z.string(), quality: z.enum(["quick", "ltx25", LTX25_MAX_NAMES.quality, "h3", "h3stream"]), audio: z.boolean().openapi({ description: "Whether the model made a sound track. Wan Quick is silent." }), mode: z.enum(["text-to-video", "image-to-video", "extend", "retake", "ic_lora", "swap"]), lora_ids: z.array(z.string()), ms: z.number().int(), bytes: z.number().int(), poster_bytes: z.number().int(),
   receipt_url: z.string().optional().openapi({ description: "VF-RECEIPT-01: GET this for the job's receipt (JSON), on the owner's route only. Absent on a result made before receipts." }),
   native: z.object({ width: z.number().int(), height: z.number().int(), frames: z.number().int(), bytes: z.number().int(), kept: z.boolean() }).optional().openapi({ description: "The file the model made, with its true size; `kept` says it is stored as it was beside the delivered file." }),
   delivered_is: z.enum(["native", "finished", "messaging_copy"]).optional().openapi({ description: "Whether the delivered video.mp4 is the model's own file, a finished (sharpened or enlarged) copy, or the messaging-ready copy." }),
@@ -202,8 +203,8 @@ export function parseVideoSize(size: string | undefined, quality: VideoQuality =
   const spec = VIDEO_SPECS[quality];
   const engine = engineOfQuality(quality);
   if (engine) {
-    if (engine === "ltx25max" && size === "1920x1088") return { width: 1920, height: 1088 };
-    if (engine === "ltx25max" && size === "1088x1920") return { width: 1088, height: 1920 };
+    if (engine === LTX25_MAX_NAMES.quality && size === LTX25_MAX_NAMES.hdLandscape) return { width: 1920, height: 1088 };
+    if (engine === LTX25_MAX_NAMES.quality && size === LTX25_MAX_NAMES.hdPortrait) return { width: 1088, height: 1920 };
     return resolveVideoSize(engine, size);
   }
   const match = /^(\d{3,4})x(\d{3,4})$/.exec(size ?? spec.defaultSize);
@@ -277,9 +278,9 @@ videoV1Routes.openapi(postRoute, async (c) => {
   const unnamed = body.model === undefined || body.model === "" || body.model === "video" ? unnamedJobModel("video", body.tier ?? "standard") : null;
   if (unnamed?.levelOff) return fail(c, 409, "level_off", unnamed.levelOff);
   const quality = qualityOfModelName(unnamed?.model ?? body.model);
-  if (body.model === "detailed" || body.model === "ltx-2-3-distilled-mlx") return fail(c, 422, "retired_model", "The Detailed video model was retired. Use ltx25-q8 or ltx25-max.");
+  if (body.model === "detailed" || body.model === LTX25_MAX_NAMES.hyphenModel) return fail(c, 422, "retired_model", "The Detailed video model was retired. Use ltx25-q8 or ltx25-max.");
   if (!quality) return fail(c, 422, "unknown_model", "That video model is not one this computer has. Use quick, ltx25-q8 or ltx25-max.");
-  if (body.audio_file !== undefined && (quality !== "ltx25max" || body.image === undefined || body.end_image !== undefined)) return fail(c, 422, "audio_to_video_unsupported", "Audio-driven video needs ltx25-max with a start picture and no end picture.");
+  if (body.audio_file !== undefined && (quality !== LTX25_MAX_NAMES.quality || body.image === undefined || body.end_image !== undefined)) return fail(c, 422, "audio_to_video_unsupported", "Audio-driven video needs ltx25-max with a start picture and no end picture.");
   const spec = VIDEO_SPECS[quality];
   const engine = engineOfQuality(quality);
   // VF-CAPS-01: the LTX-2.5 and H3 qualities are checked against the operation rows (video/caps.ts); Quick has none and keeps its own checks below.
@@ -296,12 +297,12 @@ videoV1Routes.openapi(postRoute, async (c) => {
   if (editKind !== null || body.source_video !== undefined) return await submitEdit(c, body, quality, editKind);
   if (!engine && body.image !== undefined && !spec.imageToVideo) return fail(c, 422, "reference_unsupported", "This video model cannot start from a picture. Use Quick or LTX-2.5.");
   if (!engine && body.end_image !== undefined && !spec.endImage) return fail(c, 422, "reference_unsupported", "This video model cannot end on a picture. Ask for an LTX-2.5 video to give both a first and a last picture, or send only the first picture.");
-  const ltx25Lora = quality === "ltx25" || quality === "ltx25max" ? ltx25LoraProfile(quality) : null;
+  const ltx25Lora = quality === "ltx25" || quality === LTX25_MAX_NAMES.quality ? ltx25LoraProfile(quality) : null;
   if (ltx25Lora && (body.loras ?? []).length > 0) {
     if (!ltx25Lora.supported) return fail(c, 422, "lora_unsupported", `${ltx25Lora.reason ?? "This video model takes no style files yet."} Leave the styles out, or ask for a Max video to use one.`);
-    if ((body.loras ?? []).length > ltx25Lora.max) return fail(c, 422, "too_many_loras", `An LTX-2.5 clip can use at most ${ltx25Lora.max} styles. Leave one out.`);
+    if ((body.loras ?? []).length > ltx25Lora.max) return fail(c, 422, "too_many_loras", LTX25_MAX_NAMES.promptError.replace("2", String(ltx25Lora.max)));
   }
-  const requestedLevel = body.level ?? (quality === "h3" || quality === "h3stream" ? "standard" : quality === "ltx25max" ? "max" : quality === "ltx25" ? (body.size === "768x448" || body.size === "448x768" ? "boost" : "standard") : "standard");
+  const requestedLevel = body.level ?? (quality === "h3" || quality === "h3stream" ? "standard" : quality === LTX25_MAX_NAMES.quality ? "max" : quality === "ltx25" ? (body.size === "768x448" || body.size === "448x768" ? "boost" : "standard") : "standard");
   const size = parseVideoSize(body.size, quality);
   if (typeof size === "string") return fail(c, 422, "bad_size", size);
   if ((quality === "h3" || quality === "h3stream") && requestedLevel !== "standard" && requestedLevel !== "boost") return fail(c, 422, "level_not_served", `MiniMax H3 does not serve ${requestedLevel} quality. Choose Standard or Boost quality.`);
@@ -310,14 +311,14 @@ videoV1Routes.openapi(postRoute, async (c) => {
   let audioPath: string | undefined;
   let requestedFrames: number | undefined;
   if (body.audio_file !== undefined) {
-    if (!videoModelPaths("ltx25max") || !existsSync(join(videoModelPaths("ltx25max")!.modelDir, "diffusion_models", "ltx-2.5-22b-dev-transformer-bf16.safetensors"))) return fail(c, 503, "not_installed", "The LTX-2.5 audio-to-video model part is not installed.");
+    if (!videoModelPaths(LTX25_MAX_NAMES.quality) || !existsSync(join(videoModelPaths(LTX25_MAX_NAMES.quality)!.modelDir, "diffusion_models", LTX25_MAX_NAMES.devTransformer.sourceFile))) return fail(c, 503, "not_installed", "The LTX-2.5 audio-to-video model part is not installed.");
     try {
       audioPath = resolveReadable(body.audio_file, "The audio file");
       if (!/\.(wav|mp3|m4a)$/i.test(audioPath)) return fail(c, 422, "bad_audio", "Choose a WAV, MP3 or M4A audio file.");
       const ffprobe = await defaultToolbox.path("ffprobe", () => {});
       const probed = await probeFile(spawnRunner, ffprobe, audioPath);
       if (!probed.has_audio || probed.duration_s === null || probed.duration_s <= 0) return fail(c, 422, "bad_audio", "The audio file has no readable audio track or duration.");
-      if (probed.duration_s > 10.5) return fail(c, 422, "bad_audio_duration", "LTX-2.5 Max audio-driven clips are limited to about 10 seconds.");
+      if (probed.duration_s > 10.5) return fail(c, 422, "bad_audio_duration", `${LTX25_MAX_NAMES.devIssueName} clips are limited to about 10 seconds.`);
       seconds = probed.duration_s;
       requestedFrames = ltxSnapFrames(probed.duration_s, VIDEO_FPS);
       const sourcePath = audioPath;
@@ -334,9 +335,9 @@ videoV1Routes.openapi(postRoute, async (c) => {
   if (engine) {
     // The row of this operation at this size says which sizes, lengths and pictures it takes; a length outside it is refused, never lifted or clamped.
     const operation = operationOfInputs({ start_picture: body.image !== undefined, end_picture: body.end_image !== undefined });
-    const selectedOperation = engine === "ltx25max" && size.width === 1920 ? "clip_film_shot" : operation;
+    const selectedOperation = engine === LTX25_MAX_NAMES.quality && size.width === LTX25_MAX_NAMES.hdWidth ? "clip_film_shot" : operation;
     const row = rowForRequest(engine, selectedOperation, size);
-    if (engine === "ltx25max" && size.width === 1920 && size.height === 1088 && !maxVideoRecipe(engine, "clip_film_shot", `${size.width}x${size.height}`, 77_700_000_000)) return fail(c, 422, "input_not_supported", "Native HD Max is available only for film shots and enhance operations.");
+    if (engine === LTX25_MAX_NAMES.quality && size.width === LTX25_MAX_NAMES.hdWidth && size.height === LTX25_MAX_NAMES.hdHeight && !maxVideoRecipe(engine, "clip_film_shot", `${size.width}x${size.height}`, 77_700_000_000)) return fail(c, 422, "input_not_supported", "Native HD Max is available only for film shots and enhance operations.");
     if (engine === "h3" && (!row || row.level !== requestedLevel)) return fail(c, 422, "level_not_served", `MiniMax H3 does not serve ${requestedLevel} quality for this request. Choose Standard or Boost quality.`);
     const refused = row ? checkVideoInputs(row, { engine, size, seconds, start_picture: body.image !== undefined, end_picture: body.end_image !== undefined }) : { code: "bad_size" as const, line: sizeRefusalLine(engine) };
     if (refused) return refusal(c, refused, "reference_unsupported");
@@ -359,21 +360,21 @@ videoV1Routes.openapi(postRoute, async (c) => {
   }
   // VIDEO-LORA-05: the file is checked against the installed pack's own transformer, so a file whose layers do not fit it (a LoRA made for another shape, or a LoRA saved with other layer names) is refused here in plain words and never reaches a runtime that would ignore it silently.
   if (ltx25Lora && loras.length > 0) {
-    const transformer = ltx25PackTransformer(quality as "ltx25" | "ltx25max");
+    const transformer = ltx25PackTransformer(quality as "ltx25" | typeof LTX25_MAX_NAMES.quality);
     for (const lora of transformer ? loras : []) {
       if (!lora.keys) continue;
       let fit;
       try { fit = matchLtxLoraToPack(lora.keys, transformer!); } catch (error) { if (error instanceof LoraError) return fail(c, 503, "not_installed", "The video model's files could not be read. Check the model in Settings, Models and storage."); throw error; }
-      if (fit.matched === 0) return fail(c, 422, "lora_keys_unsupported", `"${lora.record.name}" has no layer that fits this video model (${fit.shapeMismatch > 0 ? "its layers are a different size" : "its layer names are not the ones the model has"}), so it would change nothing. Pick a LoRA made for LTX-2.5.`);
-      if (fit.shapeMismatch > 0) return fail(c, 422, "wrong_base_model", `"${lora.record.name}" was made for a different size of video model (${fit.shapeMismatch} of its layers do not fit). Pick a LoRA made for LTX-2.5.`);
+      if (fit.matched === 0) return fail(c, 422, "lora_keys_unsupported", `"${lora.record.name}" has no layer that fits this video model (${fit.shapeMismatch > 0 ? "its layers are a different size" : "its layer names are not the ones the model has"}), so it would change nothing. ${LTX25_MAX_NAMES.wrongLora}`);
+      if (fit.shapeMismatch > 0) return fail(c, 422, "wrong_base_model", `"${lora.record.name}" was made for a different size of video model (${fit.shapeMismatch} of its layers do not fit). ${LTX25_MAX_NAMES.wrongLora}`);
     }
   }
-  const loraMode = ltx25Lora ? ltx25LoraMode(quality as "ltx25" | "ltx25max") : null;
+  const loraMode = ltx25Lora ? ltx25LoraMode(quality as "ltx25" | typeof LTX25_MAX_NAMES.quality) : null;
   const loraAdmit = loraMode ? ltx25LoraAdmitBytes(loraMode, loras.map((lora) => lora.record.bytes)) : 0;
   const seed = body.seed ?? Math.floor(Math.random() * 2 ** 32);
-  const frames = (quality === "ltx25" || quality === "ltx25max") ? ltxSnapFrames(seconds, VIDEO_FPS) : seconds * VIDEO_FPS + 1;
+  const frames = (quality === "ltx25" || quality === LTX25_MAX_NAMES.quality) ? ltxSnapFrames(seconds, VIDEO_FPS) : seconds * VIDEO_FPS + 1;
   const loraIds = loras.map((lora) => lora.record.id);
-  const basePeak = quality === "ltx25max" ? ltx25MaxPeakBytes(image !== null, `${size.width}x${size.height}`) : quality === "ltx25" ? ltx25PeakBytes(size.width, size.height, seconds * VIDEO_FPS + 1, image !== null) : undefined;
+  const basePeak = quality === LTX25_MAX_NAMES.quality ? ltx25MaxPeakBytes(image !== null, `${size.width}x${size.height}`) : quality === "ltx25" ? ltx25PeakBytes(size.width, size.height, seconds * VIDEO_FPS + 1, image !== null) : undefined;
   if (quality === "h3" || quality === "h3stream") {
     const chosen = videoRecipe("h3", requestedLevel, operationOfInputs({ start_picture: image !== null, end_picture: endImage !== null }), `${size.width}x${size.height}`, VIDEO_SPECS[quality].peakBytes, quality);
     if (!chosen) return fail(c, 422, "level_not_served", `MiniMax H3 does not serve ${requestedLevel} quality for this request. Choose Standard or Boost quality.`);
@@ -430,7 +431,7 @@ videoV1Routes.openapi(restyleRoute, async (c) => {
   const strength = body.strength ?? 1;
   const seed = body.seed ?? Math.floor(Math.random() * 2 ** 32);
   const runBody = { prompt: body.prompt, timeout_ms: body.timeout_ms, tier: body.tier, quiet_seconds: body.quiet_seconds, quiet_max_wait_seconds: body.quiet_max_wait_seconds } as z.infer<typeof VideoRequestSchema>;
-  return await runClip(c, runBody, "ltx25max", { prompt: body.prompt, negativePrompt: null, image: null, endImage: null, width: 1024, height: 576, frames: 121, seed, loras: [], loraIds: [body.lora], quality: "ltx25max", icLora: { sourcePath, sourceIsResult, loraPath: loraFile, loraId: body.lora, strength, conditioning: body.conditioning, audio: true }, ...(body.route ? { route: body.route } : {}) }, { size: "1024x576", seconds: 5, mode: "ic_lora" }, LTX25_ICLORA_PEAK_BYTES);
+  return await runClip(c, runBody, LTX25_MAX_NAMES.quality, { prompt: body.prompt, negativePrompt: null, image: null, endImage: null, width: 1024, height: 576, frames: 121, seed, loras: [], loraIds: [body.lora], quality: LTX25_MAX_NAMES.quality, icLora: { sourcePath, sourceIsResult, loraPath: loraFile, loraId: body.lora, strength, conditioning: body.conditioning, audio: true }, ...(body.route ? { route: body.route } : {}) }, { size: "1024x576", seconds: 5, mode: "ic_lora" }, LTX25_ICLORA_PEAK_BYTES);
 });
 
 const PNG_SIGNATURE = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
@@ -481,12 +482,12 @@ videoV1Routes.openapi(ingredientsRoute, async (c) => {
   if (stat.size !== record.bytes || (Math.floor(stat.mtimeMs) !== record.mtime_ms && await sha256OfFile(loraFile) !== record.sha256)) return fail(c, 409, "ic_lora_changed", `The installed Ingredients adapter ${INGREDIENTS_ADAPTER_FILE} changed or is incomplete. Install it again, then retry.`);
   const frames = ltx25IngredientsFrames(seconds);
   const runBody = { prompt, timeout_ms: timeout, audience: form.audience } as z.infer<typeof VideoRequestSchema>;
-  return await runClip(c, runBody, "ltx25max", { prompt, negativePrompt: null, image: null, endImage: null, width: LTX25_INGREDIENTS_WIDTH, height: LTX25_INGREDIENTS_HEIGHT, frames, seed, loras: [], loraIds: [record.id], quality: "ltx25max", ...(form.route_name && form.route_reason ? { route: { name: form.route_name, reason: form.route_reason } } : {}), ingredients: { sheets: bytes, loraPath: loraFile, loraId: record.id } }, { size: `${LTX25_INGREDIENTS_WIDTH}x${LTX25_INGREDIENTS_HEIGHT}`, seconds, mode: "ic_lora" }, LTX25_INGREDIENTS_PEAK_BYTES);
+  return await runClip(c, runBody, LTX25_MAX_NAMES.quality, { prompt, negativePrompt: null, image: null, endImage: null, width: LTX25_INGREDIENTS_WIDTH, height: LTX25_INGREDIENTS_HEIGHT, frames, seed, loras: [], loraIds: [record.id], quality: LTX25_MAX_NAMES.quality, ...(form.route_name && form.route_reason ? { route: { name: form.route_name, reason: form.route_reason } } : {}), ingredients: { sheets: bytes, loraPath: loraFile, loraId: record.id } }, { size: `${LTX25_INGREDIENTS_WIDTH}x${LTX25_INGREDIENTS_HEIGHT}`, seconds, mode: "ic_lora" }, LTX25_INGREDIENTS_PEAK_BYTES);
 });
 
 /** The queue check, the memory verdict, the stash, the job and the wait: one definition for a made clip and for an edit of one. */
 async function runClip(c: Context, body: z.infer<typeof VideoRequestSchema>, quality: VideoQuality, clip: StashedClip, jobFields: Record<string, unknown>, peakBytes: number | undefined) {
-  if (!videoGen.hasModels(quality)) return fail(c, 503, "not_installed", quality === "ltx25max" ? "The LTX-2.5 Max video model is not installed yet. An admin can install it in Settings, Models and storage, then try again." : quality === "ltx25" ? "The LTX-2.5 video model is not installed yet. An admin can install it in Settings, Models and storage, then try again." : "The video model is not installed yet. Install it from Home's Engines page, then try again.");
+  if (!videoGen.hasModels(quality)) return fail(c, 503, "not_installed", quality === LTX25_MAX_NAMES.quality ? "The LTX-2.5 Max video model is not installed yet. An admin can install it in Settings, Models and storage, then try again." : quality === "ltx25" ? "The LTX-2.5 video model is not installed yet. An admin can install it in Settings, Models and storage, then try again." : "The video model is not installed yet. Install it from Home's Engines page, then try again.");
   if (activeClips() >= VIDEO_QUEUE_MAX) return fail(c, 429, "queue_full", `${VIDEO_QUEUE_MAX} clips are already waiting. Try again when one finishes.`);
   const verdict = governorDecides(body.tier) ? { ok: true as const } : await memoryVerdict(quality, peakBytes);
   if (!verdict.ok) return fail(c, 503, verdict.kind === "disk" ? "disk" : "no_memory", verdict.reason, undefined, verdict.kind);
@@ -519,7 +520,7 @@ async function submitEdit(c: Context, body: z.infer<typeof VideoRequestSchema>, 
   const availabilityProblem = (): ReturnType<typeof fail> | null => {
     if (body.extend_seconds !== undefined && body.retake_from_seconds !== undefined) return fail(c, 422, "bad_edit", "Ask for one edit at a time: extend_seconds adds time after the clip, retake_from_seconds regenerates it from a second on. Send only one.");
     if (body.source_video === undefined || kind === null) return fail(c, 422, "bad_edit", "An edit needs the clip and what to do with it: send source_video with either extend_seconds or retake_from_seconds.");
-    if (quality !== "ltx25max") return fail(c, 422, "edit_unsupported", "Only the Max video model extends or retakes a clip. Send model ltx25-max, or make a new clip.");
+    if (quality !== LTX25_MAX_NAMES.quality) return fail(c, 422, "edit_unsupported", `Only the Max video model extends or retakes a clip. Send model ${LTX25_MAX_NAMES.oldQualityName}, or make a new clip.`);
     if (!ltx25MaxEditSupported()) return fail(c, 422, "edit_unsupported", "This computer's Max video engine cannot extend or retake a clip yet. Update Home and the Stack, then try again.");
     if (body.image !== undefined || body.end_image !== undefined || body.size !== undefined || body.seconds !== undefined) return fail(c, 422, "bad_edit", "An extend or a retake takes the clip's own picture and size: leave out image, end_image, size and seconds (use extend_seconds or retake_from_seconds for the length).");
     if ((body.loras ?? []).length > 0) return fail(c, 422, "lora_unsupported", "This video model takes no style files yet. Leave the styles out.");

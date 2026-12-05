@@ -19,7 +19,8 @@ import { videoInstallModels, videoLtx25InstallModels, videoLtx25MaxInstallModels
 import { modelView } from "@/routes/models";
 import { LORA_INSTALL_SITES, startVideoLoraInstall } from "@/video/loraInstall";
 import { LTX25_MARKS, importLora, listLoras, LORA_BASE_MODEL, LORA_BASE_MODELS, LORA_CLASSES, LoraError, MAX_LORA_BYTES, MAX_LORAS_PER_JOB, MAX_LORA_STRENGTH, removeLora, updateLora, isLoraId } from "@/video/loras";
-import { LTX_LICENCE_NOTICE, LTX25_MAX_AUDIO_TO_VIDEO_FILE, STACK_VIDEO_LTX25_MAX_MODEL_ID } from "@/lib/modelCatalog";
+import { LTX_LICENCE_NOTICE, STACK_VIDEO_LTX25_MAX_MODEL_ID } from "@/lib/modelCatalog";
+import { LTX25_MAX_NAMES } from "../packs/ltx-2-5-bf16-distilled-mlx-max/names";
 import { ltx25EnvironmentReady, ltx25LoraProfile, LTX25_UNFUSED_ADMIT_FACTOR, LTX25_DEFAULT_SIZE, LTX25_MEASURED, LTX25_STANDARD_5S_PEAK_BYTES, LTX25_STANDARD_5S_PICTURE_PEAK_BYTES, LTX25_FPS } from "@/video/ltx25";
 import { ltx25EditAdmitBytes, ltx25EditPeakBytes, ltx25MaxEditSupported, LTX25_EDIT_EXTEND_MAX_SECONDS, LTX25_EDIT_EXTEND_MIN_SECONDS, LTX25_EDIT_MAX_SOURCE_FRAMES, LTX25_EDIT_MIN_SOURCE_FRAMES, LTX25_EDIT_RETAKE_MAX_SECONDS, LTX25_EDIT_RETAKE_MIN_SECONDS, LTX25_MAX_EDIT_MEASURED } from "@/video/ltx25Edit";
 import { LTX25_GEN_NAME, LTX25_GEN_VERSION, LTX25_MAX_GEN_NAME, LTX25_MAX_GEN_VERSION, LTX25_MAX_MEASURED, LTX25_MAX_DEFAULT_SIZE, LTX25_MAX_PEAK_BYTES, LTX25_MAX_PICTURE_PEAK_MEASURED_BYTES, ltx25MaxEnvironmentReady, ltx25MaxPeakBytes } from "@/video/ltx25";
@@ -34,7 +35,7 @@ const PlanModelSchema = z.object({
   engine: z.string().optional(), archive: z.boolean().optional(), hub_file: z.string().optional(), component: z.string().optional(), starter: z.boolean(), installed: z.boolean(),
 });
 const LoraSchema = z.object({
-  id: z.string(), name: z.string(), file: z.string(), sha256: z.string(), bytes: z.number().int(), rank: z.number().int(), modules: z.number().int(), base_model: z.enum(LORA_BASE_MODELS).openapi({ description: "The video model the LoRA was made for. `ltx-2.3` marks a LoRA made for LTX 2.3; the 2.3 video model itself is retired." }),
+  id: z.string(), name: z.string(), file: z.string(), sha256: z.string(), bytes: z.number().int(), rank: z.number().int(), modules: z.number().int(), base_model: z.enum(LORA_BASE_MODELS).openapi({ description: "The video model the LoRA was made for. The retired 2.3 base marks a LoRA made for that version." }),
   licence: z.string(), licence_class: z.enum(["free", "acknowledged"]), source_url: z.string().nullable(),
   classification: z.enum(LORA_CLASSES), classification_note: z.string().nullable(), tested_on_25: z.enum(LTX25_MARKS).nullable().optional().openapi({ description: "LTXD-18B. Only an `ltx-2.3` record has a value: `tested` (a bench clip on LTX-2.5 changed cleanly), `no_effect` (it did nothing; a clip naming it is refused 422 `lora_no_effect`), or null (not tested)." }), untested_on_25: z.boolean().optional().openapi({ description: "LTXD-18B. True for an `ltx-2.3` record with no bench result. It still runs on LTX-2.5 with a warning, but Home does not offer it by default." }), strength_default: z.number(), trigger_words: z.array(z.string()), added_by: z.string().nullable(), added_at: z.string(),
 });
@@ -190,9 +191,9 @@ function editFootprint(kind: "extend" | "retake", size: string): { peak_gb: numb
 async function ltx25MaxView(models: PlanModel[], installed: string[], available: boolean) {
   const base = await qualityView("ltx25max", models, installed, available);
   const maxModel = listModels().find((model) => model.id === STACK_VIDEO_LTX25_MAX_MODEL_ID);
-  const audioToVideo = !!maxModel?.modelPath && !!maxModel.verifiedAt && existsSync(join(maxModel.modelPath, LTX25_MAX_AUDIO_TO_VIDEO_FILE));
+  const audioToVideo = !!maxModel?.modelPath && !!maxModel.verifiedAt && existsSync(join(maxModel.modelPath, LTX25_MAX_NAMES.devTransformer.file));
   // The optional transformer is visible with its exact size; no install request is possible until its gated SHA256 is verified.
-  const devTransformer = { id: "ltx-2-5-22b-dev-transformer-bf16", role: "video", url: "https://huggingface.co/Lightricks/LTX-2.5/resolve/dd53cc2cd45bbeaa3563dfb575cba3f49cf44761/diffusion_models/ltx-2.5-22b-dev-transformer-bf16.safetensors", sha256: "0".repeat(64), approx_bytes: 42_018_190_584, licence: "ltx-2.x-community-2026-08-11", revision: "dd53cc2cd45bbeaa3563dfb575cba3f49cf44761", engine: "ltx25-max-gen", starter: false, installed: audioToVideo };
+  const devTransformer = { id: LTX25_MAX_NAMES.devTransformer.id, role: "video", url: LTX25_MAX_NAMES.devTransformer.url, sha256: LTX25_MAX_NAMES.devTransformer.sha256, approx_bytes: LTX25_MAX_NAMES.devTransformer.approxBytes, licence: LTX25_MAX_NAMES.devTransformer.licence, revision: LTX25_MAX_NAMES.devTransformer.revision, engine: LTX25_MAX_NAMES.devTransformer.engine, starter: false, installed: audioToVideo };
   const installModels = [...models, devTransformer];
   const pin = installedEnginePin(LTX25_MAX_GEN_NAME);
   const environment = { engine: pin ? `${pin.name} ${pin.tag}` : LTX25_MAX_GEN_NAME, version: LTX25_MAX_GEN_VERSION, ready: ltx25MaxEnvironmentReady() };
@@ -236,7 +237,7 @@ videoRoutes.openapi(statusRoute, async (c) => {
     install: { models, remaining_bytes: models.filter((model) => !model.installed).reduce((sum, model) => sum + model.approx_bytes, 0) },
     qualities: {
       quick: await qualityView("quick", models, installed, availability.available),
-      detailed: { id: "ltx-2-3-distilled-mlx", installed: false, available: false, audio: true, image_to_video: false, audio_to_video: false, end_image: false, reason: "The Detailed video model was retired. Use ltx25 or ltx25max.", limits: { max_seconds: 0, fps: VIDEO_FPS, default_size: "768x448", max_pixels: 768 * 448, size_step: 64, min_side: 256, max_frames: 0 }, memory: { fits: false, reason: "The Detailed video model was retired.", peak_gb: 0 }, install: { models: [], remaining_bytes: 0, download_bytes: 0 }, licence: null, lora_base_model: "ltx-2.3" },
+      detailed: { id: LTX25_MAX_NAMES.retiredModelId, installed: false, available: false, audio: true, image_to_video: false, audio_to_video: false, end_image: false, reason: "The Detailed video model was retired. Use ltx25 or ltx25max.", limits: { max_seconds: 0, fps: VIDEO_FPS, default_size: "768x448", max_pixels: 768 * 448, size_step: 64, min_side: 256, max_frames: 0 }, memory: { fits: false, reason: "The Detailed video model was retired.", peak_gb: 0 }, install: { models: [], remaining_bytes: 0, download_bytes: 0 }, licence: null, lora_base_model: "ltx-2.3" },
       ltx25: await ltx25View(videoLtx25InstallModels(installed), installed, availability.available),
       ltx25max: await ltx25MaxView(videoLtx25MaxInstallModels(installed), installed, availability.available),
       h3: await h3View("h3"),

@@ -29,12 +29,13 @@ import { H3_VIDEO_ENGINE, H3_VIDEO_VERSION } from "./h3";
 import { buildReceipt, phaseDurations, sha256File, sha256Hex, type BuildReceiptInput, type ReceiptOperation } from "./receipt";
 import { deliverClip } from "./deliver";
 import { LTX25_GEN_NAME, LTX25_GEN_VERSION, LTX25_MAX_GEN_NAME, LTX25_MAX_GEN_VERSION } from "./ltx25";
+import { LTX25_MAX_NAMES } from "@/packs/ltx-2-5-bf16-distilled-mlx-max/names";
 import { VIDEO_GEN_NAME, VIDEO_GEN_VERSION } from "./videoGen";
 
 export const VIDEO_JOB_KIND = "video_generation";
 export function videoAdmission(input: { quality?: VideoQuality; size?: string; seconds?: number; mode?: string; edit?: Ltx25EditKind; lora_admit_bytes?: number; level?: string }): { requestedBytes: number; measuredPeakBytes: number; engine: string } {
   const withPicture = input.mode === "image-to-video"; const quality = input.quality ?? "quick"; const size = /^(\d+)x(\d+)$/.exec(input.size ?? "");
-  const peak = input.mode === "ic_lora" ? (input.size === "768x448" ? LTX25_INGREDIENTS_PEAK_BYTES : LTX25_ICLORA_PEAK_BYTES) : (input.lora_admit_bytes ?? 0) + (input.edit && quality === "ltx25max" ? ltx25EditAdmitBytes(input.edit, size ? `${size[1]}x${size[2]}` : null) : quality === "ltx25max" ? ltx25MaxPeakBytes(withPicture, input.size) : quality === "ltx25" && size && input.seconds ? ltx25PeakBytes(Number(size[1]), Number(size[2]), input.seconds * 24 + 1, withPicture) : VIDEO_SPECS[quality].peakBytes);
+  const peak = input.mode === "ic_lora" ? (input.size === "768x448" ? LTX25_INGREDIENTS_PEAK_BYTES : LTX25_ICLORA_PEAK_BYTES) : (input.lora_admit_bytes ?? 0) + (input.edit && quality === LTX25_MAX_NAMES.quality ? ltx25EditAdmitBytes(input.edit, size ? `${size[1]}x${size[2]}` : null) : quality === LTX25_MAX_NAMES.quality ? ltx25MaxPeakBytes(withPicture, input.size) : quality === "ltx25" && size && input.seconds ? ltx25PeakBytes(Number(size[1]), Number(size[2]), input.seconds * 24 + 1, withPicture) : VIDEO_SPECS[quality].peakBytes);
   return { requestedBytes: peak, measuredPeakBytes: peak, engine: "video-gen" };
 }
 
@@ -42,9 +43,9 @@ export interface StashedClip {
   prompt: string;
   negativePrompt: string | null;
   image: Uint8Array | null;
-  /** LIPSYNC-G6: original local audio path, used only by an LTX-2.5 Max clip. */
+  /** LIPSYNC-G6: original local audio path, used only by the Max clip. */
   audioFile?: string;
-  /** VIDEO-INPUTS-01: the picture the clip ends on (LTX-2.5 only; needs `image`). */
+  /** VIDEO-INPUTS-01: the picture the clip ends on (needs `image`). */
   endImage?: Uint8Array | null;
   width: number; height: number; frames: number; seed: number;
   loras: Array<[string, number]>;
@@ -152,7 +153,7 @@ async function prepareEditSource(edit: NonNullable<StashedClip["edit"]>, work: s
 /** VF-RECEIPT-01: the runtime, the model build and its quantization, as each quality runs them (the numbers are the ones the runner uses). */
 function receiptFacts(quality: VideoQuality): Pick<BuildReceiptInput, "runtime" | "model"> {
   const model = VIDEO_SPECS[quality].modelId;
-  if (quality === "ltx25max") return { runtime: { id: LTX25_MAX_GEN_NAME, revision: LTX25_MAX_GEN_VERSION }, model: { id: model, build: "distilled", quantization: "bf16" } };
+  if (quality === LTX25_MAX_NAMES.quality) return { runtime: { id: LTX25_MAX_GEN_NAME, revision: LTX25_MAX_GEN_VERSION }, model: { id: model, build: "distilled", quantization: "bf16" } };
   if (quality === "ltx25") return { runtime: { id: LTX25_GEN_NAME, revision: LTX25_GEN_VERSION }, model: { id: model, build: "distilled", quantization: "q8" } };
   if (quality === "h3") return { runtime: { id: H3_VIDEO_ENGINE, revision: H3_VIDEO_VERSION }, model: { id: model, build: "boost-8bit", quantization: "8-bit" } };
   if (quality === "h3stream") return { runtime: { id: H3_VIDEO_ENGINE, revision: H3_VIDEO_VERSION }, model: { id: model, build: "streaming-24gb", quantization: "4-bit" } };
@@ -179,7 +180,7 @@ export function registerVideoJobs(): void {
       const started = Date.now();
       const quality = clip.quality ?? "quick";
       const storedInput = (job.input ?? {}) as { level?: "standard" | "boost" | "max" };
-      const level = clip.level ?? storedInput.level ?? (quality === "ltx25max" ? "max" : "standard");
+      const level = clip.level ?? storedInput.level ?? (quality === LTX25_MAX_NAMES.quality ? "max" : "standard");
       // VF-RECEIPT-01: what was asked (before an edit's source sets the real size), the order phases were entered in, and the inputs by role and hash.
       const requested = { width: clip.width, height: clip.height, frames: clip.frames, seconds: Math.max(0, Math.round(((clip.frames - 1) / 24) * 1000) / 1000) };
       const entered: Array<{ name: string; at: number }> = [{ name: "waiting", at: started }];
@@ -222,7 +223,7 @@ export function registerVideoJobs(): void {
         ? new GenTracker("video_edit", historyKey("video_edit", clip.width, clip.height, `${clip.edit.kind}-${clip.frames}`), pacing.now, Math.max(0.25, ((clip.frames - 1) / 240) * (clip.edit.kind === "retake" ? 1.4 : 0.93)), pacing.paused)
         : quality === "quick"
         ? new GenTracker("video", historyKey("video", clip.width, clip.height, clip.frames), pacing.now, 1, pacing.paused)
-        : quality === "ltx25" || quality === "ltx25max"
+        : quality === "ltx25" || quality === LTX25_MAX_NAMES.quality
           ? new GenTracker("video", historyKey("video", clip.width, clip.height, `${quality}-${clip.frames}${clip.image ? "-picture" : ""}`), pacing.now, Math.max(0.25, (clip.frames - 1) / 120), pacing.paused)
           : new GenTracker("video", historyKey("video", clip.width, clip.height, clip.frames), pacing.now, Math.max(0.25, (clip.frames - 1) / 120), pacing.paused);
       remember(trackers, job.id, tracker);
