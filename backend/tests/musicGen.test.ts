@@ -952,3 +952,21 @@ test("reference_audio is optional, checked for size and hash, and never stops a 
   expect(await wrong.json()).toMatchObject({ code: "bad_request", error: expect.stringContaining("reference_audio.sha256") });
   expect((await post({ ...song, reference_audio: { ...reference, role: "mood" } })).status).toBe(400);
 });
+
+test("the result carries a replay block with the numbers to make the song again, and the status counts the lyric sections", async () => {
+  musicGen.useDeps(scripted());
+  const response = await post({ ...song, lyrics: "[Verse]\nla\n[Chorus]\nla la\n[Verse]\nla", seed: 7, duration_s: 40 });
+  expect(response.status).toBe(200);
+  const body = await response.json() as { job: string; data: Array<{ replay?: { seed: number | null; duration_s: number | null; engine: string } }> };
+  expect(body.data[0]!.replay).toMatchObject({ seed: 7, duration_s: 40, engine: "base" });
+  const status = await (await get(`/v1/audio/music/${body.job}`)).json() as { sections?: { total: number; done: number } };
+  expect(status.sections).toEqual({ total: 3, done: 3 });
+  const plain = await (await post({ ...song, lyrics: "no tags here" })).json() as { job: string };
+  expect(((await (await get(`/v1/audio/music/${plain.job}`)).json()) as { sections?: unknown }).sections).toBeUndefined();
+});
+
+test("sectionCount counts tags only, never [Instrumental]", async () => {
+  const { sectionCount } = await import("@/routes/musicGenerations");
+  expect(sectionCount("[Verse]\nx\n[Chorus]\n[Instrumental]\n[Bridge - soft]")).toBe(3);
+  expect(sectionCount("plain words")).toBe(0);
+});

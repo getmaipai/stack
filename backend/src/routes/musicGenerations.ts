@@ -84,6 +84,7 @@ const MusicDataSchema = z.object({
   licence: z.string().optional().openapi({ description: "The licence of that model as the Stack pins it." }),
   lrc: z.string().nullable().openapi({ description: "Lyric timings (LRC) for a sung song, held in memory only for as long as the song is held; null for an instrumental, an edit, or after a restart." }),
   profile: z.object({ engine: z.enum(["base", "words"]), model: z.string(), asked_duration_s: z.number().nullable(), steps: z.number().nullable() }).optional().openapi({ description: "What the Stack applied for a new song or a cover: the engine, the pinned model, the length asked for and the step count when one was set. Absent for an edit." }),
+  replay: z.object({ task: z.string(), seed: z.number().int().nullable(), engine: z.enum(["base", "words"]), model: z.string(), duration_s: z.number().nullable(), steps: z.number().nullable() }).optional().openapi({ description: "The numbers that make this song again: send them back with the same words and description (the Stack keeps neither). Absent for an edit." }),
   transcript: z.string().optional().openapi({ description: "When requested, the locally transcribed words, returned once to the caller of this job and never persisted or logged." }),
 });
 const MusicResponseSchema = z.object({ created: z.number().int(), job: z.string(), data: z.array(MusicDataSchema) });
@@ -99,6 +100,7 @@ const JobStatusSchema = z.object({
   eta_seconds: z.number().int().nullable().openapi({ description: "Whole seconds left, from the medians of earlier jobs of the same task and length (built-in times until there are some); null until a stage is known." }),
   position: z.number().int().nullable().openapi({ description: "Place in line while queued (1 is next)." }),
   tier: TierStatusSchema,
+  sections: z.object({ total: z.number().int(), done: z.number().int() }).optional().openapi({ description: "Lyric sections ([Verse], [Chorus]...) in the song asked for, and how many are made so far, estimated from progress. Absent when the words carry no section tags." }),
   error: z.string().nullable(), code: z.string().nullable(),
   data: z.array(MusicDataSchema),
 });
@@ -143,7 +145,7 @@ function pinFacts(model: string): { revision?: string; licence?: string } {
 
 function entry(meta: MusicResultMeta) {
   const transcript = takeTranscript(meta.job);
-  return { url: `/v1/audio/music/${meta.job}/file`, content_type: "audio/mp4" as const, duration_s: meta.duration_s, seed: meta.seed, model: meta.model, task: meta.task, ms: meta.ms, bytes: meta.bytes, ...(meta.lufs !== undefined ? { lufs: meta.lufs } : {}), ...(meta.true_peak_db !== undefined ? { true_peak_db: meta.true_peak_db } : {}), ...pinFacts(meta.model), ...(meta.profile ? { profile: meta.profile } : {}), lrc: lrcOf(meta.job), ...(transcript !== undefined ? { transcript } : {}) };
+  return { url: `/v1/audio/music/${meta.job}/file`, content_type: "audio/mp4" as const, duration_s: meta.duration_s, seed: meta.seed, model: meta.model, task: meta.task, ms: meta.ms, bytes: meta.bytes, ...(meta.lufs !== undefined ? { lufs: meta.lufs } : {}), ...(meta.true_peak_db !== undefined ? { true_peak_db: meta.true_peak_db } : {}), ...pinFacts(meta.model), ...(meta.profile ? { profile: meta.profile, replay: { task: meta.task, seed: meta.seed, engine: meta.profile.engine, model: meta.profile.model, duration_s: meta.profile.asked_duration_s, steps: meta.profile.steps } } : {}), lrc: lrcOf(meta.job), ...(transcript !== undefined ? { transcript } : {}) };
 }
 
 /** Bytes of a base64 or data: URL song, or null when it is not valid base64. */
@@ -230,6 +232,16 @@ function liveFields(id: string, running: boolean) {
   return { progress_fraction: Math.round(snap.fraction * 1000) / 1000, stage: snap.stage, stage_label: snap.stage_label, eta_seconds: snap.eta_seconds };
 }
 
+/** How many tagged sections ([Verse], [Chorus]...) the words have; a count only, never the words. */
+export const sectionCount = (lyrics: string): number => lyrics.split("\n").filter((line) => /^\s*\[[^\]]+\]\s*$/.test(line) && !/^\s*\[\s*instrumental\s*\]\s*$/i.test(line)).length;
+
+function sectionsOf(job: Job, state: string) {
+  const total = Number((job.input as { sections?: number } | null)?.sections ?? 0);
+  if (!(total > 0)) return {};
+  const fraction = state === "done" ? 1 : Math.min(1, Math.max(0, job.percent / 100));
+  return { sections: { total, done: Math.min(total, Math.floor(fraction * total)) } };
+}
+
 function statusOf(job: Job) {
   const failure = musicFailure(job.id);
   const state = job.state === "stalled" ? "running" : job.state;
@@ -238,6 +250,7 @@ function statusOf(job: Job) {
   return {
     job: job.id, tier: tierOf(job), state, phase, progress: Math.round(job.percent), position: job.state === "queued" ? job.position : null,
     ...liveFields(job.id, state === "running"),
+    ...sectionsOf(job, state),
     error: job.state === "failed" ? failure?.message ?? job.reason ?? "The song failed." : job.state === "cancelled" ? (job.status === PAUSED_LOW_MEMORY ? job.reason ?? "Paused: this computer is low on memory." : "The song was cancelled.") : null,
     code: job.state === "failed" ? (job.status === "never_fits" ? "never_fits" : job.status === "no_memory" ? "no_memory" : failure?.code ?? "failed") : job.state === "cancelled" ? (job.status === PAUSED_LOW_MEMORY ? "no_memory" : "cancelled") : null,
     data: result ? [entry(result)] : [],
@@ -287,7 +300,7 @@ musicV1Routes.openapi(postRoute, async (c) => {
   const token = crypto.randomUUID();
   stashSong(token, { fields: { ...fields, ...(seed !== undefined ? { seed } : {}) }, source, historyKey: musicHistoryKey(body.task, fields.duration_s) });
   // The job record holds the task, length, quality and seed, never a word of the request.
-  const submitted = submitJob({ caller: admissionCaller(c), kind: edit ? MUSIC_EDIT_JOB_KIND : MUSIC_JOB_KIND, role: "music", input: { token, task: body.task, ...(fields.transcribe ? { transcribe: true } : {}), ...(fields.duration_s !== undefined ? { duration_s: fields.duration_s } : {}), ...(checked.quality ? { quality: checked.quality } : {}), ...(seed !== undefined ? { seed } : {}), ...tierInput(body.tier) } });
+  const submitted = submitJob({ caller: admissionCaller(c), kind: edit ? MUSIC_EDIT_JOB_KIND : MUSIC_JOB_KIND, role: "music", input: { token, task: body.task, ...(fields.transcribe ? { transcribe: true } : {}), ...(fields.duration_s !== undefined ? { duration_s: fields.duration_s } : {}), ...(checked.quality ? { quality: checked.quality } : {}), ...(seed !== undefined ? { seed } : {}), ...(typeof checked.fields.lyrics === "string" && sectionCount(checked.fields.lyrics) > 0 ? { sections: sectionCount(checked.fields.lyrics) } : {}), ...tierInput(body.tier) } });
   if ("refused" in submitted) { unstashSong(token); return fail(c, 503, submitted.code ?? "unsupported", submitted.reason); }
   const settled = await waitForJob(submitted.job.id, body.timeout_ms ?? DEFAULT_WAIT_MS);
   const created = Math.floor(new Date(submitted.job.createdAt).getTime() / 1000);
