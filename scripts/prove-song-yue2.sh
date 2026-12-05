@@ -100,7 +100,15 @@ python3 - "$DATA/result.json" "$DATA/song.m4a" "$PROOF" "$ELAPSED" "$SECONDS_WAN
 import json, sys, os
 result = json.load(open(sys.argv[1])); song = sys.argv[2]
 d = (result.get("data") or [{}])[0]
-proof = {"model": d.get("model"), "state": result.get("state"), "requested_seconds": int(sys.argv[5]), "duration_s": d.get("duration_s"), "peak_gb": d.get("mlx_peak_gb"),
+def peak_from_meta(result_path):
+    """The job's public result does not carry the peak; the Stack stores it with the result files (music/results/<job>/meta.json)."""
+    try:
+        data_dir = os.path.dirname(result_path)
+        meta = json.load(open(os.path.join(data_dir, "music", "results", result.get("job", ""), "meta.json")))
+        return meta.get("mlx_peak_gb")
+    except Exception:
+        return None
+proof = {"model": d.get("model"), "state": result.get("state"), "requested_seconds": int(sys.argv[5]), "duration_s": d.get("duration_s"), "peak_gb": d.get("mlx_peak_gb") if d.get("mlx_peak_gb") is not None else peak_from_meta(sys.argv[1]),
          "bytes": os.path.getsize(song) if os.path.exists(song) else 0, "wall_clock": sys.argv[4], "task": d.get("task"), "seed": d.get("seed"), "ms": d.get("ms"),
          "route": "POST /v1/audio/music", "transcribe_checked": True, "style_given_to_the_tool": (open(os.path.join(os.path.dirname(sys.argv[1]), "style-seen.txt")).read().strip() if os.path.exists(os.path.join(os.path.dirname(sys.argv[1]), "style-seen.txt")) else None)}
 os.makedirs(os.path.dirname(sys.argv[3]), exist_ok=True)
