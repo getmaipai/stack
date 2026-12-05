@@ -320,7 +320,7 @@ const workerFile = join(import.meta.dir, "../src/video/ltx25_worker.py");
 function python(script: string, ...args: string[]): { out: string[]; err: string } {
   const prelude = [
     "import sys, types, importlib.util, os, struct, json, tempfile",
-    "mx = types.ModuleType('mlx.core'); mx.set_cache_limit = lambda n: None; mx.clear_cache = lambda: None",
+    "mx = types.ModuleType('mlx.core'); mx.set_cache_limit = lambda n: None; mx.clear_cache = lambda: None; mx.save_safetensors = lambda path, arrays: open(path, 'w').write(','.join(arrays))",
     "pkg = types.ModuleType('mlx'); pkg.core = mx; sys.modules['mlx'] = pkg; sys.modules['mlx.core'] = mx",
     "spec = importlib.util.spec_from_file_location('w', sys.argv[1]); m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)",
     "def sf(path, names):\n    h = {n: {'dtype': 'F16', 'shape': [4, 4], 'data_offsets': [0, 0]} for n in names}\n    j = json.dumps(h).encode(); open(path, 'wb').write(struct.pack('<Q', len(j)) + j)",
@@ -353,6 +353,23 @@ test("worker: lora_pairs and check_loras accept ComfyUI pairs and refuse kohya, 
   expect(run.out[4]).toBe("too_many_loras");
   expect(run.out[5]).toBe("bad_request (( bad_request ()");
   expect(run.out[6]).toBe("('lora_keys_unsupported', 'plain')");
+});
+
+test("worker: shot-one anchor adds frame-zero image conditioning and keep_latents saves the denoised latent", () => {
+  const dir = mkdtempSync(join(tmpdir(), "ltx25-anchor-py-")); scratch.push(dir);
+  const run = python([
+    "class Image(tuple):\n    def __new__(cls, path, frame_idx, strength): return tuple.__new__(cls, (path, frame_idx, strength))",
+    "mod = types.ModuleType('ltx_pipelines_mlx.utils.args'); mod.ImageConditioningInput = Image",
+    "pkg = types.ModuleType('ltx_pipelines_mlx'); utils = types.ModuleType('ltx_pipelines_mlx.utils'); utils.__path__ = []",
+    "sys.modules['ltx_pipelines_mlx'] = pkg; sys.modules['ltx_pipelines_mlx.utils'] = utils; sys.modules['ltx_pipelines_mlx.utils.args'] = mod",
+    "m.prepare_picture = lambda ff, src, w, h, dst: src",
+    "class Pipe:\n    def generate_and_save(self, images=None): self.images = images\n    def generate_two_stage(self): return ('latent-value', 'audio')",
+    "p = Pipe(); extra = {}; anchor = os.path.join(sys.argv[2], 'first.png')",
+    "latent_path = m.configure_anchor_and_latents(p, {'anchor_to_shot_1': True, 'anchor_image_path': anchor, 'keep_latents': True}, os.path.join(sys.argv[2], 'job.mp4'), extra, sys.argv[2], 'ffmpeg', 512, 256, 9)",
+    "p.generate_and_save(**extra); p.generate_two_stage(); print(p.images[0][1:], latent_path, open(latent_path).read())",
+  ].join("\n"), dir);
+  expect(run.err).toBe("");
+  expect(run.out[0]).toBe(`(0, ${0.6}) ${join(dir, "job.latent.safetensors")} video`);
 });
 
 test("worker: the mode goes in LTX2_LORA_MODE before the pipeline is built, _pending_loras is set, a changed set rebuilds the pipeline, and a runtime without the hook or the mode is refused", () => {

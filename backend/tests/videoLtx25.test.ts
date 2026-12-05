@@ -14,7 +14,7 @@ import { LTX_LICENCE, LTX25_REQUIRED_FILES, STACK_MODELS, STACK_VIDEO_LTX25_MODE
 import { PRIVACY_ROWS } from "@/lib/privacy";
 import { TIER_CANDIDATES } from "@/lib/tiers";
 import { registerVideoJobs } from "@/video/jobs";
-import { LTX25_MEASURED, LTX25_PEAK_BYTES, ltx25PeakBytes, ltx25Refusal, ltx25TrueSize, ltx25WorkerEnv, LTX25_GEN_VERSION } from "@/video/ltx25";
+import { LTX25_MEASURED, LTX25_PEAK_BYTES, ltx25PeakBytes, ltx25Refusal, ltx25TrueSize, ltx25WorkerEnv, LTX25_GEN_VERSION, snapFrames, snapSize } from "@/video/ltx25";
 import { __resetProvenanceForTests } from "@/video/provenance";
 import { memoryVerdict, qualityOfModelName, VIDEO_SPECS, videoGen, workerHandle, type VideoGenDeps, type WorkerHandle, type WorkerReply, type WorkerRequest } from "@/video/videoGen";
 import { dataDir } from "@/lib/paths";
@@ -77,6 +77,19 @@ test("the model names map to LTX-2.5 and Quick, while retired Detailed is not a 
   expect(qualityOfModelName("detailed")).toBeNull();
   expect(qualityOfModelName("ltx-2-3-distilled-mlx")).toBeNull();
   expect(qualityOfModelName("ltx-3")).toBeNull();
+});
+
+test("LTX requests snap off-rule durations and sizes to the pack grid", () => {
+  expect(snapFrames(5.1, 24)).toBe(121);
+  expect((snapFrames(5.1, 24) - 1) % 8).toBe(0);
+  expect(snapSize(639)).toBe(576);
+});
+
+test("continuous take flags are passed through to the LTX worker request", async () => {
+  videoGen.useDeps(scripted());
+  const response = await post({ prompt: "x", model: "ltx25-q8", seconds: 5, keep_context: true, anchor_to_shot_1: true, keep_latents: true, timeout_ms: 5000 });
+  expect(response.status).toBe(200);
+  expect(requests[0]).toMatchObject({ keep_context: true, anchor_to_shot_1: true, keep_latents: true });
 });
 
 test("the Standard clip (512x256, 10 s, 241 frames) runs on the LTX-2.5 worker, comes back with sound, and reports its engine and model", async () => {

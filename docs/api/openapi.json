@@ -6744,6 +6744,18 @@
                     "type": "boolean",
                     "description": "Default true. While the clip runs, the status carries `preview_url`: the first frame of the clip (JPEG, up to 480 px on the long side), drawn from the finished motion the moment the long frame-building stage starts. Pass false to skip it (it costs about a second)."
                   },
+                  "keep_context": {
+                    "type": "boolean",
+                    "description": "Home's continuous-take hint for this shot. Default false."
+                  },
+                  "anchor_to_shot_1": {
+                    "type": "boolean",
+                    "description": "LTX request option to anchor later shots to shot 1 when the worker has that reference."
+                  },
+                  "keep_latents": {
+                    "type": "boolean",
+                    "description": "Retain this clip's latent data when the selected worker exposes it."
+                  },
                   "seconds": {
                     "type": "integer",
                     "minimum": 1,

@@ -54,6 +54,9 @@ export interface StashedClip {
   recipe?: import("@maipai/spec/stack/ts/stack-model-pack.js").StackLevelRecipe;
   /** GENPREVIEW-01: draw the first-frame preview when the motion is done (default on). */
   preview?: boolean;
+  keepContext?: boolean;
+  anchorToShot1?: boolean;
+  keepLatents?: boolean;
   /** LTX25-EDIT-01 (Max only): extend or retake the clip at `sourcePath` (already resolved inside a declared media folder). `seconds` is `extend_seconds` or `retake_from_seconds`. */
   edit?: { kind: Ltx25EditKind; sourcePath: string; seconds: number };
   icLora?: { sourcePath: string; sourceIsResult: boolean; loraPath: string; loraId: string; strength: number; conditioning: "source" | "edges"; audio: boolean };
@@ -212,7 +215,7 @@ export function registerVideoJobs(): void {
       const recipeOperation = clip.width === 1920 ? "clip_film_shot" : clip.image && clip.endImage ? "clip_start_end_pictures" : clip.image ? "clip_start_picture" : "clip_text";
       const chosenRecipe = clip.recipe ?? videoRecipe(recipeEngine, level, recipeOperation, `${clip.width}x${clip.height}`, videoAdmission({ quality, size: `${clip.width}x${clip.height}`, mode: clip.image ? "image-to-video" : "text-to-video" }).requestedBytes, quality === "h3stream" ? "h3stream" : "h3")?.recipe;
       if (clip.takeRecipeSteps && chosenRecipe) chosenRecipe.steps = clip.takeRecipeSteps;
-      const result = await videoGen.run({ ...(clip.preview !== false ? { previewPath: previewFile(outputDir) } : {}), prompt: clip.prompt, negativePrompt: clip.negativePrompt, imagePath, endImagePath, width: clip.width, height: clip.height, frames: clip.frames, seed: clip.seed, loras: clip.loras, outputDir, quality, level, ...(chosenRecipe ? { recipe: chosenRecipe } : {}), ...(editInput ? { edit: editInput } : {}), ...(icLoraInput ? { icLora: icLoraInput } : {}) }, {
+      const result = await videoGen.run({ ...(clip.preview !== false ? { previewPath: previewFile(outputDir) } : {}), prompt: clip.prompt, negativePrompt: clip.negativePrompt, imagePath, endImagePath, width: clip.width, height: clip.height, frames: clip.frames, seed: clip.seed, loras: clip.loras, outputDir, quality, level, ...(clip.keepContext !== undefined ? { keepContext: clip.keepContext } : {}), ...(clip.anchorToShot1 ? { anchorToShot1: true } : {}), ...(clip.keepLatents ? { keepLatents: true } : {}), ...(chosenRecipe ? { recipe: chosenRecipe } : {}), ...(editInput ? { edit: editInput } : {}), ...(icLoraInput ? { icLora: icLoraInput } : {}) }, {
         jobId: job.id, signal,
         onPhase: (phase, phasePercent) => { if (entered[entered.length - 1]?.name !== phase) entered.push({ name: phase, at: Date.now() }); remember(progress, job.id, { phase, phasePercent }); update({ status: phase, percent: tracker.started ? Math.round(tracker.snapshot().fraction * 100) : overallPercent(phase, phasePercent) }); },
         onStage: (stage, n, of) => { tracker.enter(stage, n, of); update({ percent: Math.round(tracker.snapshot().fraction * 100) }); },

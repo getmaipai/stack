@@ -54,6 +54,7 @@ MEASURED_EDIT = {(768, 448), (1024, 576)}
 # VIDEO-LORA-05 (mirrored from video/ltx25.ts, LTX25_LORAS_PER_CLIP and LTX25_LORA_MAX_STRENGTH).
 MAX_LORAS = 2
 MAX_LORA_STRENGTH = 2.0
+ANCHOR_STRENGTH = 0.6
 LORA_MODE_ENV = "LTX2_LORA_MODE"
 EDIT_MIN_SOURCE_FRAMES = 25
 EDIT_MAX_SOURCE_FRAMES = 241
@@ -401,7 +402,7 @@ def prepare_picture(ffmpeg, source, width, height, target):
     return target
 
 
-def conditioning_images(start, end, frames):
+def conditioning_images(start, end, frames, start_strength=1.0):
     """The runtime's image conditioning list: `start` replaces the first latent (frame 0, strength 1.0) and `end` guides the last pixel
     frame. The 0.18.0 runtime (Max) builds them with ImageConditioningInput.at/.guide; the pinned fork (Standard, Boost) takes the
     plain (path, frame_idx, strength) tuple of ltx_pipelines_mlx.utils.args. Both accept an absolute frame index."""
@@ -412,15 +413,39 @@ def conditioning_images(start, end, frames):
         cls = None
     if cls is None or not hasattr(cls, "guide"):
         from ltx_pipelines_mlx.utils.args import ImageConditioningInput as cls  # the fork's NamedTuple
-        make_start = lambda path: cls(path=path, frame_idx=0, strength=1.0)
+        make_start = lambda path: cls(path=path, frame_idx=0, strength=start_strength)
         make_end = lambda path: cls(path=path, frame_idx=frames - 1, strength=1.0)
     else:
-        make_start = lambda path: cls.at(path, 0, 1.0)
+        make_start = lambda path: cls.at(path, 0, start_strength)
         make_end = lambda path: cls.guide(path, frames - 1, 1.0)
     images = [make_start(start)]
     if end:
         images.append(make_end(end))
     return images
+
+
+def configure_anchor_and_latents(pipe, request, output_path, extra, work, ffmpeg, width, height, frames):
+    """Apply first-shot anchoring and optionally persist the pipeline's final denoised video latent."""
+    anchor_image_path = request.get("anchor_image_path")
+    if request.get("anchor_to_shot_1"):
+        if not anchor_image_path:
+            raise ValueError("the first shot image is missing for anchoring")
+        require_images_support(pipe)
+        anchor = prepare_picture(ffmpeg, anchor_image_path, width, height, os.path.join(work, "anchor.png"))
+        extra["images"] = list(extra.get("images", [])) + conditioning_images(anchor, None, frames, ANCHOR_STRENGTH)
+        # The standard and Max pipelines both return the final denoised latent before VAE decoding.
+    latent_path = None
+    if request.get("keep_latents"):
+        latent_path = os.path.splitext(output_path)[0] + ".latent.safetensors"
+        original = pipe.generate_two_stage
+
+        def capture_latent(*args, **kwargs):
+            video_latent, audio_latent = original(*args, **kwargs)
+            mx.save_safetensors(latent_path, {"video": video_latent})
+            return video_latent, audio_latent
+
+        pipe.generate_two_stage = capture_latent
+    return latent_path
 
 
 def require_images_support(pipe):
@@ -464,6 +489,7 @@ def generate(request):
             start = prepare_picture(ffmpeg, request["image"], width, height, os.path.join(work, "start.png"))
             end = prepare_picture(ffmpeg, request["end_image"], width, height, os.path.join(work, "end.png")) if request.get("end_image") else None
             extra["images"] = conditioning_images(start, end, frames)
+        latent_path = configure_anchor_and_latents(pipe, request, request["output"], extra, work, ffmpeg, width, height, frames)
         pipe.generate_and_save(prompt=request["prompt"], output_path=engine_out, height=height, width=width, num_frames=frames, frame_rate=FPS, seed=int(request["seed"]), **extra)
         phase("encoding", 0)
         stage("save")
@@ -479,7 +505,10 @@ def generate(request):
         shutil.rmtree(work, ignore_errors=True)
         gc.collect()
         mx.clear_cache()
-    return {"width": real_width or width, "height": real_height or height, "frames": frames, "fps": FPS, "seed": int(request["seed"]), "ms": int((time.time() - started) * 1000), "peak_bytes": int(mx.get_peak_memory()), "audio": bool(has_sound), "loras": len(loras), "lora_mode": lora_mode if loras else None}
+    result = {"width": real_width or width, "height": real_height or height, "frames": frames, "fps": FPS, "seed": int(request["seed"]), "ms": int((time.time() - started) * 1000), "peak_bytes": int(mx.get_peak_memory()), "audio": bool(has_sound), "loras": len(loras), "lora_mode": lora_mode if loras else None}
+    if latent_path:
+        result["latent_path"] = latent_path
+    return result
 
 
 # ---- LTX25-EDIT-01: extend and retake ----

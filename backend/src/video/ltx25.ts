@@ -24,6 +24,12 @@ export const LTX25_GEN_VERSION = MANAGED_RUNTIMES.find((runtime) => runtime.name
 /** What a request's `model` may say for this engine, plus the model record's own id. */
 export const LTX25_MODEL_NAMES = ["ltx25-q8", "ltx25"] as const;
 export const LTX25_FPS = 24;
+/** Snap seconds to the nearest duration representable by the pack's 8k+1 pixel-frame rule. */
+export function snapFrames(seconds: number, fps = LTX25_FPS): number {
+  return 1 + Math.max(1, Math.round(seconds * fps / 8)) * 8;
+}
+/** LTX's distilled pipeline requires each dimension to be a multiple of 64. */
+export function snapSize(value: number): number { return Math.floor(value / 64) * 64; }
 
 const GB = 1_000_000_000;
 /** IC-LoRA Colorizer OS footprint on Max, M5 Max, 2026-11-07; admit at the measured footprint plus 5% headroom. */
@@ -76,7 +82,7 @@ export const LTX25_MAX_FRAMES = LTX25_MAX_SECONDS * LTX25_FPS + 1;
  * true one; a request may name the nominal size.
  */
 export function ltx25TrueSize(width: number, height: number): { width: number; height: number } {
-  return { width: Math.floor(width / 64) * 64, height: Math.floor(height / 64) * 64 };
+  return { width: snapSize(width), height: snapSize(height) };
 }
 /** The row of a size (nominal or true), or null when its true size was not measured. */
 export function ltx25Row(width: number, height: number): Ltx25Row | null {
