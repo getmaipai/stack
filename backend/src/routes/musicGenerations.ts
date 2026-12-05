@@ -51,6 +51,7 @@ const MusicRequestSchema = z.object({
   caption: z.string().optional().openapi({ description: `Genre, mood, instruments, voice, in words. At most ${MUSIC_MAX_TEXT_CHARS} characters.` }),
   lyrics: z.string().optional().openapi({ description: `The words, in ACE-Step's tagged form ([Verse], [Chorus]). At most ${MUSIC_MAX_TEXT_CHARS} characters. Left out: an instrumental.` }),
   instrumental: z.boolean().optional(),
+  origin: z.enum(["made_here", "owned_file"]).optional().openapi({ description: "cover only: owned_file says the source is a recording the person brought, in any format ffmpeg reads; the song's own words are then required (lyrics) unless instrumental is true. Every other task needs a song this Stack made." }),
   transcribe: z.boolean().optional().openapi({ description: "Transcribe the finished song locally and return the words once in this job result. Missing or empty transcription of a sung song fails the job without delivering audio." }),
   duration_s: z.number().optional().openapi({ description: `text2music only: ${MUSIC_MIN_SECONDS} to the tier's longest (240 on p128, 120 on p64), default ${MUSIC_DEFAULT_SECONDS}.` }),
   bpm: z.number().optional(), key: z.string().optional(), language: z.string().optional(),
@@ -61,7 +62,7 @@ const MusicRequestSchema = z.object({
   from_s: z.number().optional(), to_s: z.number().optional(),
   add_s: z.number().optional().openapi({ description: `extend: ${MUSIC_MIN_EXTEND_SECONDS} to ${MUSIC_MAX_EXTEND_SECONDS} seconds, default 20; the song may not pass the tier's longest.` }),
   at: z.enum(["start", "end"]).optional(),
-  strength: z.number().optional().openapi({ description: "cover: how far to move from the original, 0.1 to 1 (default 0.6)." }),
+  strength: z.number().optional().openapi({ description: "cover: 1 keeps the most of the original song, 0.1 changes the most (default 0.6)." }),
   edit: EditSchema.optional(),
   tier: TierFieldSchema,
   title: z.string().optional().openapi({ description: `Written into the file as its title. At most ${MAX_TITLE_CHARS} characters.` }),
@@ -253,9 +254,11 @@ musicV1Routes.openapi(postRoute, async (c) => {
     source = decodeSource(body.source);
     if (!source) return fail(c, 422, "bad_request", "The song could not be read. Send the m4a this Stack made, as base64.");
     if (source.length > MUSIC_MAX_SOURCE_BYTES) return fail(c, 413, "too_large", `The song is larger than ${MUSIC_MAX_SOURCE_BYTES / 1024 / 1024} MB.`);
-    if (!looksLikeM4a(source)) return fail(c, 422, "bad_request", "The song could not be read. Send the m4a this Stack made, as base64.");
+    const ownedCover = body.origin === "owned_file" && body.task === "cover";
+    if (!ownedCover && !looksLikeM4a(source)) return fail(c, 422, "bad_request", "The song could not be read. Send the m4a this Stack made, as base64.");
     if (body.source_sha256 !== undefined && body.source_sha256.toLowerCase() !== sha256Hex(source)) return fail(c, 422, "bad_request", "source_sha256 does not match the song sent. Send the stored bytes unchanged, with their own hash.");
-    if (!wasMadeHere(source)) return fail(c, 422, "source_not_made_here", NOT_MADE_HERE);
+    if (!ownedCover && !wasMadeHere(source)) return fail(c, 422, "source_not_made_here", NOT_MADE_HERE);
+    if (ownedCover && !body.instrumental && !(body.lyrics ?? "").trim()) return fail(c, 422, "lyrics_required", "Type the song's words, or let Home read them from the recording.");
   }
   // YUE2-STACK-01: a new song with words goes to the song-with-words engine when it is installed; everything else stays on base.
   const engine = chooseSongEngine(checked.fields);

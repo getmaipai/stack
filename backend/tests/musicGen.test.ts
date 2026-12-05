@@ -916,3 +916,16 @@ test("a Max song the computer can never hold ends with code never_fits and no di
   expect(status).toMatchObject({ state: "failed", code: "never_fits" });
   expect(status.error).not.toMatch(/\d/);
 });
+
+test("a cover of a file the person owns is accepted with its words, refused without them, and other tasks still refuse it", async () => {
+  musicGen.useDeps(scripted());
+  const mp3 = Buffer.from("ID3 a brought-in recording, not an m4a").toString("base64");
+  const owned = { task: "cover", caption: "jazz piano", lyrics: "[Verse]\nla la", source: mp3, origin: "owned_file", timeout_ms: 5000 };
+  expect((await post(owned)).status).toBe(200);
+  const noWords = await post({ ...owned, lyrics: undefined });
+  expect(noWords.status).toBe(422);
+  expect(await noWords.json()).toMatchObject({ code: "lyrics_required" });
+  expect((await post({ ...owned, lyrics: undefined, instrumental: true })).status).toBe(200);
+  expect((await post({ ...owned, origin: undefined })).status).toBe(422);
+  for (const task of ["repaint", "extend", "edit"]) expect([task, (await post({ ...owned, task, from_s: 0, to_s: 10, edit: { op: "fade" } })).status]).toEqual([task, 422]);
+});

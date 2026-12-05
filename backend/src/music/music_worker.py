@@ -283,7 +283,8 @@ def generate(request, workdir):
         raise ValueError("unknown task")
     caption = _text(request.get("caption"), "the description")
     lyrics = _text(request.get("lyrics"), "the lyrics")
-    instrumental = bool(request.get("instrumental")) or not lyrics
+    # A cover keeps its singer: only an explicit instrumental request makes it one (the route requires the words).
+    instrumental = bool(request.get("instrumental")) or (not lyrics and task != "cover")
     if instrumental:
         lyrics = "[Instrumental]"
     if not caption and instrumental:
