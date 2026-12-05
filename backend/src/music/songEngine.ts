@@ -22,13 +22,12 @@ import { YUE2CPP_MAX_SECONDS, YUE2CPP_MODEL_FILES, synthArgv, synthRequest } fro
 import { ensureYue2cppBuilt, yue2cppPaths, yue2cppReady } from "@/packs/yue2-3b-q8-gguf/yue2cppBuild";
 import { readdirSync } from "@/lib/fs";
 import {
-  MusicError, MusicGenService, musicGen, musicRoleState, workerHandle,
+  MusicError, MusicGenService, SONG_FINISH, musicGen, musicRoleState, workerHandle,
   type MusicGenDeps, type MusicRunFields, type MusicState, type WorkerHandle,
 } from "./musicGen";
 import type { RoleStateRecord } from "@/roles";
 import workerScript from "./yue2_worker.py" with { type: "file" };
 import finishAudioModule from "./finish_audio.py" with { type: "file" };
-import { packFor } from "@/packs/loader";
 import darwinArm64Requirements from "./song-gen.darwin-arm64.requirements.txt" with { type: "file" };
 
 // ---- the environment: its own small Python 3.12 environment (MLX, numpy, tiktoken, mlx-whisper, the ffmpeg binary), no torch ----
@@ -155,8 +154,7 @@ export function plannedWorker(inner: WorkerHandle, synth: string, runDir: string
         const requestFile = join(workdir, "request.json");
         const out = join(workdir, "song.wav");
         writeFileSync(requestFile, JSON.stringify(fields), { mode: 0o600 });
-        const pack = packFor("yue2-3b-q8-gguf")?.pack as { finish?: { lufs: number; true_peak_db: number } } | undefined;
-        const reply = await inner.send({ ...request, ...(pack?.finish ? { finish: pack.finish } : {}), seed: fields.seed, synth: { argv: synthArgv({ synth, modelsDir: request.ckpt_dir, request: requestFile, out }), workdir, out } }, options);
+        const reply = await inner.send({ ...request, finish: SONG_FINISH, seed: fields.seed, synth: { argv: synthArgv({ synth, modelsDir: request.ckpt_dir, request: requestFile, out }), workdir, out } }, options);
         return { ...reply, seed: reply.seed ?? fields.seed };
       } finally { rmSync(workdir, { recursive: true, force: true }); }
     },

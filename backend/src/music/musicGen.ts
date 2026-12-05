@@ -45,7 +45,9 @@ import { READY_TTL_MS } from "@/roles";
 import darwinArm64Requirements from "./music-gen.darwin-arm64.requirements.txt" with { type: "file" };
 import workerScript from "./music_worker.py" with { type: "file" };
 import finishAudioModule from "./finish_audio.py" with { type: "file" };
-import { packFor } from "@/packs/loader";
+
+/** One loudness for every finished song, whatever engine made it: about -14 LUFS integrated with a true peak at or under -1 dB. */
+export const SONG_FINISH = { lufs: -14, true_peak_db: -1 } as const;
 
 export const MUSIC_GEN_NAME = "music-gen";
 export const MUSIC_GEN_VERSION = MANAGED_RUNTIMES.find((runtime) => runtime.name === MUSIC_GEN_NAME)?.version ?? "ca1e85f";
@@ -463,8 +465,7 @@ export class MusicGenService {
       mkdirSync(input.outputDir, { recursive: true, mode: 0o700 });
       const output = join(input.outputDir, SONG_FILE);
       const runtime = this.deps.runtime();
-      const pack = packFor("ace-step-1-5-turbo")?.pack as { finish?: { lufs: number; true_peak_db: number } } | undefined;
-      const request: WorkerRequest = { ...input.fields, id: options.jobId, output, ckpt_dir: runtime.ckptDir, ffmpeg: runtime.ffmpeg, ...(pack?.finish ? { finish: pack.finish } : {}), ...(input.fields.transcribe && !input.fields.instrumental && runtime.whisperDir ? { whisper_dir: runtime.whisperDir } : {}), cache_gb: CACHE_GB } as WorkerRequest;
+      const request: WorkerRequest = { ...input.fields, id: options.jobId, output, ckpt_dir: runtime.ckptDir, ffmpeg: runtime.ffmpeg, finish: SONG_FINISH, ...(input.fields.transcribe && !input.fields.instrumental && runtime.whisperDir ? { whisper_dir: runtime.whisperDir } : {}), cache_gb: CACHE_GB } as WorkerRequest;
       const aborted = new Promise<never>((_, reject) => {
         const stop = () => { this.stopWorker(2_000); reject(new MusicError("cancelled", "Cancelled.", 499)); };
         if (options.signal?.aborted) stop(); else options.signal?.addEventListener("abort", stop, { once: true });

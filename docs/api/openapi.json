@@ -10512,6 +10512,12 @@
                           "bytes": {
                             "type": "integer"
                           },
+                          "lufs": {
+                            "type": "number"
+                          },
+                          "true_peak_db": {
+                            "type": "number"
+                          },
                           "revision": {
                             "type": "string",
                             "description": "The pinned revision of the model that made the song (absent for an edit that ran no model). Callers stamp provenance from this instead of keeping a model table."
@@ -10601,6 +10607,12 @@
                           },
                           "bytes": {
                             "type": "integer"
+                          },
+                          "lufs": {
+                            "type": "number"
+                          },
+                          "true_peak_db": {
+                            "type": "number"
                           },
                           "revision": {
                             "type": "string",
@@ -11016,6 +11028,12 @@
                           },
                           "bytes": {
                             "type": "integer"
+                          },
+                          "lufs": {
+                            "type": "number"
+                          },
+                          "true_peak_db": {
+                            "type": "number"
                           },
                           "revision": {
                             "type": "string",
