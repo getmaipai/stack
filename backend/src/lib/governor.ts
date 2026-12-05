@@ -195,7 +195,7 @@ type QueuedEntry = { request: GovernorRequest; settled: boolean; headSince: numb
 const queue: QueuedEntry[] = [];
 const refusalCounts = new Map<string, number>();
 const decisions: GovernorDecision[] = [];
-type ReclaimStep = { at: number; step: "pool_idle_wait" | "evict_pool" | "evict_idle" | "window_drain" | "window_wait" | "restart_chat"; itemId: string; bytes: number };
+type ReclaimStep = { at: number; step: "pool_idle_wait" | "evict_pool" | "evict_idle" | "window_drain" | "window_wait" | "restart_chat" | "ladder_shrink" | "ladder_wait"; itemId: string; bytes: number };
 const reclaimSteps = new Map<string, ReclaimStep[]>();
 let maxWindow: { state: "none" | "draining" | "open"; ownerId: string | null; since: number | null } = { state: "none", ownerId: null, since: null };
 export function getMaxWindow(): typeof maxWindow { return { ...maxWindow }; }
@@ -271,6 +271,8 @@ export function setReducedSwapFailed(failed: boolean): void { reducedSwapFailed 
 function drainCanStillBeHelped(owner: QueuedEntry, busy: (id: string) => boolean, shrinkPending: boolean, now: number): boolean {
   if (!reducedSwapFailed && liveReducedFreedBytes() > 0) return true;
   if (shrinkPending) return true;
+  // SHRINK-LADDER-01: a ladder step still to take (or one in flight) that would make the job fit keeps the never-fit clock stopped.
+  if (ladderActive() && (ladderBusy || (ladderSteps().length > 0 && ladderCanFit(owner.request)))) return true;
   for (const item of loaded.values()) {
     if (item.kind === "generator" || item.evicting || busy(item.id)) return true;
     if (item.pinned && item.class !== "reserved") return true;
@@ -332,7 +334,8 @@ function effectiveCapBytes(): number {
   return metalCapBytes === null ? osCap : Math.min(osCap, metalCapBytes);
 }
 export function defaultModelBudgetBytes(): number { return Math.min(Math.max(0, Math.floor(totalMemoryBytes * budgetPercent / 100) - GovernorRules.osMarginBytes), metalCapBytes ?? Number.POSITIVE_INFINITY); }
-export function setGovernorMemorySettings(values: { budgetPercent?: number; systemLowWaterPct?: number; systemLowWaterFloorBytes?: number; systemSustainedPolls?: number }): void {
+export function setGovernorMemorySettings(values: { budgetPercent?: number; systemLowWaterPct?: number; systemLowWaterFloorBytes?: number; systemSustainedPolls?: number; shrinkLadder?: boolean }): void {
+  if (values.shrinkLadder !== undefined) ladderEnabled = values.shrinkLadder;
   if (values.budgetPercent !== undefined && Number.isFinite(values.budgetPercent)) {
     budgetPercent = Math.min(100, Math.max(1, values.budgetPercent));
     tuning.osMarginBytes = Math.max(0, totalMemoryBytes - Math.floor(totalMemoryBytes * budgetPercent / 100)) + GovernorRules.osMarginBytes;
@@ -431,14 +434,20 @@ export function reducedRoomBytes(): number {
 
 /** The live loaded chat peak is authoritative; use the tier's standard peak only before chat has been loaded. */
 export function liveReducedFreedBytes(): number {
+  const saving = reducedSavings();
+  return saving.chat + saving.voice;
+}
+const isVoiceItem = (item: LoadedInternal): boolean => item.role === "voice" || item.id === "voice" || item.id.startsWith("tts");
+/** What Reduced frees from chat and from voice, apart (the shrink ladder counts the rest of each when it pauses voice or turns chat off). */
+function reducedSavings(): { chat: number; voice: number } {
   const chat = findResidentHost(loaded.values());
-  if (!chat || chat.id.includes("reduced")) return 0;
+  if (!chat || chat.id.includes("reduced")) return { chat: 0, voice: 0 };
   const reducedChatPeak = 5_700_000_000;
   const ledgerChatSaving = Math.max(0, chat.peakBytes - reducedChatPeak);
-  const voice = [...loaded.values()].find((item) => item.role === "voice" || item.id === "voice" || item.id.startsWith("tts"));
+  const voice = [...loaded.values()].find(isVoiceItem);
   const reducedVoicePeak = templateBehavior(activeTier).reducedVoicePeakBytes;
   const voiceSaving = voice && !voice.id.includes("reduced") ? Math.max(0, voice.peakBytes - reducedVoicePeak) : 0;
-  return ledgerChatSaving + voiceSaving;
+  return { chat: ledgerChatSaving, voice: voiceSaving };
 }
 
 export function neverFitCapacityBytes(request: GovernorRequest, reducedBytes = liveReducedFreedBytes()): number {
@@ -637,7 +646,8 @@ export function setAdmissionGate(gate: AdmissionGate | null): void { admissionGa
 /** Why a request is waiting, in the words the person sees: the same reasons the decision log gives, so an alert never says only "cannot admit". */
 function waitReasonFor(request: GovernorRequest): string {
   const gatedNow = gateVerdict(request, peakFor(request).bytes);
-  return windowHolds(request) ? "A Max job is waiting for the computer." : heldByCodingMode(request) ? "The large coding mode is holding this work." : !gatedNow.ok ? gatedNow.reason : pressure !== "normal" ? `Memory pressure is ${pressure}.` : "The current memory budget cannot admit the request.";
+  const ladderWait = ladderActive() ? getReclaimSteps(request.id).at(-1) : undefined;
+  return windowHolds(request) ? "A Max job is waiting for the computer." : heldByCodingMode(request) ? "The large coding mode is holding this work." : ladderHolds(request) ? LADDER_HOLD_TEXT : ladderWait?.step === "ladder_wait" ? LADDER_WAIT_TEXT : ladderWait?.step === "ladder_shrink" ? LADDER_SHRINK_TEXT : !gatedNow.ok ? gatedNow.reason : pressure !== "normal" ? `Memory pressure is ${pressure}.` : "The current memory budget cannot admit the request.";
 }
 /** A request that has waited this long raises the memory-wait alert even if it was only ever refused once. */
 const LONG_WAIT_ALERT_MS = 60_000;
@@ -660,6 +670,7 @@ function tierRulesHold(request: GovernorRequest, existing: LoadedInternal | unde
 
 function canAdmit(request: GovernorRequest, peakBytes: number): boolean {
   if (windowHolds(request)) return false;
+  if (ladderHolds(request)) return false;
   if (heldByCodingMode(request)) return false;
   if (memoryReadingDegraded) return false;
   // The Max owner is sized from the Max room, the same room the candidates and capabilities answers are built from (TIER-ROOM-01).
@@ -701,6 +712,238 @@ function wouldAdmitAfterFreeing(request: GovernorRequest, peakBytes: number, fre
   return loadedBytes() + overageBytes() - freedBytes + peakBytes <= effectiveCapBytes() && freeMemoryBytes + freedBytes - peakBytes >= workingMargin();
 }
 
+// ---- SHRINK-LADDER-01: a waiting job shrinks other roles (owner directive 2026-12-05) ----
+// A generator job that cannot fit now is let in by freeing other roles, in this order: (1) warm idle models go first (coding,
+// vision, the picture pool: the yield and eviction paths in the poll); (2) chat and voice go to Reduced, then judge, voice,
+// speech and embed are paused one at a time; (3) only if it still cannot fit, chat is turned off. One step per poll, only the
+// steps the job needs, never a role serving a request, and chat or voice only once the person's turn is over (the quiet window
+// the video shrink uses). When the job ends (and no other waiting job needs the room) every step is undone in reverse order and
+// each role is checked back. The setting `stack.memory.shrink_for_waiting_jobs` (default on) turns it off: the old rules hold exactly.
+
+/** One step of the ladder. `reduced` swaps chat (and voice) to the Reduced models; `pause` stops one role's process; `chat_off` stops chat. */
+export type LadderStep = { kind: "reduced" } | { kind: "pause"; role: string } | { kind: "chat_off" };
+/** The roles paused after Reduced, in this order. Chat comes last of all, as its own step. */
+export const LADDER_PAUSE_ROLES = ["judge", "tts", "stt", "embed"] as const;
+/** `done`: this call shrank it. `already`: it was already small or off (someone else's doing; the ladder does not undo it). `busy`: a request is running, asked again on a later poll. `failed`: it cannot be done; the ladder skips it for this job. */
+export type LadderShrinkResult = "done" | "already" | "busy" | "failed";
+/** `done` only after the role answered its post-load check. */
+export type LadderRestoreResult = "done" | "busy" | "failed";
+export interface ShrinkLadderActions {
+  shrink(step: LadderStep): Promise<LadderShrinkResult>;
+  restore(step: LadderStep): Promise<LadderRestoreResult>;
+  /** True while the role serves a request: it is never shrunk then. */
+  busy(role: string): boolean;
+  /** Epoch milliseconds of the latest chat, speech or voice request. */
+  lastInteractiveAt(): number | null;
+}
+/** A restore that keeps failing is given up after this many tries, with a health item that names the role. */
+export const LADDER_RESTORE_ATTEMPTS = 5;
+export const LADDER_HOLD_TEXT = "This waits for a bigger job that needs the memory now. It starts when that job has room or ends.";
+export const LADDER_WAIT_TEXT = "Waiting for a chat or voice request to finish before making room for this job.";
+export const LADDER_SHRINK_TEXT = "Making room for this job by shrinking other features. They come back when it ends.";
+let ladderEnabled = true;
+let ladderActions: ShrinkLadderActions | null = null;
+/** Wired once at start (daemon.ts). With no actions the ladder is off whatever the setting says, so nothing counts on room it cannot make. */
+export function setShrinkLadderActions(actions: ShrinkLadderActions | null): void { ladderActions = actions; }
+function ladderActive(): boolean { return ladderEnabled && ladderActions !== null; }
+type TakenStep = { step: LadderStep; role: string; owned: boolean; attempts: number };
+let ladder: { ownerId: string | null; served: Set<string>; taken: TakenStep[]; failed: Set<string>; workersAsked: Set<string>; waitSince: { id: string; at: number } | null } = { ownerId: null, served: new Set(), taken: [], failed: new Set(), workersAsked: new Set(), waitSince: null };
+let ladderBusy = false;
+const stepKey = (step: LadderStep): string => step.kind === "pause" ? `pause:${step.role}` : step.kind;
+/** What the ladder holds now, for status views and tests. */
+export function getShrinkLadder(): { enabled: boolean; active: boolean; ownerId: string | null; taken: Array<{ step: string; role: string; owned: boolean }> } {
+  return { enabled: ladderEnabled, active: ladderActive(), ownerId: ladder.ownerId, taken: ladder.taken.map((taken) => ({ step: stepKey(taken.step), role: taken.role, owned: taken.owned })) };
+}
+function ledgerItemsOfRole(role: string): LoadedInternal[] {
+  return [...loaded.values()].filter((item) => item.kind !== "generator" && (item.id === role || item.role === role || (role === "tts" && isVoiceItem(item))));
+}
+function isLadderItem(item: LoadedInternal): boolean {
+  const host = residentHostRole();
+  return item.kind !== "generator" && ((host !== null && (item.id === host || item.role === host)) || LADDER_PAUSE_ROLES.some((role) => ledgerItemsOfRole(role).includes(item)));
+}
+function reservedBytesNow(): number { return [...loaded.values()].filter((item) => item.class === "reserved").reduce((sum, item) => sum + item.peakBytes, 0); }
+interface PlannedStep { step: LadderStep; role: string; bytes: number }
+/** The steps still open, in ladder order, each with what it frees on the live ledger. */
+function ladderSteps(): PlannedStep[] {
+  const host = residentHostRole() ?? PRIMARY_ROLE;
+  const closed = new Set([...ladder.taken.map((taken) => stepKey(taken.step)), ...ladder.failed]);
+  const steps: PlannedStep[] = [];
+  const saving = reducedSavings();
+  const reducedPlanned = !closed.has("reduced") && saving.chat + saving.voice > 0;
+  if (reducedPlanned) steps.push({ step: { kind: "reduced" }, role: host, bytes: saving.chat + saving.voice });
+  for (const role of LADDER_PAUSE_ROLES) {
+    const step: LadderStep = { kind: "pause", role };
+    if (closed.has(stepKey(step))) continue;
+    const items = ledgerItemsOfRole(role).filter((item) => !item.pinned && !item.evicting);
+    const bytes = items.reduce((sum, item) => sum + item.peakBytes + overageOf(item.id), 0) - (role === "tts" && reducedPlanned ? saving.voice : 0);
+    if (items.length > 0 && bytes > 0) steps.push({ step, role, bytes });
+  }
+  const chat = findResidentHost(loaded.values());
+  if (chat && !chat.pinned && !closed.has("chat_off")) {
+    const bytes = chat.peakBytes + overageOf(chat.id) - (reducedPlanned ? saving.chat : 0);
+    if (bytes > 0) steps.push({ step: { kind: "chat_off" }, role: host, bytes });
+  }
+  return steps;
+}
+/** Bytes the warm models (and finished workers) still hold that step 1 gives back on its own: idle, inside their grace, or serving a request they will finish first. Pinned items and running generators are not counted. */
+function warmPendingBytes(exceptId: string): number {
+  return [...loaded.values()].filter((item) => item.id !== exceptId && item.class !== "reserved" && !item.pinned && item.kind !== "generator" && (item.kind === "jit" || item.id === "image-pool")).reduce((sum, item) => sum + item.peakBytes + overageOf(item.id), 0);
+}
+/** Whether the job would pass canAdmit's memory and level tests with `freedBytes` gone, `reservedFreedBytes` of it from reserved roles. The memory watchdog's gate is not asked (it reads real memory, which the roles to be freed still hold). */
+function fitsAfterFreeing(request: GovernorRequest, peakBytes: number, freedBytes: number, reservedFreedBytes: number, reducedClosed: boolean): boolean {
+  const existing = loaded.get(request.id);
+  const growth = Math.max(0, peakBytes - (existing?.peakBytes ?? 0));
+  if (loadedBytes() + overageBytes() - freedBytes + growth > effectiveCapBytes()) return false;
+  if (freeMemoryBytes + freedBytes - growth < workingMargin()) return false;
+  if (!request.tier) return true;
+  const reserved = Math.max(0, reservedBytesNow() - reservedFreedBytes);
+  const resident = Math.max(0, Math.min(effectiveCapBytes() - reserved, totalMemoryBytes - reserved - workingMargin()));
+  const maxOwner = request.tier === "max" && request.caller !== "dev" && request.caller !== "test" && maxWindow.ownerId === request.id;
+  return peakBytes <= tierCapBytes(request.tier, maxOwner && !reducedClosed ? resident + reducedRoomBytes() : resident);
+}
+/** Whether the whole ladder (step 1 included) would let the job in on the live ledger. */
+function ladderCanFit(request: GovernorRequest): boolean {
+  const steps = ladderSteps();
+  const stepBytes = steps.reduce((sum, step) => sum + step.bytes, 0);
+  return fitsAfterFreeing(request, peakFor(request).bytes, warmPendingBytes(request.id) + stepBytes, stepBytes, true);
+}
+/** SHRINK-LADDER-01: the most a job could get with every warm model gone and every ladder role shrunk or off. Only pinned items and the reserved roles outside the ladder (wake word, router, rerank) stay. A level's own cap still applies (Standard and Boost are shares of the room left for jobs). */
+export function ladderCapacityBytes(request: GovernorRequest): number {
+  const kept = [...loaded.values()].filter((item) => item.id !== request.id && item.kind !== "generator" && (item.pinned || (item.class === "reserved" && !isLadderItem(item))));
+  const keptBytes = kept.reduce((sum, item) => sum + item.peakBytes, 0);
+  const keptReserved = kept.filter((item) => item.class === "reserved").reduce((sum, item) => sum + item.peakBytes, 0);
+  const room = Math.max(0, Math.min(effectiveCapBytes() - keptBytes, totalMemoryBytes - keptBytes - workingMargin()));
+  if (!request.tier) return room;
+  const resident = Math.max(0, Math.min(effectiveCapBytes() - keptReserved, totalMemoryBytes - keptReserved - workingMargin()));
+  return Math.min(room, tierCapBytes(request.tier, resident));
+}
+/** True once no job the ladder shrank for is waiting or running. */
+function ladderOwnerDone(): boolean {
+  for (const id of ladder.served) {
+    if (queue.some((entry) => !entry.settled && entry.request.id === id)) return false;
+    if (loaded.get(id)?.kind === "generator") return false;
+  }
+  return true;
+}
+/** SHRINK-LADDER-01: what waits for the job: a role the ladder paused or turned off stays off while the job waits or runs, and a coding model that yields to generators is not loaded back ahead of a waiting job the ladder can make fit (the 2026-12-05 Boost wait: the coding model went for the job and the next coding request loaded it again within a second, 25 minutes running). */
+function ladderHolds(request: GovernorRequest): boolean {
+  if (!ladderActive()) return false;
+  if (ladder.served.size > 0 && !ladderOwnerDone()) {
+    const role = request.role ?? request.id;
+    if (ladder.taken.some((taken) => taken.owned && taken.step.kind !== "reduced" && taken.role === role)) return true;
+  }
+  if (request.kind === "jit" && request.yieldsToGenerators) {
+    return queue.some((entry) => !entry.settled && entry.request.kind === "generator" && entry.request.id !== request.id && !windowHolds(entry.request) && !heldByCodingMode(entry.request) && ladderCanFit(entry.request));
+  }
+  return false;
+}
+/** The first waiting entry the ladder works for: the Max owner while the window drains, otherwise the first entry not held back by the ladder itself. */
+function ladderHead(): QueuedEntry | undefined {
+  const maxOwner = maxWindow.state === "draining" ? queue.find((entry) => !entry.settled && entry.request.id === maxWindow.ownerId) : undefined;
+  return maxOwner ?? queue.find((entry) => !entry.settled && !ladderHolds(entry.request));
+}
+const LADDER_STEP_TEXT: Record<LadderStep["kind"], (role: string) => string> = {
+  reduced: () => "A job was waiting for memory, so chat and voice moved to their smaller Reduced models for the length of the job.",
+  pause: (role) => `A job was waiting for memory, so ${ROLES[role as keyof typeof ROLES]?.label ?? role} was paused for the length of the job.`,
+  chat_off: () => "A job needed more memory than anything else could give, so chat was turned off for the length of the job. It comes back when the job ends.",
+};
+
+/** One look at the ladder per poll: undo it when its jobs are done, otherwise take the next step the waiting job needs. */
+function ladderTick(now: number, unloadItem: (id: string) => Promise<boolean | void> | boolean | void): void {
+  const actions = ladderActions;
+  if (!actions || ladderBusy || chatYieldBusy || memoryReadingDegraded) return;
+  // Turned off mid-job: nothing new is shrunk, but what was shrunk still comes back when its jobs are done.
+  if (!ladderEnabled && ladder.taken.length === 0) return;
+  if (ladder.taken.length === 0 && ladder.served.size > 0 && ladderOwnerDone()) clearLadder();
+  if (ladder.taken.length > 0 && ladderOwnerDone()) {
+    // Another waiting job the shrunk ledger can fit takes the ladder over, so chat is not put back only to be shrunk again.
+    const next = queue.find((entry) => !entry.settled && entry.request.kind === "generator" && !windowHolds(entry.request) && !heldByCodingMode(entry.request) && ladderCanFit(entry.request));
+    if (next) { ladder.ownerId = next.request.id; ladder.served.add(next.request.id); return; }
+    // The job's warm worker (kept for a next job that is not coming) goes first, so the roles have their memory back.
+    for (const id of ladder.served) {
+      const item = loaded.get(id);
+      if (!item || item.kind !== "jit" || item.evicting || ladder.workersAsked.has(id)) continue;
+      ladder.workersAsked.add(id);
+      item.evicting = true;
+      const token = item.token;
+      void (async () => {
+        let unloaded: boolean | void = undefined;
+        try { unloaded = await unloadItem(id); } catch { unloaded = false; }
+        if (unloaded === false) { item.evicting = false; return; }
+        decide("Unloaded", "The job that made room is done, so its worker went to give the memory back.", id);
+        if (loaded.get(id) === item && item.token === token) { loaded.delete(id); freeMemoryBytes += item.peakBytes; }
+      })();
+    }
+    // Asked once: one that declined (busy, or no worker to stop) does not keep the roles from coming back.
+    if ([...ladder.served].some((id) => loaded.get(id)?.evicting)) return;
+    const last = ladder.taken.at(-1)!;
+    if (!last.owned) { ladder.taken.pop(); if (ladder.taken.length === 0) clearLadder(); return; }
+    ladderBusy = true;
+    void actions.restore(last.step).then((result) => {
+      if (result === "done") {
+        ladder.taken.pop();
+        decide("Restored", last.step.kind === "reduced" ? "The job is done, so chat and voice are back on their usual models." : `The job is done, so ${ROLES[last.role as keyof typeof ROLES]?.label ?? last.role} is back and answered its check.`, last.role);
+        if (last.step.kind === "chat_off") resolveHealth("shrink-ladder-chat-off");
+      } else if (result === "failed") {
+        last.attempts++;
+        if (last.attempts >= LADDER_RESTORE_ATTEMPTS) {
+          ladder.taken.pop();
+          const label = ROLES[last.role as keyof typeof ROLES]?.label ?? last.role;
+          decide("Not restored", `${label} did not come back after the job.`, last.role);
+          raise({ code: `shrink-ladder-restore-failed.${last.role}`, severity: "warning", title: `${label} did not come back after a big job`, text: `The Stack paused ${label} so a job fit, and could not start it again after the job ended. It starts again with the next request.`, cause: `${LADDER_RESTORE_ATTEMPTS} tries to start ${label} again failed its check.`, fix: { label: "Restart engine", action: "restart_engine" } });
+          if (last.step.kind === "chat_off") resolveHealth("shrink-ladder-chat-off");
+        }
+      }
+      if (ladder.taken.length === 0) clearLadder();
+    }).catch(() => { last.attempts++; }).finally(() => { ladderBusy = false; });
+    return;
+  }
+  if (!ladderEnabled) return;
+  const head = ladderHead();
+  if (!head || head.request.kind !== "generator" || windowHolds(head.request) || heldByCodingMode(head.request) || pressure !== "normal") return;
+  const peak = peakFor(head.request).bytes;
+  if (canAdmit(head.request, peak)) return;
+  // A job already running finishes first: its memory comes back on its own, and a Max job runs alone (tierRulesHold).
+  if ([...loaded.values()].some((item) => item.kind === "generator" && item.id !== head.request.id)) return;
+  if (!tierRulesHold(head.request, loaded.get(head.request.id))) return;
+  // Step 1 first: when the warm models alone make room (the yield and eviction paths unload them; a busy one finishes its request first), nothing else is shrunk.
+  const warm = warmPendingBytes(head.request.id);
+  if (fitsAfterFreeing(head.request, peak, warm, 0, false)) return;
+  const steps = ladderSteps();
+  const total = steps.reduce((sum, step) => sum + step.bytes, 0);
+  // The ladder cannot make it fit: nothing is shrunk for nothing (the never-fit check or the Max drain decides).
+  if (steps.length === 0 || !fitsAfterFreeing(head.request, peak, warm + total, total, true)) return;
+  const next = steps[0]!;
+  if (ladder.waitSince?.id !== head.request.id) ladder.waitSince = { id: head.request.id, at: now };
+  const quietSeconds = head.request.quietSeconds ?? 60;
+  const maxWaitSeconds = head.request.quietMaxWaitSeconds === null ? Number.POSITIVE_INFINITY : head.request.quietMaxWaitSeconds ?? 600;
+  const interactiveAt = actions.lastInteractiveAt();
+  const quiet = interactiveAt === null || now - interactiveAt >= quietSeconds * 1000;
+  const waitedOut = now - ladder.waitSince.at >= maxWaitSeconds * 1000;
+  // Never a role serving a request (its work is never cut off), and the person's chat or voice turn finishes first.
+  const busyRoles = next.step.kind === "reduced" ? [next.role, "tts"] : [next.role];
+  if (busyRoles.some((role) => actions.busy(role)) || (!quiet && !waitedOut)) { reclaim(head.request.id, "ladder_wait", next.role, 0, now); return; }
+  ladder.ownerId = head.request.id;
+  ladder.served.add(head.request.id);
+  ladderBusy = true;
+  const waiting = head.request.id;
+  void actions.shrink(next.step).then((result) => {
+    if (result === "done" || result === "already") {
+      ladder.taken.push({ step: next.step, role: next.role, owned: result === "done", attempts: 0 });
+      if (result === "done") {
+        decide(next.step.kind === "reduced" ? "Reduced" : next.step.kind === "chat_off" ? "Turned off" : "Paused", LADDER_STEP_TEXT[next.step.kind](next.role), next.role);
+        reclaim(waiting, "ladder_shrink", next.role, next.bytes, now);
+        if (next.step.kind === "chat_off") raise({ code: "shrink-ladder-chat-off", severity: "info", title: "Chat is off while a big job runs", text: "A job needed more memory than anything else could give, so chat was turned off. It comes back by itself when the job ends.", cause: `${waiting} needed about ${formatGb(peak)} GB.` });
+      }
+    } else if (result === "failed") {
+      ladder.failed.add(stepKey(next.step));
+      decide("Kept", `${ROLES[next.role as keyof typeof ROLES]?.label ?? next.role} could not be shrunk for a waiting job, so the next step is tried.`, next.role);
+    }
+    else if (result === "busy") reclaim(waiting, "ladder_wait", next.role, 0, now); // a request started meanwhile: asked again on a later poll
+  }).catch(() => { ladder.failed.add(stepKey(next.step)); }).finally(() => { ladderBusy = false; });
+}
+function clearLadder(): void { ladder = { ownerId: null, served: new Set(), taken: [], failed: new Set(), workersAsked: new Set(), waitSince: null }; }
+
 /** QUEUE-FIT-01: only a generator that is not reserved passes a waiting job; chat, voice and the warm models keep their own rules. */
 function canBackfill(request: GovernorRequest): boolean { return request.kind === "generator" && requestClass(request) !== "reserved"; }
 /** A waiting job closes the way once smaller jobs have been admitted past it and it has waited `backfillMaxWaitMs`: it is never starved. */
@@ -708,7 +951,7 @@ function agedOut(entry: QueuedEntry, now = Date.now()): boolean { return entry.p
 const BACKFILL_TEXT = "A smaller job fit beside the work running, so it went ahead of one that is still waiting.";
 const BACKFILL_CLOSED_TEXT = "A bigger job has waited long enough, so nothing starts ahead of it now. This starts after it.";
 /** The queued jobs a new or waiting job would pass: those that cannot be admitted themselves right now. */
-function waitingAhead(request: GovernorRequest): QueuedEntry[] { return queue.filter((entry) => !entry.settled && entry.request.id !== request.id && !canAdmit(entry.request, peakFor(entry.request).bytes)); }
+function waitingAhead(request: GovernorRequest): QueuedEntry[] { return queue.filter((entry) => !entry.settled && entry.request.id !== request.id && !canAdmit(entry.request, peakFor(entry.request).bytes) && !ladderHolds(entry.request)); }
 
 /** One look at the queue in order, used after a release and on every poll. A job that fits is admitted even when a bigger one before it still waits; once a waiting job has been passed for `backfillMaxWaitMs`, nothing more goes past it. */
 function admitFromQueue(): void {
@@ -717,7 +960,8 @@ function admitFromQueue(): void {
   while (index < queue.length) {
     const entry = queue[index]!;
     if (entry.settled) { queue.splice(index, 1); continue; }
-    if (!canAdmit(entry.request, peakFor(entry.request).bytes)) { blocked.push(entry); index++; continue; }
+    // An entry the shrink ladder holds back (a paused role, a yielding coding model) waits for the job; it is not a job others pass.
+    if (!canAdmit(entry.request, peakFor(entry.request).bytes)) { if (!ladderHolds(entry.request)) blocked.push(entry); index++; continue; }
     const passing = blocked.length > 0 && canBackfill(entry.request);
     if (passing && blocked.some((waiting) => agedOut(waiting))) {
       if (!entry.closedLogged) { entry.closedLogged = true; decide("Held", BACKFILL_CLOSED_TEXT, entry.request.id, "backfill_closed", entry.request.caller); }
@@ -743,7 +987,8 @@ export async function admit(request: GovernorRequest): Promise<GovernorHandle | 
   const peak = peakFor(request);
   const reducedBytes = request.caller === "dev" || request.caller === "test" ? 0 : liveReducedFreedBytes();
   const tierFit = fitsEverForTier(request, { reducedFreedBytes: reducedBytes });
-  const maxCapacity = neverFitCapacityBytes(request, reducedBytes);
+  // SHRINK-LADDER-01: with the ladder on, a job is refused only when it would not fit even with every other role shrunk, paused or off.
+  const maxCapacity = ladderActive() && request.kind === "generator" ? Math.max(neverFitCapacityBytes(request, reducedBytes), ladderCapacityBytes(request)) : neverFitCapacityBytes(request, reducedBytes);
   if (tierFit.peakBytes > maxCapacity) {
     logNeverFit(request, maxCapacity, tierFit.peakBytes);
     const reason = request.tier ? NEVER_FITS_MESSAGE : neverFitReason(request);
@@ -851,6 +1096,7 @@ export async function pauseAll(): Promise<void> {
   setRunState("pausing");
   closeMaxWindow();
   queue.length = 0;
+  clearLadder();
   for (const item of [...loaded.values()]) {
     if (item.grewRaised) resolveHealth(`resident-memory-grew.${item.id}`);
     loaded.delete(item.id);
@@ -1153,7 +1399,8 @@ export function startGovernor(options: StartGovernorOptions): () => void {
     // the job wait; it is asked again on the next poll. Residents are never
     // asked: only items that declared `yieldsToGenerators` are.
     if (unloadItem && queue.length > 0) {
-      const head = queue.find((entry) => !entry.settled);
+      // An entry the shrink ladder holds back (the yielding coding model itself, queued) is not the job it yields to.
+      const head = queue.find((entry) => !entry.settled && !ladderHolds(entry.request));
         if (head && head.request.kind === "generator" && !heldByCodingMode(head.request)) {
         const yielding = [...loaded.values()].filter((item) => item.kind === "jit" && item.yieldsToGenerators && !item.evicting && !item.pinned);
         const headPeak = peakFor(head.request).bytes;
@@ -1176,7 +1423,7 @@ export function startGovernor(options: StartGovernorOptions): () => void {
     // A video job still held after idle helpers were offered: chat is the
     // priority, but its window may shrink once for the length of the job
     // (DESIGN-chat-memory-yields-to-generators-2026-10-27). Video only.
-    const activeQueue = queue.filter((entry) => !entry.settled);
+    const activeQueue = queue.filter((entry) => !entry.settled && !ladderHolds(entry.request));
     const head = activeQueue[0];
     if (head && head.headSince === null) head.headSince = now;
     for (const entry of queue) if (entry !== head && !entry.settled) entry.headSince = null;
@@ -1228,6 +1475,8 @@ export function startGovernor(options: StartGovernorOptions): () => void {
         void options.restartChat().then((done) => { if (done) { chatOverageRestartCount++; decide("Restarted", `A ${head.request.role ?? "generator"} job was waiting and chat had grown ${(chatOverage / GB).toFixed(1)} GB past its admitted size, so chat was restarted between turns.`, PRIMARY_ROLE); reclaim(waiting, "restart_chat", PRIMARY_ROLE, chatOverage, now); } }).catch(() => {}).finally(() => { chatYieldBusy = false; });
       }
     }
+    // SHRINK-LADDER-01: Reduced, the pauses and chat off for a job nothing lighter could let in, and undoing them after.
+    ladderTick(now, unloadItem);
     // Every poll tries the queue head, not only on a pressure or floor edge:
     // a request can be queued by the working margin alone (free dipped under
     // peak + margin while an engine loaded) with neither edge ever firing.
@@ -1252,7 +1501,7 @@ export function startGovernor(options: StartGovernorOptions): () => void {
         }
       }
       admitFromQueue();
-      const head = (maxWindow.state === "draining" ? queue.find((entry) => entry.request.id === maxWindow.ownerId) : undefined) ?? queue[0];
+      const head = (maxWindow.state === "draining" ? queue.find((entry) => entry.request.id === maxWindow.ownerId) : undefined) ?? (ladderActive() ? queue.find((entry) => !entry.settled && !ladderHolds(entry.request)) : queue[0]);
       if (head && unloadItem && !head.settled && !canAdmit(head.request, peakFor(head.request).bytes)) {
         const required = peakFor(head.request).bytes;
         const room = roomAfterEvictionForTier(head.request, (id) => options.busy?.(id) ?? false, now);
@@ -1318,6 +1567,7 @@ export function __resetGovernorForTests(): void {
   reclaimSteps.clear();
   maxWindow = { state: "none", ownerId: null, since: null };
   drainStuck = null; reducedSwapFailed = false;
+  ladderEnabled = true; ladderActions = null; ladderBusy = false; clearLadder();
   reducedWatch = { ownerId: null, looks: 0, tripped: false, last: null };
   tuning = {
     pollMs: GovernorRules.pollMs,

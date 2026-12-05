@@ -12,7 +12,7 @@ import { AsyncLocalStorage } from "node:async_hooks";
 import { emit } from "@/lib/events";
 import { markAdultJob } from "@/lib/adultView";
 import { noteComponentUse } from "@/lib/componentUse";
-import { admit, forgetLoadedItem, hasWarmWorkerUnload, unloadWarmWorker, generatorsHeldByMode, getGovernorStatus, getMaxWindow, getReclaimSteps, getRunState, GovernorRules, NEVER_FITS_MESSAGE, neverFitCapacityBytes, logNeverFit, liveReducedFreedBytes, peakFor, release, withdraw, type AdmissionCaller, type GovernorHandle, type GovernorRequest, type JobTier } from "@/lib/governor";
+import { admit, forgetLoadedItem, hasWarmWorkerUnload, unloadWarmWorker, generatorsHeldByMode, getGovernorStatus, getMaxWindow, getReclaimSteps, getRunState, GovernorRules, LADDER_SHRINK_TEXT, LADDER_WAIT_TEXT, NEVER_FITS_MESSAGE, neverFitCapacityBytes, logNeverFit, liveReducedFreedBytes, peakFor, release, withdraw, type AdmissionCaller, type GovernorHandle, type GovernorRequest, type JobTier } from "@/lib/governor";
 import { heavyGate, isolationRules } from "@/lib/heavyGate";
 import { memoryLevel, PAUSED_LOW_MEMORY, STOPPED_FOR_MEMORY_MAX, waitingText } from "@/lib/memoryState";
 import { ROLES } from "@/roles";
@@ -419,7 +419,7 @@ async function admitJob(jobId: string, request: GovernorRequest, preempt: Promis
   const refreshQueuedStatus = (): void => {
     const latest = getReclaimSteps(request.id).at(-1);
     const maxWaiting = getGovernorStatus().queue.some((entry) => entry.id !== request.id && entry.tier === "max");
-    const status = maxWaiting ? "A Max job is waiting for the computer. This one starts after it." : latest?.step === "pool_idle_wait" ? "Waiting for the picture model to go idle (up to 2 minutes), then making room." : latest?.step === "evict_pool" ? "Put the picture model away to make room." : latest?.step === "evict_idle" ? "Put an idle model away to make room." : latest?.step === "window_drain" ? MAX_DRAIN_STATUS : latest?.step === "window_wait" ? MAX_WAIT_STATUS : generatorsHeldByMode(request.tier) ? HELD_BY_MODE_TEXT : waitingText(peak, answer.position);
+    const status = maxWaiting ? "A Max job is waiting for the computer. This one starts after it." : latest?.step === "pool_idle_wait" ? "Waiting for the picture model to go idle (up to 2 minutes), then making room." : latest?.step === "evict_pool" ? "Put the picture model away to make room." : latest?.step === "evict_idle" ? "Put an idle model away to make room." : latest?.step === "window_drain" ? MAX_DRAIN_STATUS : latest?.step === "window_wait" ? MAX_WAIT_STATUS : latest?.step === "ladder_wait" ? LADDER_WAIT_TEXT : latest?.step === "ladder_shrink" ? LADDER_SHRINK_TEXT : generatorsHeldByMode(request.tier) ? HELD_BY_MODE_TEXT : waitingText(peak, answer.position);
     if (getJob(jobId)?.status !== status) updateJob(jobId, { status });
   };
   refreshQueuedStatus();

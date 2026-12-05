@@ -64,6 +64,7 @@ import { admin } from "@/db/schema";
 import { readMetalCapBytes } from "@/lib/metalCap";
 import { setMetalCapBytes, getGovernorStatus } from "@/lib/governor";
 import { wireMaxWindowReduced } from "@/lib/maxWindowReduced";
+import { wireShrinkLadder } from "@/lib/shrinkLadder";
 import { resetReducedChatOnBoot } from "@/lib/reducedChatLease";
 import { setupHomeModeRuntime } from "@/lib/homeModeRuntime";
 import { startFeatureModes } from "@/lib/featureModesRuntime";
@@ -119,6 +120,8 @@ async function serve(): Promise<void> {
   // TIER-ROUTES-01: the Max window swaps chat to Reduced and back by itself.
   resetReducedChatOnBoot();
   wireMaxWindowReduced();
+  // SHRINK-LADDER-01: a waiting job may shrink other roles (stack.memory.shrink_for_waiting_jobs, default on).
+  wireShrinkLadder();
   // The governor's working margin follows the machine's tier from here on.
   const { tier, stop: stopTierWatch } = await setMachineTierFromHardware();
   await setupHomeModeRuntime(settingValues()["stack.engines.coding.home_mode"] === "coding" ? "coding" : "normal");

@@ -66,6 +66,8 @@ Under **More**, click **Add a chat model** and paste a link to a model on Huggin
 
 When memory is tight, features wait in line. Under **More**, **Which feature goes first** sets who is served first. Use the up and down buttons.
 
+When a picture, video or song needs more memory than is free, the Stack makes room in steps. It puts idle models away first, then moves chat and voice to their smaller models and pauses the helpers one at a time. Only as a last step does it turn chat off. It waits for any answer in progress to finish, and everything comes back when the job ends. To turn this off, use the setting **Let a waiting job shrink other roles**.
+
 ## Check what fits this computer
 
 At the bottom, **Setup for this computer** shows which ready-made size (16, 32, 64 or 128 GB and up) matches your memory and what each feature would do on it. **Use Matched** applies the ready-made setup. **Keep my own choices** checks your choices for fit and turns nothing on or off for you.

@@ -2423,6 +2423,7 @@ export type RetireCause =
   | "route-models-unload"
   | "free-memory"
   | "idle-unload"
+  | "shrink-ladder"
   // Other retirements
   | "start-failed"
   | "replaced-by-launch"
