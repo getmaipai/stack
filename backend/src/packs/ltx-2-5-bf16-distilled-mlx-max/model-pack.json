@@ -71,7 +71,7 @@
           "schedule": "ltx-distilled-8-4",
           "prompt_format": "ltx-paragraph",
           "label": "Better",
-          "description": "1024x576 detail, with sound"
+          "description": "Sharper detail, with sound"
         },
         {
           "level": "max",
@@ -109,7 +109,7 @@
             }
           ],
           "label": "Full HD",
-          "description": "1920x1088 with crop and unsharp finish, admitted by memory"
+          "description": "Full HD with a finish pass, when this computer has room"
         }
       ],
       "sheet_layout": {
