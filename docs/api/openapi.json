@@ -60626,6 +60626,20 @@
                             "type": "string",
                             "minLength": 1
                           },
+                          "audience": {
+                            "type": "string",
+                            "enum": [
+                              "everyone",
+                              "admin"
+                            ]
+                          },
+                          "group": {
+                            "type": "string",
+                            "enum": [
+                              "standard",
+                              "recordings"
+                            ]
+                          },
                           "engine": {
                             "type": "string",
                             "minLength": 1
