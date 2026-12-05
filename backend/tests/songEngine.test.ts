@@ -66,6 +66,7 @@ beforeEach(() => {
   __setGovernorTuningForTestsOnly({ totalMemoryBytes: 128 * GB, freeMemoryBytes: 90 * GB, tier: "p128" });
   registerMusicJobs();
   musicGen.useDeps(scripted(base)); yueSong.useDeps(scripted(words));
+  (musicGen as unknown as { lastSuccessAt: number | null }).lastSuccessAt = null; (yueSong as unknown as { lastSuccessAt: number | null }).lastSuccessAt = null;
 });
 afterEach(clean);
 
@@ -208,4 +209,17 @@ test("a computer with only the song model installed still has music: the role an
   expect(await post({ ...song })).toBeDefined();
   const roles = await (await app.request("/stack/v1/roles")).json() as { roles: Array<{ id: string; state: { state: string } }> };
   expect(roles.roles.find((role) => role.id === "music")!.state.state).not.toBe("notInstalled");
+});
+
+test("after a good song the unloaded engine reads idle and the music role reads ready, not needs-setup", async () => {
+  musicGen.useDeps({ ...scripted(base), installed: () => false });
+  yueSong.useDeps({ ...scripted(words), installed: () => true });
+  const cold = await (await app.request("/stack/v1/music")).json() as { music: { state: string } };
+  expect(cold.music.state).toBe("needs-setup");
+  (yueSong as unknown as { lastSuccessAt: number | null }).lastSuccessAt = Date.now();
+  const warm = await (await app.request("/stack/v1/music")).json() as { music: { state: string } };
+  expect(warm.music.state).toBe("idle");
+  const roles = await (await app.request("/stack/v1/roles")).json() as { roles: Array<{ id: string; state: { state: string } }> };
+  expect(roles.roles.find((role) => role.id === "music")!.state.state).toBe("ready");
+  (yueSong as unknown as { lastSuccessAt: number | null }).lastSuccessAt = null;
 });

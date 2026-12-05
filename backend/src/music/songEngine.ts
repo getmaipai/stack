@@ -25,7 +25,7 @@ import {
   MusicError, MusicGenService, SONG_FINISH, musicGen, musicRoleState, workerHandle,
   type MusicGenDeps, type MusicRunFields, type MusicState, type WorkerHandle,
 } from "./musicGen";
-import type { RoleStateRecord } from "@/roles";
+import { READY_TTL_MS, type RoleStateRecord } from "@/roles";
 import workerScript from "./yue2_worker.py" with { type: "file" };
 import finishAudioModule from "./finish_audio.py" with { type: "file" };
 import darwinArm64Requirements from "./song-gen.darwin-arm64.requirements.txt" with { type: "file" };
@@ -173,14 +173,19 @@ export function musicStatusAll(): ReturnType<MusicGenService["status"]> {
   if (!yueSong.hasModels()) return base;
   const song = yueSong.status();
   const best = STATE_RANK[song.state] > STATE_RANK[base.state] ? song : base;
-  return { ...best, models: base.models || song.models };
+  // A worker that unloaded after a good song is idle and ready, not "needs setup".
+  const state = best.state === "needs-setup" && recentSuccess(musicGen, yueSong) ? "idle" : best.state;
+  return { ...best, state, models: base.models || song.models };
 }
+const recentSuccess = (...services: MusicGenService[]): boolean => services.some((service) => service.hasModels() && service.lastSuccess !== null && Date.now() - service.lastSuccess <= READY_TTL_MS);
 const ROLE_RANK: Record<string, number> = { ready: 3, loaded: 2, installed: 1, notInstalled: 0 };
 /** The music role's state for /stack/v1/roles: the better of the two engines'. */
 export function musicRoleStateAll(now = Date.now()): RoleStateRecord {
   const base = musicRoleState(musicGen, now);
   if (!yueSong.hasModels()) return base;
   const song = musicRoleState(yueSong, now);
+  const last = [musicGen, yueSong].filter((service) => service.hasModels()).map((service) => service.lastSuccess).filter((at): at is number => at !== null && now - at <= READY_TTL_MS).sort((a, b) => b - a)[0];
+  if (last !== undefined) return { state: "ready", since: base.since, checkedAt: new Date(last).toISOString() };
   return (ROLE_RANK[song.state] ?? 0) > (ROLE_RANK[base.state] ?? 0) ? song : base;
 }
 export const songWorkerAlive = (): boolean => musicGen.workerAlive || yueSong.workerAlive;
