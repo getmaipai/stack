@@ -302,6 +302,11 @@ export function concatCopyArgs(ffmpeg: string, listFile: string, out: string): s
   return [...BASE(ffmpeg), "-f", "concat", "-safe", "0", "-i", listFile, "-map", "0:v:0", "-map", "0:a:0?", "-c", "copy", ...FASTSTART, out];
 }
 
+/** Stable, user-readable reason for a concat seam that may need inspection. */
+export function concatSeamReason(left: Clip, right: Clip): "stream_copy_boundary" | "format_normalized" {
+  return concatCompatible([left, right]) ? "stream_copy_boundary" : "format_normalized";
+}
+
 /** Re-encode every clip to the first clip's size and rate (letterboxed, never stretched) and a 48 kHz stereo layout; a clip with no sound gets silence. */
 export function concatEncodeArgs(ffmpeg: string, clips: Clip[], out: string): string[] {
   const target = videoOf(clips[0]!.probe)!;
@@ -323,8 +328,9 @@ export function concatEncodeArgs(ffmpeg: string, clips: Clip[], out: string): st
     }
   });
   parts.push(`${joined.join("")}concat=n=${clips.length}:v=1:a=${anyAudio ? 1 : 0}[v]${anyAudio ? "[a]" : ""}`);
+  if (anyAudio) parts.push("[a]loudnorm=I=-16:TP=-1.5:LRA=11,aresample=48000,alimiter=limit=0.95:level=0[a_norm]");
   args.push("-filter_complex", parts.join(";"), "-map", "[v]");
-  if (anyAudio) args.push("-map", "[a]");
+  if (anyAudio) args.push("-map", "[a_norm]");
   args.push("-sn", "-dn", ...ENCODE_V);
   if (anyAudio) args.push(...ENCODE_A);
   args.push(...FASTSTART, out);

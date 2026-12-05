@@ -1,5 +1,23 @@
 export interface ClipSeries { luma: number[]; diff: number[]; sharpness: number[]; flow?: Array<{ at_s: number; dx: number; dy: number; zoom: number }>; }
 
+export interface TakeQaFinding { code: string; severity: "problem" | "note"; message: string; at_s?: number; }
+
+/** Conservative take triage from the same sampled frames media.check already decodes. */
+export function takeQaFindings(series: ClipSeries, fps: number, durationSeconds: number): TakeQaFinding[] {
+  const findings: TakeQaFinding[] = [];
+  const n = Math.min(series.luma.length, series.diff.length, series.sharpness.length);
+  if (n === 0) return [{ code: "take_no_frames", severity: "problem", message: "No video frames could be checked." }];
+  const black = series.luma.filter((value) => value < 12).length;
+  if (black / n >= 0.25) findings.push({ code: "take_black_frames", severity: "problem", message: "A quarter or more of the sampled frames are nearly black." });
+  let frozenRun = 0; let longestFrozen = 0;
+  for (const diff of series.diff) { frozenRun = diff < 0.5 ? frozenRun + 1 : 0; longestFrozen = Math.max(longestFrozen, frozenRun); }
+  if (longestFrozen >= Math.max(3, Math.ceil(fps * 1.5))) findings.push({ code: "take_frozen_section", severity: "problem", message: "The take contains a sustained frozen section.", at_s: (longestFrozen - 1) / fps });
+  const jumps = series.diff.flatMap((value, index) => value > 90 ? [index] : []);
+  if (jumps.length) findings.push({ code: "take_visual_jump", severity: "note", message: "The take has an abrupt visual change; check whether it is an intentional cut.", at_s: jumps[0]! / fps });
+  if (durationSeconds < 2) findings.push({ code: "take_short", severity: "note", message: "This take is under two seconds; confirm it covers the intended beat." });
+  return findings;
+}
+
 function flowPair(a: Uint8Array, b: Uint8Array, w: number, h: number): { dx: number; dy: number; zoom: number } {
   const step = Math.max(1, Math.floor(Math.min(w, h) / 24));
   const points: Array<[number, number]> = [];

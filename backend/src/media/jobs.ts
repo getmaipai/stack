@@ -14,7 +14,7 @@ import { probeFile, type ProbeResult } from "./probe";
 import { idleArgv, spawnRunner, type Runner, type RunResult } from "./run";
 import { defaultToolbox, MediaToolError, type MediaToolbox } from "./tools";
 import { mkdirSync } from "@/lib/fs";
-import { concatCompatible, concatCopyArgs, concatEncodeArgs, concatListLine, crossfadeArgs, transitionArgs, crossfadeMinLength, concatMembers, EditInput, editInputProblem, fadeArgs, frameArgs, gainArgs, hasKeyframeAt, keyframeArgs, MAX_EDIT_SECONDS, muteArgs, overlayArgs, trimArgs, reframeArgs, gradeArgs, filmLookArgs, captureLookArgs, letterboxArgs, speedArgs, speedRampArgs, reverseArgs, reverseDurationProblem, freezeArgs, loopArgs, kenBurnsArgs, fpsBoostArgs, flipArgs, rotateArgs, sharpenArgs, denoiseArgs, rippleArgs, pipArgs, captionsArgs, titleCardArgs, creditsArgs, creditsLayout, intermediateArgs, audioMatchesVideo, loopPassSeconds, type Clip } from "./editOps";
+import { concatCompatible, concatCopyArgs, concatEncodeArgs, concatListLine, concatSeamReason, crossfadeArgs, transitionArgs, crossfadeMinLength, concatMembers, EditInput, editInputProblem, fadeArgs, frameArgs, gainArgs, hasKeyframeAt, keyframeArgs, MAX_EDIT_SECONDS, muteArgs, overlayArgs, trimArgs, reframeArgs, gradeArgs, filmLookArgs, captureLookArgs, letterboxArgs, speedArgs, speedRampArgs, reverseArgs, reverseDurationProblem, freezeArgs, loopArgs, kenBurnsArgs, fpsBoostArgs, flipArgs, rotateArgs, sharpenArgs, denoiseArgs, rippleArgs, pipArgs, captionsArgs, titleCardArgs, creditsArgs, creditsLayout, intermediateArgs, audioMatchesVideo, loopPassSeconds, type Clip } from "./editOps";
 import { SPATIAL_LINES } from "./spatialRender";
 import { spatialFailure, spatialSoundClip, type SpatialOutcome } from "./spatialSound";
 import { cutoutClip, CUTOUT_FAILED, CUTOUT_MODEL_MISSING, CUTOUT_NO_MEMORY, CUTOUT_NO_SUBJECT } from "./cutout";
@@ -28,7 +28,7 @@ import { VerifyInput, runVerify } from "./verify";
 import { roughCutPrecheck, runRoughCut } from "./roughCut";
 import { COMPANION_MAKER_DEADLINES_MS, COMPANION_MAKER_KINDS, companionMakerPrecheck, companionMakerRunner, type CompanionMakerKind } from "./companionMaker";
 import { RECORDED_SPEECH_PEAK_BYTES } from "@/recordedSpeech/recordedSpeech";
-import { seriesFromFrames } from "./clipCheck";
+import { seriesFromFrames, takeQaFindings, type TakeQaFinding } from "./clipCheck";
 import { registerSegmentsJob } from "@/segments/service/service";
 import { createHash } from "node:crypto";
 import { egressFetch } from "@/egress/door";
@@ -233,7 +233,7 @@ async function runProbe(job: Job, signal: AbortSignal, progress: JobProgress): P
   try { return { ...await probeFile(mediaDeps.run, tools.ffprobe!, path, signal), elapsed_ms: mediaDeps.now() - started }; } catch (error) { if (signal.aborted) throw error; throw fail({ code: "unreadable", message: error instanceof Error ? error.message : String(error) }); }
 }
 
-export interface CheckResult { duration_s: number; fps: number; frames: number; width: number; height: number; luma: number[]; diff: number[]; sharpness: number[]; flow?: Array<{ at_s: number; dx: number; dy: number; zoom: number }>; elapsed_ms: number; }
+export interface CheckResult { duration_s: number; fps: number; frames: number; width: number; height: number; luma: number[]; diff: number[]; sharpness: number[]; findings: TakeQaFinding[]; problems: TakeQaFinding[]; notes: TakeQaFinding[]; flow?: Array<{ at_s: number; dx: number; dy: number; zoom: number }>; elapsed_ms: number; }
 async function readRawFrames(args: string[], frameSize: number, signal: AbortSignal, onFrame: (frame: Uint8Array) => void): Promise<RunResult> {
   const child = Bun.spawn(idleArgv(args), { stdin: "ignore", stdout: "pipe", stderr: "pipe" });
   let aborted = false; const kill = () => { aborted = true; try { child.kill("SIGTERM"); } catch { /* exited */ } };
@@ -274,7 +274,9 @@ async function runCheck(job: Job, signal: AbortSignal, progress: JobProgress): P
   });
   if (raw.aborted || signal.aborted) throw new Error("Cancelled.");
   if (raw.code !== 0 || count === 0) throw fail({ code: "unreadable", message: "The video frames could not be decoded. Choose another video file and try again." });
-  return { duration_s: probe.duration_s ?? count / input.fps, fps: input.fps, frames: count, width, height, luma, diff, sharpness, ...(input.flow ? { flow } : {}), elapsed_ms: mediaDeps.now() - started };
+  const duration = probe.duration_s ?? count / input.fps;
+  const findings = takeQaFindings({ luma, diff, sharpness }, input.fps, duration);
+  return { duration_s: duration, fps: input.fps, frames: count, width, height, luma, diff, sharpness, findings, problems: findings.filter((finding) => finding.severity === "problem"), notes: findings.filter((finding) => finding.severity === "note"), ...(input.flow ? { flow } : {}), elapsed_ms: mediaDeps.now() - started };
 }
 
 // ---- media.fetch ----
@@ -783,7 +785,7 @@ async function runCompanionClip(job: Job, signal: AbortSignal, progress: JobProg
 }
 
 // ---- media.edit (EDITOR-11) ----
-export interface EditResult { path: string; size_bytes: number; container: "mp4" | "mov" | "webm" | "png"; duration_s: number | null; width: number | null; height: number | null; video_codec: string | null; audio_codec: string | null; streams: ProbeResult["streams"]; steps: Array<{ op: string; action: string }>; elapsed_ms: number;
+export interface EditResult { path: string; size_bytes: number; container: "mp4" | "mov" | "webm" | "png"; duration_s: number | null; width: number | null; height: number | null; video_codec: string | null; audio_codec: string | null; streams: ProbeResult["streams"]; steps: Array<{ op: string; action: string; seam_reasons?: Array<string> }>; elapsed_ms: number;
   /** SPATIAL-03: present when the edit has a spatial_sound step. files[0] is the stereo result (the same file as `path`); with surround, files[1] is the 5.1 sibling next to it. */
   files?: Array<{ role: "stereo" | "surround_5_1"; name: string; path: string; size_bytes: number; audio_codec: string | null; channels: number | null }>;
   spatial?: SpatialOutcome;
@@ -844,7 +846,7 @@ async function runEdit(job: Job, signal: AbortSignal, progress: JobProgress): Pr
       const target = last ? partial : join(work, `step${i}.${op.op === "frame" ? "png" : "mp4"}`);
       const label = `step ${i + 1} of ${input.ops.length}: ${op.op}`;
       progress({ status: label, percent: Math.round((i / input.ops.length) * 100) });
-      let args: string[]; let action = "encode"; let expected = clip.probe.duration_s ?? 0;
+      let args: string[]; let action = "encode"; let expected = clip.probe.duration_s ?? 0; let seam_reasons: string[] | undefined;
       let copyFallback: string[] | null = null; // the encode that replaces a stream-copy join whose sound came out a different length from its picture
       const needsVideo = (what: string) => { if (!clip.probe.has_video) throw fail({ code: "bad_input", message: `Step ${i + 1} (${what}) needs a picture and the clip has none.` }); };
       if (op.op === "trim") {
@@ -1019,6 +1021,7 @@ async function runEdit(job: Job, signal: AbortSignal, progress: JobProgress): Pr
         const clips: Clip[] = [clip, ...members.map((index) => ({ path: sources[index]!, probe: probes[index]! }))];
         clips.forEach((member, position) => { if (!member.probe.has_video) throw fail({ code: "bad_input", message: `${position === 0 ? "The clip" : `File ${members[position - 1]! + 1}`} has no picture, so it cannot be joined into a film.` }); });
         expected = clips.reduce((sum, member) => sum + (member.probe.duration_s ?? 0), 0);
+        seam_reasons = clips.slice(1).map((member, seamIndex) => concatSeamReason(clips[seamIndex]!, member));
         tooLong("The joined film", expected);
         if (concatCompatible(clips)) {
           const list = join(work, `list${i}.txt`);
@@ -1058,7 +1061,7 @@ async function runEdit(job: Job, signal: AbortSignal, progress: JobProgress): Pr
         }
       }
       if (result.code !== 0 || !existsSync(target)) throw fail({ code: "failed", message: `The edit could not be made at step ${i + 1} (${op.op}). Open Details for what the tool said.`, detail: result.stderr.trim().split("\n").slice(-6).join("\n").slice(-1200) });
-      steps.push({ op: op.op, action });
+      steps.push({ op: op.op, action, ...(seam_reasons ? { seam_reasons } : {}) });
       const made = await probe(target, `The result of step ${i + 1}`);
       if (op.op !== "frame") tooLong(`The result of step ${i + 1}`, made.duration_s);
       clip = { path: target, probe: made };

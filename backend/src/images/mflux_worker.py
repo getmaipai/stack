@@ -35,6 +35,7 @@ def send(message):
 
 import mlx.core as mx  # noqa: E402
 from PIL import Image, ImageFilter  # noqa: E402
+from mask_blend import feather_alpha  # noqa: E402; MaxFilter dilation precedes the GaussianBlur in feather_alpha.
 
 from mflux.models.common.config.model_config import ModelConfig  # noqa: E402
 from mflux.utils.exceptions import StopImageGenerationException  # noqa: E402
@@ -302,7 +303,6 @@ def edit(request):
     source = Image.open(request["image"]).convert("RGB")
     width, height = source.size
     mask = Image.open(request["mask"]).convert("L").resize((width, height), Image.LANCZOS) if request.get("mask") else None
-    mask = mask.point(lambda v: 255 if v > 127 else 0) if mask is not None else None
     region = request.get("region")
     box = (0, 0, width, height)
     if region:
@@ -358,8 +358,7 @@ def edit(request):
         alpha = Image.new("L", crop.size, 0)
         alpha.paste(255, (int(float(region[0]) * width) - box[0], int(float(region[1]) * height) - box[1], int((float(region[0]) + float(region[2])) * width) - box[0], int((float(region[1]) + float(region[3])) * height) - box[1]))
     if alpha is not None:
-        if feather > 0:
-            alpha = alpha.filter(ImageFilter.GaussianBlur(feather))
+        alpha = feather_alpha(alpha, feather)
         edited = Image.composite(edited, crop, alpha)
     output = source.copy()
     output.paste(edited, box[:2])

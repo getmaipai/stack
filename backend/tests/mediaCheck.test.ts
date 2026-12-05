@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { seriesFromFrames } from "@/media/clipCheck";
+import { seriesFromFrames, takeQaFindings } from "@/media/clipCheck";
 import { afterEach, beforeEach } from "bun:test";
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -56,6 +56,15 @@ test("global flow estimates a three pixel right shift", () => {
   const result = seriesFromFrames([first, shifted], w, h, true);
   expect(result.flow).toHaveLength(1);
   expect(result.flow![0]!.dx).toBeCloseTo(3, 0);
+});
+
+test("take QA separates sustained black/frozen problems from abrupt-cut and short-take notes", () => {
+  const bad = takeQaFindings({ luma: [0, 0, 0, 0], diff: [0, 0, 0, 0], sharpness: [0, 0, 0, 0] }, 2, 1);
+  expect(bad.filter((finding) => finding.severity === "problem").map((finding) => finding.code)).toContain("take_black_frames");
+  expect(bad.filter((finding) => finding.severity === "problem").map((finding) => finding.code)).toContain("take_frozen_section");
+  expect(bad.filter((finding) => finding.severity === "note").map((finding) => finding.code)).toContain("take_short");
+  const cut = takeQaFindings({ luma: [80, 180], diff: [0, 120], sharpness: [1, 1] }, 12, 3);
+  expect(cut).toEqual([expect.objectContaining({ code: "take_visual_jump", severity: "note", at_s: 1 / 12 })]);
 });
 
 test("media.check refuses paths outside allowed folders", async () => {

@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { concatCopyArgs, creditsArgs, creditsLayout, crossfadeTiming, intermediateArgs, kenBurnsArgs, loopArgs, loopSeamSeconds, overlayArgs, transitionArgs, trimArgs, concatEncodeArgs, type Clip } from "@/media/editOps";
+import { concatCopyArgs, concatSeamReason, creditsArgs, creditsLayout, crossfadeTiming, intermediateArgs, kenBurnsArgs, loopArgs, loopSeamSeconds, overlayArgs, transitionArgs, trimArgs, concatEncodeArgs, type Clip } from "@/media/editOps";
 import { audioMatchesVideo } from "@/media/editOps";
 import { normalizeProbe, probeFile } from "@/media/probe";
 import { spawnRunner } from "@/media/run";
@@ -80,6 +80,14 @@ describe("3 encode quality", () => {
   test("cards are tagged too", () => {
     const text = creditsArgs("ffmpeg", makeClip(), "/o.mp4", { op: "credits", lines: [{ name: "A" }], background: "black", text_color: "white", speed: 60 }, "/f.ttf").join(" ");
     expect(text).toContain(tags);
+  });
+  test("joined audio is loudness corrected and seams explain their compatibility", () => {
+    const a = makeClip("/a.mp4"); const b = makeClip("/b.mp4");
+    const encoded = graphOf(concatEncodeArgs("ffmpeg", [a, b], "/o.mp4"));
+    expect(encoded).toContain("loudnorm=I=-16:TP=-1.5:LRA=11");
+    expect(encoded).toContain("[a_norm]");
+    expect(concatSeamReason(a, b)).toBe("stream_copy_boundary");
+    expect(concatSeamReason(a, makeClip("/different.mp4", 6, 320))).toBe("format_normalized");
   });
 });
 
