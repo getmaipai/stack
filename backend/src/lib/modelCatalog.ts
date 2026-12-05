@@ -1257,6 +1257,7 @@ export const LTX25_MAX_GEMMA_FOLDER = "gemma4-12b-ltx-v1";
 const LTX25_MAX_PRIMARY = "spatial_upscaler_x2_v1_1.safetensors";
 /** Files the worker checks before it runs a Max clip. */
 export const LTX25_MAX_REQUIRED_FILES = ["transformer-distilled.safetensors", "connector.safetensors", "vae_decoder.safetensors", "vae_encoder.safetensors", "audio_vae.safetensors", "vocoder.safetensors", LTX25_MAX_PRIMARY, `${LTX25_MAX_GEMMA_FOLDER}/model.safetensors`, `${LTX25_MAX_GEMMA_FOLDER}/tokenizer.json`, `${LTX25_MAX_GEMMA_FOLDER}/config.json`, "config.json", "embedded_config.json"];
+export const LTX25_MAX_AUDIO_TO_VIDEO_FILE = "diffusion_models/ltx-2.5-22b-dev-transformer-bf16.safetensors";
 const LTX25_MAX_FILES = data.LTX25_MAX_FILES;
 export const STACK_VIDEO_LTX25_MAX_MODEL: CatalogModelLike = {
   id: STACK_VIDEO_LTX25_MAX_MODEL_ID,

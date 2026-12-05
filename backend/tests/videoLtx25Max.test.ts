@@ -59,6 +59,13 @@ test("the Max model names map to the ltx25max quality; the Standard names keep t
   for (const name of ["ltx25-q8", "ltx25", STACK_VIDEO_LTX25_MODEL_ID]) expect(qualityOfModelName(name)).toBe("ltx25");
 });
 
+test("audio_file is passed to the Max worker request only", () => {
+  const paths = { modelDir: "/models/max", tokenizerDir: `/models/max/${LTX25_MAX_GEMMA_FOLDER}`, textEncoderDir: `/models/max/${LTX25_MAX_GEMMA_FOLDER}` };
+  const input: VideoRunInput = { prompt: "speaking", negativePrompt: null, imagePath: "/tmp/start.png", audioFile: "/tmp/speech.wav", width: 1024, height: 576, frames: 97, seed: 1, loras: [], outputDir: "/tmp" };
+  expect(buildWorkerRequest("ltx25max", paths, input, "j", "/tmp/o.mp4", "/tmp/p.jpg").audio_file).toBe("/tmp/speech.wav");
+  expect(buildWorkerRequest("ltx25", { modelDir: "/models/q8", tokenizerDir: "/models/q8/text_encoder", textEncoderDir: "/models/q8/text_encoder" }, input, "j", "/tmp/o.mp4", "/tmp/p.jpg").audio_file).toBeUndefined();
+});
+
 test("a Max clip (1024x576, 10 s, 241 frames) runs on its own runtime, and its worker request carries the pack's Gemma folder and profile max", async () => {
   videoGen.useDeps(scripted());
   const response = await post({ prompt: "four smurfs talk", model: "ltx25-max", size: "1024x576", seconds: 10, seed: 7, timeout_ms: 5000 });
@@ -223,8 +230,9 @@ test("the status route reports the Max quality: its own pack, environment and th
   expect(max).toMatchObject({ id: STACK_VIDEO_LTX25_MAX_MODEL_ID, audio: true, image_to_video: true, end_image: true, installed: false, ready: false, licence: { id: "ltx-2.x-community-2026-08-11" } });
   expect(max.limits).toMatchObject({ max_seconds: 10, default_size: "1024x576", size_step: 64, max_frames: 241 });
   expect(max.environment).toMatchObject({ engine: expect.stringContaining("ltx25-max-gen"), version: LTX25_MAX_GEN_VERSION, ready: false });
-  expect(max.install.models.map((model) => model.id)).toEqual([STACK_VIDEO_LTX25_MAX_MODEL_ID]);
-  expect(max.install.download_bytes).toBe(STACK_VIDEO_LTX25_MAX_MODEL.download!.approx_bytes);
+  expect(max.install.models.map((model) => model.id)).toEqual([STACK_VIDEO_LTX25_MAX_MODEL_ID, "ltx-2-5-22b-dev-transformer-bf16"]);
+  expect(max.audio_to_video).toBe(false);
+  expect(max.install.download_bytes).toBeGreaterThan(STACK_VIDEO_LTX25_MAX_MODEL.download!.approx_bytes);
   const profiles = max.profiles as Array<Record<string, unknown>>;
   expect(profiles).toHaveLength(2);
   expect(profiles[0]).toMatchObject({ name: "max", size: "1024x576", width: 1024, height: 576, max_seconds: 10, max_frames: 241, peak_gb: 48.6, admit_gb: 51, short_peak_gb: null, peak_gb_picture: 58.6, admit_gb_picture: 61.5, short_peak_gb_picture: null });

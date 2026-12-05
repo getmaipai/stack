@@ -355,6 +355,21 @@ test("worker: lora_pairs and check_loras accept ComfyUI pairs and refuse kohya, 
   expect(run.out[6]).toBe("('lora_keys_unsupported', 'plain')");
 });
 
+test("worker: the audio-to-video pipeline receives audio_path and the fitted start image, while ordinary clips keep DistilledPipeline", () => {
+  const dir = mkdtempSync(join(tmpdir(), "ltx25-a2v-py-")); scratch.push(dir);
+  const run = python([
+    "class A2V:\n    def __init__(self, **kw): self.kw = kw; self.prompt_encoder = types.SimpleNamespace(gemma_model_id=kw.get('gemma_model_id'))\n    def generate_and_save(self, prompt, output_path, audio_path, height, width, num_frames, frame_rate, seed, image): self.seen = (audio_path, image)",
+    "mod = types.ModuleType('ltx_pipelines_mlx.a2vid_two_stage'); mod.A2VidPipelineTwoStage = A2V; sys.modules['ltx_pipelines_mlx'] = types.ModuleType('ltx_pipelines_mlx'); sys.modules['ltx_pipelines_mlx.a2vid_two_stage'] = mod",
+    "m._install_patches = lambda p: None; p = m._pipeline(sys.argv[2], '/gemma', 'audio_to_video'); p.generate_and_save(prompt='x', output_path='o', audio_path='/audio.wav', height=576, width=1024, num_frames=97, frame_rate=24, seed=1, image='/fitted.png'); print(p.seen)",
+    "class Distilled:\n    def __init__(self, **kw): self.prompt_encoder = types.SimpleNamespace(gemma_model_id=kw.get('gemma_model_id'))\n    def generate_and_save(self, images=None): self.images = images",
+    "d = types.ModuleType('ltx_pipelines_mlx.distilled'); d.DistilledPipeline = Distilled; sys.modules['ltx_pipelines_mlx.distilled'] = d",
+    "core = types.ModuleType('ltx_core_mlx'); core.__path__=[]; model = types.ModuleType('ltx_core_mlx.model'); model.__path__=[]; trans = types.ModuleType('ltx_core_mlx.model.transformer'); trans.__path__=[]; tm = types.ModuleType('ltx_core_mlx.model.transformer.model'); tm.X0Model = type('X0Model', (), {'__call__': lambda self: None}); sys.modules.update({'ltx_core_mlx':core,'ltx_core_mlx.model':model,'ltx_core_mlx.model.transformer':trans,'ltx_core_mlx.model.transformer.model':tm})",
+    "p = m._pipeline(sys.argv[2], '/gemma', 'generate'); print(type(p).__name__)",
+  ].join("\n"), dir);
+  expect(run.err).toBe("");
+  expect(run.out).toEqual(["('/audio.wav', '/fitted.png')", "Distilled"]);
+});
+
 test("worker: shot-one anchor adds frame-zero image conditioning and keep_latents saves the denoised latent", () => {
   const dir = mkdtempSync(join(tmpdir(), "ltx25-anchor-py-")); scratch.push(dir);
   const run = python([

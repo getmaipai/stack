@@ -32,6 +32,9 @@ import { ltx25LoraAdmitBytes, ltx25LoraMode, ltx25LoraProfile, ltx25PackTransfor
 import { checkEdit, EditSourceError, editRuntime, ltx25EditAdmitBytes, ltx25MaxEditSupported, LTX25_EDIT_EXTEND_MAX_SECONDS, LTX25_EDIT_EXTEND_MIN_SECONDS, LTX25_EDIT_RETAKE_MAX_SECONDS, LTX25_EDIT_RETAKE_MIN_SECONDS, LTX25_MAX_EDIT_MEASURED, planSource, probeSource, type Ltx25EditKind } from "@/video/ltx25Edit";
 import { H3_MIN_SECONDS } from "@/video/h3";
 import { MediaPathError, resolveReadable } from "@/media/paths";
+import { probeFile } from "@/media/probe";
+import { defaultToolbox } from "@/media/tools";
+import { spawnRunner } from "@/media/run";
 import { stashClip, unstashClip, videoFailure, videoPreviewPath, videoProgress, videoTracker, VIDEO_JOB_KIND, type StashedClip } from "@/video/jobs";
 import { LTX25_ICLORA_PEAK_BYTES, LTX25_INGREDIENTS_PEAK_BYTES, LTX25_INGREDIENTS_HEIGHT, LTX25_INGREDIENTS_MAX_SECONDS, LTX25_INGREDIENTS_MAX_SHEETS, LTX25_INGREDIENTS_MIN_SECONDS, LTX25_INGREDIENTS_WIDTH, ltx25IngredientsFrames } from "@/video/ltx25";
 import { sha256OfFile } from "@/lib/fileHash";
@@ -50,6 +53,7 @@ const VideoRequestSchema = z.object({
   prompt: z.string().trim().min(1).max(VIDEO_MAX_PROMPT_CHARS),
   negative_prompt: z.string().max(VIDEO_MAX_PROMPT_CHARS).optional().openapi({ description: "Accepted. The distilled FastWan model runs without guidance, so it has no effect on the clip." }),
   image: z.string().optional().openapi({ description: "Image to video: the first frame, base64 (a data: URL is fine), PNG, JPEG or WebP, at most 20 MB. image_source is optional. On `ltx25-q8` and `ltx25-max` the picture is the first frame: it is fitted to the clip's true size (scaled to fill, centre-cropped, never stretched) by the Stack." }),
+  audio_file: z.string().min(1).max(4096).optional().openapi({ description: "LIPSYNC-G6, `ltx25-max` only: a local WAV, MP3 or M4A path. Requires a start `image`; the clip length is snapped to LTX-2.5's frame rule from the audio duration and the original audio is muxed into the result." }),
   end_image: z.string().optional().openapi({ description: "Image to video, last frame: a second picture the clip ends on, same encoding, types and 20 MB limit as `image`. Needs `image` (422 bad_image without it). Only `ltx25-q8` and `ltx25-max` take one; Quick answers 422 reference_unsupported." }),
   size: z.string().regex(/^\d{3,4}x\d{3,4}$/).optional().openapi({ description: `<width>x<height>. Quick: multiples of ${VIDEO_SIZE_STEP}, area at most ${VIDEO_MAX_PIXELS} pixels (832x480; 480x832 also fits), default ${VIDEO_DEFAULT_SIZE}. ltx25-q8: only 512x256 (up to 10 s), 640x320 and 768x448 (up to 5 s); the nominal 512x288 and 640x352 are accepted and made at the true size, which the reply reports; anything else is refused (bad_size). ltx25-max: only 1024x576 (up to 10 s). Each side at least ${VIDEO_MIN_SIDE}.`, example: VIDEO_DEFAULT_SIZE }),
   source_video: z.string().min(1).max(4096).optional().openapi({ description: "LTX25-EDIT-01, `ltx25-max` only: an absolute path to the clip to edit, a file inside a media folder Home declared (or the Stack's media job folder), the same rule `media.edit` uses for its inputs, so a clip of 100s of MB is never sent as base64. Needs exactly one of `extend_seconds` and `retake_from_seconds`. The Stack reads it, never changes it, and keeps no copy past the job. The source must have a picture and a sound track, be 25 to 241 frames (about 1 to 10 seconds), and be at least 768x448: a source that is not on the measured size table or not at 24 a second is re-made by the Stack's ffmpeg first (scaled to fill and centre-cropped, never stretched), and the result carries the true size. Refusals are 422 `bad_source`, `bad_source_audio`, `source_not_found` and the media path codes." }),
@@ -274,6 +278,7 @@ videoV1Routes.openapi(postRoute, async (c) => {
   const quality = qualityOfModelName(unnamed?.model ?? body.model);
   if (body.model === "detailed" || body.model === "ltx-2-3-distilled-mlx") return fail(c, 422, "retired_model", "The Detailed video model was retired. Use ltx25-q8 or ltx25-max.");
   if (!quality) return fail(c, 422, "unknown_model", "That video model is not one this computer has. Use quick, ltx25-q8 or ltx25-max.");
+  if (body.audio_file !== undefined && (quality !== "ltx25max" || body.image === undefined || body.end_image !== undefined)) return fail(c, 422, "audio_to_video_unsupported", "Audio-driven video needs ltx25-max with a start picture and no end picture.");
   const spec = VIDEO_SPECS[quality];
   const engine = engineOfQuality(quality);
   // VF-CAPS-01: the LTX-2.5 and H3 qualities are checked against the operation rows (video/caps.ts); Quick has none and keeps its own checks below.
@@ -299,7 +304,31 @@ videoV1Routes.openapi(postRoute, async (c) => {
   if (typeof size === "string") return fail(c, 422, "bad_size", size);
   if ((quality === "h3" || quality === "h3stream") && requestedLevel !== "standard" && requestedLevel !== "boost") return fail(c, 422, "level_not_served", `MiniMax H3 does not serve ${requestedLevel} quality. Choose Standard or Boost quality.`);
   // Legacy outcome kept (API changes are additive): H3 lifts a short request up to its 4 s floor and makes it; a length past the row is refused below.
-  const seconds = quality === "h3" || quality === "h3stream" ? Math.max(H3_MIN_SECONDS, body.seconds ?? 5) : body.seconds ?? (quality === "quick" ? VIDEO_MAX_SECONDS : 5);
+  let seconds = quality === "h3" || quality === "h3stream" ? Math.max(H3_MIN_SECONDS, body.seconds ?? 5) : body.seconds ?? (quality === "quick" ? VIDEO_MAX_SECONDS : 5);
+  let audioPath: string | undefined;
+  let requestedFrames: number | undefined;
+  if (body.audio_file !== undefined) {
+    if (!videoModelPaths("ltx25max") || !existsSync(join(videoModelPaths("ltx25max")!.modelDir, "diffusion_models", "ltx-2.5-22b-dev-transformer-bf16.safetensors"))) return fail(c, 503, "not_installed", "The LTX-2.5 audio-to-video model part is not installed.");
+    try {
+      audioPath = resolveReadable(body.audio_file, "The audio file");
+      if (!/\.(wav|mp3|m4a)$/i.test(audioPath)) return fail(c, 422, "bad_audio", "Choose a WAV, MP3 or M4A audio file.");
+      const ffprobe = await defaultToolbox.path("ffprobe", () => {});
+      const probed = await probeFile(spawnRunner, ffprobe, audioPath);
+      if (!probed.has_audio || probed.duration_s === null || probed.duration_s <= 0) return fail(c, 422, "bad_audio", "The audio file has no readable audio track or duration.");
+      if (probed.duration_s > 10.5) return fail(c, 422, "bad_audio_duration", "LTX-2.5 Max audio-driven clips are limited to about 10 seconds.");
+      seconds = probed.duration_s;
+      requestedFrames = ltxSnapFrames(probed.duration_s, VIDEO_FPS);
+      const sourcePath = audioPath;
+      audioPath = join(dataDir, "tmp", "video", `audio-${crypto.randomUUID()}${sourcePath.toLowerCase().endsWith(".wav") ? ".wav" : sourcePath.toLowerCase().endsWith(".mp3") ? ".mp3" : ".m4a"}`);
+      mkdirSync(join(dataDir, "tmp", "video"), { recursive: true, mode: 0o700 });
+      // Replace the path with a private copy after probing so the queued job cannot observe caller changes.
+      const bytes = await Bun.file(sourcePath).arrayBuffer();
+      writeFileSync(audioPath, new Uint8Array(bytes), { mode: 0o600 });
+    } catch (error) {
+      if (error instanceof MediaPathError) return fail(c, 422, error.code, error.message);
+      throw error;
+    }
+  }
   if (engine) {
     // The row of this operation at this size says which sizes, lengths and pictures it takes; a length outside it is refused, never lifted or clamped.
     const operation = operationOfInputs({ start_picture: body.image !== undefined, end_picture: body.end_image !== undefined });
@@ -356,7 +385,7 @@ videoV1Routes.openapi(postRoute, async (c) => {
   if (peak !== undefined && peak > ltx25MaxCapBytes(`${size.width}x${size.height}`)) return fail(c, 422, "lora_too_large", "These styles are too large to run with this clip on this computer. Use a smaller style, or only one.");
   const priorTake = body.take_of ? readTake(body.take_of) : null;
   if (body.take_of && !readResult(body.take_of) && !priorTake) return fail(c, 409, "not_available", "The clip you want another take of could not be found.");
-  return await runClip(c, body, quality, { prompt: body.prompt, negativePrompt: body.negative_prompt ?? null, image, endImage, width: size.width, height: size.height, frames, seed, loras: loras.map((lora) => [lora.path, lora.strength]), loraIds, quality, level: body.take_level ?? requestedLevel, ...(body.keep_context !== undefined ? { keepContext: body.keep_context } : {}), ...(body.anchor_to_shot_1 ? { anchorToShot1: true } : {}), ...(body.keep_latents ? { keepLatents: true } : {}), ...(body.take_recipe_steps ? { takeRecipeSteps: body.take_recipe_steps } : {}), preview: body.preview !== false, ...(body.roles ? { roles: body.roles } : {}), ...(body.prompt_writer ? { promptWriter: body.prompt_writer } : {}), ...(body.prompt_hints ? { promptHints: body.prompt_hints } : {}), ...(body.route ? { route: body.route } : {}), ...(body.take_of ? { takeOf: body.take_of } : {}), ...(body.take_facts ? { takeFacts: body.take_facts } : {}), ...(body.receiptRecipe ? { receiptRecipe: body.receiptRecipe } : {}) }, { size: `${size.width}x${size.height}`, seconds, mode: image ? "image-to-video" : "text-to-video", level: body.take_level ?? requestedLevel, ...(loraMode && loras.length > 0 ? { lora_mode: loraMode, lora_admit_bytes: loraAdmit } : {}), ...(loras.some((lora) => lora.warnings.length > 0) ? { lora_warnings: loras.flatMap((lora) => lora.warnings) } : {}) }, peak);
+  return await runClip(c, body, quality, { prompt: body.prompt, negativePrompt: body.negative_prompt ?? null, image, endImage, ...(audioPath ? { audioFile: audioPath } : {}), width: size.width, height: size.height, frames: requestedFrames ?? frames, seed, loras: loras.map((lora) => [lora.path, lora.strength]), loraIds, quality, level: body.take_level ?? requestedLevel, ...(body.keep_context !== undefined ? { keepContext: body.keep_context } : {}), ...(body.anchor_to_shot_1 ? { anchorToShot1: true } : {}), ...(body.keep_latents ? { keepLatents: true } : {}), ...(body.take_recipe_steps ? { takeRecipeSteps: body.take_recipe_steps } : {}), preview: body.preview !== false, ...(body.roles ? { roles: body.roles } : {}), ...(body.prompt_writer ? { promptWriter: body.prompt_writer } : {}), ...(body.prompt_hints ? { promptHints: body.prompt_hints } : {}), ...(body.route ? { route: body.route } : {}), ...(body.take_of ? { takeOf: body.take_of } : {}), ...(body.take_facts ? { takeFacts: body.take_facts } : {}), ...(body.receiptRecipe ? { receiptRecipe: body.receiptRecipe } : {}) }, { size: `${size.width}x${size.height}`, seconds: requestedFrames ? (requestedFrames - 1) / VIDEO_FPS : seconds, mode: image ? "image-to-video" : "text-to-video", level: body.take_level ?? requestedLevel, ...(loraMode && loras.length > 0 ? { lora_mode: loraMode, lora_admit_bytes: loraAdmit } : {}), ...(loras.some((lora) => lora.warnings.length > 0) ? { lora_warnings: loras.flatMap((lora) => lora.warnings) } : {}) }, peak);
 });
 
 videoV1Routes.openapi(restyleRoute, async (c) => {

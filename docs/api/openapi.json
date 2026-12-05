@@ -6712,6 +6712,12 @@
                     "type": "string",
                     "description": "Image to video: the first frame, base64 (a data: URL is fine), PNG, JPEG or WebP, at most 20 MB. image_source is optional. On `ltx25-q8` and `ltx25-max` the picture is the first frame: it is fitted to the clip's true size (scaled to fill, centre-cropped, never stretched) by the Stack."
                   },
+                  "audio_file": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 4096,
+                    "description": "LIPSYNC-G6, `ltx25-max` only: a local WAV, MP3 or M4A path. Requires a start `image`; the clip length is snapped to LTX-2.5's frame rule from the audio duration and the original audio is muxed into the result."
+                  },
                   "end_image": {
                     "type": "string",
                     "description": "Image to video, last frame: a second picture the clip ends on, same encoding, types and 20 MB limit as `image`. Needs `image` (422 bad_image without it). Only `ltx25-q8` and `ltx25-max` take one; Quick answers 422 reference_unsupported."
@@ -54019,6 +54025,10 @@
                                   "type": "boolean",
                                   "description": "A picture can start a clip of this model."
                                 },
+                                "audio_to_video": {
+                                  "type": "boolean",
+                                  "description": "An audio-driven clip can start from a picture. True only on LTX-2.5 Max when its dev transformer part is installed."
+                                },
                                 "end_image": {
                                   "type": "boolean",
                                   "description": "A second picture can end the clip (`end_image` on the generation request; start and end together). True only on LTX-2.5 Standard, Boost and Max."
@@ -54190,6 +54200,10 @@
                                 "image_to_video": {
                                   "type": "boolean",
                                   "description": "A picture can start a clip of this model."
+                                },
+                                "audio_to_video": {
+                                  "type": "boolean",
+                                  "description": "An audio-driven clip can start from a picture. True only on LTX-2.5 Max when its dev transformer part is installed."
                                 },
                                 "end_image": {
                                   "type": "boolean",
@@ -54363,6 +54377,10 @@
                                 "image_to_video": {
                                   "type": "boolean",
                                   "description": "A picture can start a clip of this model."
+                                },
+                                "audio_to_video": {
+                                  "type": "boolean",
+                                  "description": "An audio-driven clip can start from a picture. True only on LTX-2.5 Max when its dev transformer part is installed."
                                 },
                                 "end_image": {
                                   "type": "boolean",
@@ -54680,6 +54698,10 @@
                                 "image_to_video": {
                                   "type": "boolean",
                                   "description": "A picture can start a clip of this model."
+                                },
+                                "audio_to_video": {
+                                  "type": "boolean",
+                                  "description": "An audio-driven clip can start from a picture. True only on LTX-2.5 Max when its dev transformer part is installed."
                                 },
                                 "end_image": {
                                   "type": "boolean",
@@ -55170,6 +55192,10 @@
                                   "type": "boolean",
                                   "description": "A picture can start a clip of this model."
                                 },
+                                "audio_to_video": {
+                                  "type": "boolean",
+                                  "description": "An audio-driven clip can start from a picture. True only on LTX-2.5 Max when its dev transformer part is installed."
+                                },
                                 "end_image": {
                                   "type": "boolean",
                                   "description": "A second picture can end the clip (`end_image` on the generation request; start and end together). True only on LTX-2.5 Standard, Boost and Max."
@@ -55407,6 +55433,10 @@
                                 "image_to_video": {
                                   "type": "boolean",
                                   "description": "A picture can start a clip of this model."
+                                },
+                                "audio_to_video": {
+                                  "type": "boolean",
+                                  "description": "An audio-driven clip can start from a picture. True only on LTX-2.5 Max when its dev transformer part is installed."
                                 },
                                 "end_image": {
                                   "type": "boolean",

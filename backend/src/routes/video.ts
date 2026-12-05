@@ -19,7 +19,7 @@ import { videoInstallModels, videoLtx25InstallModels, videoLtx25MaxInstallModels
 import { modelView } from "@/routes/models";
 import { LORA_INSTALL_SITES, startVideoLoraInstall } from "@/video/loraInstall";
 import { LTX25_MARKS, importLora, listLoras, LORA_BASE_MODEL, LORA_BASE_MODELS, LORA_CLASSES, LoraError, MAX_LORA_BYTES, MAX_LORAS_PER_JOB, MAX_LORA_STRENGTH, removeLora, updateLora, isLoraId } from "@/video/loras";
-import { LTX_LICENCE_NOTICE } from "@/lib/modelCatalog";
+import { LTX_LICENCE_NOTICE, LTX25_MAX_AUDIO_TO_VIDEO_FILE, STACK_VIDEO_LTX25_MAX_MODEL_ID } from "@/lib/modelCatalog";
 import { ltx25EnvironmentReady, ltx25LoraProfile, LTX25_UNFUSED_ADMIT_FACTOR, LTX25_DEFAULT_SIZE, LTX25_MEASURED, LTX25_STANDARD_5S_PEAK_BYTES, LTX25_STANDARD_5S_PICTURE_PEAK_BYTES, LTX25_FPS } from "@/video/ltx25";
 import { ltx25EditAdmitBytes, ltx25EditPeakBytes, ltx25MaxEditSupported, LTX25_EDIT_EXTEND_MAX_SECONDS, LTX25_EDIT_EXTEND_MIN_SECONDS, LTX25_EDIT_MAX_SOURCE_FRAMES, LTX25_EDIT_MIN_SOURCE_FRAMES, LTX25_EDIT_RETAKE_MAX_SECONDS, LTX25_EDIT_RETAKE_MIN_SECONDS, LTX25_MAX_EDIT_MEASURED } from "@/video/ltx25Edit";
 import { LTX25_GEN_NAME, LTX25_GEN_VERSION, LTX25_MAX_GEN_NAME, LTX25_MAX_GEN_VERSION, LTX25_MAX_MEASURED, LTX25_MAX_DEFAULT_SIZE, LTX25_MAX_PEAK_BYTES, LTX25_MAX_PICTURE_PEAK_MEASURED_BYTES, ltx25MaxEnvironmentReady, ltx25MaxPeakBytes } from "@/video/ltx25";
@@ -40,7 +40,7 @@ const LoraSchema = z.object({
 });
 const ErrorBody = z.object({ error: z.string(), code: z.string().optional() });
 const QualitySchema = z.object({
-  id: z.string(), installed: z.boolean(), available: z.boolean(), audio: z.boolean(), image_to_video: z.boolean().openapi({ description: "A picture can start a clip of this model." }),
+  id: z.string(), installed: z.boolean(), available: z.boolean(), audio: z.boolean(), image_to_video: z.boolean().openapi({ description: "A picture can start a clip of this model." }), audio_to_video: z.boolean().optional().openapi({ description: "An audio-driven clip can start from a picture. True only on LTX-2.5 Max when its dev transformer part is installed." }),
   end_image: z.boolean().openapi({ description: "A second picture can end the clip (`end_image` on the generation request; start and end together). True only on LTX-2.5 Standard, Boost and Max." }),
   limits: z.record(z.string(), z.union([z.number(), z.string()])),
   memory: z.object({ fits: z.boolean(), reason: z.string().nullable(), peak_gb: z.number() }),
@@ -151,7 +151,7 @@ async function qualityView(quality: "quick" | "ltx25" | "ltx25max", models: Plan
   const verdict = await memoryVerdict(quality);
   const remaining = models.filter((model) => !model.installed).reduce((sum, model) => sum + model.approx_bytes, 0);
   return {
-    id: spec.modelId, installed: models.every((model) => model.installed), available, audio: facts.audio, image_to_video: facts.image_to_video, end_image: facts.end_image,
+    id: spec.modelId, installed: models.every((model) => model.installed), available, audio: facts.audio, image_to_video: facts.image_to_video, audio_to_video: false, end_image: facts.end_image,
     limits: { max_seconds: available ? facts.max_seconds : 0, fps: VIDEO_FPS, default_size: spec.defaultSize, max_pixels: spec.maxPixels, size_step: spec.sizeStep, min_side: spec.minSide, max_frames: facts.max_seconds * VIDEO_FPS + 1 },
     memory: { fits: verdict.ok, reason: verdict.ok ? null : verdict.reason, peak_gb: Math.round(spec.peakBytes / 1e8) / 10 },
     install: { models, remaining_bytes: remaining, download_bytes: models.reduce((sum, model) => sum + model.approx_bytes, 0) },
@@ -188,10 +188,13 @@ function editFootprint(kind: "extend" | "retake", size: string): { peak_gb: numb
 
 async function ltx25MaxView(models: PlanModel[], installed: string[], available: boolean) {
   const base = await qualityView("ltx25max", models, installed, available);
+  const maxModel = listModels().find((model) => model.id === STACK_VIDEO_LTX25_MAX_MODEL_ID);
+  const audioToVideo = !!maxModel?.modelPath && !!maxModel.verifiedAt && existsSync(join(maxModel.modelPath, LTX25_MAX_AUDIO_TO_VIDEO_FILE));
   const pin = installedEnginePin(LTX25_MAX_GEN_NAME);
   const environment = { engine: pin ? `${pin.name} ${pin.tag}` : LTX25_MAX_GEN_NAME, version: LTX25_MAX_GEN_VERSION, ready: ltx25MaxEnvironmentReady() };
   return {
     ...base,
+    audio_to_video: audioToVideo,
     loras: ltx25LorasView("ltx25max"), negative_prompt: "none" as const,
   limits: { ...base.limits, default_size: LTX25_MAX_DEFAULT_SIZE, size_step: 64 },
     ready: available && base.installed && environment.ready,
@@ -227,7 +230,7 @@ videoRoutes.openapi(statusRoute, async (c) => {
     install: { models, remaining_bytes: models.filter((model) => !model.installed).reduce((sum, model) => sum + model.approx_bytes, 0) },
     qualities: {
       quick: await qualityView("quick", models, installed, availability.available),
-      detailed: { id: "ltx-2-3-distilled-mlx", installed: false, available: false, audio: true, image_to_video: false, end_image: false, reason: "The Detailed video model was retired. Use ltx25 or ltx25max.", limits: { max_seconds: 0, fps: VIDEO_FPS, default_size: "768x448", max_pixels: 768 * 448, size_step: 64, min_side: 256, max_frames: 0 }, memory: { fits: false, reason: "The Detailed video model was retired.", peak_gb: 0 }, install: { models: [], remaining_bytes: 0, download_bytes: 0 }, licence: null, lora_base_model: "ltx-2.3" },
+      detailed: { id: "ltx-2-3-distilled-mlx", installed: false, available: false, audio: true, image_to_video: false, audio_to_video: false, end_image: false, reason: "The Detailed video model was retired. Use ltx25 or ltx25max.", limits: { max_seconds: 0, fps: VIDEO_FPS, default_size: "768x448", max_pixels: 768 * 448, size_step: 64, min_side: 256, max_frames: 0 }, memory: { fits: false, reason: "The Detailed video model was retired.", peak_gb: 0 }, install: { models: [], remaining_bytes: 0, download_bytes: 0 }, licence: null, lora_base_model: "ltx-2.3" },
       ltx25: await ltx25View(videoLtx25InstallModels(installed), installed, availability.available),
       ltx25max: await ltx25MaxView(videoLtx25MaxInstallModels(installed), installed, availability.available),
       h3: await h3View("h3"),
@@ -244,7 +247,7 @@ async function h3View(quality: "h3" | "h3stream") {
   const facts = engineFacts("h3");
   return {
     id: spec.modelId, installed: ready, available: ready, ready, audio: facts.audio,
-    image_to_video: facts.image_to_video, end_image: facts.end_image,
+    image_to_video: facts.image_to_video, audio_to_video: false, end_image: facts.end_image,
     video_to_video: false, reference_pictures: false, reference_videos: false, reference_audio: false,
     limits: { max_seconds: facts.max_seconds, fps: VIDEO_FPS, default_size: spec.defaultSize },
     memory: { fits: verdict.ok, reason: verdict.ok ? null : verdict.reason, peak_gb: Math.round(spec.peakBytes / 1e8) / 10 },

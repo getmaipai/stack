@@ -2,6 +2,7 @@
   "id": "ltx-2-5-bf16-distilled-mlx-max-pack",
   "version": "1.0.0",
   "part": "ltx-2-5-bf16-distilled-mlx-max",
+  "notes": ["Optional audio-to-video transformer source: Lightricks/LTX-2.5, diffusion_models/ltx-2.5-22b-dev-transformer-bf16.safetensors (42,018,190,584 bytes). Its verified SHA256 is unavailable from the gated Hugging Face API, so this file is not yet installer-pinned."],
   "jobs": [
     {
       "job": "clip",

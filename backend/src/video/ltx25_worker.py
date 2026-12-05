@@ -66,6 +66,7 @@ STEPS_TOTAL = 11  # q8 runtime: 8 stage-one steps and 3 stage-two steps
 MAX_STEPS_TOTAL = 12  # bf16 bench recipe: 8 stage-one steps and 4 stage-two steps
 # The Max pack keeps its Gemma 4 text encoder in its own folder and names the x2 upscaler by version.
 MAX_GEMMA_FOLDER = "gemma4-12b-ltx-v1"
+DEV_TRANSFORMER = "diffusion_models/ltx-2.5-22b-dev-transformer-bf16.safetensors"
 MAX_REQUIRED = ["transformer-distilled.safetensors", "connector.safetensors", "vae_decoder.safetensors", "vae_encoder.safetensors", "audio_vae.safetensors", "vocoder.safetensors", "spatial_upscaler_x2_v1_1.safetensors", MAX_GEMMA_FOLDER + "/model.safetensors", MAX_GEMMA_FOLDER + "/tokenizer.json", MAX_GEMMA_FOLDER + "/config.json", "config.json", "embedded_config.json"]
 REQUIRED = ["transformer-distilled.safetensors", "connector.safetensors", "vae_decoder.safetensors", "vae_encoder.safetensors", "audio_vae.safetensors", "vocoder.safetensors", "spatial_upscaler_x2.safetensors", "text_encoder/model.safetensors", "text_encoder/tokenizer.json", "config.json", "embedded_config.json"]
 
@@ -319,6 +320,10 @@ def _pipeline(model_dir, gemma_dir=None, mode="generate", loras=(), lora_mode="f
         from ltx_pipelines_mlx.retake import RetakePipeline
 
         pipe = RetakePipeline(model_dir=model_dir, gemma_model_id=gemma_dir, low_memory=True, distilled=True)
+    elif mode == "audio_to_video":
+        from ltx_pipelines_mlx.a2vid_two_stage import A2VidPipelineTwoStage
+
+        pipe = A2VidPipelineTwoStage(model_dir=model_dir, gemma_model_id=gemma_dir, low_memory=True)
     elif gemma_dir:
         from ltx_pipelines_mlx.distilled import DistilledPipeline
 
@@ -471,13 +476,21 @@ def generate(request):
     for needed in (MAX_REQUIRED if profile == "max" else REQUIRED):
         if not os.path.exists(os.path.join(model_dir, needed)):
             raise FileNotFoundError("the LTX-2.5 video model is not installed")
+    audio_file = request.get("audio_file")
+    if audio_file:
+        if profile != "max" or not request.get("image"):
+            raise ValueError("audio-driven video requires the LTX-2.5 Max profile and a start picture")
+        if not os.path.isfile(os.path.join(model_dir, DEV_TRANSFORMER)):
+            raise FileNotFoundError("the LTX-2.5 audio-to-video model part is not installed")
+        if not os.path.isfile(audio_file):
+            raise ValueError("the audio file could not be read")
     gemma_dir = max_gemma_dir(model_dir, request.get("text_encoder_dir")) if profile == "max" else None
     ffmpeg = _ffmpeg_on_path(request.get("ffmpeg"))
     _state["steps"] = 0
     _state["steps_total"] = MAX_STEPS_TOTAL if profile == "max" else STEPS_TOTAL
     started = time.time()
     phase("loading", 0)
-    pipe = _pipeline(model_dir, gemma_dir, "generate", loras, lora_mode)
+    pipe = _pipeline(model_dir, gemma_dir, "audio_to_video" if audio_file else "generate", loras, lora_mode)
     mx.reset_peak_memory()
     work = request["output"] + ".work"
     os.makedirs(work, exist_ok=True)
@@ -490,7 +503,17 @@ def generate(request):
             end = prepare_picture(ffmpeg, request["end_image"], width, height, os.path.join(work, "end.png")) if request.get("end_image") else None
             extra["images"] = conditioning_images(start, end, frames)
         latent_path = configure_anchor_and_latents(pipe, request, request["output"], extra, work, ffmpeg, width, height, frames)
-        pipe.generate_and_save(prompt=request["prompt"], output_path=engine_out, height=height, width=width, num_frames=frames, frame_rate=FPS, seed=int(request["seed"]), **extra)
+        if audio_file:
+            start = prepare_picture(ffmpeg, request["image"], width, height, os.path.join(work, "start.png"))
+            pipe.generate_and_save(prompt=request["prompt"], output_path=engine_out, audio_path=audio_file, height=height, width=width, num_frames=frames, frame_rate=FPS, seed=int(request["seed"]), image=start)
+            # The two-stage pipeline carries its conditioning audio. Mux the original file over it so the delivered clip has the exact speech.
+            muxed = os.path.join(work, "audio.mp4")
+            done = subprocess.run([ffmpeg, "-hide_banner", "-loglevel", "error", "-y", "-i", engine_out, "-i", audio_file, "-map", "0:v:0", "-map", "1:a:0", "-c:v", "copy", "-c:a", "aac", "-shortest", "-movflags", "+faststart", muxed], capture_output=True)
+            if done.returncode != 0 or not os.path.isfile(muxed):
+                raise RuntimeError("the generated clip could not keep the source audio")
+            os.replace(muxed, engine_out)
+        else:
+            pipe.generate_and_save(prompt=request["prompt"], output_path=engine_out, height=height, width=width, num_frames=frames, frame_rate=FPS, seed=int(request["seed"]), **extra)
         phase("encoding", 0)
         stage("save")
         if not os.path.isfile(engine_out):
