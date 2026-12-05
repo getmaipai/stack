@@ -190,10 +190,14 @@ async function ltx25MaxView(models: PlanModel[], installed: string[], available:
   const base = await qualityView("ltx25max", models, installed, available);
   const maxModel = listModels().find((model) => model.id === STACK_VIDEO_LTX25_MAX_MODEL_ID);
   const audioToVideo = !!maxModel?.modelPath && !!maxModel.verifiedAt && existsSync(join(maxModel.modelPath, LTX25_MAX_AUDIO_TO_VIDEO_FILE));
+  // The optional transformer is visible with its exact size; no install request is possible until its gated SHA256 is verified.
+  const devTransformer = { id: "ltx-2-5-22b-dev-transformer-bf16", role: "video", url: "https://huggingface.co/Lightricks/LTX-2.5/resolve/dd53cc2cd45bbeaa3563dfb575cba3f49cf44761/diffusion_models/ltx-2.5-22b-dev-transformer-bf16.safetensors", sha256: "0".repeat(64), approx_bytes: 42_018_190_584, licence: "ltx-2.x-community-2026-08-11", revision: "dd53cc2cd45bbeaa3563dfb575cba3f49cf44761", engine: "ltx25-max-gen", starter: false, installed: audioToVideo };
+  const installModels = [...models, devTransformer];
   const pin = installedEnginePin(LTX25_MAX_GEN_NAME);
   const environment = { engine: pin ? `${pin.name} ${pin.tag}` : LTX25_MAX_GEN_NAME, version: LTX25_MAX_GEN_VERSION, ready: ltx25MaxEnvironmentReady() };
   return {
     ...base,
+    install: { models: installModels, remaining_bytes: installModels.filter((model) => !model.installed).reduce((sum, model) => sum + model.approx_bytes, 0), download_bytes: installModels.reduce((sum, model) => sum + model.approx_bytes, 0) },
     audio_to_video: audioToVideo,
     loras: ltx25LorasView("ltx25max"), negative_prompt: "none" as const,
   limits: { ...base.limits, default_size: LTX25_MAX_DEFAULT_SIZE, size_step: 64 },

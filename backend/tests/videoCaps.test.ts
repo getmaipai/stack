@@ -421,9 +421,12 @@ test("the clip entry of the catalog carries operations that parse with the spec,
 test("the model listing keeps every field it had: qualities.h3 and qualities.ltx25max, keys and the numbers the rows now feed", async () => {
   const body = await (await app.request("/stack/v1/video")).json() as { video: { qualities: Record<string, Record<string, unknown> & { limits: Record<string, unknown> }> } };
   const q = body.video.qualities;
-  expect(Object.keys(q.h3!).sort()).toEqual(["audio", "available", "end_image", "id", "image_to_video", "install", "installed", "licence", "limits", "lora_base_model", "loras", "memory", "ready", "reference_audio", "reference_pictures", "reference_videos", "video_to_video"]);
-  expect(Object.keys(q.ltx25max!).sort()).toEqual(["audio", "available", "edit", "end_image", "environment", "extend", "id", "image_to_video", "install", "installed", "licence", "limits", "lora_base_model", "loras", "memory", "negative_prompt", "profiles", "ready", "retake"]);
-  expect(Object.keys(q.ltx25!).sort()).toEqual(["audio", "available", "end_image", "environment", "id", "image_to_video", "install", "installed", "licence", "limits", "lora_base_model", "loras", "memory", "negative_prompt", "profiles", "ready"]);
+  // The status schema adds this optional capability field to every quality.
+  expect(Object.keys(q.h3!).sort()).toEqual(["audio", "audio_to_video", "available", "end_image", "id", "image_to_video", "install", "installed", "licence", "limits", "lora_base_model", "loras", "memory", "ready", "reference_audio", "reference_pictures", "reference_videos", "video_to_video"]);
+  // Max status includes the optional transformer install part and its capability.
+  expect(Object.keys(q.ltx25max!).sort()).toEqual(["audio", "audio_to_video", "available", "edit", "end_image", "environment", "extend", "id", "image_to_video", "install", "installed", "licence", "limits", "lora_base_model", "loras", "memory", "negative_prompt", "profiles", "ready", "retake"]);
+  // The optional capability is part of the shared quality contract.
+  expect(Object.keys(q.ltx25!).sort()).toEqual(["audio", "audio_to_video", "available", "end_image", "environment", "id", "image_to_video", "install", "installed", "licence", "limits", "lora_base_model", "loras", "memory", "negative_prompt", "profiles", "ready"]);
   expect(q.h3).toMatchObject({ audio: true, image_to_video: true, end_image: true, limits: { max_seconds: 5, fps: 24, default_size: "864x480" } });
   expect(Object.keys(q.h3!.limits).sort()).toEqual(["default_size", "fps", "max_seconds"]);
   expect(q.ltx25max!.limits).toMatchObject({ max_seconds: 10, fps: 24, default_size: "1024x576", size_step: 64, max_frames: 241 });

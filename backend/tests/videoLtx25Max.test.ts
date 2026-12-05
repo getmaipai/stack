@@ -230,9 +230,11 @@ test("the status route reports the Max quality: its own pack, environment and th
   expect(max).toMatchObject({ id: STACK_VIDEO_LTX25_MAX_MODEL_ID, audio: true, image_to_video: true, end_image: true, installed: false, ready: false, licence: { id: "ltx-2.x-community-2026-08-11" } });
   expect(max.limits).toMatchObject({ max_seconds: 10, default_size: "1024x576", size_step: 64, max_frames: 241 });
   expect(max.environment).toMatchObject({ engine: expect.stringContaining("ltx25-max-gen"), version: LTX25_MAX_GEN_VERSION, ready: false });
+  // Max keeps its required pack separate from the optional 42 GB audio-to-video part.
   expect(max.install.models.map((model) => model.id)).toEqual([STACK_VIDEO_LTX25_MAX_MODEL_ID, "ltx-2-5-22b-dev-transformer-bf16"]);
   expect(max.audio_to_video).toBe(false);
-  expect(max.install.download_bytes).toBeGreaterThan(STACK_VIDEO_LTX25_MAX_MODEL.download!.approx_bytes);
+  // The displayed total includes both the Max pack and its optional transformer.
+  expect(max.install.download_bytes).toBe(STACK_VIDEO_LTX25_MAX_MODEL.download!.approx_bytes + 42_018_190_584);
   const profiles = max.profiles as Array<Record<string, unknown>>;
   expect(profiles).toHaveLength(2);
   expect(profiles[0]).toMatchObject({ name: "max", size: "1024x576", width: 1024, height: 576, max_seconds: 10, max_frames: 241, peak_gb: 48.6, admit_gb: 51, short_peak_gb: null, peak_gb_picture: 58.6, admit_gb_picture: 61.5, short_peak_gb_picture: null });
