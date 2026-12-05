@@ -10347,6 +10347,14 @@
                   "instrumental": {
                     "type": "boolean"
                   },
+                  "origin": {
+                    "type": "string",
+                    "enum": [
+                      "made_here",
+                      "owned_file"
+                    ],
+                    "description": "cover only: owned_file says the source is a recording the person brought, in any format ffmpeg reads; the song's own words are then required (lyrics) unless instrumental is true. Every other task needs a song this Stack made."
+                  },
                   "transcribe": {
                     "type": "boolean",
                     "description": "Transcribe the finished song locally and return the words once in this job result. Missing or empty transcription of a sung song fails the job without delivering audio."
@@ -10405,7 +10413,7 @@
                   },
                   "strength": {
                     "type": "number",
-                    "description": "cover: how far to move from the original, 0.1 to 1 (default 0.6)."
+                    "description": "cover: 1 keeps the most of the original song, 0.1 changes the most (default 0.6)."
                   },
                   "edit": {
                     "type": "object",
