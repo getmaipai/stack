@@ -19,7 +19,7 @@ import { engineOfQuality } from "./caps";
 import { videoRecipe } from "./recipes";
 import { applyRecipeFinish } from "./recipeFinish";
 import { ltx25MaxPeakBytes, ltx25PeakBytes, LTX25_ICLORA_PEAK_BYTES, LTX25_INGREDIENTS_PEAK_BYTES } from "./ltx25";
-import { checkEdit, EditSourceError, editRuntime, extendLatentFrames, extendPixelFrames, fitArgs, ltx25EditAdmitBytes, planSource, probeSource, retakeStartLatent, type Ltx25EditKind } from "./ltx25Edit";
+import { checkEdit, EditSourceError, editRuntime, extendLatentFrames, extendPixelFrames, fitArgs, ltx25EditAdmitBytes, planSource, probeSource, retakeStartLatent, tailOnlyArgs, type Ltx25EditKind } from "./ltx25Edit";
 import { resolveReadable } from "@/media/paths";
 import { upscaleClip } from "@/media/upscale";
 import { defaultToolbox } from "@/media/tools";
@@ -60,7 +60,7 @@ export interface StashedClip {
   anchorToShot1?: boolean;
   keepLatents?: boolean;
   /** LTX25-EDIT-01 (Max only): extend or retake the clip at `sourcePath` (already resolved inside a declared media folder). `seconds` is `extend_seconds` or `retake_from_seconds`. */
-  edit?: { kind: Ltx25EditKind; sourcePath: string; seconds: number };
+  edit?: { kind: Ltx25EditKind; sourcePath: string; seconds: number; tailOnly?: number };
   icLora?: { sourcePath: string; sourceIsResult: boolean; loraPath: string; loraId: string; strength: number; conditioning: "source" | "edges"; audio: boolean };
   /** INGREDIENTS-01 (Max only): one or two reference sheet PNGs (768x448) and the installed Ingredients adapter. */
   ingredients?: { sheets: Uint8Array[]; loraPath: string; loraId: string };
@@ -116,16 +116,29 @@ async function prepareEditSource(edit: NonNullable<StashedClip["edit"]>, work: s
     const ffprobe = await editRuntime.toolbox.path("ffprobe", status, signal);
     const plan = planSource(await probeSource(ffprobe, source, editRuntime.run, signal));
     checkEdit(edit.kind, plan, edit.seconds);
+    if (edit.tailOnly !== undefined && edit.tailOnly > plan.frames) throw new EditSourceError("bad_tail_only", "tail_only cannot exceed the source clip's frame count.");
     const sourcePath = join(work, "source.mp4");
     if (plan.fit) {
       const made = await editRuntime.run([ffmpeg, ...fitArgs(source, sourcePath, plan)], { signal });
       if (made.aborted) throw new VideoError("cancelled", "Cancelled.", 499);
       if (made.code !== 0) throw new EditSourceError("bad_source", "The source could not be fitted to the size the video model edits. Send an mp4 clip with a picture and sound.");
     } else copyFileSync(source, sourcePath);
+    const fullSourcePath = join(work, "source-full.mp4");
+    if (edit.tailOnly !== undefined) {
+      if (plan.fit) copyFileSync(sourcePath, fullSourcePath);
+      else copyFileSync(source, fullSourcePath);
+      const made = await editRuntime.run([ffmpeg, ...tailOnlyArgs(fullSourcePath, sourcePath, plan.frames, edit.tailOnly)], { signal });
+      if (made.aborted) throw new VideoError("cancelled", "Cancelled.", 499);
+      if (made.code !== 0) throw new EditSourceError("bad_source", "The source tail could not be prepared for this edit.");
+    }
     const extendFrames = edit.kind === "extend" ? extendLatentFrames(edit.seconds) : undefined;
+    const tailStartLatent = edit.tailOnly === undefined ? 0 : Math.floor(Math.max(0, plan.frames - edit.tailOnly) / 8);
+    const retakeStart = retakeStartLatent(edit.seconds) - tailStartLatent;
+    if (edit.kind === "retake" && retakeStart < 1) throw new EditSourceError("bad_tail_only", "The requested retake starts before the selected tail context. Increase tail_only or choose a later retake start.");
     // The expected length of the result, for the progress estimate (the worker reports the real one): an extend adds 8 frames per latent frame.
-    const frames = edit.kind === "extend" ? plan.frames + extendPixelFrames(edit.seconds) : plan.frames;
-    return { edit: { kind: edit.kind, sourcePath, ffmpeg, ffprobe, ...(extendFrames !== undefined ? { extendFrames } : { retakeStartLatent: retakeStartLatent(edit.seconds) }) }, width: plan.width, height: plan.height, frames };
+    const sourceFrames = edit.tailOnly === undefined ? plan.frames : Math.min(edit.tailOnly, plan.frames);
+    const frames = edit.kind === "extend" ? sourceFrames + extendPixelFrames(edit.seconds) : sourceFrames;
+    return { edit: { kind: edit.kind, sourcePath, ffmpeg, ffprobe, ...(edit.tailOnly !== undefined ? { tailOnly: edit.tailOnly } : {}), ...(extendFrames !== undefined ? { extendFrames } : { retakeStartLatent: retakeStart }) }, width: plan.width, height: plan.height, frames };
   } catch (error) {
     if (error instanceof EditSourceError) throw new VideoError(error.code, error.message, error.status);
     if (error instanceof VideoError) throw error;

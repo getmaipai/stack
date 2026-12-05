@@ -74,6 +74,12 @@ export function sourceLatentFrames(frames: number): number { return (usableFrame
 /** `retake_from_seconds` to the first latent frame regenerated: floor(seconds * 24 / 8). The end is always the clip end (the latent frame count, exclusive). */
 export function retakeStartLatent(seconds: number): number { return Math.floor((seconds * LTX25_FPS) / LTX25_LATENT_PIXEL_FRAMES); }
 
+/** The Stack's tail_only frame window: retain the last N source frames and restart video/audio timestamps at zero. */
+export function tailOnlyArgs(input: string, output: string, sourceFrames: number, tailOnly: number): string[] {
+  const start = Math.max(0, sourceFrames - tailOnly);
+  return ["-hide_banner", "-loglevel", "error", "-y", "-i", input, "-vf", `trim=start_frame=${start},setpts=PTS-STARTPTS`, "-af", `atrim=start=${start / LTX25_FPS},asetpts=PTS-STARTPTS`, "-c:v", "libx264", "-preset", "veryfast", "-crf", "12", "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-map_metadata", "-1", "-movflags", "+faststart", "-f", "mp4", output];
+}
+
 /** The tools an edit calls (the media service's pinned ffmpeg and ffprobe, and how they run). A test swaps them for scripted ones. */
 export const editRuntime: { toolbox: MediaToolbox; run: Runner } = { toolbox: defaultToolbox, run: spawnRunner };
 export function __setEditRuntimeForTests(next: { toolbox?: MediaToolbox; run?: Runner } | null): void {

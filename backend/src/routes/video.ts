@@ -69,6 +69,7 @@ const Ltx25MaxQualitySchema = Ltx25QualitySchema.extend({
   retake: z.boolean().openapi({ description: "LTX25-EDIT-01: the Max runtime has the retake pipeline (`retake.py`), so `source_video` with `retake_from_seconds` can run." }),
   edit: z.object({
     extend_seconds: z.object({ min: z.number(), max: z.number() }), retake_from_seconds: z.object({ min: z.number(), max: z.number() }),
+    tail_only: z.object({ min: z.number().int(), max: z.number().int(), default: z.literal("off") }).openapi({ description: "Optional tail-only context for extend and retake; omitted/off uses the full source clip." }),
     source: z.object({ min_frames: z.number().int(), max_frames: z.number().int(), fps: z.number().int(), min_size: z.string() }).openapi({ description: "What a source clip may be: frames at 24 a second (a clip at another rate is re-made first), and the smallest size (a larger one is fitted down to the largest `profiles` size inside it)." }),
     profiles: z.array(z.object({ size: z.string(), width: z.number().int(), height: z.number().int(), extend: EditFootprint, retake: EditFootprint })).openapi({ description: "One row per source size the Stack edits, measured with a 10 s source: `peak_gb` is the OS footprint and `admit_gb` what admission reserves (the footprint plus 5 percent), under the 64 GB per-clip cap." }),
   }),
@@ -207,6 +208,7 @@ async function ltx25MaxView(models: PlanModel[], installed: string[], available:
     retake: ltx25MaxEditSupported(),
     edit: {
       extend_seconds: { min: LTX25_EDIT_EXTEND_MIN_SECONDS, max: LTX25_EDIT_EXTEND_MAX_SECONDS }, retake_from_seconds: { min: LTX25_EDIT_RETAKE_MIN_SECONDS, max: LTX25_EDIT_RETAKE_MAX_SECONDS },
+      tail_only: { min: LTX25_EDIT_MIN_SOURCE_FRAMES, max: LTX25_EDIT_MAX_SOURCE_FRAMES, default: "off" as const },
       source: { min_frames: LTX25_EDIT_MIN_SOURCE_FRAMES, max_frames: LTX25_EDIT_MAX_SOURCE_FRAMES, fps: LTX25_FPS, min_size: [...LTX25_MAX_EDIT_MEASURED].sort((a, b) => a.width * a.height - b.width * b.height)[0]!.size },
       profiles: LTX25_MAX_EDIT_MEASURED.map((row) => ({ size: row.size, width: row.width, height: row.height, extend: editFootprint("extend", row.size), retake: editFootprint("retake", row.size) })),
     },

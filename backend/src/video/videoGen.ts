@@ -161,7 +161,7 @@ export function buildWorkerRequest(quality: VideoQuality, paths: VideoModelPaths
   const icLora = input.icLora;
   return { id: jobId, op: icLora ? "ic_lora" : edit ? edit.kind : "generate", model_dir: paths.modelDir, tokenizer_dir: paths.tokenizerDir, ...(paths.textEncoderDir ? { text_encoder_dir: paths.textEncoderDir, ffmpeg: ffmpegPath(rootOf(quality)) } : {}), ...(quality === "ltx25max" ? { profile: "max" as const } : {}), prompt: input.prompt, negative_prompt: input.negativePrompt, image: input.imagePath, ...(input.endImagePath ? { end_image: input.endImagePath } : {}), ...(quality === "ltx25max" && input.audioFile ? { audio_file: input.audioFile } : {}), width: input.width, height: input.height, num_frames: input.frames, seed: input.seed, loras: icLora ? [[icLora.path, icLora.strength]] : input.loras, ...(input.loras.length > 0 && usesLtx25Engine(quality) ? { lora_mode: ltx25LoraMode(quality as "ltx25" | "ltx25max") } : {}), output, poster, ...(input.previewPath ? { preview: input.previewPath } : {}), ...(usesLtx25Engine(quality) && input.keepContext !== undefined ? { keep_context: input.keepContext } : {}), ...(usesLtx25Engine(quality) && input.anchorToShot1 ? { anchor_to_shot_1: true } : {}), ...(usesLtx25Engine(quality) && input.keepLatents ? { keep_latents: true } : {}), ...(icLora ? { ic_lora_path: icLora.path, ic_lora_strength: icLora.strength, ...(icLora.sheets ? { reference_sheets: icLora.sheets } : { source_video: icLora.sourcePath, conditioning: icLora.conditioning, preserve_source_audio: true }), ...(icLora.ffprobe ? { ffprobe: icLora.ffprobe, ...(icLora.ffmpeg ? { ffmpeg: icLora.ffmpeg } : {}) } : {}) } : {}),
     // LTX25-EDIT-01: an extend or a retake names the (fitted) source clip and the latent numbers, and the Stack's own ffmpeg and ffprobe.
-    ...(edit ? { source_video: edit.sourcePath, ffmpeg: edit.ffmpeg, ffprobe: edit.ffprobe, ...(edit.kind === "extend" ? { extend_frames: edit.extendFrames } : { retake_start_latent: edit.retakeStartLatent }) } : {}) };
+    ...(edit ? { source_video: edit.sourcePath, ffmpeg: edit.ffmpeg, ffprobe: edit.ffprobe, ...(edit.tailOnly !== undefined ? { tail_only: edit.tailOnly } : {}), ...(edit.kind === "extend" ? { extend_frames: edit.extendFrames } : { retake_start_latent: edit.retakeStartLatent }) } : {}) };
 }
 
 export interface VideoModelPaths { modelDir: string; tokenizerDir: string; textEncoderDir?: string; h3Home?: string; h3Build?: H3VideoBuild; h3Script?: string; }
@@ -228,7 +228,7 @@ export interface WorkerRequest {
   /** LTX25-MAX-01: `max` selects the Max table and the dgrauet runtime's rules; the worker then refuses a request whose `text_encoder_dir` is not the pack's own Gemma folder. */
   profile?: "max";
   /** LTX25-EDIT-01 (op `extend` or `retake`, Max only): the source clip (on the 64 grid at 24 a second), the ffprobe the runtime reads it with, and the edit's own number in latent frames. */
-  source_video?: string; ffprobe?: string; extend_frames?: number; retake_start_latent?: number;
+  source_video?: string; ffprobe?: string; extend_frames?: number; retake_start_latent?: number; tail_only?: number;
 }
 export type WorkerEvent =
   | { id: string | null; event: "phase"; phase: "loading" | "rendering" | "decoding" | "encoding"; percent?: number }
@@ -339,7 +339,7 @@ export interface VideoRunInput {
   level?: VideoLevel;
   recipe?: import("@maipai/spec/stack/ts/stack-model-pack.js").StackLevelRecipe;
   /** LTX25-EDIT-01: extend or retake a source clip (Max only). `sourcePath` is the fitted private copy; `extendFrames` and `retakeStartLatent` are latent frames (video/ltx25Edit.ts maps seconds to them). */
-  edit?: { kind: "extend" | "retake"; sourcePath: string; ffmpeg: string; ffprobe: string; extendFrames?: number; retakeStartLatent?: number };
+  edit?: { kind: "extend" | "retake"; sourcePath: string; ffmpeg: string; ffprobe: string; extendFrames?: number; retakeStartLatent?: number; tailOnly?: number };
   icLora?: { sourcePath: string; path: string; strength: number; conditioning: "source" | "edges"; /** INGREDIENTS-01: reference sheet pictures (private copies in the job folder) instead of a source clip; the worker loops each as a static reference video. */ sheets?: string[]; /** The Stack's own ffmpeg and ffprobe: the worker links both on PATH and refuses to run without them (an IC-LoRA clip, from a source clip or from sheets, never ran without ffprobe). */ ffmpeg?: string; ffprobe?: string };
   /** Where the worker writes the first-frame preview (a file the job's runner serves while the clip runs). */
   previewPath?: string;

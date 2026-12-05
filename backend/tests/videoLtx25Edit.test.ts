@@ -17,7 +17,7 @@ import { dataDir } from "@/lib/paths";
 import { registerVideoJobs } from "@/video/jobs";
 import { LTX25_MAX_GEMMA_FOLDER } from "@/lib/modelCatalog";
 import { LTX25_CLIP_CAP_BYTES } from "@/video/ltx25";
-import { __setEditRuntimeForTests, checkEdit, EditSourceError, extendLatentFrames, extendPixelFrames, fitArgs, ltx25EditAdmitBytes, ltx25MaxEditSupported, LTX25_EDIT_ROWS_PASS_CAP, LTX25_MAX_EDIT_MEASURED, planSource, retakeStartLatent, sourceFactsFromProbe, sourceLatentFrames, usableFrames, type SourceFacts } from "@/video/ltx25Edit";
+import { __setEditRuntimeForTests, checkEdit, EditSourceError, extendLatentFrames, extendPixelFrames, fitArgs, ltx25EditAdmitBytes, ltx25MaxEditSupported, LTX25_EDIT_ROWS_PASS_CAP, LTX25_MAX_EDIT_MEASURED, planSource, retakeStartLatent, sourceFactsFromProbe, sourceLatentFrames, tailOnlyArgs, usableFrames, type SourceFacts } from "@/video/ltx25Edit";
 import { __resetProvenanceForTests } from "@/video/provenance";
 import { videoGen, type VideoGenDeps, type WorkerHandle, type WorkerReply, type WorkerRequest } from "@/video/videoGen";
 
@@ -153,6 +153,13 @@ test("the fit command scales to fill, crops to the table size at 24 a second, ke
   expect(args.at(-1)).toBe("/out/source.mp4");
 });
 
+test("tail-only arguments trim the source video and matching audio at the same frame boundary", () => {
+  const args = tailOnlyArgs("/in/source.mp4", "/out/tail.mp4", 241, 96);
+  expect(args).toContain("trim=start_frame=145,setpts=PTS-STARTPTS");
+  expect(args).toContain("atrim=start=6.041666666666667,asetpts=PTS-STARTPTS");
+  expect(args.at(-1)).toBe("/out/tail.mp4");
+});
+
 test("ffprobe's JSON becomes the plan's facts (frames from nb_frames, else duration times rate)", () => {
   expect(sourceFactsFromProbe(probeOf())).toEqual(facts());
   const noCount = probeOf({ frames: "0" }) as { streams: Array<Record<string, unknown>>; format: Record<string, unknown> };
@@ -186,6 +193,20 @@ test("a retake from 5 s runs as op retake from latent frame 15 and reports mode 
   expect(((await response.json()) as { data: Entry[] }).data[0]).toMatchObject({ mode: "retake", frames: 241, seconds: 10, quality: "ltx25max" });
   expect(requests[0]).toMatchObject({ op: "retake", profile: "max", retake_start_latent: 15, text_encoder_dir: `/models/max/${LTX25_MAX_GEMMA_FOLDER}` });
   expect(requests[0]!.extend_frames).toBeUndefined();
+});
+
+test("tail_only is forwarded for extend and retake, and invalid frame counts are rejected by the route", async () => {
+  videoGen.useDeps(scripted());
+  expect((await edit({ extend_seconds: 2, tail_only: 96 })).status).toBe(200);
+  expect(requests[0]).toMatchObject({ op: "extend", tail_only: 96 });
+  expect(ffmpegCalls[0]!.join(" ")).toContain("trim=start_frame=145");
+  requests.length = 0;
+  expect((await edit({ retake_from_seconds: 5, tail_only: 128 })).status).toBe(200);
+  expect(requests[0]).toMatchObject({ op: "retake", tail_only: 128 });
+  expect(requests[0]!.retake_start_latent).toBe(1);
+  for (const tail_only of [0, 24, 242, 1.5, "96"]) expect((await edit({ extend_seconds: 2, tail_only })).status).toBeGreaterThanOrEqual(400);
+  expect((await post({ prompt: "p", model: "ltx25-max", tail_only: 96 })).status).toBe(422);
+  expect(requests).toHaveLength(1);
 });
 
 test("a source off the table or off 24 a second is re-made by ffmpeg into the job's own copy before the worker sees it", async () => {
@@ -267,12 +288,13 @@ test("admission reserves the measured footprint plus 5 percent, under the 64 GB 
   expect(ltx25EditAdmitBytes("extend", null)).toBe(Math.max(...LTX25_MAX_EDIT_MEASURED.map((row) => ltx25EditAdmitBytes("extend", row.size))));
 });
 
-test("the status route reports extend and retake true with their footprints, and false when the installed runtime lacks the classes", async () => {
-  const body = await (await app.request("/stack/v1/video")).json() as { video: { qualities: { ltx25max: Record<string, unknown> & { profiles: Array<Record<string, unknown>>; edit: { profiles: Array<Record<string, unknown>>; source: Record<string, unknown> } } } } };
+test("the status route reports extend and retake true with their footprints and tail_only bounds, and false when the installed runtime lacks the classes", async () => {
+  const body = await (await app.request("/stack/v1/video")).json() as { video: { qualities: { ltx25max: Record<string, unknown> & { profiles: Array<Record<string, unknown>>; edit: { profiles: Array<Record<string, unknown>>; source: Record<string, unknown>; tail_only: Record<string, unknown> } } } } };
   const max = body.video.qualities.ltx25max;
   expect(max.extend).toBe(true);
   expect(max.retake).toBe(true);
   expect(max.edit.source).toMatchObject({ min_frames: 25, max_frames: 241, fps: 24 });
+  expect(max.edit.tail_only).toMatchObject({ min: 25, max: 241, default: "off" });
   const small = max.edit.profiles.find((row) => row.size === "768x448")!;
   expect(small).toMatchObject({ extend: { peak_gb: 59.3, admit_gb: 62.3 }, retake: { peak_gb: 59.1, admit_gb: 62.1 } });
   // The Max generate row carries the edit figures of its own size, or null where none was measured.

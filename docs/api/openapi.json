@@ -6746,6 +6746,12 @@
                     "maximum": 9,
                     "description": "LTX25-EDIT-01: regenerate the source from this second to its end (1 to 9), picture and speech, from `prompt`; the part before it is kept (about 39.7 dB PSNR). The first latent frame at floor(seconds x 24 / 8) is where the new part starts; the end is always the clip end. A start at or past the clip end is 422 `bad_retake`. Needs `source_video` and `model` `ltx25-max`; excludes `extend_seconds`."
                   },
+                  "tail_only": {
+                    "type": "integer",
+                    "minimum": 25,
+                    "maximum": 241,
+                    "description": "LTX25-EDIT-02, `ltx25-max` extend or retake only: condition on only the last this many source frames. The count must be 25 to 241; omitted means use the whole source clip."
+                  },
                   "preview": {
                     "type": "boolean",
                     "description": "Default true. While the clip runs, the status carries `preview_url`: the first frame of the clip (JPEG, up to 480 px on the long side), drawn from the finished motion the moment the long frame-building stage starts. Pass false to skip it (it costs about a second)."
@@ -55063,6 +55069,29 @@
                                         "max"
                                       ]
                                     },
+                                    "tail_only": {
+                                      "type": "object",
+                                      "properties": {
+                                        "min": {
+                                          "type": "integer"
+                                        },
+                                        "max": {
+                                          "type": "integer"
+                                        },
+                                        "default": {
+                                          "type": "string",
+                                          "enum": [
+                                            "off"
+                                          ]
+                                        }
+                                      },
+                                      "required": [
+                                        "min",
+                                        "max",
+                                        "default"
+                                      ],
+                                      "description": "Optional tail-only context for extend and retake; omitted/off uses the full source clip."
+                                    },
                                     "source": {
                                       "type": "object",
                                       "properties": {
@@ -55146,6 +55175,7 @@
                                   "required": [
                                     "extend_seconds",
                                     "retake_from_seconds",
+                                    "tail_only",
                                     "source",
                                     "profiles"
                                   ]
