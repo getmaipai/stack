@@ -11,7 +11,7 @@ export const Voice = z.object({
   language: z.string().min(1),
   country: z.string().min(1),
   gender: z.enum(["female", "male", "neutral", "unknown"]),
-  source: z.enum(["preset", "community", "cloned"]),
+  source: z.enum(["preset", "starter", "community", "cloned"]),
   onDisk: z.boolean(),
   licence: z.string().nullable(),
   revision: z.string().min(1),

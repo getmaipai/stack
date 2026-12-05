@@ -10,6 +10,7 @@ import { POCKET_TTS_UNGATED_REPO } from "@/speech/pocketTts";
 import { ttsEngineInEffect, ttsEngineInstalled } from "@/lib/supervisor";
 import { STACK_TTS_CHATTERBOX_MODEL, STACK_TTS_VOXCPM2_MODELS } from "@/lib/modelCatalog";
 import { isVoxcpm2Engine, TTS_ENGINES, type TtsEngineId } from "@/speech/ttsEngines";
+import { listStarterVoices } from "@/speech/starterVoices";
 import type { Voice } from "@/wire/voice";
 
 export const CHATTERBOX_DEFAULT_VOICE_ID = "chatterbox-turbo-voice-default";
@@ -46,7 +47,7 @@ export function listVoices(engine: TtsEngineId = ttsEngineInEffect()): Voice[] {
       id: CHATTERBOX_DEFAULT_VOICE_ID, name: "Chatterbox default", description: "unknown", language: "en", country: "unknown", gender: "unknown", audience: "everyone", group: "standard", source: "preset",
       onDisk: ttsEngineInstalled(engine), licence: pin.license ?? null, revision: pin.revision ?? "unknown",
       engine: definition.catalogEngine, tts: { engine: definition.catalogEngine, tags: [...definition.tags] },
-    }];
+    }, ...listStarterVoices()];
   }
   if (isVoxcpm2Engine(engine)) {
     // VOICE-VOXCPM2-01: the VoxCPM2 engine speaks one built-in voice and copies any clip, like Chatterbox Turbo; Home reads the engine name to offer clip voices.

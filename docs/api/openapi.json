@@ -60804,6 +60804,7 @@
                             "type": "string",
                             "enum": [
                               "preset",
+                              "starter",
                               "community",
                               "cloned"
                             ]
