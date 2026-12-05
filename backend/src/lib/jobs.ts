@@ -17,6 +17,7 @@ import { heavyGate, isolationRules } from "@/lib/heavyGate";
 import { memoryLevel, PAUSED_LOW_MEMORY, STOPPED_FOR_MEMORY_MAX, waitingText } from "@/lib/memoryState";
 import { ROLES } from "@/roles";
 import { StackJob, StackJobState } from "@maipai/spec/stack/ts/stack-job.js";
+import { logger } from "@/lib/log";
 
 export const JobStateSchema = StackJobState;
 export type JobState = StackJobState;
@@ -44,7 +45,7 @@ export type JobRefusal = { reason: string; code?: string; /** 422 when the input
 export interface JobLane { name: string; cap: number; deadlineMs?: (job: Job) => number; precheck?: (input: Record<string, unknown>) => JobRefusal | null; }
 export interface JobRunnerOptions {
   /** A generator: queued per role and admitted through the governor. */
-  generator?: { role: string; memory: (job: Job) => JobMemory; /** Higher-priority generator roles this queue waits behind before governor admission. */ queueBehind?: string[] };
+  generator?: { role: string; memory: (job: Job) => JobMemory; /** Higher-priority generator roles this queue waits behind before governor admission. */ queueBehind?: string[]; /** Image requests give up promptly when the governor cannot admit them. */ admissionTimeoutMs?: number };
   /** Work on an idle lane: queued first in first out, one at a time. */
   lane?: JobLane;
 }
@@ -414,8 +415,10 @@ async function admitJob(jobId: string, request: GovernorRequest, preempt: Promis
   const peak = governorPeak(request);
   const controller = controllers.get(jobId);
   const answer = await admit(request);
-  if ("refused" in answer) throw refusalError(answer.reason);
-  if (!("queued" in answer)) return answer;
+  if ("refused" in answer) { if (request.role === "image") logger.appendLine(JSON.stringify({ event: "image.admission", role: "image", decision: "refused", reason: answer.reason })); throw refusalError(answer.reason); }
+  if (!("queued" in answer)) { if (request.role === "image") logger.appendLine(JSON.stringify({ event: "image.admission", role: "image", decision: "admitted", required_bytes: peak, free_bytes: getGovernorStatus().freeMemoryBytes })); return answer; }
+  const admissionTimeoutMs = runners.get(jobs.get(jobId)?.kind ?? "")?.options.generator?.admissionTimeoutMs;
+  if (request.role === "image") logger.appendLine(JSON.stringify({ event: "image.admission", role: "image", decision: "waiting", required_bytes: peak, free_bytes: getGovernorStatus().freeMemoryBytes, position: answer.position }));
   const refreshQueuedStatus = (): void => {
     const latest = getReclaimSteps(request.id).at(-1);
     const maxWaiting = getGovernorStatus().queue.some((entry) => entry.id !== request.id && entry.tier === "max");
@@ -426,9 +429,16 @@ async function admitJob(jobId: string, request: GovernorRequest, preempt: Promis
   const statusTimer = setInterval(refreshQueuedStatus, 100);
   const signal = controller?.signal;
   let pauseTimer: ReturnType<typeof setInterval> | null = null;
+  let admissionTimer: ReturnType<typeof setTimeout> | null = null;
   try {
     const settled = await Promise.race([
       answer.admitted,
+      ...(admissionTimeoutMs ? [new Promise<never>((_, reject) => { admissionTimer = setTimeout(() => {
+        const status = getGovernorStatus();
+        const message = `The picture engine is waiting for memory: ${ (status.freeMemoryBytes / 1_073_741_824).toFixed(1) } GB free, ${(peak / 1_073_741_824).toFixed(1)} GB needed. Close other programs or try again in a few minutes.`;
+        if (request.role === "image") logger.appendLine(JSON.stringify({ event: "image.admission", role: "image", decision: "refused", reason: "memory_wait_timeout", required_bytes: peak, free_bytes: status.freeMemoryBytes }));
+        reject(new Error(message));
+      }, admissionTimeoutMs); })] : []),
       preempt,
       signal
         ? new Promise<never>((_, reject) => {
@@ -443,6 +453,7 @@ async function admitJob(jobId: string, request: GovernorRequest, preempt: Promis
       }),
     ]);
     if ("refused" in settled) throw refusalError(settled.reason);
+    if (request.role === "image") logger.appendLine(JSON.stringify({ event: "image.admission", role: "image", decision: "admitted", required_bytes: peak, free_bytes: getGovernorStatus().freeMemoryBytes }));
     return settled;
   } catch (error) {
     withdraw(request.id);
@@ -450,6 +461,7 @@ async function admitJob(jobId: string, request: GovernorRequest, preempt: Promis
   } finally {
     clearInterval(statusTimer);
     if (pauseTimer) clearInterval(pauseTimer);
+    if (admissionTimer) clearTimeout(admissionTimer);
   }
 }
 

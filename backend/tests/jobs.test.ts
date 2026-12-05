@@ -82,6 +82,17 @@ test("a fitting job stays queued past the configured admission wait and runs whe
   expect(getJob(submitted.job.id)).toMatchObject({ state: "done" });
 });
 
+test("a live image admission fails with the memory numbers after its bounded wait", async () => {
+  const holder = await admit({ id: "other-work", kind: "generator", class: "burst", requestedBytes: GB }) as GovernorHandle;
+  __setGovernorTuningForTestsOnly({ freeMemoryBytes: 2 * GB });
+  registerJobRunner("bounded-image", async () => { throw new Error("must not run"); }, { generator: { role: "image", memory: () => ({ requestedBytes: GB }), admissionTimeoutMs: 20 } });
+  const submitted = submitJob({ kind: "bounded-image", role: "image" });
+  if ("refused" in submitted) throw new Error(submitted.reason);
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  expect(getJob(submitted.job.id)).toMatchObject({ state: "failed", reason: "The picture engine is waiting for memory: 2.0 GB free, 1.0 GB needed. Close other programs or try again in a few minutes." });
+  release(holder);
+});
+
 test("a kind with no runner is refused with a reason, not left queued", async () => {
   const result = submitJob({ kind: "image", role: "image" });
   expect(result).toMatchObject({ refused: true, reason: expect.stringContaining("image") });
