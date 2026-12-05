@@ -10607,6 +10607,45 @@
                             ],
                             "description": "What the Stack applied for a new song or a cover: the engine, the pinned model, the length asked for and the step count when one was set. Absent for an edit."
                           },
+                          "replay": {
+                            "type": "object",
+                            "properties": {
+                              "task": {
+                                "type": "string"
+                              },
+                              "seed": {
+                                "type": "integer",
+                                "nullable": true
+                              },
+                              "engine": {
+                                "type": "string",
+                                "enum": [
+                                  "base",
+                                  "words"
+                                ]
+                              },
+                              "model": {
+                                "type": "string"
+                              },
+                              "duration_s": {
+                                "type": "number",
+                                "nullable": true
+                              },
+                              "steps": {
+                                "type": "number",
+                                "nullable": true
+                              }
+                            },
+                            "required": [
+                              "task",
+                              "seed",
+                              "engine",
+                              "model",
+                              "duration_s",
+                              "steps"
+                            ],
+                            "description": "The numbers that make this song again: send them back with the same words and description (the Stack keeps neither). Absent for an edit."
+                          },
                           "transcript": {
                             "type": "string",
                             "description": "When requested, the locally transcribed words, returned once to the caller of this job and never persisted or logged."
@@ -10732,6 +10771,45 @@
                               "steps"
                             ],
                             "description": "What the Stack applied for a new song or a cover: the engine, the pinned model, the length asked for and the step count when one was set. Absent for an edit."
+                          },
+                          "replay": {
+                            "type": "object",
+                            "properties": {
+                              "task": {
+                                "type": "string"
+                              },
+                              "seed": {
+                                "type": "integer",
+                                "nullable": true
+                              },
+                              "engine": {
+                                "type": "string",
+                                "enum": [
+                                  "base",
+                                  "words"
+                                ]
+                              },
+                              "model": {
+                                "type": "string"
+                              },
+                              "duration_s": {
+                                "type": "number",
+                                "nullable": true
+                              },
+                              "steps": {
+                                "type": "number",
+                                "nullable": true
+                              }
+                            },
+                            "required": [
+                              "task",
+                              "seed",
+                              "engine",
+                              "model",
+                              "duration_s",
+                              "steps"
+                            ],
+                            "description": "The numbers that make this song again: send them back with the same words and description (the Stack keeps neither). Absent for an edit."
                           },
                           "transcript": {
                             "type": "string",
@@ -11091,6 +11169,22 @@
                       ],
                       "description": "The level the job was submitted at (`standard` when none was named)."
                     },
+                    "sections": {
+                      "type": "object",
+                      "properties": {
+                        "total": {
+                          "type": "integer"
+                        },
+                        "done": {
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "total",
+                        "done"
+                      ],
+                      "description": "Lyric sections ([Verse], [Chorus]...) in the song asked for, and how many are made so far, estimated from progress. Absent when the words carry no section tags."
+                    },
                     "error": {
                       "type": "string",
                       "nullable": true
@@ -11183,6 +11277,45 @@
                               "steps"
                             ],
                             "description": "What the Stack applied for a new song or a cover: the engine, the pinned model, the length asked for and the step count when one was set. Absent for an edit."
+                          },
+                          "replay": {
+                            "type": "object",
+                            "properties": {
+                              "task": {
+                                "type": "string"
+                              },
+                              "seed": {
+                                "type": "integer",
+                                "nullable": true
+                              },
+                              "engine": {
+                                "type": "string",
+                                "enum": [
+                                  "base",
+                                  "words"
+                                ]
+                              },
+                              "model": {
+                                "type": "string"
+                              },
+                              "duration_s": {
+                                "type": "number",
+                                "nullable": true
+                              },
+                              "steps": {
+                                "type": "number",
+                                "nullable": true
+                              }
+                            },
+                            "required": [
+                              "task",
+                              "seed",
+                              "engine",
+                              "model",
+                              "duration_s",
+                              "steps"
+                            ],
+                            "description": "The numbers that make this song again: send them back with the same words and description (the Stack keeps neither). Absent for an edit."
                           },
                           "transcript": {
                             "type": "string",
