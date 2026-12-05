@@ -10505,6 +10505,10 @@
                     ],
                     "description": "Additive and optional. A recording the person owns, to steer the style or the voice colour. It is checked (size, hash) and then ignored: no engine here uses it yet. It is never stored."
                   },
+                  "resume_from": {
+                    "type": "string",
+                    "description": "text2music only: the job id of a new song that failed or was cancelled. The Stack made the song again from the request it kept in memory (same words, same seed; fields sent here win). The engine keeps no checkpoint, so the whole song is made again. 404 `resume_unknown` when it was finished, deleted, held over half an hour, or the Stack restarted."
+                  },
                   "timeout_ms": {
                     "type": "integer",
                     "minimum": 0,
@@ -10533,6 +10537,10 @@
                     },
                     "job": {
                       "type": "string"
+                    },
+                    "resumed_from": {
+                      "type": "string",
+                      "description": "Present when this song was made again with `resume_from`: the job it continues."
                     },
                     "data": {
                       "type": "array",
@@ -10699,6 +10707,10 @@
                     "job": {
                       "type": "string"
                     },
+                    "resumed_from": {
+                      "type": "string",
+                      "description": "Present when this song was made again with `resume_from`: the job it continues."
+                    },
                     "data": {
                       "type": "array",
                       "items": {
@@ -10846,6 +10858,37 @@
                     "created",
                     "job",
                     "data"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "resume_unknown: the song named by resume_from cannot be continued; send the whole request again.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string"
+                    },
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "disk"
+                      ]
+                    },
+                    "job": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error",
+                    "code"
                   ]
                 }
               }
