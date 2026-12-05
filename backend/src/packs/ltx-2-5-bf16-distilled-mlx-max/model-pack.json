@@ -66,12 +66,12 @@
         {
           "level": "max",
           "profile": "quality",
-          "steps": 11,
+          "steps": 12,
           "checkpoint": "transformer-distilled.safetensors",
-          "schedule": "ltx-distilled-8-3",
+          "schedule": "ltx-distilled-8-4",
           "prompt_format": "ltx-paragraph",
-          "label": "Max",
-          "description": "Best picture; film shots are made in full HD when this computer can"
+          "label": "Better",
+          "description": "1024x576 detail, with sound"
         },
         {
           "level": "max",
@@ -85,9 +85,9 @@
             "enhance"
           ],
           "memory_floor_bytes": 77700000000,
-          "steps": 11,
+          "steps": 12,
           "checkpoint": "transformer-distilled.safetensors",
-          "schedule": "ltx-distilled-8-3",
+          "schedule": "ltx-distilled-8-4",
           "prompt_format": "ltx-paragraph",
           "finish": [
             {
@@ -108,8 +108,8 @@
               }
             }
           ],
-          "label": "Max",
-          "description": "Best picture; film shots are made in full HD when this computer can"
+          "label": "Full HD",
+          "description": "1920x1088 with crop and unsharp finish, admitted by memory"
         }
       ],
       "sheet_layout": {

@@ -13,22 +13,22 @@
         "shapes": {
           "landscape": {
             "standard": {
-              "width": 512,
-              "height": 256
-            },
-            "boost": {
               "width": 768,
               "height": 448
+            },
+            "boost": {
+              "width": 1024,
+              "height": 576
             }
           },
           "portrait": {
             "standard": {
-              "width": 256,
-              "height": 512
-            },
-            "boost": {
               "width": 448,
               "height": 768
+            },
+            "boost": {
+              "width": 576,
+              "height": 1024
             }
           }
         },
@@ -64,12 +64,14 @@
         {
           "level": "standard",
           "profile": "preview",
-          "steps": 11,
           "checkpoint": "transformer-distilled.safetensors",
           "schedule": "ltx-distilled-8-3",
           "prompt_format": "ltx-paragraph",
           "label": "Standard",
-          "description": "Quick, with sound"
+          "description": "768x448 floor, with sound",
+          "size": { "width": 768, "height": 448 },
+          "steps": 11,
+          "schedule": "ltx-distilled-8-3"
         },
         {
           "level": "boost",
@@ -78,8 +80,13 @@
           "checkpoint": "transformer-distilled.safetensors",
           "schedule": "ltx-distilled-8-3",
           "prompt_format": "ltx-paragraph",
-          "label": "Boost",
-          "description": "Sharper picture, a little slower"
+          "size": { "width": 1024, "height": 576 },
+          "memory_floor_bytes": 72000000000,
+          "label": "Better",
+          "description": "1024x576 when memory admission allows",
+          "operations": ["clip_film_shot"],
+          "steps": 11,
+          "schedule": "ltx-distilled-8-3"
         }
       ],
       "minor_recipes": {

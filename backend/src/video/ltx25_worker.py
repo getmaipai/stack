@@ -1,7 +1,7 @@
 # The Stack's LTX-2.5 video worker (LTX25-ENGINE-01). Same protocol as video_worker.py (JSON lines on stdin and
 # stdout, no port, one clip at a time, started on the first clip and stopped by the Stack when idle or cancelled), but it runs the
-# LTX-2.5 distilled q8 model through the ltx-2-mlx fork (MIT, MrMoferFRAN branch ltx25, commit 5795228) that the judged clips were
-# made with: the Gemma 4 text encoder that ships in the pack, an 8 + 3 step distilled schedule with the x2 spatial upscaler, and a
+# LTX-2.5 distilled q8 model through the ltx-2-mlx fork (MIT, MrMoferFRAN branch ltx25, commit 5795228), with the Gemma 4 text encoder
+# that ships in the pack, an 8 + 3 step distilled schedule with the x2 spatial upscaler, and a
 # sound track (speech included) made in the same pass. The weights are Lightricks' (LTX-2.x Community License) read from the
 # Stack's own model folder; nothing is fetched at run time (HF_HUB_OFFLINE=1, and any socket that is not a local file is refused).
 #
@@ -61,7 +61,8 @@ EDIT_MAX_SOURCE_FRAMES = 241
 
 def true_size(width, height):
     return (width // 64) * 64, (height // 64) * 64
-STEPS_TOTAL = 11  # 8 stage-one steps and 3 stage-two steps of the distilled schedule
+STEPS_TOTAL = 11  # q8 runtime: 8 stage-one steps and 3 stage-two steps
+MAX_STEPS_TOTAL = 12  # bf16 bench recipe: 8 stage-one steps and 4 stage-two steps
 # The Max pack keeps its Gemma 4 text encoder in its own folder and names the x2 upscaler by version.
 MAX_GEMMA_FOLDER = "gemma4-12b-ltx-v1"
 MAX_REQUIRED = ["transformer-distilled.safetensors", "connector.safetensors", "vae_decoder.safetensors", "vae_encoder.safetensors", "audio_vae.safetensors", "vocoder.safetensors", "spatial_upscaler_x2_v1_1.safetensors", MAX_GEMMA_FOLDER + "/model.safetensors", MAX_GEMMA_FOLDER + "/tokenizer.json", MAX_GEMMA_FOLDER + "/config.json", "config.json", "embedded_config.json"]
@@ -448,7 +449,7 @@ def generate(request):
     gemma_dir = max_gemma_dir(model_dir, request.get("text_encoder_dir")) if profile == "max" else None
     ffmpeg = _ffmpeg_on_path(request.get("ffmpeg"))
     _state["steps"] = 0
-    _state["steps_total"] = STEPS_TOTAL
+    _state["steps_total"] = MAX_STEPS_TOTAL if profile == "max" else STEPS_TOTAL
     started = time.time()
     phase("loading", 0)
     pipe = _pipeline(model_dir, gemma_dir, "generate", loras, lora_mode)

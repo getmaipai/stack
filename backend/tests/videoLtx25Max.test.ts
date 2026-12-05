@@ -248,8 +248,9 @@ test("the Max runtime is pinned by commit and checksum (dgrauet 0.18.0), the for
   expect(old.archive.url).toContain("MrMoferFRAN/ltx-2-mlx");
   const text = readFileSync(join(import.meta.dir, "../src/video/ltx25-max-gen.darwin-arm64.requirements.txt"), "utf8");
   const lines = text.split("\n").filter((line) => /^[A-Za-z0-9_.-]+==/.test(line));
-  expect(lines.some((line) => /^mlx==0\.(3[1-9]|[4-9]\d)/.test(line))).toBe(true);
-  expect(lines.some((line) => /^mlx-lm==0\.(3[1-9]|[4-9]\d)/.test(line))).toBe(true);
+  expect(lines.some((line) => line.startsWith("mlx==0.32.4"))).toBe(true);
+  expect(lines.some((line) => line.startsWith("mlx-lm==0.32.2"))).toBe(true);
+  expect(lines.some((line) => line.startsWith("transformers==5.22.1"))).toBe(true);
   for (const line of lines) expect(line.trimEnd().endsWith("\\"), line).toBe(true);
   expect(text.match(/--hash=sha256:[0-9a-f]{64}/g)!.length).toBeGreaterThan(lines.length);
 });

@@ -80,27 +80,37 @@ describe("model packs: parity with today's picture family table", () => {
 
 describe("model packs: parity with today's LTX-2.5 tables", () => {
   const find = (part: string, job: string) => packFor(part)!.pack.jobs.find((j) => j.job === job)!;
-  test("the Standard and Boost pack rows equal the measured rows", () => {
+  test("the q8 pack advertises the 768x448 floor and 1024x576 better profile", () => {
     const clip = find("ltx-2-5-q8-distilled-mlx", "clip");
-    const standard = LTX25_MEASURED.find((r) => r.profile === "standard")!;
-    const boost = LTX25_MEASURED.find((r) => r.size === "768x448")!;
-    expect(clip.limits.shapes!.landscape!.standard).toEqual({ width: standard.width, height: standard.height });
-    expect(clip.limits.max_seconds!.standard).toBe(standard.maxSeconds);
-    expect(clip.peaks.find((x) => x.level === "standard")!.bytes).toBe(Math.floor(standard.peakBytes));
-    expect(clip.limits.shapes!.landscape!.boost).toEqual({ width: boost.width, height: boost.height });
-    expect(clip.limits.max_seconds!.boost).toBe(boost.maxSeconds);
-    expect(clip.peaks.find((x) => x.level === "boost")!.bytes).toBe(Math.floor(boost.peakBytes));
+    expect(clip.limits.shapes!.landscape!.standard).toEqual({ width: 768, height: 448 });
+    expect(clip.limits.shapes!.portrait!.standard).toEqual({ width: 448, height: 768 });
+    expect(clip.profiles!.find((recipe) => recipe.level === "standard")).toMatchObject({ size: { width: 768, height: 448 }, steps: 11, schedule: "ltx-distilled-8-3" });
+    expect(clip.profiles!.find((recipe) => recipe.level === "boost")).toMatchObject({ label: "Better", size: { width: 1024, height: 576 }, memory_floor_bytes: 49_000_000_000 });
   });
-  test("the Max pack keeps the default size and declares the proof-of-concept HD row", () => {
+  test("the Max pack declares 1024x576 Better and admitted Full HD with its measured finish", () => {
     const max = LTX25_MAX_MEASURED[0]!;
     const clip = find("ltx-2-5-bf16-distilled-mlx-max", "clip");
     expect(clip.limits.shapes!.landscape!.max).toEqual({ width: LTX25_MAX_MEASURED[0]!.width, height: LTX25_MAX_MEASURED[0]!.height });
     expect(clip.limits.max_seconds!.max).toBe(10);
     expect(clip.peaks[0]!.bytes).toBe(Math.floor(max.peakBytes));
-    expect(clip.profiles!.find((recipe) => recipe.size?.width === 1920)).toMatchObject({ level: "max", size: { width: 1920, height: 1088 }, memory_floor_bytes: 77_700_000_000, steps: 11 });
+    expect(clip.profiles!.find((recipe) => recipe.level === "max")).toMatchObject({ label: "Better", steps: 12, schedule: "ltx-distilled-8-4" });
+    const fullHd = clip.profiles!.find((recipe) => recipe.size?.width === 1920)!;
+    expect(fullHd).toMatchObject({ level: "max", label: "Full HD", size: { width: 1920, height: 1088 }, memory_floor_bytes: 77_700_000_000, steps: 12, schedule: "ltx-distilled-8-4", finish: [{ op: "crop", params: { width: 1920, height: 1080 } }, { op: "unsharp", params: { amount: 0.4 } }] });
+    expect(fullHd.size!.width % 64).toBe(0);
+    expect(fullHd.size!.height % 64).toBe(0);
     const sheet = find("ltx-2-5-bf16-distilled-mlx-max", "clip_from_sheet");
     expect(sheet.limits.max_seconds!.standard).toBe(LTX25_INGREDIENTS_MAX_SECONDS);
     expect(sheet.peaks[0]!.bytes).toBe(Math.floor(LTX25_INGREDIENTS_PEAK_MEASURED_BYTES));
+  });
+  test("the bf16 MLX pin and distilled 8+4 schedule match the POC recipe", () => {
+    const req = readFileSync(join(srcDir, "video/ltx25-max-gen.darwin-arm64.requirements.txt"), "utf8");
+    expect(req).toMatch(/^mlx==0\.32\.4 \\/m);
+    expect(req).toMatch(/^mlx-lm==0\.32\.2 \\/m);
+    const maxClip = find("ltx-2-5-bf16-distilled-mlx-max", "clip");
+    for (const recipe of maxClip.profiles!) expect(recipe).toMatchObject({ steps: 12, schedule: "ltx-distilled-8-4" });
+    const worker = readFileSync(join(srcDir, "video/ltx25_worker.py"), "utf8");
+    expect(worker).toContain("MAX_STEPS_TOTAL = 12  # bf16 bench recipe: 8 stage-one steps and 4 stage-two steps");
+    expect(worker).toContain("_state[\"steps_total\"] = MAX_STEPS_TOTAL if profile == \"max\" else STEPS_TOTAL");
   });
   test("every video pack serves adults only, as its part row says", () => {
     for (const part of ["ltx-2-5-q8-distilled-mlx", "ltx-2-5-bf16-distilled-mlx-max", "minimax-h3"]) {
