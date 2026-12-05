@@ -1,6 +1,6 @@
 // YUE2-STACK-01: the song-with-words engine and the choice between it and the base song engine behind POST /v1/audio/music.
 // Driven by scripted workers (no model, no GPU). The real worker on real weights is the bench lane: scripts/bench/yue2-song.md.
-import { afterEach, beforeEach, expect, test } from "bun:test";
+import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -12,7 +12,7 @@ import { clearModelsForTests, upsertModel } from "@/lib/modelStore";
 import { registerMusicJobs } from "@/music/jobs";
 import { __resetMusicProvenanceForTests } from "@/music/provenance";
 import { musicGen, type MusicGenDeps, type WorkerHandle, type WorkerReply, type WorkerRequest } from "@/music/musicGen";
-import { chooseSongEngine, songAdmissionBytes, yue2Deps, yue2Installed, YUE2_MAX_SECONDS, YUE2_PEAK_BYTES, yueSong, plannedWorker, songGenEnvironmentReady, SONG_GEN_VERSION } from "@/music/songEngine";
+import { chooseSongEngine, makeLongSong, YUE2_CAN_CONTINUE, songAdmissionBytes, yue2Deps, yue2Installed, YUE2_MAX_SECONDS, YUE2_PEAK_BYTES, yueSong, plannedWorker, songGenEnvironmentReady, SONG_GEN_VERSION } from "@/music/songEngine";
 import { dataDir } from "@/lib/paths";
 import { partDef } from "@/lib/partDefs";
 import { packFor } from "@/packs/loader";
@@ -222,4 +222,39 @@ test("after a good song the unloaded engine reads idle and the music role reads 
   const roles = await (await app.request("/stack/v1/roles")).json() as { roles: Array<{ id: string; state: { state: string } }> };
   expect(roles.roles.find((role) => role.id === "music")!.state.state).toBe("ready");
   (yueSong as unknown as { lastSuccessAt: number | null }).lastSuccessAt = null;
+});
+
+describe("R12e-b: a song longer than the engine ceiling is made in overlapping segments joined by songJoin", () => {
+  const rate = 1000;
+  const tone = (seconds: number) => Float32Array.from({ length: Math.round(seconds * rate) }, (_, i) => 0.5 * Math.sin(i / 20));
+
+  test("with an engine that can continue, each segment after the first is handed the tail of the one before and the join has clean seams", async () => {
+    const calls: Array<{ seconds: number; tail: number | null }> = [];
+    const result = await makeLongSong(300, { ceiling: 120, overlap: 4, sampleRate: rate, canContinue: true, run: async (segment) => {
+      calls.push({ seconds: segment.seconds, tail: segment.tail ? segment.tail.length / rate : null });
+      return tone(segment.seconds);
+    } });
+    expect(calls.length).toBe(3);
+    expect(calls[0]!.tail).toBeNull();
+    expect(calls[1]!.tail).toBe(4);
+    expect(calls.every((call) => call.seconds <= 120)).toBe(true);
+    expect(Math.abs(result.samples.length / rate - 300)).toBeLessThan(1);
+    expect(result.seams.length).toBe(2);
+    expect(result.seams.every((seam) => seam.ok)).toBe(true);
+  });
+
+  test("an engine that cannot continue refuses a long song in one plain sentence instead of joining separate songs", async () => {
+    await expect(makeLongSong(300, { ceiling: 120, overlap: 4, sampleRate: rate, canContinue: false, run: async () => tone(10) })).rejects.toThrow(/cannot continue/i);
+  });
+
+  test("a song that fits is one segment and needs no continuation", async () => {
+    const result = await makeLongSong(90, { ceiling: 120, overlap: 4, sampleRate: rate, canContinue: false, run: async (segment) => tone(segment.seconds) });
+    expect(result.seams).toEqual([]);
+  });
+
+  test("today the engine has no continuation, so a song past the ceiling still goes to the base engine", () => {
+    expect(YUE2_CAN_CONTINUE).toBe(false);
+    expect(chooseSongEngine({ task: "text2music", lyrics: "la", duration_s: YUE2_MAX_SECONDS + 30 }, true)).toBe("base");
+    expect(chooseSongEngine({ task: "text2music", lyrics: "la", duration_s: YUE2_MAX_SECONDS + 30 }, true, true)).toBe("words");
+  });
 });

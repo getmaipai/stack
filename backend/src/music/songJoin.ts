@@ -1,7 +1,6 @@
 // R12e: songs longer than the engine ceiling (YUE2_MAX_SECONDS) from segments with overlap and an equal-power crossfade, and the seam check that proves a join.
-// Pure sample math on mono Float32 arrays; no engine, no file. yue-synth makes a whole song per run and cannot continue one, so nothing calls this on a live
-// request yet (see data-scratch/away-log.md, 2026-12-05): the wiring needs an engine that can continue from the end of a segment, or a listening test that
-// accepts independent segments.
+// Pure sample math on mono Float32 arrays; no engine, no file. yue-synth makes a whole song per run and cannot continue one, so `makeLongSong` (songEngine.ts) calls this
+// only when `YUE2_CAN_CONTINUE` is true, which it is not until the song tool takes earlier audio to continue from; until then a longer song goes to the base engine.
 
 export interface SegmentPlan { segments: Array<{ start_s: number; seconds: number }>; overlap_s: number }
 

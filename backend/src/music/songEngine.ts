@@ -30,6 +30,7 @@ import { READY_TTL_MS, type RoleStateRecord } from "@/roles";
 import workerScript from "./yue2_worker.py" with { type: "file" };
 import finishAudioModule from "./finish_audio.py" with { type: "file" };
 import darwinArm64Requirements from "./song-gen.darwin-arm64.requirements.txt" with { type: "file" };
+import { joinSegments, planSegments, type SeamReport } from "./songJoin";
 
 // ---- the environment: its own small Python 3.12 environment (MLX, numpy, tiktoken, mlx-whisper, the ffmpeg binary), no torch ----
 export const SONG_GEN_NAME = "song-gen";
@@ -60,10 +61,27 @@ export function songFfmpegPath(root = songGenRoot()): string | null {
   } catch { return null; }
 }
 
+/** R12e-b: a song longer than the ceiling, made in overlapping segments (songJoin.planSegments) and joined with an equal-power crossfade; every seam is checked.
+ * Each segment after the first is handed the last `overlap` seconds of the one before as audio to continue from. An engine that cannot continue refuses, in one plain sentence. */
+export async function makeLongSong(totalSeconds: number, options: { ceiling: number; overlap: number; sampleRate: number; canContinue: boolean; run: (segment: { index: number; start_s: number; seconds: number; tail: Float32Array | null }) => Promise<Float32Array> }): Promise<{ samples: Float32Array; seams: SeamReport[] }> {
+  const plan = planSegments(totalSeconds, options.ceiling, options.overlap);
+  if (plan.segments.length > 1 && !options.canContinue) throw new Error("This song is longer than the song engine makes in one piece and the engine cannot continue a song yet. Ask for a shorter song.");
+  const parts: Float32Array[] = [];
+  for (const [index, segment] of plan.segments.entries()) {
+    const previous = parts[index - 1];
+    const tailLength = Math.round(options.overlap * options.sampleRate);
+    parts.push(await options.run({ index, start_s: segment.start_s, seconds: segment.seconds, tail: previous ? previous.slice(Math.max(0, previous.length - tailLength)) : null }));
+  }
+  return joinSegments(parts, options.sampleRate, options.overlap);
+}
+
 /** The ledger name of this engine's worker in the governor and the owned-process table. */
 export const YUE2_LEDGER = "music-song-worker";
 /** The longest song this engine is asked for: 4500 codec frames of 40 ms. */
 export const YUE2_MAX_SECONDS = YUE2CPP_MAX_SECONDS;
+/** R12e-b: whether the song tool can continue a song from the end of audio it is given. It cannot today: the tool reads a style, lyrics, a length and a seed (`synthRequest`) and has
+ * no field for earlier audio, so independent segments would be separate songs, not one song. Set true only when the tool gains that field; `makeLongSong` is already wired for it. */
+export const YUE2_CAN_CONTINUE = false;
 /** What a song holds from the first byte loaded to the last sample saved, and what the governor is asked to admit. yue2.cpp has no memory-limit setting; its footprint is the model (about 4.4 GB for Q8_0 and the VAE) plus the KV cache and the working graphs, measured under the governor on the Studio 2026-12-04 (see the proof in docs/integrations.md). */
 export const YUE2_PEAK_BYTES = 10_000_000_000;
 /** The sung-word check (Whisper) runs after the model is gone from memory, so it adds nothing to the peak. */
@@ -80,11 +98,11 @@ export function yue2ModelDir(): string | null {
 export function yue2Installed(): boolean { return yue2ModelDir() !== null; }
 
 /** Which engine makes this request. Pure: the facts are passed in so a test can name each case. */
-export function chooseSongEngine(fields: Pick<MusicRunFields, "task" | "lyrics" | "instrumental" | "duration_s" | "op">, yueInstalled: boolean = yue2Installed()): SongEngine {
+export function chooseSongEngine(fields: Pick<MusicRunFields, "task" | "lyrics" | "instrumental" | "duration_s" | "op">, yueInstalled: boolean = yue2Installed(), canContinue: boolean = YUE2_CAN_CONTINUE): SongEngine {
   if (!yueInstalled) return "base";
   if (fields.op === "edit" || fields.task !== "text2music") return "base";
   if (fields.instrumental === true || !(fields.lyrics ?? "").trim()) return "base";
-  if ((fields.duration_s ?? 60) > YUE2_MAX_SECONDS) return "base";
+  if ((fields.duration_s ?? 60) > YUE2_MAX_SECONDS && !canContinue) return "base";
   return YUE2_ENGINE;
 }
 
