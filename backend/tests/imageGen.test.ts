@@ -203,6 +203,53 @@ test("the image worker and its child stop at the request deadline", async () => 
   } finally { delete process.env.IMAGE_DEADLINE_MS; imageGen.stop(); if (dir) removeWorkerDir(dir); }
 }, 30_000);
 
+test("FLUX 3 gets a cold allowance once per worker, and timeout makes the next request cold again", async () => {
+  const deadlines: number[] = [];
+  const phases: string[] = [];
+  let attempt = 0;
+  imageGen.useDeps(scripted(async () => { throw new Error("the test worker owns the request deadline"); }, { spawn: async () => {
+    spawned += 1;
+    let end!: (code: number) => void;
+    const exited = new Promise<number>((done) => { end = done; });
+    return {
+      exited,
+      kill: () => { killed += 1; end(143); },
+      cancel: () => {},
+      send: async (request, options) => {
+        deadlines.push(options.deadlineMs);
+        attempt += 1;
+        return await new Promise<WorkerReply>((resolve) => {
+          // Compress each configured minute to 1 ms while preserving the
+          // ordering between the plain and cold-start deadlines.
+          const timer = setTimeout(() => {
+            resolve({ id: request.id, ok: false, code: "timeout", error: "Timed out." });
+          }, options.deadlineMs / 60_000);
+          if (attempt !== 2) {
+            void new Promise<void>((done) => setTimeout(done, 9)).then(() => {
+              clearTimeout(timer);
+              options.onEvent({ id: request.id, event: "phase", phase: "loading", percent: 2 });
+              resolve(okReply(request));
+            });
+          }
+        });
+      },
+    };
+  } }));
+  const service = imageGen;
+  // Run through the service seam; the fake worker compresses minutes to milliseconds.
+  const invoke = (jobId: string) => service.run({ op: "generate", family: STACK_IMAGE_KLEIN3_ID, quantize: null, prompt: "quiet", width: 1024, height: 576, steps: 16, seed: 1, count: 1, loras: [], outDir: join(dataDir, "tmp", jobId) }, { jobId, onPhase: (phase) => phases.push(phase) });
+  await invoke("cold-one");
+  expect(deadlines[0]).toBe(14 * 60_000);
+  expect(phases).toContain("Waking the picture engine");
+  expect(phases).toContain("loading");
+  try { await invoke("warm-timeout"); } catch (error) { expect(error).toMatchObject({ code: "timeout" }); }
+  expect(deadlines[1]).toBe(8 * 60_000);
+  expect(killed).toBe(1);
+  await invoke("cold-after-timeout");
+  expect(deadlines[2]).toBe(14 * 60_000);
+  expect(spawned).toBe(2);
+});
+
 test("a second picture waits in line behind the first; a video job in flight holds pictures back; the line is capped", async () => {
   let release!: () => void;
   const gate = new Promise<void>((resolve) => { release = resolve; });

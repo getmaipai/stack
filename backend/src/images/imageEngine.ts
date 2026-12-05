@@ -47,7 +47,7 @@ import workerScript from "./mflux_worker.py" with { type: "file" };
 export const IMAGE_GEN_NAME = "image-gen";
 export const IMAGE_GEN_VERSION = MANAGED_RUNTIMES.find((runtime) => runtime.name === IMAGE_GEN_NAME)?.version ?? "0.23.0";
 const idleMs = (): number => engineIdleMs("image");
-const deadlineMs = (family: ImageFamilyId | RestoreFamilyId, count: number): number => Number(process.env.IMAGE_DEADLINE_MS ?? ((IMAGE_FAMILIES[family as ImageFamilyId] as ImageFamily | undefined)?.deadlineMinutes ?? 2) * 60_000 * Math.max(1, count));
+const deadlineMs = (family: ImageFamilyId | RestoreFamilyId, count: number, cold = false): number => Number(process.env.IMAGE_DEADLINE_MS ?? (((IMAGE_FAMILIES[family as ImageFamilyId] as ImageFamily | undefined)?.deadlineMinutes ?? 2) + (cold ? (IMAGE_FAMILIES[family as ImageFamilyId] as ImageFamily | undefined)?.coldStartMinutes ?? 0 : 0)) * 60_000 * Math.max(1, count));
 
 export { ImageError };
 const STATUS_BY_CODE: Record<string, number> = { bad_request: 422, unsupported_edit: 422, mask_empty: 422, model_missing: 503, out_of_memory: 507, timeout: 504, cancelled: 499, worker_stopped: 500, failed: 500 };
@@ -108,6 +108,8 @@ export interface ImageGenDeps {
   poolGrowthFits?: (activeRequestPeakBytes: number) => boolean;
   /** MiniMax H3-Image runs one process per picture (images/h3Runner.ts); the suite swaps in a fake here. */
   h3?: H3Deps;
+  /** Test seam for deadline assertions without wall-clock sleeps. */
+  deadlineTimer?: (ms: number, expire: () => void) => { clear: () => void };
 }
 
 export const defaultImageGenDeps: ImageGenDeps = {
@@ -129,7 +131,7 @@ export const defaultImageGenDeps: ImageGenDeps = {
 };
 
 /** Wraps a spawned worker in the line protocol: one request at a time, events while it runs, one reply at the end, a cancel line at any moment. */
-export function workerHandle(child: { pid?: number; stdin: { write(data: string): unknown; flush?(): unknown }; stdout: ReadableStream<Uint8Array>; stderr: ReadableStream<Uint8Array>; exited: Promise<number>; kill(): void }): WorkerHandle {
+export function workerHandle(child: { pid?: number; stdin: { write(data: string): unknown; flush?(): unknown }; stdout: ReadableStream<Uint8Array>; stderr: ReadableStream<Uint8Array>; exited: Promise<number>; kill(): void }, timerFactory?: ImageGenDeps["deadlineTimer"]): WorkerHandle {
   let ready: () => void = () => {};
   const started = new Promise<void>((resolve) => { ready = resolve; });
   const slot: { current: { id: string; onEvent: (event: WorkerEvent) => void; resolve: (reply: WorkerReply) => void } | null } = { current: null };
@@ -171,7 +173,8 @@ export function workerHandle(child: { pid?: number; stdin: { write(data: string)
       await Promise.race([started, exited.then(() => {})]);
       return await new Promise<WorkerReply>((resolve) => {
         tree.refresh(); owned.refresh();
-        const timer = pausable.deadline(options.deadlineMs, () => { stopTree(2_000); resolve({ id: request.id, ok: false, code: "timeout", error: "The picture took too long and was stopped. Try a smaller size or fewer pictures." }); });
+        const expire = () => { stopTree(2_000); resolve({ id: request.id, ok: false, code: "timeout", error: "The picture took too long and was stopped. Try a smaller size or fewer pictures." }); };
+        const timer = timerFactory ? timerFactory(options.deadlineMs, expire) : pausable.deadline(options.deadlineMs, expire);
         slot.current = { id: request.id, onEvent: options.onEvent, resolve: (reply) => { timer.clear(); slot.current = null; resolve(reply); } };
         child.stdin.write(`${JSON.stringify(request)}\n`); child.stdin.flush?.();
       });
@@ -217,6 +220,7 @@ export class ImageGenService {
   private chain: Promise<unknown> = Promise.resolve();
   private lastSuccessAt: number | null = null;
   private lastPhase: string | null = null;
+  private coldStartPending = false;
   private deps: ImageGenDeps;
   constructor(deps: ImageGenDeps = defaultImageGenDeps) { this.deps = deps; }
 
@@ -257,6 +261,7 @@ export class ImageGenService {
     try {
       const worker = await this.deps.spawn();
       this.worker = worker;
+      this.coldStartPending = true;
       void worker.exited.then(() => { if (this.worker === worker) this.stopWorker(); });
       return worker;
     } catch (error) {
@@ -331,9 +336,11 @@ export class ImageGenService {
         if (options.signal?.aborted) stop(); else options.signal?.addEventListener("abort", stop, { once: true });
       });
       aborted.catch(() => {});
-      onPhase("loading", 0);
-      const sent = worker.send(request, { deadlineMs: deadlineMs(input.family, input.count ?? 1), onEvent: (event) => {
-        if (event.event === "phase") onPhase(event.phase, event.percent ?? 0);
+      const firstRequest = this.coldStartPending;
+      const requestDeadline = deadlineMs(input.family, input.count ?? 1, firstRequest);
+      onPhase(firstRequest ? "Waking the picture engine" : "loading", 0);
+      const sent = worker.send(request, { deadlineMs: requestDeadline, onEvent: (event) => {
+        if (event.event === "phase") { this.coldStartPending = false; onPhase(event.phase, event.percent ?? 0); }
         else if (event.event === "stage") options.onStage?.(event.stage, event.n ?? null, event.of ?? null);
         else if (event.event === "preview") options.onPreview?.(event.step, event.steps);
         else options.onImage?.(event.index);
