@@ -10467,6 +10467,32 @@
                     "type": "string",
                     "description": "Written into the file as its title. At most 200 characters."
                   },
+                  "reference_audio": {
+                    "type": "object",
+                    "properties": {
+                      "source": {
+                        "type": "string",
+                        "description": "base64 of a recording to take the style from, at most the source size limit."
+                      },
+                      "sha256": {
+                        "type": "string",
+                        "pattern": "^[0-9a-fA-F]{64}$"
+                      },
+                      "role": {
+                        "type": "string",
+                        "enum": [
+                          "style",
+                          "timbre"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "source",
+                      "sha256",
+                      "role"
+                    ],
+                    "description": "Additive and optional. A recording the person owns, to steer the style or the voice colour. It is checked (size, hash) and then ignored: no engine here uses it yet. It is never stored."
+                  },
                   "timeout_ms": {
                     "type": "integer",
                     "minimum": 0,
@@ -10550,6 +10576,36 @@
                             "type": "string",
                             "nullable": true,
                             "description": "Lyric timings (LRC) for a sung song, held in memory only for as long as the song is held; null for an instrumental, an edit, or after a restart."
+                          },
+                          "profile": {
+                            "type": "object",
+                            "properties": {
+                              "engine": {
+                                "type": "string",
+                                "enum": [
+                                  "base",
+                                  "words"
+                                ]
+                              },
+                              "model": {
+                                "type": "string"
+                              },
+                              "asked_duration_s": {
+                                "type": "number",
+                                "nullable": true
+                              },
+                              "steps": {
+                                "type": "number",
+                                "nullable": true
+                              }
+                            },
+                            "required": [
+                              "engine",
+                              "model",
+                              "asked_duration_s",
+                              "steps"
+                            ],
+                            "description": "What the Stack applied for a new song or a cover: the engine, the pinned model, the length asked for and the step count when one was set. Absent for an edit."
                           },
                           "transcript": {
                             "type": "string",
@@ -10646,6 +10702,36 @@
                             "type": "string",
                             "nullable": true,
                             "description": "Lyric timings (LRC) for a sung song, held in memory only for as long as the song is held; null for an instrumental, an edit, or after a restart."
+                          },
+                          "profile": {
+                            "type": "object",
+                            "properties": {
+                              "engine": {
+                                "type": "string",
+                                "enum": [
+                                  "base",
+                                  "words"
+                                ]
+                              },
+                              "model": {
+                                "type": "string"
+                              },
+                              "asked_duration_s": {
+                                "type": "number",
+                                "nullable": true
+                              },
+                              "steps": {
+                                "type": "number",
+                                "nullable": true
+                              }
+                            },
+                            "required": [
+                              "engine",
+                              "model",
+                              "asked_duration_s",
+                              "steps"
+                            ],
+                            "description": "What the Stack applied for a new song or a cover: the engine, the pinned model, the length asked for and the step count when one was set. Absent for an edit."
                           },
                           "transcript": {
                             "type": "string",
@@ -11067,6 +11153,36 @@
                             "type": "string",
                             "nullable": true,
                             "description": "Lyric timings (LRC) for a sung song, held in memory only for as long as the song is held; null for an instrumental, an edit, or after a restart."
+                          },
+                          "profile": {
+                            "type": "object",
+                            "properties": {
+                              "engine": {
+                                "type": "string",
+                                "enum": [
+                                  "base",
+                                  "words"
+                                ]
+                              },
+                              "model": {
+                                "type": "string"
+                              },
+                              "asked_duration_s": {
+                                "type": "number",
+                                "nullable": true
+                              },
+                              "steps": {
+                                "type": "number",
+                                "nullable": true
+                              }
+                            },
+                            "required": [
+                              "engine",
+                              "model",
+                              "asked_duration_s",
+                              "steps"
+                            ],
+                            "description": "What the Stack applied for a new song or a cover: the engine, the pinned model, the length asked for and the step count when one was set. Absent for an edit."
                           },
                           "transcript": {
                             "type": "string",
