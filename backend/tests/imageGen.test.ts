@@ -16,7 +16,7 @@ import { resolveRoleState } from "@/lib/router";
 import { detectImageBase, imageLoras, parseHfLoraUrl, startLoraInstall } from "@/images/loras";
 import { registerImageJobs, pngSize } from "@/images/jobs";
 import { commitResult, readResult, resultsRoot, sweepResults, workDir } from "@/images/results";
-import { ImageGenService, imageEngineActive, imageGen, imagePoolGrowthFits, imageRoleState, imageRequirementsFileFor, overallPercent, workerHandle, type ImageGenDeps, type WorkerEvent, type WorkerHandle, type WorkerReply, type WorkerRequest } from "@/images/imageEngine";
+import { ImageGenService, imageEngineActive, imageGen, imagePoolGrowthFits, imageRoleState, imageRequirementsFileFor, overallPercent, workerHandle, deployImageWorkerModules, type ImageGenDeps, type WorkerEvent, type WorkerHandle, type WorkerReply, type WorkerRequest } from "@/images/imageEngine";
 import { __setInstalledFamiliesForTests, IMAGE_FAMILIES, parseSize, peakBytes, quantizeFor } from "@/images/models";
 import { __setRestoreInstalledForTests, RESTORE_PEAK_BYTES, restoreOutputSize } from "@/images/restore";
 import { STACK_IMAGE_RESTORE_MODELS } from "@/lib/modelCatalog";
@@ -770,6 +770,39 @@ test("the worker wrapper hands events to the caller, matches the reply to the re
   const silent = fakeChild(() => {});
   const timed = await workerHandle(silent.child).send({ id: "r3", op: "generate", family: "flux2-klein-4b", quantize: 8, model_dir: "/m", loras: [], prompt: "p", steps: 4, seed: 3, out_dir: "/o" }, { onEvent: () => {}, deadlineMs: 40 });
   expect(timed).toMatchObject({ ok: false, code: "timeout" });
+});
+
+test("image worker deployment copies mask_blend beside mflux_worker", () => {
+  const root = mkdtempSync(join(tmpdir(), "image-worker-deploy-"));
+  try {
+    const files = deployImageWorkerModules(root);
+    expect(files).toContain("mask_blend.py");
+    expect(existsSync(join(root, "mflux_worker.py"))).toBe(true);
+    expect(existsSync(join(root, "mask_blend.py"))).toBe(true);
+    expect(readFileSync(join(root, "mask_blend.py"), "utf8")).toContain("def feather_alpha");
+  } finally { rmSync(root, { recursive: true, force: true }); }
+});
+
+test("every local Python import in image workers is among the deployed sibling modules", () => {
+  const sourceDir = join(import.meta.dir, "../src/images");
+  const worker = readFileSync(join(sourceDir, "mflux_worker.py"), "utf8");
+  const root = mkdtempSync(join(tmpdir(), "image-worker-static-"));
+  try {
+    const deployed = new Set(deployImageWorkerModules(root));
+    const imports = [...worker.matchAll(/^\s*(?:from\s+([\w.]+)\s+import|import\s+([\w.]+))/gm)].map((m) => (m[1] ?? m[2]!).split(".")[0]!);
+    const local = [...new Set(imports.filter((name) => existsSync(join(sourceDir, `${name}.py`))).map((name) => `${name}.py`))];
+    expect(local.length).toBeGreaterThan(0);
+    expect(local.filter((name) => !deployed.has(name))).toEqual([]);
+  } finally { rmSync(root, { recursive: true, force: true }); }
+});
+
+test("a worker that exits before ready fails the request immediately with a plain startup error", async () => {
+  const encoder = new TextEncoder();
+  const stdout = new ReadableStream<Uint8Array>({ start(controller) { controller.close(); } });
+  const stderr = new ReadableStream<Uint8Array>({ start(controller) { controller.enqueue(encoder.encode("ModuleNotFoundError: No module named 'mask_blend'\n")); controller.close(); } });
+  const child = { stdin: { write: () => 0 }, stdout, stderr, exited: Promise.resolve(1), kill: () => {} };
+  const reply = await workerHandle(child).send({ id: "startup", op: "generate", family: "flux2-klein-4b", quantize: 8, model_dir: "/m", loras: [], prompt: "p", steps: 4, seed: 3, out_dir: "/o" }, { onEvent: () => {}, deadlineMs: 60_000 });
+  expect(reply).toEqual({ id: "startup", ok: false, code: "worker_stopped", error: "The picture engine could not start. Try again in a few minutes; if it keeps failing the Stack's log has the reason." });
 });
 
 test("a service with no environment support says so", () => {

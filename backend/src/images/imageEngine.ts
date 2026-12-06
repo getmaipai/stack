@@ -27,7 +27,8 @@ import { lowMemoryRefusal } from "@/lib/memoryState";
 import { lowDiskRefusal } from "@/lib/diskState";
 import { diskAdmission } from "@/lib/diskState";
 import { existsSync, mkdirSync, rmSync, writeFileSync } from "@/lib/fs";
-import { join } from "node:path";
+import { readdirSync } from "node:fs";
+import { basename, dirname, join } from "node:path";
 import { MANAGED_RUNTIMES } from "@/lib/engineCatalog";
 import { forgetLoadedItem, getGovernorStatus, GovernorRules, refreshMeasuredPeakById, setIdleTtlSeconds, setWarmWorkerUnload } from "@/lib/governor";
 import { log, logger } from "@/lib/log";
@@ -69,6 +70,14 @@ function spec(): UvEnvironmentSpec { return { name: IMAGE_GEN_NAME, version: IMA
 export function ensureImageGenEnvironment(onProgress: (phase: string) => void = () => {}, options: { signal?: AbortSignal } = {}): Promise<void> {
   if (!imageRequirementsFileFor()) throw new Error(`The picture generator is not available on ${process.platform} ${process.arch} yet.`);
   return ensureUvEnvironment(spec(), onProgress, options);
+}
+
+/** Copy the worker and every adjacent Python module into its isolated engine directory. */
+export function deployImageWorkerModules(root: string, sourceDir = dirname(workerScript)): string[] {
+  mkdirSync(root, { recursive: true });
+  const names = readdirSync(sourceDir).filter((name) => name.endsWith(".py")).sort();
+  for (const name of names) writeFileSync(join(root, name), readFileSync(join(sourceDir, name), "utf8"));
+  return names;
 }
 
 // ---- the worker protocol ----
@@ -118,9 +127,8 @@ export const defaultImageGenDeps: ImageGenDeps = {
   snapshot: (family) => family === RESTORE_FAMILY ? restoreSnapshot() : familySnapshot(family),
   spawn: async () => {
     const root = imageGenRoot();
-    const script = join(root, "mflux_worker.py");
-    mkdirSync(root, { recursive: true });
-    writeFileSync(script, await Bun.file(workerScript).text());
+    deployImageWorkerModules(root);
+    const script = join(root, basename(workerScript));
     const cwd = join(root, "run");
     mkdirSync(cwd, { recursive: true });
     const env = managedEnv({ PYTHONUNBUFFERED: "1", PYTHONDONTWRITEBYTECODE: "1", HF_HUB_OFFLINE: "1", TRANSFORMERS_OFFLINE: "1", HF_HUB_DISABLE_PROGRESS_BARS: "1", TQDM_DISABLE: "1", TOKENIZERS_PARALLELISM: "false", MFLUX_CACHE_DIR: join(root, "cache") });
@@ -133,10 +141,12 @@ export const defaultImageGenDeps: ImageGenDeps = {
 /** Wraps a spawned worker in the line protocol: one request at a time, events while it runs, one reply at the end, a cancel line at any moment. */
 export function workerHandle(child: { pid?: number; stdin: { write(data: string): unknown; flush?(): unknown }; stdout: ReadableStream<Uint8Array>; stderr: ReadableStream<Uint8Array>; exited: Promise<number>; kill(): void }, timerFactory?: ImageGenDeps["deadlineTimer"]): WorkerHandle {
   let ready: () => void = () => {};
-  const started = new Promise<void>((resolve) => { ready = resolve; });
+  let isReady = false;
+  const started = new Promise<void>((resolve) => { ready = () => { isReady = true; resolve(); }; });
   const slot: { current: { id: string; onEvent: (event: WorkerEvent) => void; resolve: (reply: WorkerReply) => void } | null } = { current: null };
-  // The worker's stderr is drained so a full pipe never stalls it, and never kept: it can carry a traceback with a prompt in it (rule 6a).
-  void (async () => { for await (const _chunk of child.stderr as unknown as AsyncIterable<Uint8Array>) { /* drained */ } })().catch(() => {});
+  // Keep only a few sanitized startup lines; runtime stderr may contain user prompts.
+  const startupStderr: string[] = [];
+  const stderrDone = (async () => { const decoder = new TextDecoder(); let pending = ""; for await (const chunk of child.stderr as unknown as AsyncIterable<Uint8Array>) { pending += decoder.decode(chunk, { stream: true }); let newline: number; while ((newline = pending.indexOf("\n")) >= 0) { if (startupStderr.length < 6) startupStderr.push(pending.slice(0, newline).replace(/(?:\/Users\/|\/home\/|\/private\/var\/)[^\s:]*/g, "<path>").slice(0, 400)); pending = pending.slice(newline + 1); } } if (pending && startupStderr.length < 6) startupStderr.push(pending.replace(/(?:\/Users\/|\/home\/|\/private\/var\/)[^\s:]*/g, "<path>").slice(0, 400)); })().catch(() => {});
   void (async () => {
     let buffer = "";
     for await (const chunk of child.stdout as unknown as AsyncIterable<Uint8Array>) {
@@ -154,8 +164,10 @@ export function workerHandle(child: { pid?: number; stdin: { write(data: string)
       }
     }
   })().catch(() => {});
-  const exited = child.exited.then((code) => {
-    if (slot.current) slot.current.resolve({ id: slot.current.id, ok: false, code: "worker_stopped", error: "The picture engine stopped before the picture was finished. Try again." });
+  const exited = child.exited.then(async (code) => {
+    await stderrDone;
+    if (!isReady) logger.appendLine(JSON.stringify({ event: "image.worker_start_failed", stderr: startupStderr.slice(0, 6) }));
+    if (slot.current) slot.current.resolve({ id: slot.current.id, ok: false, code: "worker_stopped", error: isReady ? "The picture engine stopped before the picture was finished. Try again." : "The picture engine could not start. Try again in a few minutes; if it keeps failing the Stack's log has the reason." });
     return code;
   });
   const pausable = new PausableProcess(child.pid ?? null, child.exited);
@@ -171,6 +183,7 @@ export function workerHandle(child: { pid?: number; stdin: { write(data: string)
     cancel: (id) => { pausable.resume(); try { child.stdin.write(`${JSON.stringify({ op: "cancel", id })}\n`); child.stdin.flush?.(); } catch { /* gone */ } },
     send: async (request, options) => {
       await Promise.race([started, exited.then(() => {})]);
+      if (!isReady) return { id: request.id, ok: false, code: "worker_stopped", error: "The picture engine could not start. Try again in a few minutes; if it keeps failing the Stack's log has the reason." };
       return await new Promise<WorkerReply>((resolve) => {
         tree.refresh(); owned.refresh();
         const expire = () => { stopTree(2_000); resolve({ id: request.id, ok: false, code: "timeout", error: "The picture took too long and was stopped. Try a smaller size or fewer pictures." }); };
