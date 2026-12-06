@@ -5,6 +5,7 @@ import { StackPart as StackPartSchema } from "@maipai/spec/stack/ts/stack-part.j
 import { TIER_CANDIDATES } from "@/lib/tiers";
 import { STACK_MODELS } from "@/lib/modelCatalog";
 import type { CatalogModelLike } from "@/lib/modelStore";
+import { getModel } from "@/lib/modelStore";
 
 import { PART_DEFS } from "@/lib/partDefs";
 export { PART_DEFS, partDef, partLabel, type PartDef } from "@/lib/partDefs";
@@ -26,6 +27,10 @@ export function stackParts(): StackPart[] {
   return PART_DEFS.filter((def) => def.kind !== "engine").flatMap((def) => {
     const unit = units.find((candidate) => candidate.id === def.id);
     if (!unit) return [];
+    // A digest learned from Hugging Face is not a pin until the Stack has
+    // verified the downloaded bytes; keep this optional part out of the
+    // checksum-shaped parts contract until that record exists.
+    if (unit.pins.some((pin) => pin.download?.verifyHfEtag && !/^[a-f0-9]{64}$/.test(getModel(pin.id)?.sha256 ?? ""))) return [];
     const pins = unit.pins.filter((pin) => pin.download && pin.revision);
     if (!pins.length) return [];
     const primary = pins.find((pin) => pin.id === def.id) ?? pins[0]!;
@@ -36,7 +41,7 @@ export function stackParts(): StackPart[] {
         const base = download.url.slice(0, download.url.lastIndexOf("/") + 1);
         return download.files.map((file) => ({ url: new URL(file.path, base).href, sha256: file.sha256, bytes: file.bytes, path: file.path }));
       }
-      return [{ url: download.url, sha256: download.sha256, bytes: download.approx_bytes, ...(download.hub_file ? { path: download.hub_file } : {}) }];
+      return [{ url: download.url, sha256: download.verifyHfEtag ? getModel(pin.id)!.sha256! : download.sha256, bytes: download.approx_bytes, ...(download.hub_file ? { path: download.hub_file } : {}) }];
     });
     // A model can have one row per profile group (a p128 row placed after its rivals, 2026-11-25); the same build or peak is listed once.
     const builds = uniqueEntries(candidates.flatMap((candidate) => candidate.tiers.filter((tier) => tier !== "reduced").flatMap((tier) => candidate.peaks.map((peak) => ({ tier: tier as "standard" | "boost" | "max", options: peak.options })))));

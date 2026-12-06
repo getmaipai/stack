@@ -23,7 +23,7 @@ const server = Bun.serve({
       const start = Number(/bytes=(\d+)-/.exec(range)?.[1] ?? 0);
       return new Response(CONTENT.subarray(start), { status: 206, headers: { "content-length": String(CONTENT.length - start) } });
     }
-    return new Response(CONTENT, { status: 200, headers: { "content-length": String(CONTENT.length) } });
+    return new Response(CONTENT, { status: 200, headers: { "content-length": String(CONTENT.length), ...(url.pathname === "/etag" ? { "x-linked-etag": `"${SHA256}"` } : {}) } });
   },
 });
 afterAll(() => server.stop(true));
@@ -53,6 +53,19 @@ describe("downloadUrl", () => {
     const path = dest();
     await expect(downloadUrl(`${server.url}`, path, { expectedSha256: SHA256, expectedBytes: CONTENT.length + 1 })).rejects.toThrow(/size/);
     expect(existsSync(path)).toBe(false);
+  });
+
+  test("a gated artifact verifies bytes against the HF LFS ETag and rejects a differing digest", async () => {
+    const path = dest();
+    await downloadUrl(`${server.url}/etag`, path, { expectedSha256FromHfEtag: true, expectedBytes: CONTENT.length });
+    expect(readFileSync(path)).toEqual(CONTENT);
+    const mismatch = dest();
+    const wrong = Bun.serve({ port: 0, fetch: () => new Response(CONTENT, { headers: { "content-length": String(CONTENT.length), "x-linked-etag": `"${"0".repeat(64)}"` } }) });
+    try {
+      await expect(downloadUrl(`${wrong.url}`, mismatch, { expectedSha256FromHfEtag: true, expectedBytes: CONTENT.length })).rejects.toThrow(/sha256/);
+      expect(existsSync(mismatch)).toBe(false);
+      expect(existsSync(`${mismatch}.part`)).toBe(false);
+    } finally { wrong.stop(true); }
   });
 
   test("resumes from an existing part file", async () => {

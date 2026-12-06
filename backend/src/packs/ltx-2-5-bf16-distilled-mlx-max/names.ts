@@ -22,7 +22,7 @@ export const LTX25_MAX_NAMES = {
     file: "diffusion_models/ltx-2.5-22b-dev-transformer-bf16.safetensors",
     sourceFile: "ltx-2.5-22b-dev-transformer-bf16.safetensors",
     url: "https://huggingface.co/Lightricks/LTX-2.5/resolve/dd53cc2cd45bbeaa3563dfb575cba3f49cf44761/diffusion_models/ltx-2.5-22b-dev-transformer-bf16.safetensors",
-    sha256: "0".repeat(64),
+    sha256: "",
     approxBytes: 42_018_190_584,
     licence: "ltx-2.x-community-2026-08-11",
     revision: "dd53cc2cd45bbeaa3563dfb575cba3f49cf44761",

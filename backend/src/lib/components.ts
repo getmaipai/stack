@@ -12,7 +12,7 @@ import { liveImpact } from "@/lib/relationshipsLive";
 import { existsSync, rmSync, unlinkSync } from "@/lib/fs";
 import { lstat, readdir, stat } from "node:fs/promises";
 import { volumeReadyFor } from "@/lib/volumeGuard";
-import { basename, join } from "node:path";
+import { basename, join, resolve, sep } from "node:path";
 import { lastUsedOf } from "@/lib/componentUse";
 import roleUnitRows from "@/rows/roleUnits.json";
 import pictureFamilyRows from "@/rows/pictureFamilies.json";
@@ -305,6 +305,12 @@ export function componentDefs(): UnitDef[] {
     usedBy: () => ["Make clearer, Best level, in the Studio and in chat"],
     busy: pictureBusy,
   });
+  const dev = {
+    id: "ltx-2-5-22b-dev-transformer-bf16", role: "video" as const, repo: "Lightricks/LTX-2.5", license: "ltx-2.x-community-2026-08-11",
+    revision: "dd53cc2cd45bbeaa3563dfb575cba3f49cf44761", engine: LTX25_MAX_GEN_NAME, sizing: { profile: "p128" },
+    download: { url: "https://huggingface.co/Lightricks/LTX-2.5/resolve/dd53cc2cd45bbeaa3563dfb575cba3f49cf44761/diffusion_models/ltx-2.5-22b-dev-transformer-bf16.safetensors", sha256: "", approx_bytes: 42_018_190_584, verifyHfEtag: true, installInto: { model: STACK_VIDEO_LTX25_MAX_MODEL_ID, path: "diffusion_models/ltx-2.5-22b-dev-transformer-bf16.safetensors" } },
+  } satisfies CatalogModelLike;
+  units.push({ id: dev.id, label: partLabel(dev.id), summary: partDef(dev.id)!.description, ...unitMeta(dev.id), pins: [dev], envs: [], platformBlock: () => { const parent = getModel(STACK_VIDEO_LTX25_MAX_MODEL_ID); return parent?.modelPath && parent.verifiedAt ? null : "Install the LTX-2.5 Max model before its audio-to-video transformer."; }, usedBy: () => ["LTX-2.5 Max audio-to-video"], busy: () => activeJobFor((kind) => kind.startsWith("video")) ? "A video clip is waiting or being made right now." : null });
   units.push({
     id: "image-tools", label: partLabel("image-tools"), summary: partDef("image-tools")!.description, ...unitMeta("image-tools"), pins: STACK_IMAGE_TOOL_MODELS, envs: [envTools],
     platformBlock: () => { const status = imageTools.status(); return status.state === "unsupported" ? status.reason ?? "Image editing is not available on this computer yet." : null; },
@@ -695,7 +701,14 @@ export async function startComponentInstall(id: string, hw?: HardwareInfo, conse
       updateJob(job.id, { completedBytes: done });
       for (const pin of pins) {
         if (pinInstalled(pin)) continue;
-        const destination = join(modelsRootFor(consent.diskId ?? null), pin.id, basename(new URL(pin.download.url).pathname) || `${pin.id}.bin`);
+        let destination = join(modelsRootFor(consent.diskId ?? null), pin.id, basename(new URL(pin.download.url).pathname) || `${pin.id}.bin`);
+        if (pin.download.installInto) {
+          const parent = getModel(pin.download.installInto.model)?.modelPath;
+          if (!parent || !existsSync(parent)) throw new Error("Install the LTX-2.5 Max model before adding its audio-to-video transformer.");
+          const target = resolve(parent, pin.download.installInto.path);
+          if (!target.startsWith(resolve(parent) + sep)) throw new Error("The transformer install path must stay inside the LTX-2.5 Max model folder.");
+          destination = target;
+        }
         const base = done;
         await installCatalogModel(pin, {
           destination, signal: jobSignal(job.id), ...(deps.download ? { download: deps.download } : {}),

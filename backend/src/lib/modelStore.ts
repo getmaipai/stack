@@ -96,6 +96,9 @@ export interface CatalogModelLike {
    * hub finds it; `modelPath` is that snapshot path. */
   download?: {
     url: string; sha256: string; approx_bytes: number; archive?: boolean; hub_file?: string;
+    /** Resolve this optional gated artifact into a model pack's folder after verifying HF's LFS ETag. */
+    verifyHfEtag?: boolean;
+    installInto?: { model: string; path: string };
     /** A model that is a directory of files (an MLX model): every file
      * by path, size and sha256, downloaded beside the first into
      * `directory`, which becomes `modelPath`; `url` and `sha256` are the
@@ -343,7 +346,7 @@ export function registerCatalogModel(model: CatalogModelLike, now = new Date().t
     source: "catalog",
     provenance,
     revision,
-    sha256: model.download?.sha256 ?? null,
+    sha256: model.download?.verifyHfEtag ? null : model.download?.sha256 ?? null,
     sizeBytes: model.download?.approx_bytes ?? null,
     licence: model.license ?? null,
     engineRequirements: { engine: model.engine ?? null, sizing: model.sizing ?? null, ...(model.component ? { component: model.component } : {}), ...(model.imageInput ? { imageInput: model.imageInput } : {}), ...(model.launch ? { launch: model.launch } : {}), ...(model.sampling ? { sampling: model.sampling } : {}), ...(model.imageInput && model.measured ? { measured: model.measured } : {}) },
@@ -427,7 +430,7 @@ async function installRegisteredModel(
   options: DownloadModelOptions,
 ): Promise<ModelRecord> {
   const missing = [
-    ...(!download?.sha256 || !record.sha256 ? ["sha256"] : []),
+    ...(!download || (!download.sha256 && !download.verifyHfEtag) || (!download.verifyHfEtag && !record.sha256) ? ["sha256"] : []),
     ...(!record.licence ? ["licence"] : []),
   ];
   if (missing.length > 0) throw new ProvenanceIncompleteError(missing);
@@ -466,14 +469,15 @@ async function installRegisteredModel(
       if (actual !== verifiedDownload.sha256.toLowerCase()) rmSync(destination, { force: true });
     }
     const downloadOptions: DownloadOptions = {
-      expectedSha256: verifiedDownload.sha256,
+      ...(verifiedDownload.verifyHfEtag ? { expectedSha256FromHfEtag: true } : { expectedSha256: verifiedDownload.sha256 }),
+      ...(verifiedDownload.verifyHfEtag ? { expectedBytes: verifiedDownload.approx_bytes } : {}),
       onProgress: directory ? (progress) => options.onProgress?.({ ...progress, totalBytes: directoryTotal, itemId: weights!.path, itemLabel: weights!.path, itemCompletedBytes: progress.completedBytes, itemTotalBytes: weights!.bytes }) : options.onProgress,
       signal: options.signal,
     };
     await downloader(verifiedDownload.url, destination, downloadOptions);
   }
   const actual = alreadyCached ? cachedHubFile!.digest : alreadyPlaced ? placedDigest! : await sha256OfFile(destination);
-  if (actual !== verifiedDownload.sha256.toLowerCase()) {
+  if (!verifiedDownload.verifyHfEtag && actual !== verifiedDownload.sha256.toLowerCase()) {
     rmSync(destination, { force: true });
     raise({ code: "stored-blob-checksum-mismatch", severity: "error", title: "A model checksum did not match", text: `The downloaded bytes for ${record.id} failed verification.`, cause: "The file digest differed from its recorded SHA-256.", fix: { label: "Download again", action: "retry_download" } });
     throw new DownloadVerificationError(`Model failed checksum verification`);
@@ -532,6 +536,7 @@ async function installRegisteredModel(
   const sizeBytes = (current.sizeBytes ?? 0) > 0 ? current.sizeBytes : (() => { try { return bytesOnDisk(modelPath); } catch { return current.sizeBytes; } })();
   const installed = upsertModel({
     ...current,
+    sha256: actual,
     sizeBytes,
     installedAt: now,
     verifiedAt: now,

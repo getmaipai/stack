@@ -68,6 +68,13 @@ beforeEach(() => {
 });
 afterEach(() => { __setComponentUnitsForTests(null); __setComponentDepsForTests(null); clearModelsForTests(); setSupervisorFactoryForTests(null); resetSupervisorForTests(); });
 
+test("the gated LTX-2.5 dev transformer is listed as an installable optional component", async () => {
+  __setComponentUnitsForTests(null);
+  const component = (await listComponents(hw())).components.find((entry) => entry.id === "ltx-2-5-22b-dev-transformer-bf16");
+  expect(component).toMatchObject({ state: "notInstalled", requirement: "unsupported", can_install: false, install_block: "Install the LTX-2.5 Max model before its audio-to-video transformer.", download_bytes: 42_018_190_584 });
+  expect(partDef("ltx-2-5-22b-dev-transformer-bf16")).toBeDefined();
+});
+
 test("the real list names Z-Image-Turbo as an optional picture model on a 128 GB computer, with its full size", async () => {
   __setComponentUnitsForTests(null);
   const list = await listComponents(hw());
@@ -124,6 +131,35 @@ test("install is one job: the files, then the environment; the list follows; a s
   expect(after).toMatchObject({ state: "installed", download_bytes: 0, can_install: false, install_block: "It is already installed.", can_uninstall: true });
   expect(after.size_bytes).toBeGreaterThan(1000);
   expect(await startComponentInstall("tiny-picture", hw())).toMatchObject({ job: null, already: true });
+});
+
+test("an LTX Max transformer part installs into its model directory, verifies the HF digest, and is idempotent", async () => {
+  const modelDir = join(dataDir, "models", "ltx25max");
+  const target = join(modelDir, "diffusion_models", "ltx-2.5-22b-dev-transformer-bf16.safetensors");
+  mkdirSync(join(modelDir, "diffusion_models"), { recursive: true });
+  upsertModel({ id: "ltx-2-5-bf16-distilled-mlx-max", roles: ["video"], source: "catalog", provenance: { repo: "Lightricks/LTX-2.5" }, revision: "base", sha256: sha("base"), sizeBytes: 4, licence: "LTX-2.0", verifiedAt: new Date().toISOString(), modelPath: modelDir, engineRequirements: {} });
+  const bytes = "verified transformer fixture";
+  const digest = sha(bytes);
+  const pin: CatalogModelLike = {
+    id: "ltx-2-5-22b-dev-transformer-bf16", role: "video", repo: "Lightricks/LTX-2.5", license: "LTX-2.0",
+    revision: "dd53cc2cd45bbeaa3563dfb575cba3f49cf44761", engine: "ltx25-max-gen", sizing: { profile: "p128" },
+    download: { url: "https://huggingface.co/Lightricks/LTX-2.5/resolve/dd53cc2cd45bbeaa3563dfb575cba3f49cf44761/diffusion_models/ltx-2.5-22b-dev-transformer-bf16.safetensors", sha256: "", approx_bytes: 42_018_190_584, verifyHfEtag: true, installInto: { model: "ltx-2-5-bf16-distilled-mlx-max", path: "diffusion_models/ltx-2.5-22b-dev-transformer-bf16.safetensors" } },
+  };
+  const transformerUnit = unit({ id: pin.id, label: "LTX-2.5 Max dev transformer", group: "video", role: "video", pins: [pin], envs: [] });
+  __setComponentUnitsForTests([transformerUnit]);
+  __setComponentDepsForTests({ download: (async (_url: string, dest: string, opts: { expectedSha256FromHfEtag?: boolean }) => {
+    expect(opts.expectedSha256FromHfEtag).toBe(true);
+    mkdirSync(join(dest, ".."), { recursive: true });
+    writeFileSync(dest, bytes);
+  }) as never });
+  const before = (await listComponents(hw())).components.find((c) => c.id === pin.id)!;
+  expect(before.state).toBe("notInstalled");
+  await startComponentInstall(pin.id, hw());
+  await __settleComponentInstallsForTests();
+  expect(await Bun.file(target).text()).toBe(bytes);
+  expect(getModel(pin.id)).toMatchObject({ modelPath: target, sha256: digest, verifiedAt: expect.any(String) });
+  expect((await listComponents(hw())).components.find((c) => c.id === pin.id)?.state).toBe("installed");
+  expect((await startComponentInstall(pin.id, hw())).already).toBe(true);
 });
 
 test("a failed install raises one Repairs item with Try again, state failed, and Try again installs", async () => {

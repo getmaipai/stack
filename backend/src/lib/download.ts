@@ -101,7 +101,9 @@ export interface DownloadProgress {
 }
 
 export interface DownloadOptions {
-  expectedSha256: string;
+  expectedSha256?: string;
+  /** Verify against the SHA-256 LFS ETag on the authenticated HF response. */
+  expectedSha256FromHfEtag?: boolean;
   expectedBytes?: number;
   onProgress?: (progress: DownloadProgress) => void;
   signal?: AbortSignal;
@@ -162,6 +164,10 @@ async function downloadOnce(url: string, destPath: string, opts: DownloadOptions
   }
   if (!res.body) throw new Error(`GET ${url} returned no body`);
 
+  const etag = (res.headers.get("x-linked-etag") ?? "").replace(/^"|"$/g, "").toLowerCase();
+  const expectedSha256 = opts.expectedSha256FromHfEtag ? etag : opts.expectedSha256?.toLowerCase();
+  if (!expectedSha256 || !/^[a-f0-9]{64}$/.test(expectedSha256)) fail(partPath, "the server did not provide a valid SHA-256 LFS ETag");
+
   const contentLength = Number(res.headers.get("content-length") ?? 0);
   const totalBytes = opts.expectedBytes ?? (startAt > 0 ? startAt + contentLength : contentLength);
   const out = createWriteStream(partPath, { flags: startAt > 0 ? "a" : "w" });
@@ -191,7 +197,7 @@ async function downloadOnce(url: string, destPath: string, opts: DownloadOptions
   if (opts.expectedBytes && finalSize !== opts.expectedBytes) fail(partPath, `size ${finalSize} != expected ${opts.expectedBytes}`);
   opts.onProgress?.({ completedBytes: finalSize, totalBytes: finalSize, status: "verifying checksum", bytesPerSecond: smoothedBytesPerSecond, itemId, itemLabel, itemState: "verifying" });
   const actual = await sha256OfFile(partPath);
-  if (actual !== opts.expectedSha256.toLowerCase()) fail(partPath, `sha256 ${actual.slice(0, 12)} != expected ${opts.expectedSha256.slice(0, 12)}`);
+  if (actual !== expectedSha256) fail(partPath, `sha256 ${actual.slice(0, 12)} != expected ${expectedSha256.slice(0, 12)}`);
   renameSync(partPath, destPath);
   opts.onProgress?.({ completedBytes: finalSize, totalBytes: finalSize, status: "download complete", bytesPerSecond: smoothedBytesPerSecond, itemId, itemLabel, itemState: "done" });
 }

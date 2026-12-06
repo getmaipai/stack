@@ -191,9 +191,11 @@ function editFootprint(kind: "extend" | "retake", size: string): { peak_gb: numb
 async function ltx25MaxView(models: PlanModel[], installed: string[], available: boolean) {
   const base = await qualityView("ltx25max", models, installed, available);
   const maxModel = listModels().find((model) => model.id === STACK_VIDEO_LTX25_MAX_MODEL_ID);
-  const audioToVideo = !!maxModel?.modelPath && !!maxModel.verifiedAt && existsSync(join(maxModel.modelPath, LTX25_MAX_NAMES.devTransformer.file));
+  const devTransformerRecord = listModels().find((model) => model.id === LTX25_MAX_NAMES.devTransformer.id);
+  const devPath = maxModel?.modelPath ? join(maxModel.modelPath, LTX25_MAX_NAMES.devTransformer.file) : "";
+  const audioToVideo = !!maxModel?.modelPath && !!maxModel.verifiedAt && !!devTransformerRecord?.verifiedAt && /^[a-f0-9]{64}$/.test(devTransformerRecord.sha256 ?? "") && devTransformerRecord.modelPath === devPath && existsSync(devPath);
   // The optional transformer is visible with its exact size; no install request is possible until its gated SHA256 is verified.
-  const devTransformer = { id: LTX25_MAX_NAMES.devTransformer.id, role: "video", url: LTX25_MAX_NAMES.devTransformer.url, sha256: LTX25_MAX_NAMES.devTransformer.sha256, approx_bytes: LTX25_MAX_NAMES.devTransformer.approxBytes, licence: LTX25_MAX_NAMES.devTransformer.licence, revision: LTX25_MAX_NAMES.devTransformer.revision, engine: LTX25_MAX_NAMES.devTransformer.engine, starter: false, installed: audioToVideo };
+  const devTransformer = { id: LTX25_MAX_NAMES.devTransformer.id, role: "video", url: LTX25_MAX_NAMES.devTransformer.url, sha256: devTransformerRecord?.sha256 ?? "", approx_bytes: LTX25_MAX_NAMES.devTransformer.approxBytes, licence: LTX25_MAX_NAMES.devTransformer.licence, revision: LTX25_MAX_NAMES.devTransformer.revision, engine: LTX25_MAX_NAMES.devTransformer.engine, starter: false, installed: audioToVideo };
   const installModels = [...models, devTransformer];
   const pin = installedEnginePin(LTX25_MAX_GEN_NAME);
   const environment = { engine: pin ? `${pin.name} ${pin.tag}` : LTX25_MAX_GEN_NAME, version: LTX25_MAX_GEN_VERSION, ready: ltx25MaxEnvironmentReady() };
