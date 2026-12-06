@@ -54,7 +54,7 @@ export const MLX_SERVE_PIN: EngineBinaryPin = pinRow(data.mlxServe as unknown as
  * defaults Splash needs from the machine are data in `engines/splash/engine.json`, not here. Splash is only ever started offline, from files the Stack pinned and laid out itself (lib/splash.ts). */
 export const SPLASH_PIN: EngineBinaryPin = pinRow(data.splash as unknown as EngineBinaryPin);
 
-/** Chat's opt-in Splash build: vendor 1.7.5 (the coding `SPLASH_PIN` is on 1.7.7, benched 2026-12-06: the 177B decodes 12 to 16 percent faster, the 27B 4 to 12 percent), under its own engine name so the chat and coding roles install and report separately. */
+/** Chat's opt-in Splash build: vendor 1.7.7, the same archive as the coding `SPLASH_PIN` (chat measured equal to 1.7.5 on 2026-12-06: 198 vs 194 to 198 tok/s), under its own engine name so the chat and coding roles install and report separately. */
 export const SPLASH_CHAT_PIN: EngineBinaryPin = pinRow(data.splashChat as unknown as EngineBinaryPin);
 
 /** The coding role's engines, one chosen by `stack.engines.coding.engine`. */
