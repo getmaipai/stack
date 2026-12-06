@@ -166,11 +166,13 @@ export function startSpeechServer(options: SpeechServerOptions) {
       if (request.method === "POST" && (url.pathname === SOUND_TAGS_PATH || url.pathname === SOUND_EVENTS_PATH)) {
         const isEvents = url.pathname === SOUND_EVENTS_PATH;
         const maxDuration = isEvents ? SOUND_EVENTS_MAX_DURATION_SECONDS : SOUND_TAGS_MAX_DURATION_SECONDS;
-        const sampleRate = Number(url.searchParams.get("sampleRate"));
+        let sampleRate = Number(url.searchParams.get("sampleRate"));
         const type = request.headers.get("content-type") ?? "";
         let bytes: Uint8Array;
         if (type.startsWith("application/json") && isEvents) {
-          const body = await request.json().catch(() => null) as { audio_base64?: unknown } | null;
+          const body = await request.json().catch(() => null) as { audio_base64?: unknown; sampleRate?: unknown } | null;
+          // The Stack forwards the rate inside the JSON body; a caller that sends it in the query keeps working.
+          if (typeof body?.sampleRate === "number") sampleRate = body.sampleRate;
           if (typeof body?.audio_base64 !== "string" || !Number.isInteger(sampleRate) || sampleRate < SOUND_TAGS_MIN_SAMPLE_RATE || sampleRate > SOUND_TAGS_MAX_SAMPLE_RATE) return jsonResponse({ error: "Send audio_base64 and a sampleRate between 8000 and 48000 Hz." }, 400);
           bytes = Uint8Array.from(Buffer.from(body.audio_base64, "base64"));
         } else {

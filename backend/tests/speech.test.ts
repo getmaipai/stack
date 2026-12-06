@@ -402,3 +402,13 @@ test("the readiness check probes stt with the bundled clip and counts it, never 
   expect(run.ok).toBe(true);
   expect(run.results).toEqual([expect.objectContaining({ role: "stt", ok: true })]);
 });
+
+test("sound events worker accepts the JSON body the Stack forwards, with the sample rate inside the body", async () => {
+  const samples = new Uint8Array(32_000);
+  for (let i = 0; i < samples.length; i += 2) { samples[i] = 0; samples[i + 1] = 0x20; }
+  const forwarded = await fetch(`${speechBase}/v1/audio/events`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ sampleRate: 16000, audio_base64: Buffer.from(samples).toString("base64") }) });
+  expect(forwarded.status).toBe(200);
+  expect(await forwarded.json()).toHaveProperty("events");
+  const missing = await fetch(`${speechBase}/v1/audio/events`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ audio_base64: Buffer.from(samples).toString("base64") }) });
+  expect(missing.status).toBe(400);
+});
