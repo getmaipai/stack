@@ -351,11 +351,16 @@ def generate(request, workdir):
     loudness = _encode(audio["path"], request["output"], request["ffmpeg"], request.get("title"))
     transcript = None
     if request.get("transcribe"):
-        transcript = "" if instrumental else _transcribe(request["output"], request.get("whisper_dir"), request.get("language"))
+        # An instrumental is transcribed only when the caller asks (transcribe_instrumental: a minor's song, where any word heard withholds it); an
+        # empty text is then the expected answer, while a check that cannot run is still unavailable, never an empty pass.
+        if instrumental and not request.get("transcribe_instrumental"):
+            transcript = ""
+        else:
+            transcript = _transcribe(request["output"], request.get("whisper_dir"), request.get("language"), allow_empty=instrumental)
     return {"duration_s": round(data.shape[0] / SAMPLE_RATE, 2), "seed": int(used_seed) if used_seed is not None else None, "task": task, "lrc": lrc, **({"lufs": loudness["lufs"], "true_peak_db": loudness["true_peak_db"]} if loudness else {}), **({"transcript": transcript} if transcript is not None else {})}
 
 
-def _transcribe(path, model_dir, language=None):
+def _transcribe(path, model_dir, language=None, allow_empty=False):
     if not model_dir or not os.path.isdir(model_dir) or not os.path.isfile(os.path.join(model_dir, "weights.npz")):
         raise TranscriptUnavailable("transcript unavailable")
     result_box = {}
@@ -383,7 +388,7 @@ def _transcribe(path, model_dir, language=None):
         if not isinstance(result, dict) or not isinstance(result.get("text"), str):
             raise TranscriptUnavailable("transcript unavailable")
         text = result["text"].strip()
-        if not text:
+        if not text and not allow_empty:
             raise TranscriptUnavailable("transcript unavailable")
         return text
     finally:

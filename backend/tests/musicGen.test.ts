@@ -177,6 +177,58 @@ test("transcription false leaves the protocol untouched, while instrumental retu
   expect(requests[1]!.whisper_dir).toBeUndefined();
 });
 
+/** The real music_worker.py main loop (its stubs: backend/tests/music_worker/stubs.py), started like the Stack starts it, with a speech model that hears `heard`. */
+const stubbedRealWorker = (heard: string): Partial<MusicGenDeps> => ({
+  spawn: async () => workerHandle(Bun.spawn(["/usr/bin/python3", "-B", "-u", join(import.meta.dir, "music_worker", "stub_worker_main.py")], {
+    stdin: "pipe", stdout: "pipe", stderr: "pipe", env: { PATH: process.env.PATH ?? "", STUB_WHISPER_TEXT: heard, PYTHONDONTWRITEBYTECODE: "1" },
+  }) as never),
+  runtime: () => ({ ckptDir: "/models/music", ffmpeg: "/bin/ffmpeg", whisperDir: whisperFolder() }),
+});
+function whisperFolder(): string {
+  const dir = join(tmpdir(), "stack-music-whisper-stub");
+  mkdirSync(dir, { recursive: true }); writeFileSync(join(dir, "weights.npz"), "x"); return dir;
+}
+const instrumental = { task: "text2music", caption: "gentle piano", instrumental: true, duration_s: 30, timeout_ms: 20_000 };
+
+test("a minor's instrumental is transcribed by the real worker when the request asks, and the words heard come back", async () => {
+  musicGen.useDeps(scripted(okReply, stubbedRealWorker("sing a bad word")));
+  const response = await post({ ...instrumental, transcribe: true, transcribe_instrumental: true });
+  expect(response.status).toBe(200);
+  expect((await response.json() as { data: Array<{ transcript?: string }> }).data[0]!.transcript).toBe("sing a bad word");
+}, 30_000);
+
+test("a song with no lyrics and no instrumental flag is an instrumental to the worker, and is transcribed when the request asks", async () => {
+  musicGen.useDeps(scripted(okReply, stubbedRealWorker("sing a bad word")));
+  const response = await post({ task: "text2music", caption: "gentle piano", duration_s: 30, timeout_ms: 20_000, transcribe: true, transcribe_instrumental: true });
+  expect(response.status).toBe(200);
+  expect((await response.json() as { data: Array<{ transcript?: string }> }).data[0]!.transcript).toBe("sing a bad word");
+}, 30_000);
+
+test("a checked instrumental that sounds silent answers an empty transcript, and an instrumental without the field is not transcribed", async () => {
+  musicGen.useDeps(scripted(okReply, stubbedRealWorker("")));
+  const checked = await post({ ...instrumental, transcribe: true, transcribe_instrumental: true });
+  expect(checked.status).toBe(200);
+  expect((await checked.json() as { data: Array<{ transcript?: string }> }).data[0]!.transcript).toBe("");
+  musicGen.stop();
+  musicGen.useDeps(scripted(okReply, stubbedRealWorker("words that must not be asked for")));
+  const legacy = await post({ ...instrumental, transcribe: true });
+  expect(legacy.status).toBe(200);
+  expect((await legacy.json() as { data: Array<{ transcript?: string }> }).data[0]!.transcript).toBe("");
+}, 30_000);
+
+test("a checked instrumental needs the speech model: without it the song is not delivered", async () => {
+  musicGen.useDeps(scripted(okReply, { ...stubbedRealWorker("x"), runtime: () => ({ ckptDir: "/models/music", ffmpeg: "/bin/ffmpeg" }) }));
+  const response = await post({ ...instrumental, transcribe: true, transcribe_instrumental: true });
+  expect(response.status).toBe(500);
+  expect(await codeOf(response)).toBe("transcript_unavailable");
+}, 30_000);
+
+test("the worker's own python tests pass: an instrumental is transcribed when asked, an empty text is its expected answer, a check that cannot run is never a pass", () => {
+  const run = Bun.spawnSync(["/usr/bin/python3", "-B", join(import.meta.dir, "music_worker", "test_instrumental_transcript.py")], { env: { PATH: process.env.PATH ?? "", PYTHONDONTWRITEBYTECODE: "1" } });
+  expect(run.stderr.toString()).toContain("OK");
+  expect(run.exitCode).toBe(0);
+});
+
 test("transcription failures fail closed and remove any generated file", async () => {
   musicGen.useDeps(scripted((request) => ({ id: request.id, ok: true, duration_s: 30, seed: 5, task: request.task, ms: 100 }), { runtime: () => ({ ckptDir: "/models/music", ffmpeg: "/bin/ffmpeg", whisperDir: "/models/whisper" }) }));
   const response = await post({ ...song, transcribe: true, timeout_ms: 5000 });

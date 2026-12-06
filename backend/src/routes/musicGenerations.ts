@@ -53,6 +53,7 @@ const MusicRequestSchema = z.object({
   instrumental: z.boolean().optional(),
   origin: z.enum(["made_here", "owned_file"]).optional().openapi({ description: "cover only: owned_file says the source is a recording the person brought, in any format ffmpeg reads; the song's own words are then required (lyrics) unless instrumental is true. Every other task needs a song this Stack made." }),
   transcribe: z.boolean().optional().openapi({ description: "Transcribe the finished song locally and return the words once in this job result. Missing or empty transcription of a sung song fails the job without delivering audio." }),
+  transcribe_instrumental: z.boolean().optional().openapi({ description: "With transcribe and instrumental: also run the speech model on the instrumental, so a song that should have no words is checked for words (a teen's or child's song). Its transcript is empty when nothing is heard; a check that cannot run fails the job with transcript_unavailable. Without this field an instrumental answers an empty transcript without being transcribed." }),
   duration_s: z.number().optional().openapi({ description: `text2music only: ${MUSIC_MIN_SECONDS} to the tier's longest (240 on p128, 120 on p64), default ${MUSIC_DEFAULT_SECONDS}.` }),
   bpm: z.number().optional(), key: z.string().optional(), language: z.string().optional(),
   seed: z.number().int().min(0).max(4_294_967_295).optional(),
@@ -176,7 +177,7 @@ export function validateMusicRequest(body: z.infer<typeof MusicRequestSchema>, t
   if ((body.title ?? "").length > MAX_TITLE_CHARS || (body.key ?? "").length > 20 || (body.language ?? "").length > 20) return refuse(422, "too_long", "The title, key or language is too long. Shorten it.");
   if (body.bpm !== undefined && (body.bpm < MUSIC_MIN_BPM || body.bpm > MUSIC_MAX_BPM)) return refuse(422, "bad_range", `The tempo must be ${MUSIC_MIN_BPM} to ${MUSIC_MAX_BPM} beats a minute.`);
   const common = {
-    task: body.task, ...(caption ? { caption } : {}), ...(lyrics ? { lyrics } : {}), ...(body.instrumental !== undefined ? { instrumental: body.instrumental } : {}), ...(body.transcribe ? { transcribe: true } : {}),
+    task: body.task, ...(caption ? { caption } : {}), ...(lyrics ? { lyrics } : {}), ...(body.instrumental !== undefined ? { instrumental: body.instrumental } : {}), ...(body.transcribe ? { transcribe: true } : {}), ...(body.transcribe && body.transcribe_instrumental ? { transcribe_instrumental: true } : {}),
     ...(body.bpm !== undefined ? { bpm: Math.round(body.bpm) } : {}), ...(body.key ? { key: body.key } : {}), ...(body.language ? { language: body.language } : {}),
     ...(body.seed !== undefined ? { seed: body.seed } : {}), ...(body.title ? { title: body.title } : {}),
   };

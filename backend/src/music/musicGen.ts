@@ -251,7 +251,7 @@ export async function memoryVerdict(dit?: string, transcribe = false): Promise<{
 // ---- the worker protocol ----
 
 export interface WorkerRequest {
-  id: string; op?: "edit"; task: string; caption?: string; lyrics?: string; instrumental?: boolean; transcribe?: boolean; whisper_dir?: string; duration_s?: number; bpm?: number; key?: string; language?: string; seed?: number;
+  id: string; op?: "edit"; task: string; caption?: string; lyrics?: string; instrumental?: boolean; transcribe?: boolean; transcribe_instrumental?: boolean; whisper_dir?: string; duration_s?: number; bpm?: number; key?: string; language?: string; seed?: number;
   lm?: string; dit?: string; steps?: number; guidance?: number; source?: string; from_s?: number; to_s?: number; add_s?: number; at?: "start" | "end"; strength?: number;
   edit?: { op: "trim" | "fade" | "loudness"; from_s?: number; to_s?: number; seconds?: number; where?: "in" | "out" | "both"; lufs?: number };
   output: string; ckpt_dir: string; ffmpeg: string; cache_gb?: number; title?: string; lrc?: boolean; finish?: { lufs: number; true_peak_db: number };
@@ -471,7 +471,11 @@ export class MusicGenService {
     const onStage = (stage: string, fraction: number | null) => options.onStage?.(stage, fraction);
     if (options.signal?.aborted) throw new MusicError("cancelled", "Cancelled.", 499);
     if (!this.deps.installed()) throw new MusicError("model_missing", "The music model is not installed yet. Install it from Home's Engines page, then try again.", 503);
-    if (input.fields.transcribe && !input.fields.instrumental && !this.deps.runtime().whisperDir) {
+    // A sung song is always transcribed when asked; an instrumental only when the caller also asks (a minor's song: any word heard in it withholds it).
+    // The worker's own rule: no words and not a cover is an instrumental, flag or not.
+    const isInstrumental = input.fields.instrumental === true || (!input.fields.lyrics && input.fields.task !== "cover");
+    const listens = !!input.fields.transcribe && (!isInstrumental || input.fields.transcribe_instrumental === true);
+    if (listens && !this.deps.runtime().whisperDir) {
       throw new MusicError("transcript_unavailable", "The song could not be checked. Make it again.", 500);
     }
     this.busy += 1;
@@ -483,7 +487,7 @@ export class MusicGenService {
       mkdirSync(input.outputDir, { recursive: true, mode: 0o700 });
       const output = join(input.outputDir, SONG_FILE);
       const runtime = this.deps.runtime();
-      const request: WorkerRequest = { ...input.fields, id: options.jobId, output, ckpt_dir: runtime.ckptDir, ffmpeg: runtime.ffmpeg, finish: SONG_FINISH, ...(input.fields.transcribe && !input.fields.instrumental && runtime.whisperDir ? { whisper_dir: runtime.whisperDir } : {}), cache_gb: CACHE_GB } as WorkerRequest;
+      const request: WorkerRequest = { ...input.fields, id: options.jobId, output, ckpt_dir: runtime.ckptDir, ffmpeg: runtime.ffmpeg, finish: SONG_FINISH, ...(listens && runtime.whisperDir ? { whisper_dir: runtime.whisperDir } : {}), cache_gb: CACHE_GB } as WorkerRequest;
       const aborted = new Promise<never>((_, reject) => {
         const stop = () => { this.stopWorker(2_000); reject(new MusicError("cancelled", "Cancelled.", 499)); };
         if (options.signal?.aborted) stop(); else options.signal?.addEventListener("abort", stop, { once: true });
@@ -498,8 +502,8 @@ export class MusicGenService {
       if (!existsSync(output)) throw new MusicError("failed", "The music engine finished without a file. Try again.", 500);
       let transcript: string | undefined;
       if (input.fields.transcribe) {
-        if (input.fields.instrumental) transcript = "";
-        else if (typeof reply.transcript === "string" && (reply.transcript.trim() || !input.fields.lyrics)) transcript = reply.transcript.trim();
+        if (isInstrumental && !listens) transcript = "";
+        else if (typeof reply.transcript === "string" && (reply.transcript.trim() || isInstrumental || !input.fields.lyrics)) transcript = reply.transcript.trim();
         if (transcript === undefined) {
           rmSync(output, { force: true });
           this.stopWorker();
