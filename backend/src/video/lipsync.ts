@@ -1,7 +1,7 @@
 // LIPSYNC-01: re-animates only the mouth of a rendered talking-head clip from a voice track (MuseTalk 1.5 on Core ML, via the pinned fast-lipsync tool).
 // The clip keeps its own look; the tool draws new mouth shapes from the audio and blends them back. Apple silicon only. No network except the one-time install.
 import { existsSync, mkdirSync, writeFileSync } from "@/lib/fs";
-import { join } from "node:path";
+import { delimiter, join } from "node:path";
 import { managedEnv } from "@/lib/uvEnvironment";
 import { engineTagRoot } from "@/lib/store/layout";
 import patch from "./fast-lipsync.patch" with { type: "file" };
@@ -24,6 +24,8 @@ export interface LipsyncInput {
   ref?: "same" | "open";
   /** Second of the footage to start from. */
   start?: number; signal?: AbortSignal;
+  /** The folder holding ffmpeg and ffprobe: the tool calls both by name, and a service has no Homebrew on its PATH. */
+  toolsDir?: string;
 }
 export type LipsyncResult = { ok: true; out: string; seconds: number } | { ok: false; line: string; code?: string };
 export type LipsyncRunner = (command: string[], env: Record<string, string>, signal?: AbortSignal, cwd?: string) => Promise<{ code: number; stdout: string; stderr: string }>;
@@ -46,6 +48,12 @@ const UNSUPPORTED = "Lip sync needs a Mac with Apple silicon.";
 const NOT_INSTALLED = "The lip-sync tool is not installed yet. Install it from the AI and models page, then try again.";
 const FAILED = "The lip sync could not finish. Try a shorter clip.";
 const INSTALL_FAILED = "The lip-sync tool could not be installed. Check the internet connection and disk space, then try again.";
+
+/** The tool's environment: the Stack's ffmpeg folder first, then the usual Mac tool folders, so ffmpeg and ffprobe are found when the Stack runs as a service. */
+export function lipsyncEnv(toolsDir?: string): Record<string, string> {
+  const path = [toolsDir, process.env.PATH, "/opt/homebrew/bin", "/usr/local/bin", "/usr/bin", "/bin"].filter((part): part is string => !!part).join(delimiter);
+  return managedEnv({ PYTHONUNBUFFERED: "1", PATH: path });
+}
 
 export function lipsyncArgs(input: LipsyncInput): string[] {
   return ["zsh", join(lipsyncRoot(), "fast-lipsync", "lipsync.sh"), input.footage, input.voice, input.out, "--ref", input.ref ?? "same", ...(input.start != null ? ["--start", String(input.start)] : [])];
@@ -74,7 +82,7 @@ export async function installLipsync(onProgress: (phase: string) => void = () =>
 export async function lipsync(input: LipsyncInput): Promise<LipsyncResult> {
   if (!lipsyncAvailableOn()) return { ok: false, line: UNSUPPORTED, code: "unsupported" };
   if (!lipsyncReady()) return { ok: false, line: NOT_INSTALLED, code: "environment_missing" };
-  let r; try { r = await runner(lipsyncArgs(input), managedEnv({ PYTHONUNBUFFERED: "1" }), input.signal); } catch { return { ok: false, line: FAILED }; }
+  let r; try { r = await runner(lipsyncArgs(input), lipsyncEnv(input.toolsDir), input.signal); } catch { return { ok: false, line: FAILED }; }
   if (input.signal?.aborted) return { ok: false, line: "The lip sync was cancelled before it finished.", code: "cancelled" };
   if (r.code !== 0 || !existsSync(input.out)) return { ok: false, line: FAILED };
   return { ok: true, out: input.out, seconds: await probe(input.out) };

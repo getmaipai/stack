@@ -1,7 +1,7 @@
 // LIPSYNC-02: after a clip with spoken lines is delivered, its own voice track drives a second pass that re-animates only the mouth (lipsync.ts). The pass is
 // best effort: a missing tool, no voice, no face or any failure leaves the delivered clip exactly as it was, and never fails the job.
 import { copyFileSync, rmSync } from "@/lib/fs";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { probeFile } from "@/media/probe";
 import type { Runner } from "@/media/run";
 import { lipsync as realLipsync, type LipsyncResult } from "./lipsync";
@@ -9,7 +9,7 @@ import { lipsync as realLipsync, type LipsyncResult } from "./lipsync";
 export interface LipsyncDeliveredInput {
   /** The delivered clip; replaced in place only when the pass worked and the result matches it in size and length. */
   video: string; workDir: string; ffmpeg: string; ffprobe: string; run: Runner; signal?: AbortSignal;
-  lipsync?: (input: { footage: string; voice: string; out: string; signal?: AbortSignal }) => Promise<LipsyncResult>;
+  lipsync?: (input: { footage: string; voice: string; out: string; toolsDir?: string; signal?: AbortSignal }) => Promise<LipsyncResult>;
 }
 export interface LipsyncDeliveredResult { applied: boolean; code: "applied" | "no_voice" | "unsupported" | "environment_missing" | "failed" | "cancelled" | "mismatch" }
 
@@ -23,7 +23,7 @@ export async function lipsyncDelivered(input: LipsyncDeliveredInput): Promise<Li
     const extracted = await input.run([input.ffmpeg, "-hide_banner", "-nostdin", "-loglevel", "error", "-y", "-i", input.video, "-vn", "-ac", "1", "-ar", "16000", voice], { ...(input.signal ? { signal: input.signal } : {}) });
     if (extracted.code !== 0) return { applied: false, code: "failed" };
     const run = input.lipsync ?? realLipsync;
-    const made = await run({ footage: input.video, voice, out: synced, ...(input.signal ? { signal: input.signal } : {}) });
+    const made = await run({ footage: input.video, voice, out: synced, toolsDir: dirname(input.ffmpeg), ...(input.signal ? { signal: input.signal } : {}) });
     if (!made.ok) return { applied: false, code: made.code === "unsupported" || made.code === "environment_missing" || made.code === "cancelled" ? made.code : "failed" };
     // The tool writes 25 fps; the film keeps the clip's own frame rate, size and length.
     const normalized = await input.run([input.ffmpeg, "-hide_banner", "-nostdin", "-loglevel", "error", "-y", "-i", synced, "-vf", `fps=${fps}`, "-c:v", "libx264", "-crf", "16", "-preset", "medium", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", final], { ...(input.signal ? { signal: input.signal } : {}) });

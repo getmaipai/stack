@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { FAST_LIPSYNC_COMMIT, __setLipsyncProbeForTests, __setLipsyncRunnerForTests, installLipsync, lipsync, lipsyncArgs, lipsyncAvailableOn } from "@/video/lipsync";
+import { FAST_LIPSYNC_COMMIT, __setLipsyncProbeForTests, __setLipsyncRunnerForTests, installLipsync, lipsync, lipsyncArgs, lipsyncEnv, lipsyncAvailableOn } from "@/video/lipsync";
 
 let root = "";
 beforeEach(() => { root = mkdtempSync(join(tmpdir(), "lipsync-")); process.env.LIPSYNC_ROOT_OVERRIDE = root; __setLipsyncProbeForTests(async () => 6.5); });
@@ -17,6 +17,9 @@ const mac = lipsyncAvailableOn();
 describe("lipsync step (fake runner)", () => {
   test("only Apple silicon is available", () => {
     expect(lipsyncAvailableOn("darwin", "arm64")).toBe(true); expect(lipsyncAvailableOn("linux", "x64")).toBe(false); expect(lipsyncAvailableOn("darwin", "x64")).toBe(false);
+  });
+  test("the tool gets the Stack ffmpeg folder first on its PATH", () => {
+    expect(lipsyncEnv("/stack/ffmpeg").PATH!.split(":")[0]).toBe("/stack/ffmpeg"); expect(lipsyncEnv().PATH).toContain("/opt/homebrew/bin");
   });
   test("command line: the closed-mouth reference by default, a start when given", () => {
     const base = ["zsh", join(root, "fast-lipsync", "lipsync.sh"), "/a.mp4", "/v.wav", "/o.mp4"];
