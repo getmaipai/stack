@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import { existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { GatedDownloadError, downloadUrl, fetchModelFile, setDownloadHfAuth, sha256OfFile } from "@/lib/download";
+import { GatedDownloadError, downloadUrl, fetchModelFile, hubLfsOid, setDownloadHfAuth, sha256OfFile } from "@/lib/download";
 
 const CONTENT = Buffer.from("x".repeat(50_000), "utf8");
 const SHA256 = createHash("sha256").update(CONTENT).digest("hex");
@@ -228,5 +228,32 @@ describe("a gated file", () => {
       expect((error as Error).message).not.toContain("secret");
       expect(existsSync(path)).toBe(false);
     } finally { setDownloadHfAuth("https://huggingface.co", ""); gate.stop(true); }
+  });
+});
+
+describe("hubLfsOid: the LFS digest from the Hub API when the CDN answer has no X-Linked-Etag", () => {
+  const FILE = "https://huggingface.co/Lightricks/LTX-2.5/resolve/dd53cc2cd45bbeaa3563dfb575cba3f49cf44761/diffusion_models/ltx-2.5-22b-dev-transformer-bf16.safetensors";
+  const OID = "a".repeat(64);
+  const listing = (oid: string | undefined) => JSON.stringify([
+    { type: "file", path: "diffusion_models/ltx-2.5-22b-distilled-transformer-bf16.safetensors", lfs: { oid: "b".repeat(64) } },
+    { type: "file", path: "diffusion_models/ltx-2.5-22b-dev-transformer-bf16.safetensors", ...(oid ? { lfs: { oid } } : {}) },
+  ]);
+
+  test("reads the entry's sha256 from the tree listing of the pinned revision and asks for the right folder", async () => {
+    let asked = "";
+    const oid = await hubLfsOid(FILE, {}, undefined, undefined, undefined, (async (url: string) => { asked = url; return new Response(listing(OID), { status: 200 }); }) as never);
+    expect(oid).toBe(OID);
+    expect(asked).toBe("https://huggingface.co/api/models/Lightricks/LTX-2.5/tree/dd53cc2cd45bbeaa3563dfb575cba3f49cf44761/diffusion_models");
+  });
+
+  test("a masked or missing digest, a listing without LFS, or a non-Hub address gives null, never a guess", async () => {
+    expect(await hubLfsOid(FILE, {}, undefined, undefined, undefined, (async () => new Response(listing("*".repeat(64)), { status: 200 })) as never)).toBeNull();
+    expect(await hubLfsOid(FILE, {}, undefined, undefined, undefined, (async () => new Response(listing(undefined), { status: 200 })) as never)).toBeNull();
+    expect(await hubLfsOid(FILE, {}, undefined, undefined, undefined, (async () => new Response("nope", { status: 500 })) as never)).toBeNull();
+    expect(await hubLfsOid("https://example.com/a/b/resolve/main/f.bin", {}, undefined, undefined, undefined, (async () => { throw new Error("must not fetch"); }) as never)).toBeNull();
+  });
+
+  test("a 401 or 403 from the API is the gate refusal, with the person's sentence", async () => {
+    await expect(hubLfsOid(FILE, {}, undefined, undefined, undefined, (async () => new Response("", { status: 403 })) as never)).rejects.toBeInstanceOf(GatedDownloadError);
   });
 });

@@ -88,6 +88,34 @@ export async function fetchModelFile(
   );
 }
 
+/**
+ * The SHA-256 of an LFS file at a pinned revision, read from the Hub API tree listing (`lfs.oid`), which an authorised token sees unmasked.
+ * Needed because the CDN answer that carries the bytes has no `X-Linked-Etag` once the redirect is followed. Null when the URL is not a
+ * Hub resolve URL, the file has no LFS entry, or the answer holds no valid digest. A 401 or 403 is a gate refusal and throws GatedDownloadError.
+ */
+export async function hubLfsOid(
+  url: string,
+  headers: Record<string, string>,
+  signal?: AbortSignal,
+  purpose?: string,
+  egress?: string,
+  fetcher: typeof fetchModelFile = fetchModelFile,
+): Promise<string | null> {
+  const match = /^https:\/\/huggingface\.co\/([^/]+\/[^/]+)\/resolve\/([^/]+)\/(.+)$/.exec(url);
+  if (!match) return null;
+  const repo = match[1]!;
+  const revision = match[2]!;
+  const filePath = match[3]!;
+  const dir = filePath.includes("/") ? filePath.slice(0, filePath.lastIndexOf("/")) : "";
+  const listing = `https://huggingface.co/api/models/${repo}/tree/${revision}${dir ? `/${dir.split("/").map(encodeURIComponent).join("/")}` : ""}`;
+  const res = await fetcher(listing, headers, signal, purpose, egress);
+  if (res.status === 401 || res.status === 403) throw new GatedDownloadError(hostOf(url), res.status, hfToken !== "");
+  if (!res.ok) return null;
+  const entries = await res.json().catch(() => null) as Array<{ path?: string; lfs?: { oid?: string } }> | null;
+  const oid = Array.isArray(entries) ? entries.find((entry) => entry.path === filePath)?.lfs?.oid?.toLowerCase() : undefined;
+  return oid && /^[a-f0-9]{64}$/.test(oid) ? oid : null;
+}
+
 export interface DownloadProgress {
   completedBytes: number;
   totalBytes: number;
@@ -164,7 +192,11 @@ async function downloadOnce(url: string, destPath: string, opts: DownloadOptions
   }
   if (!res.body) throw new Error(`GET ${url} returned no body`);
 
-  const etag = (res.headers.get("x-linked-etag") ?? "").replace(/^"|"$/g, "").toLowerCase();
+  let etag = (res.headers.get("x-linked-etag") ?? "").replace(/^"|"$/g, "").toLowerCase();
+  // The redirect to the file CDN drops X-Linked-Etag: read the file's LFS digest at the pinned revision from the Hub API instead. The check is never skipped.
+  if (opts.expectedSha256FromHfEtag && !/^[a-f0-9]{64}$/.test(etag)) {
+    etag = (await hubLfsOid(url, opts.headers ?? {}, opts.signal, opts.purpose, opts.egress).catch((error: unknown) => { if (error instanceof GatedDownloadError) throw error; return null; })) ?? "";
+  }
   const expectedSha256 = opts.expectedSha256FromHfEtag ? etag : opts.expectedSha256?.toLowerCase();
   if (!expectedSha256 || !/^[a-f0-9]{64}$/.test(expectedSha256)) fail(partPath, "the server did not provide a valid SHA-256 LFS ETag");
 
