@@ -37,12 +37,12 @@ let runner: LipsyncRunner = async (command, env, signal, cwd) => {
   signal?.removeEventListener("abort", abort); return { code, stdout, stderr };
 };
 export function __setLipsyncRunnerForTests(next: LipsyncRunner | null): void { runner = next ?? runner; }
-let probe: (file: string) => Promise<number> = async (file) => {
-  const ffprobe = process.env.STACK_MEDIA_FFPROBE ?? "ffprobe";
-  const r = await runner([ffprobe, "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", file], managedEnv(), undefined);
-  return Number.parseFloat(r.stdout.trim()) || 0;
+const defaultProbe = async (file: string, toolsDir?: string): Promise<number> => {
+  const ffprobe = toolsDir ? join(toolsDir, "ffprobe") : process.env.STACK_MEDIA_FFPROBE ?? "ffprobe";
+  try { const r = await runner([ffprobe, "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", file], lipsyncEnv(toolsDir), undefined); return Number.parseFloat(r.stdout.trim()) || 0; } catch { return 0; }
 };
-export function __setLipsyncProbeForTests(next: ((file: string) => Promise<number>) | null): void { if (next) probe = next; }
+let probe: (file: string, toolsDir?: string) => Promise<number> = defaultProbe;
+export function __setLipsyncProbeForTests(next: ((file: string, toolsDir?: string) => Promise<number>) | null): void { probe = next ?? defaultProbe; }
 
 const UNSUPPORTED = "Lip sync needs a Mac with Apple silicon.";
 const NOT_INSTALLED = "The lip-sync tool is not installed yet. Install it from the AI and models page, then try again.";
@@ -85,5 +85,5 @@ export async function lipsync(input: LipsyncInput): Promise<LipsyncResult> {
   let r; try { r = await runner(lipsyncArgs(input), lipsyncEnv(input.toolsDir), input.signal); } catch { return { ok: false, line: FAILED }; }
   if (input.signal?.aborted) return { ok: false, line: "The lip sync was cancelled before it finished.", code: "cancelled" };
   if (r.code !== 0 || !existsSync(input.out)) return { ok: false, line: FAILED };
-  return { ok: true, out: input.out, seconds: await probe(input.out) };
+  return { ok: true, out: input.out, seconds: await probe(input.out, input.toolsDir) };
 }

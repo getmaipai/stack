@@ -63,3 +63,13 @@ describe("lipsync step (fake runner)", () => {
     expect(text).toContain("COLOR_MATCH = 1.0"); expect(text).toContain("w * 1.1"); expect(text).toContain("w * 0.5");
   });
 });
+
+describe("lipsync length probe", () => {
+  test.skipIf(!mac)("a missing ffprobe never fails a finished pass", async () => {
+    installed(); const out = join(root, "o.mp4");
+    __setLipsyncProbeForTests(null);
+    __setLipsyncRunnerForTests(async (command) => { if (command[0] === "zsh") { writeFileSync(out, "x"); return { code: 0, stdout: "", stderr: "" }; } throw new Error("spawn ffprobe ENOENT"); });
+    const result = await lipsync({ footage: "/a.mp4", voice: "/v.wav", out, toolsDir: "/nowhere" });
+    expect(result).toEqual({ ok: true, out, seconds: 0 });
+  });
+});
