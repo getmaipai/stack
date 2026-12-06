@@ -431,7 +431,16 @@ async function admitJob(jobId: string, request: GovernorRequest, preempt: Promis
     const reasons: Record<string, string> = { pool_idle_wait: "picture model going idle", evict_pool: "picture model being unloaded", evict_idle: `${step.itemId} being unloaded`, window_drain: "video work draining", window_wait: "video work finishing", ladder_wait: "video work finishing", ladder_shrink: "video memory being reduced" };
     return reasons[step.step] ?? null;
   };
-  const logWaiting = (reason?: string): void => { if (request.role === "image") logger.appendLine(JSON.stringify({ event: "image.admission", role: "image", decision: "waiting", ...(reason ? { reason } : {}), required_bytes: peak, free_bytes: getGovernorStatus().freeMemoryBytes, position: answer.position })); };
+  // One `waiting` line when the wait starts, then another only when the reason changes, the free memory moves by 5 GB or 30 s have passed: never per governor tick (the status refresh runs every 100 ms).
+  let lastWaitLog: { reason: string; freeGb: number; at: number } | null = null;
+  const logWaiting = (reason?: string): void => {
+    if (request.role !== "image") return;
+    const freeGb = getGovernorStatus().freeMemoryBytes / 1_000_000_000;
+    const now = Date.now();
+    if (lastWaitLog && lastWaitLog.reason === (reason ?? "") && Math.abs(lastWaitLog.freeGb - freeGb) < 5 && now - lastWaitLog.at < 30_000) return;
+    lastWaitLog = { reason: reason ?? "", freeGb, at: now };
+    logger.appendLine(JSON.stringify({ event: "image.admission", role: "image", decision: "waiting", ...(reason ? { reason } : {}), required_bytes: peak, free_bytes: getGovernorStatus().freeMemoryBytes, position: answer.position }));
+  };
   logWaiting();
   let reclaiming = false;
   const timeoutPromise = admissionTimeoutMs ? new Promise<never>((_, reject) => {

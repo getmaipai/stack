@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { app } from "@/app";
+import { logger } from "@/lib/log";
 import { __resetEventsForTests, eventsAfter } from "@/lib/events";
 import { __resetJobsForTests, __setAdmissionForTests, __setAdmissionTimeoutForTests, __setAdmissionWaitForTests, __setJobQueueTimingForTests, cancelJob, createJob, finishJob, getJob, jobSignal, registerJobRunner, submitJob, updateJob, waitForJob } from "@/lib/jobs";
 import { heavyGate } from "@/lib/heavyGate";
@@ -101,6 +102,30 @@ test("an image succeeds after 20 seconds when its warm worker is being reclaimed
   resolveAdmission({ id: "image-pool", kind: "generator", requestedBytes: GB });
   await waitForJob(submitted.job.id, 200);
   expect(getJob(submitted.job.id)).toMatchObject({ state: "done" });
+});
+
+test("a waiting image writes one admission line per state change, not one per governor tick", async () => {
+  const lines: string[] = [];
+  const original = logger.appendLine.bind(logger);
+  (logger as { appendLine: (line: string) => void }).appendLine = (line: string) => { lines.push(line); };
+  try {
+    __setAdmissionWaitForTests(60_000);
+    let resolveAdmission!: (handle: GovernorHandle) => void;
+    __setAdmissionForTests(async (request) => {
+      __setReclaimStepForTests(request.id, "window_wait", "video-worker");
+      return { queued: true, position: 1, class: "burst", admitted: new Promise((resolve) => { resolveAdmission = resolve; }) };
+    });
+    registerJobRunner("quiet-log-image", async () => ({}), { generator: { role: "image", memory: () => ({ requestedBytes: GB }), admissionTimeoutMs: 60_000 } });
+    const submitted = submitJob({ kind: "quiet-log-image", role: "image" });
+    if ("refused" in submitted) throw new Error(submitted.reason);
+    // The status refresh runs every 100 ms: about ten ticks pass here.
+    await new Promise((resolve) => setTimeout(resolve, 1_000));
+    const waiting = lines.filter((line) => line.includes("image.admission") && line.includes("\"waiting\""));
+    expect(waiting.length).toBeLessThanOrEqual(2);
+    expect(waiting.length).toBeGreaterThanOrEqual(1);
+    resolveAdmission({ id: "image-pool", kind: "generator", requestedBytes: GB });
+    await waitForJob(submitted.job.id, 200);
+  } finally { (logger as { appendLine: (line: string) => void }).appendLine = original; }
 });
 
 test("an image with nothing reclaimable is refused at the short bound with the plain memory message", async () => {
