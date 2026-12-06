@@ -10377,6 +10377,10 @@
                     "type": "boolean",
                     "description": "Transcribe the finished song locally and return the words once in this job result. Missing or empty transcription of a sung song fails the job without delivering audio."
                   },
+                  "transcribe_instrumental": {
+                    "type": "boolean",
+                    "description": "With transcribe and instrumental: also run the speech model on the instrumental, so a song that should have no words is checked for words (a teen's or child's song). Its transcript is empty when nothing is heard; a check that cannot run fails the job with transcript_unavailable. Without this field an instrumental answers an empty transcript without being transcribed."
+                  },
                   "duration_s": {
                     "type": "number",
                     "description": "text2music only: 10 to the tier's longest (240 on p128, 120 on p64), default 60."
