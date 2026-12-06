@@ -38,7 +38,7 @@ import { CHAT_ENGINE_SETTING, clearChatEngineFailures, FALLBACK_AFTER_FAILURES, 
 import { clearTtsEngineFailures, isVoxcpm2Engine, markTtsEngineFailed, resolveTtsEngine, TTS_ENGINE_SETTING, TTS_ENGINES, type TtsEngineChoice, type TtsEngineId } from "@/speech/ttsEngines";
 import { HELPER_CONTEXT_TOKENS } from "@/lib/helperTools";
 import { STACK_HELPER_MODEL_ID, STACK_CODING_DRAFT_MODEL, voxcpm2PackFor, STACK_CODING_MODEL, STACK_CHAT_QWEN38_UNCENSORED_MODEL, SPLASH_LOCAL_CHAT_MODELS, STACK_TTS_CHATTERBOX_MODEL, STACK_TTS_CHATTERBOX_PARTS } from "@/lib/modelCatalog";
-import { clearCodingEngineFailures, codingEngineFailure, CODING_ENGINE_SETTING, markCodingEngineFailed, resolveCodingEngine, splashChatMemoryPlan, splashCodingMemoryPlan, splashEnv, splashFootprintEstimateBytes, type CodingEngineChoice, type SplashFacts } from "@/lib/splash";
+import { clearCodingEngineFailures, codingEngineFailure, CODING_ENGINE_SETTING, markCodingEngineFailed, resolveCodingEngine, splashChatMemoryPlan, splashCodingMemoryPlan, splashEnv, splashFitChatWindowTokens, splashFootprintEstimateBytes, type CodingEngineChoice, type SplashFacts } from "@/lib/splash";
 import { layOutSplashCache, SplashLayoutError, splashDirs, splashLocalModelFor, splashPairFor, splashResidentWeightsBytes, splashMeasuredPeakBytes, codingModeHeavy } from "@/lib/splashStore";
 import { TreeSnapshot, treeMemoryBytes } from "@/lib/processTree";
 import { registerOwned, type OwnedHandle } from "@/lib/ownedProcesses";
@@ -1674,15 +1674,25 @@ export function splashLaunchPlan(model: ModelRecord, port: number, contextLength
   // SPLASH-MEM-01: that cap is the model's need plus the headroom setting and nothing more (`splashChatMemoryPlan`); Splash fills
   // whatever budget it is given with cached request states, so the governor's working margin is never part of it.
   const maxMemoryBytes = modeCoding ? Math.max(1, Math.min(governor.capBytes - stayingBytes, estimate + governor.marginBytes)) : chatRole ? splashChatMemoryPlan({ estimateBytes: estimate, measuredBytes: model.measuredFootprintBytes ?? null, headroomBytes: chatHeadroomBytes(values) }).capBytes : splashCodingMemoryPlan({ estimateBytes: estimate, measuredBytes: model.measuredFootprintBytes ?? null }).capBytes;
+  // CHAT-FIT-WINDOW-01: while the Max mode holds the memory, the chat cap is what is left, not the chat plan; a window that does not fit made Splash
+  // refuse to start ("--max-context 131072 exceeds the 57329 tokens ... allow") and the Stack fell back to the 4B for good. Ask for the window that fits,
+  // or say the engine must wait (a launch error the supervisor retries), never start it on a window it will refuse.
+  let launchContext = contextLength;
+  if (modeCoding && chatRole) {
+    const capGiB = Math.max(1, Math.floor(maxMemoryBytes / 1_073_741_824)) * 1_073_741_824;
+    const fit = splashFitChatWindowTokens({ weightsBytes: splashResidentWeightsBytes(model.id, model.sizeBytes ?? 0), draftBytes: draftRecord?.sizeBytes ?? pair.draftPin.download!.approx_bytes, capBytes: capGiB, requestedTokens: contextLength });
+    if (fit === null) throw new EngineUnavailableError("Chat is waiting for memory: the picture, video or song job holds it and the chat model does not fit beside it yet. It starts by itself when the job ends.");
+    launchContext = fit;
+  }
   const thinkingBudget = Math.max(0, Math.floor(Number(values["stack.engines.chat.thinking_budget_ceiling"] ?? 2000)));
-  const args = splashArgs({ model: layout.model, revision: layout.revision, port, servedModelName: model.id, thinkingBudgetTokens: chatRole ? thinkingBudget : coding.thinkingBudgetTokens, contextLength, languageOnly: !declaredReadsPictures(model), ...(localModel ? { localModel: { modelDir: localModel.modelDir, draftDir: localModel.draftDir } } : {}), ...(modeCoding ? { defaultReasoningEffort: "none" as const, maxMemory: `${Math.max(1, Math.floor(maxMemoryBytes! / 1_073_741_824))}G`, decodeShare: 1.0 } : chatRole ? { maxMemory: `${Math.ceil(maxMemoryBytes! / 1_073_741_824)}G` } : {}) });
+  const args = splashArgs({ model: layout.model, revision: layout.revision, port, servedModelName: model.id, thinkingBudgetTokens: chatRole ? thinkingBudget : coding.thinkingBudgetTokens, contextLength: launchContext, languageOnly: !declaredReadsPictures(model), ...(localModel ? { localModel: { modelDir: localModel.modelDir, draftDir: localModel.draftDir } } : {}), ...(modeCoding ? { defaultReasoningEffort: "none" as const, maxMemory: `${Math.max(1, Math.floor(maxMemoryBytes! / 1_073_741_824))}G`, decodeShare: 1.0 } : chatRole ? { maxMemory: `${Math.ceil(maxMemoryBytes! / 1_073_741_824)}G` } : {}) });
   const env = splashEnv(layout);
   // ISOLATION-04b: Splash takes a bearer key on every route but /health and /ready (its --api-key, here through SPLASH_API_KEY at spawn).
   const apiKey = newLaunchKey();
   if (chatRole) env.DO_NOT_TRACK = "1";
   return {
     command: [executable, "-u", join(root, "install", "launcher.py"), ...args],
-    apiKey, engine: chatRole ? "splash-chat" : "splash", build: tag, stdin: "ignore", contextLength,
+    apiKey, engine: chatRole ? "splash-chat" : "splash", build: tag, stdin: "ignore", contextLength: launchContext,
     // Splash schedules requests itself (its queue is 32 deep); `slots` is the number of coding requests Home should expect to run at once, reported, not enforced.
     slots: coding.slots, contextScope: "total across slots", kind: "spawned", imageInput: false, pictureTokensMax: null,
     env, healthPath: "/ready", tree: true,

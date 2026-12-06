@@ -110,6 +110,24 @@ export function splashFootprintEstimateBytes(input: { weightsBytes: number; draf
   return Math.ceil((input.weightsBytes + input.draftBytes) * SPLASH_OVERHEAD_FACTOR) + Math.max(0, input.contextTokens) * SPLASH_KV_BYTES_PER_TOKEN;
 }
 
+/** CHAT-FIT-WINDOW-01 (2026-12-06): what Splash measured on the Qwen3.6 35B chat engine (a 22 GiB `--max-memory` left room for 57,329 tokens):
+ * everything that is not the KV cache costs about 0.96 times the weights and the draft, and a KV token costs 33,280 bytes (a 32-token page is
+ * 1,064,960 bytes), four times the 8 KB the footprint estimate assumes. The estimate is kept for admission; this fit is only for a launch whose
+ * memory cap is already fixed by the mode. */
+export const SPLASH_NON_KV_FACTOR = 0.96;
+export const SPLASH_MEASURED_KV_BYTES_PER_TOKEN = 33_280;
+export const SPLASH_FIT_SAFETY = 0.8;
+export const CHAT_WINDOW_FLOOR_TOKENS = 32_768;
+
+/** The largest window (a whole number of 1,024 tokens, never above `requested`) a chat launch can ask for under `capBytes`, or null when even the floor does not fit. */
+export function splashFitChatWindowTokens(input: { weightsBytes: number; draftBytes: number; capBytes: number; requestedTokens: number; floorTokens?: number }): number | null {
+  const floor = input.floorTokens ?? CHAT_WINDOW_FLOOR_TOKENS;
+  const room = input.capBytes - (input.weightsBytes + input.draftBytes) * SPLASH_NON_KV_FACTOR;
+  const fit = Math.floor((Math.max(0, room) * SPLASH_FIT_SAFETY) / SPLASH_MEASURED_KV_BYTES_PER_TOKEN / 1024) * 1024;
+  const tokens = Math.min(input.requestedTokens, fit);
+  return tokens >= Math.min(floor, input.requestedTokens) ? tokens : null;
+}
+
 const GIB = 1_073_741_824;
 
 /** SPLASH-MEM-01 (2026-11-12): the one definition of the chat engine's Metal budget. Splash keeps the state of every earlier
