@@ -251,8 +251,11 @@ export function registerVideoJobs(): void {
         try {
           update({ status: "Matching the lips to the voice" });
           const ffmpeg = await defaultToolbox.path("ffmpeg", () => {}, signal), ffprobe = await defaultToolbox.path("ffprobe", () => {}, signal);
-          await lipsyncDelivered({ video, workDir: outputDir, ffmpeg, ffprobe, run: spawnRunner, signal });
-        } catch { /* the clip stays as delivered */ }
+          const outcome = await lipsyncDelivered({ video, workDir: outputDir, ffmpeg, ffprobe, run: spawnRunner, signal });
+          writeFileSync(join(outputDir, "lipsync.json"), JSON.stringify({ requested: true, ...outcome }));
+        } catch (error) { /* the clip stays as delivered; the reason is kept beside it */ try { writeFileSync(join(outputDir, "lipsync.json"), JSON.stringify({ requested: true, applied: false, code: "error", message: error instanceof Error ? error.message.slice(0, 300) : String(error).slice(0, 300) })); } catch { /* nothing more to do */ } }
+      } else if (clip.lipsync) {
+        try { writeFileSync(join(outputDir, "lipsync.json"), JSON.stringify({ requested: true, applied: false, code: result.audio ? "cancelled" : "no_voice" })); } catch { /* nothing more to do */ }
       }
       const delivery = await deliverClip({
         outputDir, derivedByGenerator: result.derived === "messaging_copy", signal,
