@@ -783,6 +783,23 @@ test("image worker deployment copies mask_blend beside mflux_worker", () => {
   } finally { rmSync(root, { recursive: true, force: true }); }
 });
 
+test("the compiled binary case: sources carry content-hash names, the module is still deployed under its plain name", () => {
+  const src = mkdtempSync(join(tmpdir(), "image-worker-src-"));
+  const root = mkdtempSync(join(tmpdir(), "image-worker-compiled-"));
+  try {
+    writeFileSync(join(src, "mflux_worker-ecwrjbz1.py"), "# worker\nfrom mask_blend import feather_alpha\n");
+    writeFileSync(join(src, "mask_blend-q9x8w7v6.py"), "def feather_alpha(a, f):\n    return a\n");
+    writeFileSync(join(src, "align_worker-v2ypx8rq.py"), "# another worker, must not be copied\n");
+    const names = deployImageWorkerModules(root, [
+      { name: "mflux_worker-ecwrjbz1.py", source: join(src, "mflux_worker-ecwrjbz1.py") },
+      { name: "mask_blend.py", source: join(src, "mask_blend-q9x8w7v6.py") },
+    ]);
+    expect(names).toEqual(["mflux_worker-ecwrjbz1.py", "mask_blend.py"]);
+    expect(readFileSync(join(root, "mask_blend.py"), "utf8")).toContain("def feather_alpha");
+    expect(existsSync(join(root, "align_worker-v2ypx8rq.py"))).toBe(false);
+  } finally { rmSync(src, { recursive: true, force: true }); rmSync(root, { recursive: true, force: true }); }
+});
+
 test("every local Python import in image workers is among the deployed sibling modules", () => {
   const sourceDir = join(import.meta.dir, "../src/images");
   const worker = readFileSync(join(sourceDir, "mflux_worker.py"), "utf8");

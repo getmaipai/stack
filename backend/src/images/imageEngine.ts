@@ -27,8 +27,7 @@ import { lowMemoryRefusal } from "@/lib/memoryState";
 import { lowDiskRefusal } from "@/lib/diskState";
 import { diskAdmission } from "@/lib/diskState";
 import { existsSync, mkdirSync, rmSync, writeFileSync } from "@/lib/fs";
-import { readdirSync } from "node:fs";
-import { basename, dirname, join } from "node:path";
+import { basename, join } from "node:path";
 import { MANAGED_RUNTIMES } from "@/lib/engineCatalog";
 import { forgetLoadedItem, getGovernorStatus, GovernorRules, refreshMeasuredPeakById, setIdleTtlSeconds, setWarmWorkerUnload } from "@/lib/governor";
 import { log, logger } from "@/lib/log";
@@ -44,6 +43,9 @@ import { readFileSync } from "@/lib/fs";
 import { RESTORE_FAMILY, RESTORE_LABEL, RESTORE_PEAK_BYTES, restoreSnapshot, type RestoreFamilyId } from "@/images/restore";
 import darwinArm64Requirements from "./image-gen.darwin-arm64.requirements.txt" with { type: "file" };
 import workerScript from "./mflux_worker.py" with { type: "file" };
+// The Stack is a compiled binary: only files imported as assets are embedded, under content-hash names, so every Python module the worker imports
+// must be imported here explicitly and deployed under the plain name its `import` needs (a directory listing of the embedded folder is not reliable).
+import maskBlendScript from "./mask_blend.py" with { type: "file" };
 
 export const IMAGE_GEN_NAME = "image-gen";
 export const IMAGE_GEN_VERSION = MANAGED_RUNTIMES.find((runtime) => runtime.name === IMAGE_GEN_NAME)?.version ?? "0.23.0";
@@ -72,12 +74,17 @@ export function ensureImageGenEnvironment(onProgress: (phase: string) => void = 
   return ensureUvEnvironment(spec(), onProgress, options);
 }
 
-/** Copy the worker and every adjacent Python module into its isolated engine directory. */
-export function deployImageWorkerModules(root: string, sourceDir = dirname(workerScript)): string[] {
+/** The worker script (its embedded name may carry a hash) and each local module it imports, which must keep its plain name. */
+export const IMAGE_WORKER_FILES: ReadonlyArray<{ name: string; source: string }> = [
+  { name: basename(workerScript), source: workerScript },
+  { name: "mask_blend.py", source: maskBlendScript },
+];
+
+/** Copy the worker and the Python modules it imports into its isolated engine directory (plain names for the modules). */
+export function deployImageWorkerModules(root: string, files: ReadonlyArray<{ name: string; source: string }> = IMAGE_WORKER_FILES): string[] {
   mkdirSync(root, { recursive: true });
-  const names = readdirSync(sourceDir).filter((name) => name.endsWith(".py")).sort();
-  for (const name of names) writeFileSync(join(root, name), readFileSync(join(sourceDir, name), "utf8"));
-  return names;
+  for (const file of files) writeFileSync(join(root, file.name), readFileSync(file.source, "utf8"));
+  return files.map((file) => file.name);
 }
 
 // ---- the worker protocol ----
