@@ -40,7 +40,8 @@ wait_job() {
     sleep 1
   done
 }
-for id in moonshine-tiny-en-int8 silero-vad zipformer-small-audio-tagging-2024-04-15; do
+# The sound model goes first: the speech worker starts once the speech model lands and reads the sound model's files only at start.
+for id in zipformer-small-audio-tagging-2024-04-15 silero-vad moonshine-tiny-en-int8; do
   body="$(get_model "$id")"
   job="$(curl -sf -X POST "$BASE/stack/v1/models" -H 'content-type: application/json' --data "$body" | bun -e 'let s="";for await(const c of Bun.stdin.stream())s+=new TextDecoder().decode(c);console.log(JSON.parse(s).job)')"
   echo "$id install job $job"

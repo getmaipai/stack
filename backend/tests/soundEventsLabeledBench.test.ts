@@ -1,30 +1,27 @@
 import { expect, test } from "bun:test";
 import { buildSet, judge, summarize, table } from "../../scripts/sound-events-labeled-bench";
 
-test("silence is correct only with no event, other labels need a class of their family", () => {
+test("a beep must read as an alarm class and every other sound must produce no event", () => {
   expect(judge("silence", []).correct).toBe(true);
-  expect(judge("silence", [{ class: "Speech", score: 0.9 }]).correct).toBe(false);
-  expect(judge("speech", [{ class: "Male speech, man speaking", score: 0.8 }]).correct).toBe(true);
-  expect(judge("speech", [{ class: "White noise", score: 0.8 }]).correct).toBe(false);
+  expect(judge("speech", [{ class: "smoke_alarm", score: 0.9 }]).correct).toBe(false);
+  expect(judge("beep", [{ class: "appliance_beep", score: 0.8 }]).correct).toBe(true);
   expect(judge("beep", []).correct).toBe(false);
 });
 
-test("precision counts every clip the route answered with a label's family, false alarms per hour come from silent clips", () => {
+test("per-class precision and false alarms per hour come from the labeled outcomes", () => {
   const outcomes = [
-    judge("speech", [{ class: "Speech", score: 0.9 }]),
-    judge("speech-in-noise", [{ class: "Speech", score: 0.6 }]),
-    judge("white-noise", [{ class: "White noise", score: 0.9 }]),
+    judge("beep", [{ class: "appliance_beep", score: 0.8 }]),
+    judge("tone", [{ class: "appliance_beep", score: 0.5 }]),
     judge("silence", []),
-    judge("silence", [{ class: "Hum", score: 0.4 }]),
+    judge("speech", []),
   ];
   const s = summarize(outcomes, 2);
-  const speech = s.rows.find((r) => r.label === "speech")!;
-  expect(speech.recall).toBe(1);
-  expect(speech.predicted).toBe(2);
-  expect(speech.precision).toBe(0.5);
-  expect(s.silenceClips).toBe(2);
-  expect(s.falseAlarmsPerHour).toBeCloseTo(1 / ((2 * 2) / 3600), 5);
-  expect(table(s.rows, s.falseAlarmsPerHour, s.silenceClips, 2, "m")).toContain("| speech | 1 | 1 | 100% | 2 | 50% |");
+  expect(s.classPrecision.appliance_beep).toEqual({ reported: 2, right: 1 });
+  expect(s.negativeClips).toBe(3);
+  expect(s.falseAlarmsPerHour).toBeCloseTo(1 / ((3 * 2) / 3600), 5);
+  const text = table(s, 2, "m");
+  expect(text).toContain("appliance_beep 50% (1 of 2)");
+  expect(text).toContain("| beep | an alarm class | 1 | 1 | 100% | appliance_beep (1) |");
 });
 
 test("the labeled set has every label, the right length and real audio for the noisy ones", async () => {

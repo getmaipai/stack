@@ -6,19 +6,20 @@ import { join } from "node:path";
 
 export type Label = "speech" | "silence" | "white-noise" | "pink-noise" | "tone" | "beep" | "speech-in-noise";
 export const LABELS: readonly Label[] = ["speech", "silence", "white-noise", "pink-noise", "tone", "beep", "speech-in-noise"];
-/** The route's class names that count as a correct answer for each label (case-insensitive). Silence is correct only with no event at all. */
+/** What the route should answer for each label. The route reports a closed set of home-alarm classes (appliance_beep, smoke_alarm and so on), so
+ * only a beep has a positive answer here; every other label is a sound the route must stay silent on, and any event there is a false alarm. */
 export const ACCEPT: Record<Label, RegExp | null> = {
-  speech: /speech|conversation|narration|monologue|male|female|child|whisper|talk/i,
+  speech: null,
   silence: null,
-  "white-noise": /white noise|static|hiss|noise/i,
-  "pink-noise": /pink noise|noise|hiss|rain|static/i,
-  tone: /tone|sine|hum|beep|bleep|buzz/i,
-  beep: /beep|bleep|alarm|buzz|tone/i,
-  "speech-in-noise": /speech|conversation|narration|male|female|child|talk/i,
+  "white-noise": null,
+  "pink-noise": null,
+  tone: null,
+  beep: /appliance_beep|beep|smoke_alarm|alarm/i,
+  "speech-in-noise": null,
 };
 export interface Clip { label: Label; seconds: number; pcm: Buffer }
 export interface Outcome { label: Label; top: string | null; events: string[]; correct: boolean }
-export interface Row { label: Label; clips: number; correct: number; recall: number; predicted: number; precision: number | null }
+export interface Row { label: Label; clips: number; correct: number; accuracy: number; reported: Record<string, number> }
 
 /** Pure scoring, tested without a daemon. */
 export function judge(label: Label, events: Array<{ class: string; score: number }>): Outcome {
@@ -27,30 +28,39 @@ export function judge(label: Label, events: Array<{ class: string; score: number
   const correct = accept === null ? names.length === 0 : names.some((n) => accept.test(n));
   return { label, top: names[0] ?? null, events: names, correct };
 }
-export function summarize(outcomes: Outcome[], secondsPerClip: number): { rows: Row[]; falseAlarmsPerHour: number; silenceClips: number } {
+export interface Summary { rows: Row[]; classPrecision: Record<string, { reported: number; right: number }>; falseAlarmsPerHour: number; negativeClips: number }
+export function summarize(outcomes: Outcome[], secondsPerClip: number): Summary {
   const rows: Row[] = LABELS.map((label) => {
     const mine = outcomes.filter((o) => o.label === label);
     const correct = mine.filter((o) => o.correct).length;
-    // Precision of "the route said this label": among every clip the route answered with this label's class, how many truly were that label.
-    const accept = ACCEPT[label];
-    const said = outcomes.filter((o) => (accept === null ? o.events.length === 0 : o.events.some((n) => accept.test(n))));
-    const right = said.filter((o) => o.label === label).length;
-    return { label, clips: mine.length, correct, recall: mine.length ? correct / mine.length : 0, predicted: said.length, precision: said.length ? right / said.length : null };
+    const reported: Record<string, number> = {};
+    for (const o of mine) for (const n of new Set(o.events)) reported[n] = (reported[n] ?? 0) + 1;
+    return { label, clips: mine.length, correct, accuracy: mine.length ? correct / mine.length : 0, reported };
   });
-  const silence = outcomes.filter((o) => o.label === "silence");
-  const alarms = silence.filter((o) => o.events.length > 0).length;
-  const hours = (silence.length * secondsPerClip) / 3600;
-  return { rows, silenceClips: silence.length, falseAlarmsPerHour: hours ? alarms / hours : 0 };
+  // Precision per route class: of the clips where the route reported that class, how many were a label that should have it.
+  const classPrecision: Record<string, { reported: number; right: number }> = {};
+  for (const o of outcomes) for (const n of new Set(o.events)) {
+    const entry = (classPrecision[n] ??= { reported: 0, right: 0 });
+    entry.reported++;
+    const accept = ACCEPT[o.label];
+    if (accept !== null && accept.test(n)) entry.right++;
+  }
+  const negatives = outcomes.filter((o) => ACCEPT[o.label] === null);
+  const alarms = negatives.filter((o) => o.events.length > 0).length;
+  const hours = (negatives.length * secondsPerClip) / 3600;
+  return { rows, classPrecision, negativeClips: negatives.length, falseAlarmsPerHour: hours ? alarms / hours : 0 };
 }
-export function table(rows: Row[], falseAlarmsPerHour: number, silenceClips: number, secondsPerClip: number, modelId: string): string {
-  const pct = (n: number | null) => (n === null ? "n/a (never answered)" : `${(n * 100).toFixed(0)}%`);
+export function table(s: Summary, secondsPerClip: number, modelId: string): string {
+  const pct = (n: number) => `${(n * 100).toFixed(0)}%`;
+  const classes = Object.entries(s.classPrecision);
   return [
     `# Sound-event bench (SCENE-SOUND-BENCH-01)`, ``,
-    `Model: ${modelId}. Labeled set built from the repo speech fixture plus ffmpeg tones and noise, ${secondsPerClip} s per clip, 16 kHz mono.`, ``,
-    `| Label | Clips | Correct | Recall | Route said it | Precision |`, `|---|---|---|---|---|---|`,
-    ...rows.map((r) => `| ${r.label} | ${r.clips} | ${r.correct} | ${pct(r.recall)} | ${r.predicted} | ${pct(r.precision)} |`), ``,
-    `False alarms on silence: ${falseAlarmsPerHour.toFixed(1)} per hour (${silenceClips} silent clips of ${secondsPerClip} s).`, ``,
-    `Note: the labels are coarse on purpose (the model tags AudioSet classes); a miss here means the route's class names did not include the label's family, listed per clip in the JSON next to this file.`, ``,
+    `Model: ${modelId}. Labeled set built from the repo speech fixture plus ffmpeg tones and noise, ${secondsPerClip} s per clip, 16 kHz mono.`,
+    `The route answers with a closed set of home-alarm classes, so a beep should read as an alarm class and every other sound should produce no event.`, ``,
+    `| Label | Expected | Clips | Correct | Accuracy | Events the route reported (clips) |`, `|---|---|---|---|---|---|`,
+    ...s.rows.map((r) => `| ${r.label} | ${ACCEPT[r.label] ? "an alarm class" : "no event"} | ${r.clips} | ${r.correct} | ${pct(r.accuracy)} | ${Object.entries(r.reported).map(([k, v]) => `${k} (${v})`).join(", ") || "none"} |`), ``,
+    `Precision per class the route reported: ${classes.length ? classes.map(([k, v]) => `${k} ${pct(v.right / v.reported)} (${v.right} of ${v.reported})`).join("; ") : "the route reported no class"}.`, ``,
+    `False alarms on sounds that should stay silent (speech, silence, noise, tones, speech in noise): ${s.falseAlarmsPerHour.toFixed(1)} per hour over ${s.negativeClips} clips of ${secondsPerClip} s.`, ``,
   ].join("\n");
 }
 
@@ -110,8 +120,8 @@ if (import.meta.main) {
     outcomes.push(judge(clip.label, events));
   }
   const s = summarize(outcomes, seconds);
-  const md = table(s.rows, s.falseAlarmsPerHour, s.silenceClips, seconds, MODEL_ID);
+  const md = table(s, seconds, MODEL_ID);
   writeFileSync(outMd, md);
-  writeFileSync(outMd.replace(/\.md$/, ".json"), JSON.stringify({ model: MODEL_ID, rows: s.rows, falseAlarmsPerHour: s.falseAlarmsPerHour, detail }, null, 1));
+  writeFileSync(outMd.replace(/\.md$/, ".json"), JSON.stringify({ model: MODEL_ID, rows: s.rows, classPrecision: s.classPrecision, falseAlarmsPerHour: s.falseAlarmsPerHour, detail }, null, 1));
   console.log(md);
 }
