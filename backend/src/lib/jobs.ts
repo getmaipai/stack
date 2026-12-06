@@ -82,11 +82,17 @@ const KEEP_FINISHED = 200;
 let queueNow = Date.now;
 let queueSleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
 
+let admissionWaitOverride: number | null = null;
+let admissionForTests: typeof admit | null = null;
+let admissionTimeoutForTests: ((ms: number, callback: () => void) => void) | null = null;
+
 /** Test clock for the start-rule wait. */
 export function __setJobQueueTimingForTests(options: { now?: () => number; sleep?: (ms: number) => Promise<void> } | null): void {
   queueNow = options?.now ?? Date.now;
   queueSleep = options?.sleep ?? ((ms) => new Promise((resolve) => setTimeout(resolve, ms)));
+
 }
+
 
 async function waitToStart(role: string): Promise<void> {
   let quietSince: number | null = null;
@@ -414,13 +420,35 @@ async function admitJob(jobId: string, request: GovernorRequest, preempt: Promis
   // not queued for memory that will not come.
   const peak = governorPeak(request);
   const controller = controllers.get(jobId);
-  const answer = await admit(request);
+  const answer = await (admissionForTests ?? admit)(request);
   if ("refused" in answer) { if (request.role === "image") logger.appendLine(JSON.stringify({ event: "image.admission", role: "image", decision: "refused", reason: answer.reason })); throw refusalError(answer.reason); }
   if (!("queued" in answer)) { if (request.role === "image") logger.appendLine(JSON.stringify({ event: "image.admission", role: "image", decision: "admitted", required_bytes: peak, free_bytes: getGovernorStatus().freeMemoryBytes })); return answer; }
-  const admissionTimeoutMs = runners.get(jobs.get(jobId)?.kind ?? "")?.options.generator?.admissionTimeoutMs;
-  if (request.role === "image") logger.appendLine(JSON.stringify({ event: "image.admission", role: "image", decision: "waiting", required_bytes: peak, free_bytes: getGovernorStatus().freeMemoryBytes, position: answer.position }));
+  const admissionTimeoutMs = request.role === "image" ? admissionWaitOverride ?? runners.get(jobs.get(jobId)?.kind ?? "")?.options.generator?.admissionTimeoutMs : undefined;
+  const generousAdmissionTimeoutMs = 5 * 60_000;
+  const reclaimReason = (): string | null => {
+    const step = getReclaimSteps(request.id).at(-1);
+    if (!step) return null;
+    const reasons: Record<string, string> = { pool_idle_wait: "picture model going idle", evict_pool: "picture model being unloaded", evict_idle: `${step.itemId} being unloaded`, window_drain: "video work draining", window_wait: "video work finishing", ladder_wait: "video work finishing", ladder_shrink: "video memory being reduced" };
+    return reasons[step.step] ?? null;
+  };
+  const logWaiting = (reason?: string): void => { if (request.role === "image") logger.appendLine(JSON.stringify({ event: "image.admission", role: "image", decision: "waiting", ...(reason ? { reason } : {}), required_bytes: peak, free_bytes: getGovernorStatus().freeMemoryBytes, position: answer.position })); };
+  logWaiting();
+  let reclaiming = false;
+  const timeoutPromise = admissionTimeoutMs ? new Promise<never>((_, reject) => {
+    const schedule = admissionTimeoutForTests ?? ((delay: number, callback: () => void) => { setTimeout(callback, delay); });
+    const timeout = (delay: number): void => schedule(delay, () => {
+      const reason = reclaimReason();
+      if (reason) { reclaiming = true; logWaiting(reason); timeout(generousAdmissionTimeoutMs); return; }
+      const status = getGovernorStatus();
+      if (request.role === "image") logger.appendLine(JSON.stringify({ event: "image.admission", role: "image", decision: "refused", reason: "memory_wait_timeout", required_bytes: peak, free_bytes: status.freeMemoryBytes }));
+      reject(new Error(`The picture engine is waiting for memory: ${ (status.freeMemoryBytes / 1_073_741_824).toFixed(1) } GB free, ${(peak / 1_073_741_824).toFixed(1)} GB needed. Close other programs or try again in a few minutes.`));
+    });
+    timeout(admissionTimeoutMs);
+  }) : new Promise<never>(() => {});
   const refreshQueuedStatus = (): void => {
     const latest = getReclaimSteps(request.id).at(-1);
+    const reason = reclaimReason();
+    if (reason) { reclaiming = true; logWaiting(reason); }
     const maxWaiting = getGovernorStatus().queue.some((entry) => entry.id !== request.id && entry.tier === "max");
     const status = maxWaiting ? "A Max job is waiting for the computer. This one starts after it." : latest?.step === "pool_idle_wait" ? "Waiting for the picture model to go idle (up to 2 minutes), then making room." : latest?.step === "evict_pool" ? "Put the picture model away to make room." : latest?.step === "evict_idle" ? "Put an idle model away to make room." : latest?.step === "window_drain" ? MAX_DRAIN_STATUS : latest?.step === "window_wait" ? MAX_WAIT_STATUS : latest?.step === "ladder_wait" ? LADDER_WAIT_TEXT : latest?.step === "ladder_shrink" ? LADDER_SHRINK_TEXT : generatorsHeldByMode(request.tier) ? HELD_BY_MODE_TEXT : waitingText(peak, answer.position);
     if (getJob(jobId)?.status !== status) updateJob(jobId, { status });
@@ -429,16 +457,10 @@ async function admitJob(jobId: string, request: GovernorRequest, preempt: Promis
   const statusTimer = setInterval(refreshQueuedStatus, 100);
   const signal = controller?.signal;
   let pauseTimer: ReturnType<typeof setInterval> | null = null;
-  let admissionTimer: ReturnType<typeof setTimeout> | null = null;
   try {
     const settled = await Promise.race([
       answer.admitted,
-      ...(admissionTimeoutMs ? [new Promise<never>((_, reject) => { admissionTimer = setTimeout(() => {
-        const status = getGovernorStatus();
-        const message = `The picture engine is waiting for memory: ${ (status.freeMemoryBytes / 1_073_741_824).toFixed(1) } GB free, ${(peak / 1_073_741_824).toFixed(1)} GB needed. Close other programs or try again in a few minutes.`;
-        if (request.role === "image") logger.appendLine(JSON.stringify({ event: "image.admission", role: "image", decision: "refused", reason: "memory_wait_timeout", required_bytes: peak, free_bytes: status.freeMemoryBytes }));
-        reject(new Error(message));
-      }, admissionTimeoutMs); })] : []),
+      timeoutPromise,
       preempt,
       signal
         ? new Promise<never>((_, reject) => {
@@ -461,11 +483,13 @@ async function admitJob(jobId: string, request: GovernorRequest, preempt: Promis
   } finally {
     clearInterval(statusTimer);
     if (pauseTimer) clearInterval(pauseTimer);
-    if (admissionTimer) clearTimeout(admissionTimer);
+
   }
 }
 
-export function __setAdmissionWaitForTests(_ms: number | null): void {}
+export function __setAdmissionWaitForTests(ms: number | null): void { admissionWaitOverride = ms; }
+export function __setAdmissionForTests(fn: typeof admit | null): void { admissionForTests = fn; }
+export function __setAdmissionTimeoutForTests(fn: ((ms: number, callback: () => void) => void) | null): void { admissionTimeoutForTests = fn; }
 
 
 
@@ -592,5 +616,6 @@ export function __resetJobsForTests(): void {
   for (const timer of laneTimers.values()) clearTimeout(timer);
   controllers.clear(); preemptors.clear(); pausedJobs.clear(); jobs.clear(); runners.clear(); queues.clear(); inFlight.clear(); admitting.clear(); pumping.clear();
   __setJobQueueTimingForTests(null);
+  admissionWaitOverride = null; admissionForTests = null; admissionTimeoutForTests = null;
   startedAtMs.clear(); jobCallers.clear(); jobSources.clear(); laneQueues.clear(); laneRunning.clear(); laneSettles.clear(); laneTimers.clear();
 }

@@ -1,15 +1,15 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { app } from "@/app";
 import { __resetEventsForTests, eventsAfter } from "@/lib/events";
-import { __resetJobsForTests, __setAdmissionWaitForTests, __setJobQueueTimingForTests, cancelJob, createJob, finishJob, getJob, jobSignal, registerJobRunner, submitJob, updateJob, waitForJob } from "@/lib/jobs";
+import { __resetJobsForTests, __setAdmissionForTests, __setAdmissionTimeoutForTests, __setAdmissionWaitForTests, __setJobQueueTimingForTests, cancelJob, createJob, finishJob, getJob, jobSignal, registerJobRunner, submitJob, updateJob, waitForJob } from "@/lib/jobs";
 import { heavyGate } from "@/lib/heavyGate";
-import { __resetGovernorForTests, __setGovernorTuningForTestsOnly, admit, release, type GovernorHandle } from "@/lib/governor";
+import { __resetGovernorForTests, __setGovernorTuningForTestsOnly, admit, release, __setReclaimStepForTests, type GovernorHandle } from "@/lib/governor";
 import { __resetMemoryStateForTests, memoryLevel, setMemoryLevel } from "@/lib/memoryState";
 
 const GB = 1_073_741_824;
 
 beforeEach(() => { __resetJobsForTests(); __resetEventsForTests(); __resetGovernorForTests(); __setGovernorTuningForTestsOnly({ totalMemoryBytes: 64 * GB, freeMemoryBytes: 32 * GB, tier: "p64" }); __resetMemoryStateForTests(); heavyGate.reset(); });
-afterEach(() => { __setJobQueueTimingForTests(null); __setAdmissionWaitForTests(null); heavyGate.reset(); });
+afterEach(() => { __setJobQueueTimingForTests(null); __setAdmissionWaitForTests(null); __setAdmissionForTests(null); __setAdmissionTimeoutForTests(null); heavyGate.reset(); });
 
 test("a queued generator waits for interactive work and its four second tail", async () => {
   let now = 0;
@@ -65,11 +65,10 @@ test("a queued generator stays queued at WARN and starts when memory returns to 
 });
 
 test("a fitting job stays queued past the configured admission wait and runs when memory frees", async () => {
-  __setAdmissionWaitForTests(20);
   const holder = await admit({ id: "other-work", kind: "generator", class: "burst", requestedBytes: GB }) as GovernorHandle;
   __setGovernorTuningForTestsOnly({ freeMemoryBytes: 2 * GB }); // the running job holds the memory
   let ran = false;
-  registerJobRunner("waiting-picture", async () => { ran = true; return {}; }, { generator: { role: "image", memory: () => ({ requestedBytes: GB }) } });
+  registerJobRunner("waiting-picture", async () => { ran = true; return {}; }, { generator: { role: "image", memory: () => ({ requestedBytes: GB }), admissionTimeoutMs: 0 } });
   const submitted = submitJob({ kind: "waiting-picture" });
   if ("refused" in submitted) throw new Error(submitted.reason);
   await new Promise((resolve) => setTimeout(resolve, 60));
@@ -82,13 +81,45 @@ test("a fitting job stays queued past the configured admission wait and runs whe
   expect(getJob(submitted.job.id)).toMatchObject({ state: "done" });
 });
 
-test("a live image admission fails with the memory numbers after its bounded wait", async () => {
-  const holder = await admit({ id: "other-work", kind: "generator", class: "burst", requestedBytes: GB }) as GovernorHandle;
-  __setGovernorTuningForTestsOnly({ freeMemoryBytes: 2 * GB });
-  registerJobRunner("bounded-image", async () => { throw new Error("must not run"); }, { generator: { role: "image", memory: () => ({ requestedBytes: GB }), admissionTimeoutMs: 20 } });
-  const submitted = submitJob({ kind: "bounded-image", role: "image" });
+test("an image succeeds after 20 seconds when its warm worker is being reclaimed", async () => {
+  const timeouts: Array<{ ms: number; fire: () => void }> = [];
+  __setAdmissionTimeoutForTests((ms, callback) => timeouts.push({ ms, fire: callback }));
+  __setAdmissionWaitForTests(10);
+  let resolveAdmission!: (handle: GovernorHandle) => void;
+  __setAdmissionForTests(async (request) => {
+    __setReclaimStepForTests(request.id, "evict_idle", "video-worker");
+    return { queued: true, position: 1, class: "burst", admitted: new Promise((resolve) => { resolveAdmission = resolve; }) };
+  });
+  registerJobRunner("reclaiming-image", async () => ({}), { generator: { role: "image", memory: () => ({ requestedBytes: GB }), admissionTimeoutMs: 10 } });
+  const submitted = submitJob({ kind: "reclaiming-image", role: "image" });
   if ("refused" in submitted) throw new Error(submitted.reason);
-  await new Promise((resolve) => setTimeout(resolve, 50));
+  for (let index = 0; index < 100 && timeouts.length === 0; index++) await Promise.resolve();
+  expect(timeouts[0]?.ms).toBe(10);
+  timeouts.shift()?.fire();
+  expect(timeouts[0]?.ms).toBe(5 * 60_000);
+  // The fake clock advances 20 seconds while the governor unload is pending.
+  resolveAdmission({ id: "image-pool", kind: "generator", requestedBytes: GB });
+  await waitForJob(submitted.job.id, 200);
+  expect(getJob(submitted.job.id)).toMatchObject({ state: "done" });
+});
+
+test("an image with nothing reclaimable is refused at the short bound with the plain memory message", async () => {
+  let now = 0;
+  const sleepers: Array<{ ms: number; wake: () => void }> = [];
+  __setJobQueueTimingForTests({ now: () => now, sleep: (ms) => new Promise((resolve) => sleepers.push({ ms, wake: () => { now += ms; resolve(); } })) });
+  __setAdmissionTimeoutForTests((ms, callback) => sleepers.push({ ms, wake: callback }));
+  __setAdmissionWaitForTests(10);
+  const holder = await admit({ id: "non-reclaimable-work", kind: "generator", class: "reserved", role: "chat", requestedBytes: GB }) as GovernorHandle;
+  __setGovernorTuningForTestsOnly({ freeMemoryBytes: 2 * GB });
+  registerJobRunner("plain-shortage-image", async () => { throw new Error("must not run"); }, { generator: { role: "image", memory: () => ({ requestedBytes: GB }), admissionTimeoutMs: 10 } });
+  const submitted = submitJob({ kind: "plain-shortage-image", role: "image" });
+  if ("refused" in submitted) throw new Error(submitted.reason);
+  for (let index = 0; index < 100 && getJob(submitted.job.id)?.state !== "failed"; index += 1) {
+    await Promise.resolve();
+    const timer = sleepers.shift();
+    if (timer?.ms === 10) timer.wake();
+    await Promise.resolve();
+  }
   expect(getJob(submitted.job.id)).toMatchObject({ state: "failed", reason: "The picture engine is waiting for memory: 2.0 GB free, 1.0 GB needed. Close other programs or try again in a few minutes." });
   release(holder);
 });

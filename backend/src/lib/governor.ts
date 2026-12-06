@@ -200,6 +200,7 @@ const reclaimSteps = new Map<string, ReclaimStep[]>();
 let maxWindow: { state: "none" | "draining" | "open"; ownerId: string | null; since: number | null } = { state: "none", ownerId: null, since: null };
 export function getMaxWindow(): typeof maxWindow { return { ...maxWindow }; }
 export function getReclaimSteps(requestId: string): ReclaimStep[] { return [...(reclaimSteps.get(requestId) ?? [])]; }
+export function __setReclaimStepForTests(requestId: string, step: ReclaimStep["step"], itemId = "video"): void { reclaim(requestId, step, itemId, 0); }
 function reclaim(requestId: string, step: ReclaimStep["step"], itemId: string, bytes: number, at = Date.now()): void { const rows = reclaimSteps.get(requestId) ?? []; if (rows.at(-1)?.step === step && rows.at(-1)?.itemId === itemId) return; rows.push({ at, step, itemId, bytes }); reclaimSteps.set(requestId, rows); }
 /** TIER-ROUTES-01: the Stack's own reaction to the Max window (the Reduced chat swap). `needsReduced` is decided from the computer's real
  * memory (MAX-LIVE-01): true only when, after every idle model with a measured footprint is given back, the job still would not fit in what is

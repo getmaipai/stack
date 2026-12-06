@@ -172,7 +172,7 @@ export function registerImageJobs(): void {
       rmSync(work, { recursive: true, force: true });
     }
   };
-  const options = { generator: { role: "image", memory: memoryFor, admissionTimeoutMs: 15_000 } };
+  const options = { generator: { role: "image", memory: memoryFor, admissionTimeoutMs: 90_000 } };
   registerJobRunner(IMAGE_JOB_KIND, runner, options);
   registerJobRunner(IMAGE_EDIT_JOB_KIND, runner, options);
 }
