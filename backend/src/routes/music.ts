@@ -30,7 +30,7 @@ const StatusSchema = z.object({
   available: z.boolean(), code: z.string().nullable(), reason: z.string().nullable(), tier: z.string(),
   memory: z.object({ fits: z.boolean(), reason: z.string().nullable(), peak_gb: z.number() }).openapi({ description: "Whether a song could be admitted next to what is resident now. A requested sung-words transcript adds 2 GB to the admission peak." }),
   model: z.object({ id: z.string(), installed: z.boolean() }),
-  transcribe: z.object({ available: z.boolean() }),
+  transcribe: z.object({ available: z.boolean(), instrumental: z.boolean().optional().openapi({ description: "True when this Stack runs the speech model on an instrumental when the job sends transcribe_instrumental, so a caller that must check a song with no words for words can tell a Stack that does from an older one that answers an empty transcript unheard." }) }),
   limits: z.record(z.string(), z.union([z.number(), z.string()])),
   quality: z.array(z.enum(["quick", "detailed", "max"])).openapi({ description: "The qualities this computer offers: quick (Standard, the 0.6B planning model) and, on a 128 GB computer, detailed (Boost, 1.7B) and max (Max, XL SFT with the 4B planner). Empty when music is off." }),
   default_quality: z.enum(["quick", "detailed", "max"]).nullable(),
@@ -61,7 +61,7 @@ musicRoutes.openapi(statusRoute, async (c) => {
     state: status.state, available: availability.available, code: availability.code, reason: availability.reason, tier: availability.tier,
     memory: { fits: verdict.ok, reason: verdict.ok ? null : verdict.reason, peak_gb: Math.round(MUSIC_PEAK_BYTES / 1e8) / 10 },
     model: { id: STACK_MUSIC_MODEL_ID, installed: models.every((model) => model.installed) },
-    transcribe: { available: !!(() => { const model = getModel(STACK_MUSIC_WHISPER_ID); if (!model?.verifiedAt || !model.modelPath || !(musicWhisperRuntimeAvailable() || songGenEnvironmentReady()) || !volumeReadyFor(model.modelPath)) return false; try { return Bun.file(join(model.modelPath, "weights.npz")).size > 0 && Bun.file(join(model.modelPath, "config.json")).size > 0; } catch { return false; } })() },
+    transcribe: { instrumental: true, available: !!(() => { const model = getModel(STACK_MUSIC_WHISPER_ID); if (!model?.verifiedAt || !model.modelPath || !(musicWhisperRuntimeAvailable() || songGenEnvironmentReady()) || !volumeReadyFor(model.modelPath)) return false; try { return Bun.file(join(model.modelPath, "weights.npz")).size > 0 && Bun.file(join(model.modelPath, "config.json")).size > 0; } catch { return false; } })() },
     limits: {
       min_seconds: MUSIC_MIN_SECONDS, max_seconds: tierLimit?.max_seconds ?? 0, default_seconds: Math.min(MUSIC_DEFAULT_SECONDS, tierLimit?.max_seconds ?? 0), min_bpm: MUSIC_MIN_BPM, max_bpm: MUSIC_MAX_BPM,
       min_extend_seconds: MUSIC_MIN_EXTEND_SECONDS, max_extend_seconds: MUSIC_MAX_EXTEND_SECONDS, max_text_chars: MUSIC_MAX_TEXT_CHARS, max_source_mb: MUSIC_MAX_SOURCE_BYTES / 1024 / 1024, queue_max: MUSIC_QUEUE_MAX,

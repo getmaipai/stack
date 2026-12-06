@@ -615,7 +615,7 @@ test("GET /stack/v1/music says what is installed, what a song may be and what to
   expect(status.music.limits).toMatchObject({ min_seconds: 10, max_seconds: 240, default_seconds: 60, min_bpm: 30, max_bpm: 300, max_text_chars: 4000, max_source_mb: 40 });
   expect(status.music.tasks).toEqual(["text2music", "cover", "repaint", "extend", "edit"]);
   expect(status.music.install.models.map((model: { id: string }) => model.id)).toEqual([STACK_MUSIC_MODEL.id, STACK_MUSIC_LM_06.id, STACK_MUSIC_YUE2.id, STACK_MUSIC_WHISPER.id]);
-  expect(status.music.transcribe).toEqual({ available: false });
+  expect(status.music.transcribe).toEqual({ available: false, instrumental: true });
   expect(status.music.worker.idle_exit_seconds).toBe(300);
   expect(status.music.memory).toMatchObject({ peak_gb: 33 });
   const whisperPath = join(dataDir, "models", "hub", `models--${STACK_MUSIC_WHISPER.repo!.replaceAll("/", "--")}`, "snapshots", STACK_MUSIC_WHISPER.revision!);
@@ -633,7 +633,7 @@ test("GET /stack/v1/music says what is installed, what a song may be and what to
   writeFileSync(join(envRoot, "__init__.py"), "");
   musicGen.useDeps(scripted());
   const available = await (await get("/stack/v1/music")).json() as { music: Record<string, any> };
-  expect(available.music.transcribe).toEqual({ available: true });
+  expect(available.music.transcribe).toEqual({ available: true, instrumental: true });
   const roles = await (await get("/stack/v1/roles")).json() as { roles: Array<{ id: string; state: { state: string }; endpoints: string[] }> };
   const music = roles.roles.find((role) => role.id === "music")!;
   expect(music.endpoints).toEqual(["/v1/audio/music"]);

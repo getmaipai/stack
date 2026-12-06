@@ -56738,6 +56738,10 @@
                           "properties": {
                             "available": {
                               "type": "boolean"
+                            },
+                            "instrumental": {
+                              "type": "boolean",
+                              "description": "True when this Stack runs the speech model on an instrumental when the job sends transcribe_instrumental, so a caller that must check a song with no words for words can tell a Stack that does from an older one that answers an empty transcript unheard."
                             }
                           },
                           "required": [
