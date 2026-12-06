@@ -47,7 +47,7 @@ export function listVoices(engine: TtsEngineId = ttsEngineInEffect()): Voice[] {
       id: CHATTERBOX_DEFAULT_VOICE_ID, name: "Chatterbox default", description: "unknown", language: "en", country: "unknown", gender: "unknown", audience: "everyone", group: "standard", source: "preset",
       onDisk: ttsEngineInstalled(engine), licence: pin.license ?? null, revision: pin.revision ?? "unknown",
       engine: definition.catalogEngine, tts: { engine: definition.catalogEngine, tags: [...definition.tags] },
-    }, ...listStarterVoices()];
+    }];
   }
   if (isVoxcpm2Engine(engine)) {
     // VOICE-VOXCPM2-01: the VoxCPM2 engine speaks one built-in voice and copies any clip, like Chatterbox Turbo; Home reads the engine name to offer clip voices.
@@ -57,7 +57,7 @@ export function listVoices(engine: TtsEngineId = ttsEngineInEffect()): Voice[] {
       id: `${engine}-voice-default`, name: "VoxCPM2 default", description: "unknown", language: "en", country: "unknown", gender: "unknown", audience: "everyone", group: "standard", source: "preset",
       onDisk: ttsEngineInstalled(engine), licence: pin?.license ?? null, revision: pin?.revision ?? "unknown",
       engine: definition.catalogEngine, tts: { engine: definition.catalogEngine, tags: [...definition.tags] },
-    }];
+    }, ...listStarterVoices(undefined, engine)];
   }
   const voices: Voice[] = [];
   for (const name of Object.keys(POCKET_TTS_PRESET_VOICES)) {
