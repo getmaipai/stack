@@ -1,0 +1,55 @@
+diff --git a/requirements.txt b/requirements.txt
+index 231070b..37da4d6 100644
+--- a/requirements.txt
++++ b/requirements.txt
+@@ -3,11 +3,11 @@ torch==2.5.1
+ torchvision==0.20.1
+ diffusers==0.32.2
+ transformers==4.48.0
+-accelerate==0.26.1
++accelerate>=0.34,<1.0
+ einops==0.7.0
+ omegaconf==2.3.0
+ opencv-python==4.9.0.80
+-mediapipe==0.10.14  # hand detection for the real-mouth library
++mediapipe
+ librosa==0.11.0
+ soundfile==0.14.0
+ insightface==0.7.3
+diff --git a/setup.sh b/setup.sh
+index bff8a83..bc54141 100755
+--- a/setup.sh
++++ b/setup.sh
+@@ -3,7 +3,7 @@
+ set -euo pipefail
+ cd "${0:A:h}"
+ 
+-uv venv -q -p 3.11 .venv
++[[ -x .venv/bin/python ]] || uv venv -q -p 3.11 .venv
+ uv pip install -p .venv/bin/python -r requirements.txt
+ HF=.venv/bin/huggingface-cli
+ 
+diff --git a/tools/lipsync.py b/tools/lipsync.py
+index 4672300..737fd88 100644
+--- a/tools/lipsync.py
++++ b/tools/lipsync.py
+@@ -41,7 +41,7 @@ FPS = 25
+ BATCH = 8           # matches the fixed batch of the Core ML UNet
+ EXTRA_MARGIN = 10   # MuseTalk 1.5 extends the crop below the chin by this many px
+ SMOOTH = 5          # frames in the moving average that steadies the face box
+-COLOR_MATCH = 0.8    # how far the generated mouth's colour is pulled to the real frame (0-1)
++COLOR_MATCH = 1.0    # how far the generated mouth's colour is pulled to the real frame (0-1)
+ DETAIL = 0.9         # amount of the real frame's fine texture added back onto the generated mouth
+ SHARPEN = 0.6        # unsharp-mask strength on the upscaled 256px mouth
+ SHAPE_STEP = 2       # real-mouth mode: run MuseTalk on every 2nd frame, interpolate the shape in between
+@@ -111,8 +111,8 @@ def mouth_mask(box, corners):
+     w = rx - lx
+     # top edge sits just above the upper lip so the real moustache is kept; the oval extends down over the chin
+     cx, cy = (lx + rx) / 2 - xs, (ly + ry) / 2 - ys + 0.30 * w
+-    cv2.ellipse(mask, (int(cx), int(cy)), (int(w * 0.85), int(w * 0.52)), 0, 0, 360, 255, -1)
+-    k = int(w * 0.3) // 2 * 2 + 1
++    cv2.ellipse(mask, (int(cx), int(cy)), (int(w * 1.1), int(w * 0.9)), 0, 0, 360, 255, -1)
++    k = int(w * 0.5) // 2 * 2 + 1  # wider feather: a 0.3w edge left a visible ring
+     return cv2.GaussianBlur(mask, (k, k), 0), crop_box
+ 
+ 
