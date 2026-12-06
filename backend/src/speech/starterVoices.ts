@@ -1,21 +1,24 @@
 // VOICES-02b: the starter voices as one Stack voice pack, `starter-voices` (catalog package `voices/starter-voices`).
-// Eleven slots: the engine's own Standard voice and ten voices cloned by VoxCPM2 (the voice engine decided by blind listening on
-// 2026-11-19; Chatterbox is not used for these) from clean studio reference clips of the VCTK corpus (CC-BY-4.0), five American and
-// five British, five female-sounding and five male-sounding. The accents are VCTK's own labels for each speaker and were re-measured
-// on the clip and on the clone with an accent classifier (Home docs/design/household-voices-2026-10-20.md). No anonymous donation clips and no synthetic clips:
-// the first set (donated clips cloned by Chatterbox) sounded Indian in three of six clones. Plain labels, never a person's name; a
-// reference carries only the corpus speaker code. A slot is listed only when its listening gate passed and its clip is pinned by
-// sha256; a metric never passes a slot alone (docs/design/voices-2026-10-18.md section 1.3 in Home).
-// TODO(listening gate, needs a person to listen): every slot below is `pending`. Passing a slot means: listen to the clone next to
-// its plain reference, pin the clip here with its sha256 and size, then a parent or Jesse sets `gate: "passed"`.
+// Eleven slots: the engine's own Standard voice (a designed Standard candidate is on the listening page; it replaces the engine default only if kept)
+// and ten VoxCPM2 DESIGNED voices (the voice engine decided by blind listening on 2026-11-19; Chatterbox is not used).
+// Voice Design needs no reference audio: a plain description in parentheses at the start of the text (gender, age, accent, tone, pace)
+// makes a new voice. A designed voice is different on every render, so each slot is designed ONCE and that clip is saved and pinned
+// by sha256; from then on the live path clones the saved clip (design-then-clone), which keeps the same person across requests.
+// Each description names a neutral American or British accent and the same casual register. They replace the earlier VCTK clones
+// (studio clips of real readers) after Jesse asked why VoxCPM2's own voices were not used; no recorded voice sits behind them.
+// Accents were measured with an accent classifier on the designed clip and on the clone (Home docs/design/household-voices-2026-10-20.md).
+// Plain labels, never a person's name. A slot is listed only when its listening gate passed and its clip is pinned by sha256; a metric
+// never passes a slot alone (docs/design/voices-2026-10-18.md section 1.3 in Home).
+// TODO(listening gate, needs a person to listen): every slot below is `pending`. Passing a slot means: listen to the designed clip next
+// to its clone, pin the clip here with its sha256 and size, then a parent or Jesse sets `gate: "passed"`.
 import type { Voice } from "@/wire/voice";
 import { TTS_ENGINES, isVoxcpm2Engine, type TtsEngineId } from "@/speech/ttsEngines";
 
 export const STARTER_VOICES_PACK = "starter-voices";
 
-export type StarterOrigin = "engine-default" | "reference";
-/** Where a reference clip comes from: the corpus and its anonymous speaker code (never a person's name). */
-export interface StarterReference { corpus: "vctk"; speaker: string; utterance: string }
+export type StarterOrigin = "engine-default" | "designed";
+/** How a voice is made: the plain description VoxCPM2 designs it from, once. The saved clip, not the description, is the voice afterwards. */
+export interface StarterDesign { description: string }
 export interface StarterSlot {
   id: string;
   label: string;
@@ -27,35 +30,33 @@ export interface StarterSlot {
   country: string;
   audience: "everyone" | "admin";
   gate: "pending" | "passed";
-  /** The corpus clip the voice is cloned from; absent for the engine-default slot. */
-  reference: StarterReference | null;
-  /** The pinned reference clip; absent until the listening gate picks one. The engine-default slot has none. */
+  /** The description the voice was designed from; absent for the engine-default slot. */
+  design: StarterDesign | null;
+  /** The pinned designed clip (the clone source for every later request); absent until the listening gate picks one. The engine-default slot has none. */
   clip: { sha256: string; bytes: number } | null;
   /** The tags this voice measured as rendering; each voice keeps its own list (VoxCPM2 renders none). */
   tags: string[];
 }
 
-const slot = (id: string, label: string, detail: string, origin: StarterOrigin, gender: Voice["gender"], country: string, reference: StarterReference | null): StarterSlot =>
-  ({ id: `starter-${id}`, label, detail, origin, gender, language: "en", country, audience: "everyone", gate: "pending", reference, clip: null, tags: [] });
-const vctk = (speaker: string): StarterReference => ({ corpus: "vctk", speaker, utterance: "023" });
-
+const slot = (id: string, label: string, detail: string, origin: StarterOrigin, gender: Voice["gender"], country: string, design: StarterDesign | null): StarterSlot =>
+  ({ id: `starter-${id}`, label, detail, origin, gender, language: "en", country, audience: "everyone", gate: "pending", design, clip: null, tags: [] });
 export const STARTER_VOICE_SLOTS: StarterSlot[] = [
   slot("standard", "Standard", "The engine's own voice", "engine-default", "unknown", "unknown", null),
-  slot("warm-calm", "Warm and calm", "British accent, lower female voice", "reference", "female", "GB", vctk("p225")),
-  slot("bright-quick", "Bright and quick", "American accent, higher female voice", "reference", "female", "US", vctk("p305")),
-  slot("steady-clear", "Steady and clear", "British accent, steady male voice", "reference", "male", "GB", vctk("p270")),
-  slot("friendly-relaxed", "Friendly and relaxed", "American accent, relaxed male voice", "reference", "male", "US", vctk("p334")),
-  slot("soft-slow", "Soft and slow", "American accent, soft lower female voice", "reference", "female", "US", vctk("p301")),
-  slot("lively-storyteller", "Lively storyteller", "British accent, expressive male voice", "reference", "male", "GB", vctk("p273")),
-  slot("crisp-neutral-uk", "Crisp and neutral", "British accent, even female voice", "reference", "female", "GB", vctk("p244")),
-  slot("deep-measured-uk", "Deep and measured", "British accent, deep male voice", "reference", "male", "GB", vctk("p226")),
-  slot("clear-even-us", "Clear and even", "American accent, even female voice", "reference", "female", "US", vctk("p306")),
-  slot("easygoing-us", "Easygoing", "American accent, easygoing male voice", "reference", "male", "US", vctk("p311")),
+  slot("warm-calm", "Warm and calm", "British accent, lower female voice", "designed", "female", "GB", { description: "a woman in her forties, British English with a neutral accent, warm and calm, slightly low pitch, unhurried pace, talking casually like she is chatting with a friend, not reading aloud" }),
+  slot("bright-quick", "Bright and quick", "American accent, higher female voice", "designed", "female", "US", { description: "a young woman in her twenties, American English with a neutral accent, bright and upbeat, higher pitch, fast pace, talking casually like she is chatting with a friend, not reading aloud" }),
+  slot("steady-clear", "Steady and clear", "British accent, steady male voice", "designed", "male", "GB", { description: "a man in his forties, British English with a neutral accent, steady and clear, mid-range pitch, medium pace, talking casually like he is chatting with a friend, not reading aloud" }),
+  slot("friendly-relaxed", "Friendly and relaxed", "American accent, relaxed male voice", "designed", "male", "US", { description: "a man in his thirties, American English with a neutral accent, friendly and relaxed, mid-range pitch, easy medium pace, talking casually like he is chatting with a friend, not reading aloud" }),
+  slot("soft-slow", "Soft and slow", "American accent, soft lower female voice", "designed", "female", "US", { description: "a woman in her fifties, American English with a neutral accent, soft and gentle, slightly low pitch, slow pace, talking casually like she is chatting with a friend, not reading aloud" }),
+  slot("lively-storyteller", "Lively storyteller", "British accent, expressive male voice", "designed", "male", "GB", { description: "a man in his thirties, British English with a neutral accent, expressive and animated, mid-range pitch, lively pace, talking casually like he is telling friends a story, not reading aloud" }),
+  slot("crisp-neutral-uk", "Crisp and neutral", "British accent, even female voice", "designed", "female", "GB", { description: "a woman in her thirties, British English with a neutral accent, crisp and even, mid-range pitch, medium pace, talking casually like she is chatting with a friend, not reading aloud" }),
+  slot("deep-measured-uk", "Deep and measured", "British accent, deep male voice", "designed", "male", "GB", { description: "a man in his fifties, British English with a neutral accent, deep and measured, low pitch, slow steady pace, talking casually like he is chatting with a friend, not reading aloud" }),
+  slot("clear-even-us", "Clear and even", "American accent, even female voice", "designed", "female", "US", { description: "a woman in her forties, American English with a neutral accent, clear and even, slightly low pitch, steady medium pace, talking casually like she is chatting with a friend, not reading aloud" }),
+  slot("easygoing-us", "Easygoing", "American accent, easygoing male voice", "designed", "male", "US", { description: "a man in his twenties, American English with a neutral accent, easygoing and laid-back, mid-range pitch, slightly slow casual pace, talking casually like he is chatting with a friend, not reading aloud" }),
 ];
 
 const listable = (s: StarterSlot): boolean => s.origin !== "engine-default" && s.gate === "passed" && s.clip !== null;
 
-/** Starter voices are cloned by VoxCPM2 (decided by blind listening, 2026-11-19), so only its two sizes list them; Chatterbox and Pocket do not. */
+/** Starter voices are designed and cloned by VoxCPM2 (decided by blind listening, 2026-11-19), so only its two sizes list them; Chatterbox and Pocket do not. */
 export function startersFor(engine: TtsEngineId): boolean { return isVoxcpm2Engine(engine); }
 
 /** How far the listening gate is: what a person still has to listen to. */
@@ -70,7 +71,7 @@ export function listStarterVoices(slots: StarterSlot[] = STARTER_VOICE_SLOTS, en
   return slots.filter(listable).map((s) => ({
     id: s.id, name: s.label, description: s.detail, language: s.language, country: s.country, gender: s.gender,
     audience: s.audience, group: "standard" as const, source: "starter" as const, onDisk: true,
-    licence: "CC-BY-4.0", revision: s.clip!.sha256.slice(0, 12),
+    licence: null, revision: s.clip!.sha256.slice(0, 12),
     engine: definition.catalogEngine, tts: { engine: definition.catalogEngine, tags: [...s.tags] },
   }));
 }

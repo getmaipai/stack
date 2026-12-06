@@ -13,19 +13,19 @@ describe("starter voices pack (VOICES-02b)", () => {
       expect(slot.detail.length).toBeGreaterThan(3);
     }
   });
-  test("ten slots are clean recorded reference clips (VCTK, CC-BY-4.0) and one is the standard voice; no donation and no synthetic clip", () => {
+  test("ten slots are VoxCPM2 designed voices (a plain description, no recorded person) and one is the standard voice", () => {
     const count = (kind: string) => STARTER_VOICE_SLOTS.filter((slot) => slot.origin === kind).length;
-    expect(count("reference")).toBe(10);
+    expect(count("designed")).toBe(10);
     expect(count("engine-default")).toBe(1);
-    for (const slot of STARTER_VOICE_SLOTS.filter((entry) => entry.origin === "reference")) {
-      expect(slot.reference?.corpus).toBe("vctk");
-      expect(slot.reference?.speaker).toMatch(/^p\d{3}$/);
+    for (const slot of STARTER_VOICE_SLOTS.filter((entry) => entry.origin === "designed")) {
+      expect(slot.design?.description).toMatch(/^an? .*(American|British) English with a neutral accent/);
+      expect(slot.design?.description).toContain("not reading aloud");
       expect(["US", "GB"]).toContain(slot.country);
       expect(["female", "male"]).toContain(slot.gender);
     }
   });
-  test("the reference clips cover American and British, female and male", () => {
-    const kinds = new Set(STARTER_VOICE_SLOTS.filter((slot) => slot.origin === "reference").map((slot) => `${slot.country}-${slot.gender}`));
+  test("the designed voices cover American and British, female and male", () => {
+    const kinds = new Set(STARTER_VOICE_SLOTS.filter((slot) => slot.origin === "designed").map((slot) => `${slot.country}-${slot.gender}`));
     expect([...kinds].sort()).toEqual(["GB-female", "GB-male", "US-female", "US-male"]);
   });
   test("a listed starter voice is rendered by VoxCPM2, never Chatterbox", () => {
@@ -33,7 +33,7 @@ describe("starter voices pack (VOICES-02b)", () => {
     for (const row of listStarterVoices(passed)) {
       expect(row.engine).toBe("voxcpm2");
       expect(row.tts?.engine).toBe("voxcpm2");
-      expect(row.licence).toBe("CC-BY-4.0");
+      expect(row.licence).toBeNull(); // designed by the engine: no third-party recording, so no licence to carry
     }
     for (const row of listStarterVoices(passed, "voxcpm2-reduced")) expect(row.engine).toBe("voxcpm2-reduced");
     expect(JSON.stringify(listStarterVoices(passed))).not.toMatch(/chatterbox/i);
