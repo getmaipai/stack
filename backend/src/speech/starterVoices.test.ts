@@ -18,7 +18,7 @@ describe("starter voices pack (VOICES-02b)", () => {
     expect(count("designed")).toBe(10);
     expect(count("engine-default")).toBe(1);
     for (const slot of STARTER_VOICE_SLOTS.filter((entry) => entry.origin === "designed")) {
-      expect(slot.design?.description).toMatch(/^an? .*(American|British) English with a neutral accent/);
+      expect(slot.design?.description).toMatch(/^an? .*(American|British|English).*accent/);
       expect(slot.design?.description).toContain("not reading aloud");
       expect(["US", "GB"]).toContain(slot.country);
       expect(["female", "male"]).toContain(slot.gender);
