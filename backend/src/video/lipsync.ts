@@ -1,0 +1,81 @@
+// LIPSYNC-01: re-animates only the mouth of a rendered talking-head clip from a voice track (MuseTalk 1.5 on Core ML, via the pinned fast-lipsync tool).
+// The clip keeps its own look; the tool draws new mouth shapes from the audio and blends them back. Apple silicon only. No network except the one-time install.
+import { existsSync, mkdirSync, writeFileSync } from "@/lib/fs";
+import { join } from "node:path";
+import { managedEnv } from "@/lib/uvEnvironment";
+import { engineTagRoot } from "@/lib/store/layout";
+import patch from "./fast-lipsync.patch" with { type: "file" };
+
+export const LIPSYNC_NAME = "lipsync";
+export const LIPSYNC_VERSION = "1.0.0";
+export const FAST_LIPSYNC_REPO = "https://github.com/Lulzx/fast-lipsync";
+export const FAST_LIPSYNC_COMMIT = "8ccdca9493a4ef5371f07eeadcb64c436a8fff3c";
+
+export function lipsyncAvailableOn(platform = process.platform, arch = process.arch): boolean { return platform === "darwin" && arch === "arm64"; }
+export function lipsyncRoot(): string { return process.env.LIPSYNC_ROOT_OVERRIDE || engineTagRoot(LIPSYNC_NAME, LIPSYNC_VERSION); }
+export function lipsyncReady(): boolean {
+  const tool = join(lipsyncRoot(), "fast-lipsync");
+  return existsSync(join(tool, "models", "coreml", "musetalk_unet_b8.mlpackage")) && existsSync(join(tool, ".venv", "bin", "python"));
+}
+
+export interface LipsyncInput {
+  footage: string; voice: string; out: string;
+  /** "same" (default) keeps the mouth closed in silence; "open" borrows the most open mouth of the clip as the reference. */
+  ref?: "same" | "open";
+  /** Second of the footage to start from. */
+  start?: number; signal?: AbortSignal;
+}
+export type LipsyncResult = { ok: true; out: string; seconds: number } | { ok: false; line: string; code?: string };
+export type LipsyncRunner = (command: string[], env: Record<string, string>, signal?: AbortSignal, cwd?: string) => Promise<{ code: number; stdout: string; stderr: string }>;
+
+let runner: LipsyncRunner = async (command, env, signal, cwd) => {
+  const child = Bun.spawn(command, { stdout: "pipe", stderr: "pipe", env, ...(cwd ? { cwd } : {}) });
+  const abort = () => child.kill(); signal?.addEventListener("abort", abort, { once: true });
+  const [code, stdout, stderr] = await Promise.all([child.exited, new Response(child.stdout).text(), new Response(child.stderr).text()]);
+  signal?.removeEventListener("abort", abort); return { code, stdout, stderr };
+};
+export function __setLipsyncRunnerForTests(next: LipsyncRunner | null): void { runner = next ?? runner; }
+let probe: (file: string) => Promise<number> = async (file) => {
+  const ffprobe = process.env.STACK_MEDIA_FFPROBE ?? "ffprobe";
+  const r = await runner([ffprobe, "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", file], managedEnv(), undefined);
+  return Number.parseFloat(r.stdout.trim()) || 0;
+};
+export function __setLipsyncProbeForTests(next: ((file: string) => Promise<number>) | null): void { if (next) probe = next; }
+
+const UNSUPPORTED = "Lip sync needs a Mac with Apple silicon.";
+const NOT_INSTALLED = "The lip-sync tool is not installed yet. Install it from the AI and models page, then try again.";
+const FAILED = "The lip sync could not finish. Try a shorter clip.";
+const INSTALL_FAILED = "The lip-sync tool could not be installed. Check the internet connection and disk space, then try again.";
+
+export function lipsyncArgs(input: LipsyncInput): string[] {
+  return ["zsh", join(lipsyncRoot(), "fast-lipsync", "lipsync.sh"), input.footage, input.voice, input.out, "--ref", input.ref ?? "same", ...(input.start != null ? ["--start", String(input.start)] : [])];
+}
+
+export async function installLipsync(onProgress: (phase: string) => void = () => {}, signal?: AbortSignal): Promise<{ ok: true } | { ok: false; line: string; code?: string }> {
+  if (!lipsyncAvailableOn()) return { ok: false, line: UNSUPPORTED, code: "unsupported" };
+  const root = lipsyncRoot(); const tool = join(root, "fast-lipsync"); mkdirSync(root, { recursive: true });
+  const patchFile = join(root, "fast-lipsync.patch"); writeFileSync(patchFile, await Bun.file(patch).text());
+  const env = managedEnv({ UV_VENV_CLEAR: "1" });
+  const steps: Array<[string, string[], string | undefined]> = [
+    ["clone", ["git", "clone", FAST_LIPSYNC_REPO, tool], undefined],
+    ["checkout", ["git", "-C", tool, "checkout", FAST_LIPSYNC_COMMIT], undefined],
+    ["patch", ["git", "-C", tool, "apply", patchFile], undefined],
+    ["setup", ["zsh", join(tool, "setup.sh")], tool],
+  ];
+  for (const [phase, command, cwd] of steps) {
+    onProgress(phase);
+    let r; try { r = await runner(command, env, signal, cwd); } catch { return { ok: false, line: INSTALL_FAILED }; }
+    if (signal?.aborted) return { ok: false, line: "The install was cancelled.", code: "cancelled" };
+    if (r.code !== 0) return { ok: false, line: INSTALL_FAILED };
+  }
+  return { ok: true };
+}
+
+export async function lipsync(input: LipsyncInput): Promise<LipsyncResult> {
+  if (!lipsyncAvailableOn()) return { ok: false, line: UNSUPPORTED, code: "unsupported" };
+  if (!lipsyncReady()) return { ok: false, line: NOT_INSTALLED, code: "environment_missing" };
+  let r; try { r = await runner(lipsyncArgs(input), managedEnv({ PYTHONUNBUFFERED: "1" }), input.signal); } catch { return { ok: false, line: FAILED }; }
+  if (input.signal?.aborted) return { ok: false, line: "The lip sync was cancelled before it finished.", code: "cancelled" };
+  if (r.code !== 0 || !existsSync(input.out)) return { ok: false, line: FAILED };
+  return { ok: true, out: input.out, seconds: await probe(input.out) };
+}
