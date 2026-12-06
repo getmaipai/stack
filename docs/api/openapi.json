@@ -6756,6 +6756,10 @@
                     "type": "boolean",
                     "description": "Default true. While the clip runs, the status carries `preview_url`: the first frame of the clip (JPEG, up to 480 px on the long side), drawn from the finished motion the moment the long frame-building stage starts. Pass false to skip it (it costs about a second)."
                   },
+                  "lipsync": {
+                    "type": "boolean",
+                    "description": "The clip speaks lines: after it is made, its own voice track drives a second pass that re-animates only the mouth. Best effort; the clip is kept as made when the tool is not installed, no face is found or anything fails. Default false."
+                  },
                   "keep_context": {
                     "type": "boolean",
                     "description": "Home's continuous-take hint for this shot. Default false."
