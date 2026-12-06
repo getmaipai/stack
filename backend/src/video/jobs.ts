@@ -28,6 +28,7 @@ import { spawnRunner } from "@/media/run";
 import { H3_VIDEO_ENGINE, H3_VIDEO_VERSION } from "./h3";
 import { buildReceipt, phaseDurations, sha256File, sha256Hex, type BuildReceiptInput, type ReceiptOperation } from "./receipt";
 import { deliverClip } from "./deliver";
+import { lipsyncDelivered } from "./lipsyncAfter";
 import { LTX25_GEN_NAME, LTX25_GEN_VERSION, LTX25_MAX_GEN_NAME, LTX25_MAX_GEN_VERSION } from "./ltx25";
 import { LTX25_MAX_NAMES } from "@/packs/ltx-2-5-bf16-distilled-mlx-max/names";
 import { VIDEO_GEN_NAME, VIDEO_GEN_VERSION } from "./videoGen";
@@ -58,6 +59,8 @@ export interface StashedClip {
   /** GENPREVIEW-01: draw the first-frame preview when the motion is done (default on). */
   preview?: boolean;
   keepContext?: boolean;
+  /** LIPSYNC-02: the clip speaks lines; after delivery its own voice drives a mouth pass (best effort). */
+  lipsync?: boolean;
   anchorToShot1?: boolean;
   anchorImagePath?: string;
   keepLatents?: boolean;
@@ -243,6 +246,14 @@ export function registerVideoJobs(): void {
       const poster = join(outputDir, "poster.jpg");
       // The finish comes from the recipe the pack declared for this level and size (VF-FINISH-01); a recipe without one leaves the file as the engine made it.
       const finishSteps = chosenRecipe?.finish ?? [];
+      // LIPSYNC-02: a clip with spoken lines gets its mouth re-animated from its own voice. Best effort: any problem keeps the delivered clip as it is.
+      if (clip.lipsync && result.audio && !signal.aborted) {
+        try {
+          update({ status: "Matching the lips to the voice" });
+          const ffmpeg = await defaultToolbox.path("ffmpeg", () => {}, signal), ffprobe = await defaultToolbox.path("ffprobe", () => {}, signal);
+          await lipsyncDelivered({ video, workDir: outputDir, ffmpeg, ffprobe, run: spawnRunner, signal });
+        } catch { /* the clip stays as delivered */ }
+      }
       const delivery = await deliverClip({
         outputDir, derivedByGenerator: result.derived === "messaging_copy", signal,
         reported: { width: result.width, height: result.height, frames: result.frames, fps: result.fps, audio: result.audio },

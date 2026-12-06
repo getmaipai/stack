@@ -314,3 +314,10 @@ test("the make door accepts the 0.1.427 song fields and wait", async () => {
   const response = await app.request("/stack/v1/jobs/make", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ job: "song", audience: "adult", description: "a calm tune", seconds: 30, bpm: 90, key: "A minor", language: "English", wait: 0 }) });
   expect(response.status).not.toBe(400);
 });
+test("LIPSYNC-02: a clip with spoken lines asks for the lip-sync pass; a clip without lines does not", () => {
+  const plan = (req: ReturnType<typeof clipReq>) => { const p = planMake(req, [ready("ltx-2-5-bf16-distilled-mlx-max")]); if (!p.ok) throw new Error("not planned"); return p; };
+  const spoken = clipReq({ level: "max", description: "A woman reads.", dialogue: [{ speaker: "Ana", text: "Good morning." }] });
+  const silent = clipReq({ level: "max", description: "A woman reads." });
+  expect(clipBody(spoken, plan(spoken))).toMatchObject({ lipsync: true });
+  expect(clipBody(silent, plan(silent)).lipsync).toBeUndefined();
+});

@@ -134,6 +134,7 @@ export function clipBody(request: ClipRequest, plan: Planned, route?: { name: st
     ...(request.quiet_max_wait_seconds !== undefined ? { quiet_max_wait_seconds: request.quiet_max_wait_seconds } : {}),
     ...(request.wait !== undefined ? { timeout_ms: Math.max(1, request.wait * 1000) } : {}),
     ...(request.take_of ? { take_of: request.take_of } : {}),
+    ...(request.dialogue?.length ? { lipsync: true } : {}),
     ...(route ? { route } : {}),
     ...(minorFilled ? { recipe: { id: minorFilled.id, version: minorFilled.version } } : {}),
   };
