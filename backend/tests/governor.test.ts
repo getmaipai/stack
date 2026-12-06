@@ -26,6 +26,7 @@ import {
   jobClassOf,
   admissionRoomBytes,
   reducedNeedFor,
+  getReclaimSteps,
 } from "@/lib/governor";
 import { scriptedMemoryReader } from "@/lib/memory/scripted";
 import type { MemoryReader, MemorySnapshot } from "@/lib/memory/types";
@@ -1074,6 +1075,24 @@ test("an idle video worker stays warm on the ledger and unloads for a waiting pi
     const admitted = await Promise.race([(picture as { admitted: Promise<unknown> }).admitted, Bun.sleep(500).then(() => null)]);
     expect(called).toBe(true);
     expect(admitted).toMatchObject({ id: "picture-after-video" });
+  } finally { setWarmWorkerUnload("video-worker", null); }
+});
+
+test("a picture waiting for an idle video worker inside its warm grace is a reclaim in progress, so the admission wait is not cut at the short bound", async () => {
+  __setGovernorTuningForTestsOnly({ totalMemoryBytes: 128 * GB, freeMemoryBytes: 80 * GB, tier: "p128" });
+  const warm = await admit({ id: "video-worker", role: "video", kind: "generator", class: "burst", requestedBytes: 30 * GB, retainWarm: true, keepAliveSeconds: 0 }) as GovernorHandle;
+  release(warm);
+  __setGovernorTuningForTestsOnly({ freeMemoryBytes: 35 * GB });
+  setWarmWorkerUnload("video-worker", () => { forgetLoadedItem("video-worker"); return true; });
+  try {
+    const picture = await admit({ id: "picture-after-clip", role: "image", kind: "generator", class: "warm", requestedBytes: 20 * GB });
+    expect(picture).toMatchObject({ queued: true });
+    stops.push(startGovernor({ pid: 1, pollMs: 1, now: () => Date.now() + 30_000, memoryReader: scriptedMemoryReader([
+      { totalBytes: 128 * GB, freeBytes: 35 * GB, availablePercent: 27, pressure: "normal", degraded: false },
+    ]) }));
+    await Bun.sleep(50);
+    // The worker is 30 s idle (grace is 2 minutes): the wait names it, so jobs.ts keeps waiting instead of refusing at 90 s.
+    expect(getReclaimSteps("picture-after-clip").at(-1)).toMatchObject({ step: "pool_idle_wait", itemId: "video-worker" });
   } finally { setWarmWorkerUnload("video-worker", null); }
 });
 

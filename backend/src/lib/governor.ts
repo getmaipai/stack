@@ -1507,10 +1507,12 @@ export function startGovernor(options: StartGovernorOptions): () => void {
         const required = peakFor(head.request).bytes;
         const room = roomAfterEvictionForTier(head.request, (id) => options.busy?.(id) ?? false, now);
         if (!room.fitsCap && head.request.tier) { /* capped tier cannot be fixed by eviction */ }
-        else if (room.roomBytes < required && loaded.get("image-pool")?.class === "warm") {
-          const pool = loaded.get("image-pool")!;
-          const idleMs = now - new Date(pool.lastUsedAt).getTime();
-          if (idleMs < GovernorRules.warmEvictionGraceMs) reclaim(head.request.id, "pool_idle_wait", pool.id, pool.peakBytes, now);
+        else if (room.roomBytes < required && [...loaded.values()].some((item) => item.class === "warm" && item.kind !== "generator" && !item.pinned && !item.evicting && !(options.busy?.(item.id) ?? false))) {
+          // A warm worker (the picture pool, or an idle video worker after a clip) inside its grace is a reclaim in progress, not a refusal: the wait names it so the
+          // admission keeps waiting (up to 5 minutes) until the grace ends and the worker unloads. Only a worker whose bytes would make room is named.
+          const inGrace = [...loaded.values()].filter((item) => item.class === "warm" && item.kind !== "generator" && !item.pinned && !item.evicting && !(options.busy?.(item.id) ?? false) && now - new Date(item.lastUsedAt).getTime() < GovernorRules.warmEvictionGraceMs);
+          const held = inGrace.find((item) => item.id === "image-pool") ?? (room.roomBytes + inGrace.reduce((sum, item) => sum + item.peakBytes, 0) >= required ? inGrace[0] : undefined);
+          if (held) reclaim(head.request.id, "pool_idle_wait", held.id, held.peakBytes, now);
         } else if (room.roomBytes >= required) {
           let available = admissionRoomBytes();
           for (const id of room.evictionOrder) {
