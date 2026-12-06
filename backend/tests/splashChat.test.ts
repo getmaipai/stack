@@ -56,7 +56,7 @@ test("chat engine selection accepts Splash, keeps auto on llama-server and falls
 
 test("the 1.7.5 chat pin is separate from the coding pin (same vendor archive) and version tags stage cleanly", () => {
   expect(SPLASH_CHAT_PIN).toMatchObject({ id: "splash-1.7.5-macos-arm64", name: "splash-chat", tag: "1.7.5", tool: "engine/splash", archive: { url: "https://github.com/incoai/splash/releases/download/1.7.5/splash-1.7.5-arm64-macos26.tar.gz", sha256: "95afbb8c0cc2b4912a44e4c0c4a59d2174896238f1d063dbbf3383d196ded9f8", approxBytes: 119_636_537 } });
-  expect(SPLASH_PIN.tag).toBe("1.7.0"); expect(engineNameTag("splash-chat-1.7.5")).toEqual({ name: "splash-chat", tag: "1.7.5" });
+  expect(SPLASH_PIN.tag).toBe("1.7.7"); expect(engineNameTag("splash-chat-1.7.5")).toEqual({ name: "splash-chat", tag: "1.7.5" });
 });
 
 test("Splash chat launch uses pinned target and draft, offline args, the disk cache off and empties the cache", () => {
