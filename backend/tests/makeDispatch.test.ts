@@ -89,7 +89,7 @@ test("the catalog never calls an unwired job available", async () => {
   for (const job of catalog.jobs) if (!["picture", "picture_edit", "clip", "song", "song_edit", "stems"].includes(job.job)) expect(job.available).toBe(false);
 });
 
-import { clipBody, dispatchClip, dispatchPictureEdit, INPUT_UNREADABLE_LINE, PICTURE_UNREADABLE_LINE, editFields } from "@/lib/makeDispatch";
+import { clipBody, spokenLines, dispatchClip, dispatchPictureEdit, INPUT_UNREADABLE_LINE, PICTURE_UNREADABLE_LINE, editFields } from "@/lib/makeDispatch";
 import { sha256Hex } from "@/video/receipt";
 const clipReq = (over: Partial<Extract<StackMakeRequest, { job: "clip" }>> = {}): Extract<StackMakeRequest, { job: "clip" }> => ({ job: "clip", audience: "adult", description: "a dog barks", shape: "landscape", level: "standard", seconds: 5, seed: 3, ...over });
 const clipPlanned = (req = clipReq()) => { const p = planMake(req, [ready("ltx-2-5-q8-distilled-mlx"), ready("minimax-h3")]); if (!p.ok) throw new Error("not planned"); return p; };
@@ -320,4 +320,14 @@ test("LIPSYNC-02: a clip with spoken lines asks for the lip-sync pass; a clip wi
   const silent = clipReq({ level: "max", description: "A woman reads." });
   expect(clipBody(spoken, plan(spoken))).toMatchObject({ lipsync: true });
   expect(clipBody(silent, plan(silent)).lipsync).toBeUndefined();
+});
+test("LIPSYNC-03: one speaker's English lines go to the clip as text for the Stack to speak; two speakers or another language send none", () => {
+  const plan = (req: ReturnType<typeof clipReq>) => { const p = planMake(req, [ready("ltx-2-5-bf16-distilled-mlx-max")]); if (!p.ok) throw new Error("not planned"); return p; };
+  const one = clipReq({ level: "max", description: "A woman reads.", dialogue: [{ speaker: "Ana", text: " Good morning. " }, { speaker: "ana", text: "Let us begin.", language: "en-US" }] });
+  expect(clipBody(one, plan(one))).toMatchObject({ lipsync: true, spoken_lines: ["Good morning.", "Let us begin."] });
+  const two = clipReq({ level: "max", description: "Two people talk.", dialogue: [{ speaker: "Ana", text: "Good morning." }, { speaker: "Bruno", text: "Hello." }] });
+  expect(clipBody(two, plan(two))).toMatchObject({ lipsync: true }); expect(clipBody(two, plan(two)).spoken_lines).toBeUndefined();
+  const other = clipReq({ level: "max", description: "A woman reads.", dialogue: [{ speaker: "Ana", text: "Buenos dias.", language: "es" }] });
+  expect(clipBody(other, plan(other)).spoken_lines).toBeUndefined();
+  expect(spokenLines([{ speaker: "Ana", text: "x".repeat(601) }])).toBeNull();
 });

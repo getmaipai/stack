@@ -28,7 +28,7 @@ import { spawnRunner } from "@/media/run";
 import { H3_VIDEO_ENGINE, H3_VIDEO_VERSION } from "./h3";
 import { buildReceipt, phaseDurations, sha256File, sha256Hex, type BuildReceiptInput, type ReceiptOperation } from "./receipt";
 import { deliverClip } from "./deliver";
-import { lipsyncDelivered } from "./lipsyncAfter";
+import { lipsyncDelivered, type MouthMode } from "./lipsyncAfter";
 import { LTX25_GEN_NAME, LTX25_GEN_VERSION, LTX25_MAX_GEN_NAME, LTX25_MAX_GEN_VERSION } from "./ltx25";
 import { LTX25_MAX_NAMES } from "@/packs/ltx-2-5-bf16-distilled-mlx-max/names";
 import { VIDEO_GEN_NAME, VIDEO_GEN_VERSION } from "./videoGen";
@@ -61,8 +61,12 @@ export interface StashedClip {
   keepContext?: boolean;
   /** LIPSYNC-02: the clip speaks lines; after delivery its own voice drives a mouth pass (best effort). */
   lipsync?: boolean;
-  /** A private copy of a clean recording of the spoken lines; it replaces the clip's own sound track and the mouth pass follows it. Deleted when the job ends. */
+  /** A private copy of a clean recording of the spoken lines; it replaces the clip's own sound track, paced to the clip's own words. Deleted when the job ends. */
   voiceFile?: string;
+  /** LIPSYNC-03: the spoken lines as text; with no `voiceFile` the Stack's voice engine speaks them after the render. */
+  spokenLines?: string[];
+  /** When the mouth is re-animated (lipsyncAfter.ts): "auto" when left out. */
+  mouth?: MouthMode;
   anchorToShot1?: boolean;
   anchorImagePath?: string;
   keepLatents?: boolean;
@@ -248,17 +252,18 @@ export function registerVideoJobs(): void {
       const poster = join(outputDir, "poster.jpg");
       // The finish comes from the recipe the pack declared for this level and size (VF-FINISH-01); a recipe without one leaves the file as the engine made it.
       const finishSteps = chosenRecipe?.finish ?? [];
-      // LIPSYNC-02: a clip with spoken lines gets its mouth re-animated from its own voice. Best effort: any problem keeps the delivered clip as it is.
-      if (clip.lipsync && (result.audio || clip.voiceFile) && !signal.aborted) {
+      // LIPSYNC-02, LIPSYNC-03: a clip that speaks lines gets a clean voice laid in like a dub, and its mouth re-animated only when the voice could not be paced
+      // to the clip's own words (lipsyncAfter.ts). Best effort: any problem keeps the clip as it was. What happened is kept beside the clip.
+      const speaks = clip.lipsync || !!clip.voiceFile || !!clip.spokenLines?.length;
+      const note = (outcome: object) => { try { writeFileSync(join(outputDir, "lipsync.json"), JSON.stringify({ requested: true, ...outcome })); } catch { /* nothing more to do */ } };
+      if (speaks && (result.audio || clip.voiceFile) && !signal.aborted) {
         try {
-          update({ status: "Matching the lips to the voice" });
+          update({ status: "Adding the voice" });
           const ffmpeg = await defaultToolbox.path("ffmpeg", () => {}, signal), ffprobe = await defaultToolbox.path("ffprobe", () => {}, signal);
-          const outcome = await lipsyncDelivered({ video, workDir: outputDir, ffmpeg, ffprobe, run: spawnRunner, signal, ...(clip.voiceFile ? { voiceFile: clip.voiceFile } : {}) });
-          console.log(JSON.stringify({ event: "lipsync.outcome", job: job.id, ...outcome }));
-        } catch (error) { /* the clip stays as delivered; the reason is kept beside it */ try { writeFileSync(join(outputDir, "lipsync.json"), JSON.stringify({ requested: true, applied: false, code: "error", message: error instanceof Error ? error.message.slice(0, 300) : String(error).slice(0, 300) })); } catch { /* nothing more to do */ } }
-      } else if (clip.lipsync) {
-        try { writeFileSync(join(outputDir, "lipsync.json"), JSON.stringify({ requested: true, applied: false, code: result.audio ? "cancelled" : "no_voice" })); } catch { /* nothing more to do */ }
-      }
+          const outcome = await lipsyncDelivered({ video, workDir: outputDir, ffmpeg, ffprobe, run: spawnRunner, signal, ...(clip.voiceFile ? { voiceFile: clip.voiceFile } : {}), ...(clip.spokenLines?.length ? { spokenLines: clip.spokenLines } : {}), ...(clip.mouth ? { mouth: clip.mouth } : {}) });
+          console.log(JSON.stringify({ event: "lipsync.outcome", job: job.id, ...outcome })); note(outcome);
+        } catch (error) { /* the clip stays as delivered; the reason is kept beside it */ note({ applied: false, code: "error", message: error instanceof Error ? error.message.slice(0, 300) : String(error).slice(0, 300) }); }
+      } else if (speaks) note({ applied: false, code: result.audio ? "cancelled" : "no_voice" });
       const delivery = await deliverClip({
         outputDir, derivedByGenerator: result.derived === "messaging_copy", signal,
         reported: { width: result.width, height: result.height, frames: result.frames, fps: result.fps, audio: result.audio },

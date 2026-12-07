@@ -6718,6 +6718,32 @@
                     "maxLength": 4096,
                     "description": "LIPSYNC-G6, `ltx25-max` only: a local WAV, MP3 or M4A path. Requires a start `image`; the clip length is snapped to LTX-2.5's frame rule from the audio duration and the original audio is muxed into the result."
                   },
+                  "voice_file": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 4096,
+                    "description": "LIPSYNC-03: a local WAV, MP3 or M4A path with a clean recording of the clip's spoken lines (at most 10.5 s). After the clip is made the Stack lays it in as the clip's sound track in place of the model's own voice, like a film dub: each stretch of the recording between its pauses is placed where the clip said the same words and paced to last as long (0.8x to 1.35x), so the mouth in the picture already matches and the picture is left untouched. When the clip's words cannot be found (no speech recognizer, or other words) the recording is laid over the clip's speech at one pace (at most 1.25x, then cut) and the mouth is re-animated to follow it (see `mouth`). Any tier; a clip with no sound of its own gets this one."
+                  },
+                  "spoken_lines": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 600
+                    },
+                    "minItems": 1,
+                    "maxItems": 8,
+                    "description": "LIPSYNC-03: the lines the clip speaks, as text. With no `voice_file`, the Stack speaks them itself after the clip is made, with its own voice engine (VoxCPM2) in one of two pinned starter voices picked from the pitch of the clip's own voice, and lays that clean voice in exactly as `voice_file` describes. Best effort: with another voice engine in effect, or no sound in the clip, the clip keeps its own voice."
+                  },
+                  "mouth": {
+                    "type": "string",
+                    "enum": [
+                      "auto",
+                      "always",
+                      "never"
+                    ],
+                    "description": "When the mouth in the picture is re-animated to follow the voice (the lip-sync pass, Apple silicon only). `auto` (default): only after a clean voice was laid in that could not be paced to the clip's own words. `always`: every time; with no clean voice the clip's own voice drives it. `never`: the picture is never touched."
+                  },
                   "end_image": {
                     "type": "string",
                     "description": "Image to video, last frame: a second picture the clip ends on, same encoding, types and 20 MB limit as `image`. Needs `image` (422 bad_image without it). Only `ltx25-q8` and `ltx25-max` take one; Quick answers 422 reference_unsupported."
@@ -6758,7 +6784,7 @@
                   },
                   "lipsync": {
                     "type": "boolean",
-                    "description": "The clip speaks lines: after it is made, its own voice track drives a second pass that re-animates only the mouth. Best effort; the clip is kept as made when the tool is not installed, no face is found or anything fails. Default false."
+                    "description": "The clip speaks lines. Kept for callers that send no lines: by itself it only lets the mouth pass run (see `mouth`, which is `auto` unless sent, so a clip with no clean voice is left as made). Send `spoken_lines` or `voice_file` for the clean voice. Default false."
                   },
                   "keep_context": {
                     "type": "boolean",

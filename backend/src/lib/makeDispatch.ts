@@ -110,6 +110,13 @@ export async function pictureDataUrl(reference: string, read: PictureBytes): Pro
   return got ? `data:${got.type};base64,${Buffer.from(got.bytes).toString("base64")}` : null;
 }
 
+/** The lines the Stack can speak itself for a clip: one speaker, English, of a size the clip route takes. Null when it cannot. */
+export function spokenLines(dialogue: NonNullable<ClipRequest["dialogue"]>): string[] | null {
+  const lines = dialogue.map((line) => line.text.trim()).filter((text) => text !== "");
+  const one = new Set(dialogue.map((line) => line.speaker.trim().toLowerCase())).size === 1, english = dialogue.every((line) => !line.language || /^en\b/i.test(line.language.trim()) || /^english$/i.test(line.language.trim()));
+  return one && english && lines.length >= 1 && lines.length <= 8 && lines.every((text) => text.length <= 600) ? lines : null;
+}
+
 export function clipBody(request: ClipRequest, plan: Planned, route?: { name: string; reason: string }): Record<string, unknown> {
   const pixels = (plan.serving.job.limits.shapes as Record<string, Record<string, { width: number; height: number } | undefined> | undefined> | undefined)?.[request.shape]?.[plan.level];
   const recipe = plan.serving.pack.recipes[plan.serving.job.recipe] ?? "{description}";
@@ -134,7 +141,9 @@ export function clipBody(request: ClipRequest, plan: Planned, route?: { name: st
     ...(request.quiet_max_wait_seconds !== undefined ? { quiet_max_wait_seconds: request.quiet_max_wait_seconds } : {}),
     ...(request.wait !== undefined ? { timeout_ms: Math.max(1, request.wait * 1000) } : {}),
     ...(request.take_of ? { take_of: request.take_of } : {}),
-    ...(request.dialogue?.length ? { lipsync: true } : {}),
+    // LIPSYNC-03: the lines go to the clip as text, and the Stack speaks them itself after the render (a clean voice in place of the model's canned one), so
+    // Home sends no audio. Two speakers in one clip, or a line that is not English, get no clean voice: one English starter voice cannot be both people.
+    ...(request.dialogue?.length ? { lipsync: true, ...(spokenLines(request.dialogue) ? { spoken_lines: spokenLines(request.dialogue) } : {}) } : {}),
     ...(route ? { route } : {}),
     ...(minorFilled ? { recipe: { id: minorFilled.id, version: minorFilled.version } } : {}),
   };

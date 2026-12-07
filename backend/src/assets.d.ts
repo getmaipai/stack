@@ -26,6 +26,11 @@ declare module "*.md" {
   export default text;
 }
 
+declare module "*.flac" {
+  const path: string;
+  export default path;
+}
+
 declare module "*.patch" {
   const path: string;
   export default path;
