@@ -109,7 +109,7 @@ browserStreamRoutes.get("/:id/stream", async (c, next) => {
         const now = JSON.stringify({ t: "state", controller: viewer.controller(), address: viewer.page.url(), title: status?.title ?? "", loading: status?.loading ?? false, can_back: status?.canBack ?? false, can_forward: status?.canForward ?? false, error: navError });
         if (now !== last) { last = now; client.send(now); }
         const where = viewer.page.url();
-        if (status && !status.loading && where !== recorded) { recorded = where; try { recordVisit(historyOwner(id), where, status.title ?? ""); } catch { /* suggestions are a convenience: never break the viewer */ } }
+        if (status && !status.loading && where !== recorded) { recorded = where; try { if (browserSessions.view(id).history) recordVisit(historyOwner(id), where, status.title ?? ""); } catch { /* suggestions are a convenience: never break the viewer */ } }
       };
       sendNow = sendState;
       void sendState();

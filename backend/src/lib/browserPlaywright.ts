@@ -3,6 +3,7 @@
 // shadow roots in the snapshot, select by label, dialogs, key combinations. No browser is downloaded and nothing leaves the machine:
 // the library only talks to the relay endpoint. The viewer, the person's input, downloads, profiles and the screen capture stay on puppeteer.
 import { chromium, type Dialog, type Page } from "playwright-core";
+import type { ElementInfo } from "./browserSessions";
 
 /** How long one action waits for its element to appear, be visible, enabled and steady before it gives up. */
 export const ACTION_TIMEOUT_MS = 8_000;
@@ -17,6 +18,8 @@ export interface PwDriver {
   select(ref: string, value: string): Promise<void>;
   press(key: string): Promise<void>;
   scroll(dy: number): Promise<void>;
+  /** What the element behind a ref really is (tag, type, form), for the secret-field and mutating guards. Null when it cannot be read. */
+  describe(ref: string): Promise<ElementInfo | null>;
   close(): Promise<void>;
 }
 
@@ -65,6 +68,25 @@ export async function attachPlaywright(cdpUrl: string): Promise<PwDriver> {
     },
     select: async (ref, value) => { await target(ref).selectOption(value); },
     press: (key) => current().keyboard.press(key),
+    async describe(ref) {
+      // A fixed script: reads only the element's own attributes, lowercase, and never any of its text.
+      // The backend has no DOM lib, so the page-side element shape is declared inline.
+      type PageEl = { tagName: string; getAttribute(name: string): string | null; hasAttribute(name: string): boolean; closest(selector: string): PageEl | null };
+      try {
+        return await target(ref).evaluate((node) => {
+          const el = node as unknown as PageEl;
+          const form = el.closest("form");
+          return {
+            tag: el.tagName.toLowerCase(),
+            type: el.getAttribute("type")?.toLowerCase() ?? null,
+            autocomplete: el.getAttribute("autocomplete")?.toLowerCase() ?? null,
+            inputmode: el.getAttribute("inputmode")?.toLowerCase() ?? null,
+            href: el.tagName === "A" && el.hasAttribute("href"),
+            form: form !== null ? { method: (form.getAttribute("method") ?? "get").toLowerCase() } : null,
+          };
+        });
+      } catch { return null; }
+    },
     async scroll(dy) {
       const page = current();
       const box = await page.evaluate("({ w: innerWidth, h: innerHeight })") as { w: number; h: number };

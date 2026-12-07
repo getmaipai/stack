@@ -9,16 +9,19 @@ import { browserSessions, historyOwner, closeBrowserSession, createBrowserSessio
 import { deleteProfile, listProfiles } from "@/lib/browserProfiles";
 import { clearHistory, suggestAddresses } from "@/lib/browserHistory";
 
-const View = z.object({ id: z.string(), state: z.enum(["ready", "waiting_for_you", "closed"]), controller: z.enum(["agent", "person"]), confirm: z.enum(["none", "all-actions"]), egress: z.string().nullable(), resting_hosts: z.array(z.string()), address: z.string(), held: z.object({ action: z.string(), ref: z.string().nullable() }).nullable(), downloads: z.boolean(), profile: z.string().nullable(), reason: z.string().nullable() }).openapi("BrowserSession");
+const View = z.object({ id: z.string(), state: z.enum(["ready", "waiting_for_you", "closed"]), controller: z.enum(["agent", "person"]), confirm: z.enum(["none", "all-actions", "mutating"]), egress: z.string().nullable(), resting_hosts: z.array(z.string()), address: z.string(), held: z.object({ action: z.string(), ref: z.string().nullable() }).nullable(), downloads: z.boolean(), profile: z.string().nullable(), reason: z.string().nullable(), history: z.boolean(), max_minutes: z.number().nullable(), max_actions: z.number().nullable(), actions: z.number() }).openapi("BrowserSession");
 const CreateBody = z.object({
   id: z.string().describe("6 to 40 lowercase letters, digits or dashes; names the machine."),
   driver: z.enum(["agent", "person"]),
   egress: z.string().optional().describe("A route name, or direct. With none, the rules for purpose browser.session apply."),
   allow_hosts: z.array(z.string().max(253)).max(100).optional().describe("When not empty, the only sites (and their subdomains) the session may open."),
   deny_hosts: z.array(z.string().max(253)).max(100).optional(),
-  confirm: z.enum(["none", "all-actions"]).optional(),
+  confirm: z.enum(["none", "all-actions", "mutating"]).optional(),
   downloads: z.boolean().optional().describe("Keep downloads in a quarantine inside the session. Off by default; files are never opened and go when the session closes."),
   profile: z.string().max(40).optional().describe("A saved sign-in state to start from and save to at close. One open session per profile; an agent session with a profile needs allow_hosts."),
+  max_minutes: z.number().int().min(1).max(60).optional().describe("Wall-clock budget for the session, in minutes. Every act call checks it; over budget the session refuses and asks to be closed."),
+  max_actions: z.number().int().min(1).max(200).optional().describe("Act-call budget. Wait and held calls count too; over budget the session refuses and asks to be closed."),
+  history: z.boolean().optional().describe("Whether this session keeps page history. Default: yes for a person, no for an agent."),
 });
 const GotoBody = z.object({ address: z.string().max(2048) });
 const ActBody = z.object({
@@ -66,7 +69,7 @@ export const browserRoutes = apiRouter<AppEnv>();
 // Each handler keeps its own try so the typed status reaches the wire.
 browserRoutes.openapi(createR, async (c) => {
   const body = c.req.valid("json");
-  try { await createBrowserSession({ id: body.id, driver: body.driver, keyName: (c.req.raw as Request & { __stackAppKeyName?: string }).__stackAppKeyName ?? null, ...(body.egress === undefined ? {} : { egress: body.egress }), ...(body.allow_hosts === undefined ? {} : { allow_hosts: body.allow_hosts }), ...(body.deny_hosts === undefined ? {} : { deny_hosts: body.deny_hosts }), ...(body.confirm === undefined ? {} : { confirm: body.confirm }), ...(body.downloads === undefined ? {} : { downloads: body.downloads }), ...(body.profile === undefined ? {} : { profile: body.profile }) }); return c.json(browserSessions.view(body.id), 201); }
+  try { await createBrowserSession({ id: body.id, driver: body.driver, keyName: (c.req.raw as Request & { __stackAppKeyName?: string }).__stackAppKeyName ?? null, ...(body.egress === undefined ? {} : { egress: body.egress }), ...(body.allow_hosts === undefined ? {} : { allow_hosts: body.allow_hosts }), ...(body.deny_hosts === undefined ? {} : { deny_hosts: body.deny_hosts }), ...(body.confirm === undefined ? {} : { confirm: body.confirm }), ...(body.downloads === undefined ? {} : { downloads: body.downloads }), ...(body.profile === undefined ? {} : { profile: body.profile }), ...(body.max_minutes === undefined ? {} : { max_minutes: body.max_minutes }), ...(body.max_actions === undefined ? {} : { max_actions: body.max_actions }), ...(body.history === undefined ? {} : { history: body.history }) }); return c.json(browserSessions.view(body.id), 201); }
   catch (error) { const f = failure(error); return c.json({ error: f.error }, f.status); }
 });
 browserRoutes.openapi(listR, (c) => c.json({ sessions: browserSessions.list() }, 200));

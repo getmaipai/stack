@@ -9,7 +9,7 @@ import { detectChallenge, type ChallengeProbe } from "@/lib/browserChallenge";
 import { emitWatchEvent } from "@/lib/events";
 
 export type BrowserErrorCode =
-  | "bad_address" | "host_resting" | "person_in_control" | "stale_ref" | "needs_approval" | "session_closed" | "bad_request" | "no_room" | "not_found" | "navigation_failed" | "profile_in_use" | "captcha_needs_person";
+  | "bad_address" | "host_resting" | "person_in_control" | "stale_ref" | "needs_approval" | "session_closed" | "bad_request" | "no_room" | "not_found" | "navigation_failed" | "profile_in_use" | "captcha_needs_person" | "needs_person" | "budget_exhausted";
 
 export class BrowserError extends Error {
   constructor(readonly code: BrowserErrorCode, message: string, readonly status: number) { super(message); }
@@ -22,6 +22,18 @@ export function hiddenElementError(error: unknown): unknown {
   return error;
 }
 
+/** What an element actually is, judged from the element and its form alone: never from words, labels or names. Lowercase values throughout. */
+export interface ElementInfo {
+  tag: string;
+  type: string | null;
+  autocomplete: string | null;
+  inputmode: string | null;
+  /** True for an `<a>` with an href. */
+  href: boolean;
+  /** The enclosing form, method lowercased (default "get"), or null when the element sits in no form. */
+  form: { method: string } | null;
+}
+
 /** The few puppeteer calls this layer uses, so tests can stand in for a real page. */
 export interface PageLike {
   goto(url: string): Promise<{ status: number; url: string }>;
@@ -31,6 +43,8 @@ export interface PageLike {
   title(): Promise<string>;
   /** Playwright's AI snapshot of the page (text with refs). */
   snapshotText(): Promise<string>;
+  /** What an ref really is (tag, type, form), for the secret-field and mutating guards. Absent where the driver cannot say (tests). */
+  describe?(ref: string): Promise<ElementInfo | null>;
   innerText(): Promise<string>;
   screenshotPng(): Promise<Uint8Array>;
   click(ref: string): Promise<void>;
@@ -81,7 +95,7 @@ export interface SessionView {
   id: string;
   state: SessionState;
   controller: Controller;
-  confirm: "none" | "all-actions";
+  confirm: "none" | "all-actions" | "mutating";
   /** The connection this session was started on: a route name, `direct`, or null when the rules chose. */
   egress: string | null;
   resting_hosts: string[];
@@ -93,6 +107,12 @@ export interface SessionView {
   /** The saved profile this session started from and saves to at close, or null. */
   profile: string | null;
   reason: string | null;
+  /** Whether this session keeps page history. */
+  history: boolean;
+  max_minutes: number | null;
+  max_actions: number | null;
+  /** Act calls counted so far, including wait and held ones. */
+  actions: number;
 }
 
 /** What a session with downloads on holds: the counting rules, and a reader for one file that does not interpret it. */
@@ -114,7 +134,7 @@ interface Held { request: ActRequest }
 interface Live {
   page: PageLike;
   controller: Controller;
-  confirm: "none" | "all-actions";
+  confirm: "none" | "all-actions" | "mutating";
   /** The route name the session was started with; null when the rules chose. */
   egress: string | null;
   refs: Set<string>;
@@ -129,6 +149,13 @@ interface Live {
   keyName: string | null;
   captchaResting: Set<string>;
   needsPersonOpen: boolean;
+  /** When the session was added, from this.now(). */
+  startedAt: number;
+  /** Act calls counted so far, including wait and held ones. */
+  actions: number;
+  maxMinutes: number | null;
+  maxActions: number | null;
+  history: boolean;
 }
 
 export const MIN_GOTO_GAP_MS = 2000;
@@ -142,8 +169,8 @@ export class BrowserSessions {
   private readonly live = new Map<string, Live>();
   constructor(private readonly now: () => number = Date.now, private readonly sleep: (ms: number) => Promise<void> = (ms) => Bun.sleep(ms)) {}
 
-  add(id: string, page: PageLike, opts: { confirm?: "none" | "all-actions"; egress?: string | null; downloads?: DownloadAccess | null; profile?: string | null; keyName?: string | null } = {}): void {
-    this.live.set(id, { page, controller: "agent", confirm: opts.confirm ?? "none", egress: opts.egress ?? null, refs: new Set(), snapshotId: 0, resting: new Set(), captchaResting: new Set(), lastGotoAt: new Map(), held: null, reason: null, closed: false, downloads: opts.downloads ?? null, profile: opts.profile ?? null, keyName: opts.keyName ?? null, needsPersonOpen: false });
+  add(id: string, page: PageLike, opts: { confirm?: "none" | "all-actions" | "mutating"; egress?: string | null; downloads?: DownloadAccess | null; profile?: string | null; keyName?: string | null; maxMinutes?: number | null; maxActions?: number | null; history?: boolean } = {}): void {
+    this.live.set(id, { page, controller: "agent", confirm: opts.confirm ?? "none", egress: opts.egress ?? null, refs: new Set(), snapshotId: 0, resting: new Set(), captchaResting: new Set(), lastGotoAt: new Map(), held: null, reason: null, closed: false, downloads: opts.downloads ?? null, profile: opts.profile ?? null, keyName: opts.keyName ?? null, needsPersonOpen: false, startedAt: this.now(), actions: 0, maxMinutes: opts.maxMinutes ?? null, maxActions: opts.maxActions ?? null, history: opts.history ?? true });
   }
 
   private need(id: string): Live {
@@ -168,7 +195,7 @@ export class BrowserSessions {
 
   view(id: string): SessionView {
     const s = this.need(id);
-    return { id, state: s.controller === "person" ? "waiting_for_you" : "ready", controller: s.controller, confirm: s.confirm, egress: s.egress, resting_hosts: [...s.resting], address: s.page.url(), held: s.held === null ? null : { action: s.held.request.action, ref: s.held.request.ref ?? null }, downloads: s.downloads !== null, profile: s.profile, reason: s.reason };
+    return { id, state: s.controller === "person" ? "waiting_for_you" : "ready", controller: s.controller, confirm: s.confirm, egress: s.egress, resting_hosts: [...s.resting], address: s.page.url(), held: s.held === null ? null : { action: s.held.request.action, ref: s.held.request.ref ?? null }, downloads: s.downloads !== null, profile: s.profile, reason: s.reason, history: s.history, max_minutes: s.maxMinutes, max_actions: s.maxActions, actions: s.actions };
   }
 
   private async challenge(s: Live): Promise<boolean> {
@@ -221,17 +248,47 @@ export class BrowserSessions {
     return this.agentTurn(id).page.screenshotPng();
   }
 
-  /** Runs one action, or holds it for a person when the session confirms every action. */
+  /** Runs one action, or holds it for a person when the session confirms it (all-actions, or mutating and the element says it is not safe). */
   async act(id: string, request: ActRequest): Promise<{ done: true } | { needs_approval: true }> {
     const s = this.agentTurn(id);
+    this.checkBudget(s);
+    s.actions += 1;
     this.check(s, request);
+    await this.secretGate(id, s, request);
     if (s.confirm === "all-actions" && request.action !== "wait") {
       s.held = { request };
       return { needs_approval: true };
     }
+    if (s.confirm === "mutating") {
+      const info = (request.action === "click" || request.action === "type") && request.ref !== undefined ? await s.page.describe?.(request.ref) ?? null : null;
+      if (!isMutatingSafe(request, info)) {
+        s.held = { request };
+        return { needs_approval: true };
+      }
+    }
     await this.run(s, request);
     if (["click", "type", "press", "select"].includes(request.action) && await this.challenge(s)) this.needsPerson(id, s, hostOf(s.page.url()), "This site wants you to prove you are a person");
     return { done: true };
+  }
+
+  /** Time and action budgets, checked before anything else touches the session. Every act call counts, wait and held ones included. */
+  private checkBudget(s: Live): void {
+    if (s.maxMinutes !== null && this.now() - s.startedAt > s.maxMinutes * 60_000) {
+      throw new BrowserError("budget_exhausted", "This session used its time budget. End it and tell the person what you found so far.", 409);
+    }
+    if (s.maxActions !== null && s.actions >= s.maxActions) {
+      throw new BrowserError("budget_exhausted", `This session used its action budget: action ${s.actions + 1} is refused when the max is ${s.maxActions}. End it and tell the person what you found so far.`, 409);
+    }
+  }
+
+  /** A password, one-time-code or card field is a person's to fill, in every confirm mode: describe the element, and hand the session over instead of typing. */
+  private async secretGate(id: string, s: Live, request: ActRequest): Promise<void> {
+    if (request.action !== "type" || request.ref === undefined || !s.refs.has(request.ref)) return;
+    const info = await s.page.describe?.(request.ref) ?? null;
+    if (info !== null && isSecretField(info)) {
+      this.handoff(id, "A password, code or card field needs a person");
+      throw new BrowserError("needs_person", "That is a password, one-time-code or card field. Stop here. Do not retry. Tell the person to press Take over in the Browser page and fill it in.", 409);
+    }
   }
 
   /** A person answers the one held action. */
@@ -241,6 +298,7 @@ export class BrowserSessions {
     if (!held) throw new BrowserError("bad_request", "Nothing is waiting for approval in this session.", 409);
     s.held = null;
     this.check(s, held.request);
+    await this.secretGate(id, s, held.request);
     await this.run(s, held.request);
   }
 
@@ -334,5 +392,44 @@ export class BrowserSessions {
       case "scroll": await s.page.scroll(request.amount ?? 600); return;
       case "wait": await this.sleep(Math.min(Math.max(request.amount ?? 500, 0), MAX_WAIT_MS)); return;
     }
+  }
+}
+
+// Guards below are pure: they judge only the element and its form, never words, labels or names.
+const SECRET_AUTOCOMPLETE = ["one-time-code", "current-password", "new-password"];
+const PLAIN_INPUT_TYPES = new Set(["text", "search", "url", "email", "tel", "number"]);
+
+/** True when only a person should fill this field: a password, a one-time code, or card data. inputmode is not relevant here. */
+export function isSecretField(info: ElementInfo): boolean {
+  if (info.type === "password") return true;
+  const ac = info.autocomplete;
+  if (ac !== null) {
+    for (const token of ac.toLowerCase().split(/\s+/)) {
+      if (SECRET_AUTOCOMPLETE.includes(token) || token.startsWith("cc-")) return true;
+    }
+  }
+  return false;
+}
+
+/** True when the field takes plain text: a textarea, or an input whose type takes words. Never a secret field. */
+export function isPlainTextField(info: ElementInfo): boolean {
+  if (isSecretField(info)) return false;
+  if (info.tag === "textarea") return true;
+  if (info.tag === "input" && (info.type === null || PLAIN_INPUT_TYPES.has(info.type))) return true;
+  return false;
+}
+
+/** Under confirm "mutating": is this action safe to run without a person? Only scrolls, waits, clicks on real links, and plain typing into a plain-text field in a GET form (or no form). */
+export function isMutatingSafe(request: ActRequest, info: ElementInfo | null): boolean {
+  switch (request.action) {
+    case "scroll":
+    case "wait":
+      return true;
+    case "click":
+      return info !== null && info.href && info.tag === "a";
+    case "type":
+      return info !== null && isPlainTextField(info) && (info.form === null || info.form.method === "get");
+    default:
+      return false;
   }
 }

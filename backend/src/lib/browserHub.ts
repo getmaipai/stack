@@ -109,6 +109,7 @@ export function pageAdapter(first: Page, machine?: string, sessionId?: string, p
     async click(ref) { const d = await driver(); await d.click(ref); },
     async type(ref, text, submit) { const d = await driver(); await d.type(ref, text, submit); },
     async select(ref, value) { const d = await driver(); await d.select(ref, value); },
+    async describe(ref) { const d = await driver(); return d.describe(ref); },
     async press(key) { const d = await driver(); await d.press(key); },
     async scroll(dy) { const d = await driver(); await d.scroll(dy); },
     close: () => page.close(),
@@ -139,13 +140,28 @@ export interface CreateSession {
   egress?: string;
   allow_hosts?: string[];
   deny_hosts?: string[];
-  confirm?: "none" | "all-actions";
+  confirm?: "none" | "all-actions" | "mutating";
   /** Keep downloads in a quarantine inside the session (off by default). */
   downloads?: boolean;
   /** A saved sign-in state to start from and save to at close (BROWSER-07). */
   profile?: string;
   keyName?: string | null;
+  /** Wall-clock budget for act calls, in minutes; null means no limit. */
+  max_minutes?: number;
+  /** Act-call budget; null means no limit. */
+  max_actions?: number;
+  /** Whether this session keeps page history (default: yes for people, no for agents). */
+  history?: boolean;
 }
+
+/** Rule V1: an agent never opens live video, so these hosts (and their subdomains) are denied on agent sessions. facebook.com/watch is not hostable as a domain, so it is not listed. */
+export const LIVE_VIDEO_DENY_HOSTS: string[] = [
+  "youtube.com", "youtu.be", "youtube-nocookie.com", "googlevideo.com", "ytimg.com",
+  "twitch.tv", "ttvnw.net", "jtvnw.net", "kick.com", "vimeo.com", "vimeocdn.com",
+  "dailymotion.com", "dmcdn.net", "tiktok.com", "tiktokcdn.com", "periscope.tv",
+  "rumble.com", "odysee.com", "bitchute.com", "invidio.us", "piped.video",
+  "yewtu.be", "inv.nadeko.net", "kavin.rocks",
+];
 
 /** The captures of each session, so a dead screen can tell every viewer at once (BROWSER-22). */
 const captureSets = new Map<string, Set<{ capture: BrowserCapture; events: CaptureEvents }>>();
@@ -219,7 +235,8 @@ async function startBrowserSession(req: CreateSession): Promise<{ id: string }> 
     ...(req.egress === undefined ? {} : { egress: req.egress }),
     memoryGb: Number(values["stack.browser.memory_gb"] ?? 2),
     ...(req.allow_hosts === undefined ? {} : { allowHosts: req.allow_hosts }),
-    ...(req.deny_hosts === undefined ? {} : { denyHosts: req.deny_hosts }),
+    // Rule V1: agents never open live video, so the live-video hosts are always denied on top of the caller's list.
+    ...(req.driver === "agent" ? { denyHosts: [...new Set([...(req.deny_hosts ?? []), ...LIVE_VIDEO_DENY_HOSTS])] } : req.deny_hosts === undefined ? {} : { denyHosts: req.deny_hosts }),
   });
   try {
     const proxy = service.proxyFor(req.id);
@@ -236,7 +253,7 @@ async function startBrowserSession(req: CreateSession): Promise<{ id: string }> 
       if (state !== null) await io.importState(state);
       profileIOs.set(req.id, io);
     }
-    browserSessions.add(req.id, pageAdapter(page, service.get(req.id).machine, req.id, async (extra) => { await preparePage(session.browser, extra, proxy.password); }, pw), { confirm: req.confirm ?? "none", egress: req.egress ?? null, downloads, profile: req.profile ?? null, keyName: req.keyName ?? null });
+    browserSessions.add(req.id, pageAdapter(page, service.get(req.id).machine, req.id, async (extra) => { await preparePage(session.browser, extra, proxy.password); }, pw), { confirm: req.confirm ?? (req.driver === "agent" && req.profile === undefined ? "mutating" : "none"), egress: req.egress ?? null, downloads, profile: req.profile ?? null, keyName: req.keyName ?? null, maxMinutes: req.max_minutes ?? null, maxActions: req.max_actions ?? null, history: req.history ?? (req.driver !== "agent") });
     const machineName = service.get(req.id).machine;
     const watch = new DisplayWatch(req.id, () => lookInMachine(machineName), {
       log: (entry) => logger.appendLine(JSON.stringify(entry)),
