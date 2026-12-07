@@ -324,7 +324,8 @@
             "type": "string",
             "enum": [
               "none",
-              "all-actions"
+              "all-actions",
+              "mutating"
             ]
           },
           "egress": {
@@ -367,6 +368,20 @@
           "reason": {
             "type": "string",
             "nullable": true
+          },
+          "history": {
+            "type": "boolean"
+          },
+          "max_minutes": {
+            "type": "number",
+            "nullable": true
+          },
+          "max_actions": {
+            "type": "number",
+            "nullable": true
+          },
+          "actions": {
+            "type": "number"
           }
         },
         "required": [
@@ -380,7 +395,11 @@
           "held",
           "downloads",
           "profile",
-          "reason"
+          "reason",
+          "history",
+          "max_minutes",
+          "max_actions",
+          "actions"
         ]
       },
       "MediaStatus": {
@@ -45882,7 +45901,8 @@
                     "type": "string",
                     "enum": [
                       "none",
-                      "all-actions"
+                      "all-actions",
+                      "mutating"
                     ]
                   },
                   "downloads": {
@@ -45893,6 +45913,22 @@
                     "type": "string",
                     "maxLength": 40,
                     "description": "A saved sign-in state to start from and save to at close. One open session per profile; an agent session with a profile needs allow_hosts."
+                  },
+                  "max_minutes": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 60,
+                    "description": "Wall-clock budget for the session, in minutes. Every act call checks it; over budget the session refuses and asks to be closed."
+                  },
+                  "max_actions": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 200,
+                    "description": "Act-call budget. Wait and held calls count too; over budget the session refuses and asks to be closed."
+                  },
+                  "history": {
+                    "type": "boolean",
+                    "description": "Whether this session keeps page history. Default: yes for a person, no for an agent."
                   }
                 },
                 "required": [
