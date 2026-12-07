@@ -14,9 +14,15 @@
 // while the same cloning path on a clean recording stays clean. So each slot is designed several times, the best clip is pinned, and a
 // pinned clip lists only when its measured quality (`clip.quality`) reaches STARTER_CLIP_QUALITY_GATE. Steps, guidance, weights
 // precision (bf16, 4-bit), the 24 kHz output and the MP3 of the listening page did not move the scores beyond run-to-run noise.
-// TODO(listening gate, needs a person to listen): every slot below is `pending`. Passing a slot means: listen to the designed clip next
-// to its clone, pin the clip here with its sha256 and size, then a parent or Jesse sets `gate: "passed"`.
+// Best of several designs (2026-12-06): every designed slot ships its pinned clip as data, `starter-voices/<slot id>.flac` (24 kHz mono,
+// lossless), with the numbers that picked it in `starter-voices/clips.json`: each slot was designed from many seeds, every clip and its
+// clone was scored for speech quality (DNSMOS) and accent (dima806/english_accents_classification), and the best one that passes every gate
+// with its clone included is the one shipped. A clip lists only when all of those measurements reach the gates below.
+// TODO(listening gate, needs a person to listen): every slot below is `pending`. Passing a slot means: listen to its pinned clip next
+// to its clone, then a parent or Jesse sets `gate: "passed"`. The clips are already pinned; the measurements never pass a slot alone.
+import { join } from "node:path";
 import type { Voice } from "@/wire/voice";
+import shippedClips from "@/speech/starter-voices/clips.json";
 import { TTS_ENGINES, isVoxcpm2Engine, type TtsEngineId } from "@/speech/ttsEngines";
 
 export const STARTER_VOICES_PACK = "starter-voices";
@@ -26,9 +32,29 @@ export type StarterOrigin = "engine-default" | "designed";
 export interface StarterClipQuality { overall: number; background: number }
 /** The lowest scores a pinned starter clip may have: just under what clean recordings and the clean designed clips measured (about 3.3 and 4.0). */
 export const STARTER_CLIP_QUALITY_GATE: StarterClipQuality = { overall: 3.1, background: 3.7 };
+/** The accent classifier's probability, for the slot's own accent (American = us + canada, British = england), that both the clip and its clone must reach. */
+export const STARTER_ACCENT_GATE = 0.7;
+export type StarterAccentTarget = "american" | "british";
+export interface StarterClipAccent { target: StarterAccentTarget; clip: number; clone: number }
 export function clipQualityPasses(quality: StarterClipQuality | undefined): boolean {
   return quality !== undefined && Number.isFinite(quality.overall) && Number.isFinite(quality.background)
     && quality.overall >= STARTER_CLIP_QUALITY_GATE.overall && quality.background >= STARTER_CLIP_QUALITY_GATE.background;
+}
+/** A pinned clip with its measurements: the clip's and its clone's speech quality, and the accent of both (all must reach the gates to list). */
+export interface StarterClip {
+  sha256: string; bytes: number;
+  quality?: StarterClipQuality;
+  clone?: StarterClipQuality;
+  accent?: StarterClipAccent;
+  /** The render seed of the winning design, kept so the pick can be traced (the clip, not the seed, is the voice). */
+  seed?: number;
+}
+/** All three measurements reach their gates, and the accent measured is the one the slot promises. */
+export function clipMeasurementsPass(clip: StarterClip | null, target: StarterAccentTarget): boolean {
+  return clip !== null && clipQualityPasses(clip.quality) && clipQualityPasses(clip.clone)
+    && clip.accent !== undefined && clip.accent.target === target
+    && Number.isFinite(clip.accent.clip) && Number.isFinite(clip.accent.clone)
+    && clip.accent.clip >= STARTER_ACCENT_GATE && clip.accent.clone >= STARTER_ACCENT_GATE;
 }
 /** How a voice is made: the plain description VoxCPM2 designs it from, once. The saved clip, not the description, is the voice afterwards. */
 export interface StarterDesign { description: string }
@@ -46,13 +72,13 @@ export interface StarterSlot {
   /** The description the voice was designed from; absent for the engine-default slot. */
   design: StarterDesign | null;
   /** The pinned designed clip (the clone source for every later request); absent until the listening gate picks one. The engine-default slot has none. */
-  clip: { sha256: string; bytes: number; quality?: StarterClipQuality } | null;
+  clip: StarterClip | null;
   /** The tags this voice measured as rendering; each voice keeps its own list (VoxCPM2 renders none). */
   tags: string[];
 }
 
 const slot = (id: string, label: string, detail: string, origin: StarterOrigin, gender: Voice["gender"], country: string, design: StarterDesign | null): StarterSlot =>
-  ({ id: `starter-${id}`, label, detail, origin, gender, language: "en", country, audience: "everyone", gate: "pending", design, clip: null, tags: [] });
+  ({ id: `starter-${id}`, label, detail, origin, gender, language: "en", country, audience: "everyone", gate: "pending", design, clip: (shippedClips as Record<string, StarterClip>)[`starter-${id}`] ?? null, tags: [] });
 export const STARTER_VOICE_SLOTS: StarterSlot[] = [
   slot("standard", "Standard", "The engine's own voice", "engine-default", "unknown", "unknown", null),
   slot("warm-calm", "Warm and calm", "British accent, lower female voice", "designed", "female", "GB", { description: "a woman in her forties, British English with a neutral accent, warm and calm, slightly low pitch, unhurried pace, talking casually like she is chatting with a friend, not reading aloud" }),
@@ -67,7 +93,11 @@ export const STARTER_VOICE_SLOTS: StarterSlot[] = [
   slot("easygoing-us", "Easygoing", "American accent, easygoing male voice", "designed", "male", "US", { description: "a man in his twenties, American English with a neutral accent, easygoing and laid-back, mid-range pitch, slightly slow casual pace, talking casually like he is chatting with a friend, not reading aloud" }),
 ];
 
-const listable = (s: StarterSlot): boolean => s.origin !== "engine-default" && s.gate === "passed" && s.clip !== null && clipQualityPasses(s.clip.quality);
+const listable = (s: StarterSlot): boolean =>
+  s.origin !== "engine-default" && s.gate === "passed" && s.clip !== null && clipMeasurementsPass(s.clip, s.country === "GB" ? "british" : "american");
+
+/** Where a slot's pinned clip file lives (the clone source for every request): `starter-voices/<slot id>.flac` beside this file. */
+export const starterClipFile = (id: string): string => join(import.meta.dir, "starter-voices", `${id}.flac`);
 
 /** Starter voices are designed and cloned by VoxCPM2 (decided by blind listening, 2026-11-19), so only its two sizes list them; Chatterbox and Pocket do not. */
 export function startersFor(engine: TtsEngineId): boolean { return isVoxcpm2Engine(engine); }

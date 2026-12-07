@@ -1,0 +1,182 @@
+{
+ "starter-warm-calm": {
+  "sha256": "465dbea9e644fb3329beef84fb8fae3c844ff81414ecc0f8170c4adf2aa5dd06",
+  "bytes": 341736,
+  "seed": 3,
+  "quality": {
+   "overall": 3.29,
+   "background": 4.19
+  },
+  "clone": {
+   "overall": 3.23,
+   "background": 4.1
+  },
+  "accent": {
+   "target": "british",
+   "clip": 0.98,
+   "clone": 0.98
+  }
+ },
+ "starter-bright-quick": {
+  "sha256": "6a107fa50c051404f8a49b66962d126c4bfd4d50c9ed3a87ef1a8258ff5bd71d",
+  "bytes": 278881,
+  "seed": 20,
+  "quality": {
+   "overall": 3.48,
+   "background": 4.18
+  },
+  "clone": {
+   "overall": 3.15,
+   "background": 3.92
+  },
+  "accent": {
+   "target": "american",
+   "clip": 0.99,
+   "clone": 0.99
+  }
+ },
+ "starter-steady-clear": {
+  "sha256": "5f2333615bbc1fea313c1d99679ca8ff42e04962c292f85a31771c121c327c01",
+  "bytes": 305474,
+  "seed": 6,
+  "quality": {
+   "overall": 3.47,
+   "background": 4.15
+  },
+  "clone": {
+   "overall": 3.33,
+   "background": 4.08
+  },
+  "accent": {
+   "target": "british",
+   "clip": 0.98,
+   "clone": 0.96
+  }
+ },
+ "starter-friendly-relaxed": {
+  "sha256": "95564a41ba7459dfd5c1c5f0dcaa948ff3f2935eeca14d7e5af7593978e22a51",
+  "bytes": 289723,
+  "seed": 6,
+  "quality": {
+   "overall": 3.38,
+   "background": 4.1
+  },
+  "clone": {
+   "overall": 3.28,
+   "background": 4.04
+  },
+  "accent": {
+   "target": "american",
+   "clip": 0.99,
+   "clone": 0.99
+  }
+ },
+ "starter-soft-slow": {
+  "sha256": "73d72f28ace395175a54ec7846845ea26c7d1fbab4cb24cfcb66b08d5e541aca",
+  "bytes": 395927,
+  "seed": 4,
+  "quality": {
+   "overall": 3.43,
+   "background": 4.19
+  },
+  "clone": {
+   "overall": 3.44,
+   "background": 4.17
+  },
+  "accent": {
+   "target": "american",
+   "clip": 0.99,
+   "clone": 0.99
+  }
+ },
+ "starter-lively-storyteller": {
+  "sha256": "b6861984cb25b3a5c1b9bf2d95d1a6b668ba95698746cc5cdbc718c3d50ce729",
+  "bytes": 393340,
+  "seed": 20,
+  "quality": {
+   "overall": 3.38,
+   "background": 4.16
+  },
+  "clone": {
+   "overall": 3.32,
+   "background": 4.13
+  },
+  "accent": {
+   "target": "british",
+   "clip": 0.98,
+   "clone": 0.98
+  }
+ },
+ "starter-crisp-neutral-uk": {
+  "sha256": "1876b41c5e69421f4740f2e54900a9d1850b4e33576cb85900433aba6e6b0524",
+  "bytes": 297520,
+  "seed": 14,
+  "quality": {
+   "overall": 3.34,
+   "background": 3.86
+  },
+  "clone": {
+   "overall": 3.15,
+   "background": 3.86
+  },
+  "accent": {
+   "target": "british",
+   "clip": 0.98,
+   "clone": 0.98
+  }
+ },
+ "starter-deep-measured-uk": {
+  "sha256": "7a434b846083767d037c9e4f46f522fbfc3c5fac4c30842ad111683f8a91633a",
+  "bytes": 282583,
+  "seed": 7,
+  "quality": {
+   "overall": 3.49,
+   "background": 4.2
+  },
+  "clone": {
+   "overall": 3.47,
+   "background": 4.19
+  },
+  "accent": {
+   "target": "british",
+   "clip": 0.98,
+   "clone": 0.98
+  }
+ },
+ "starter-clear-even-us": {
+  "sha256": "d383054ae56c3249f49537d411e13de3ae99dea0981aadf50251a0eff5116c3f",
+  "bytes": 336619,
+  "seed": 20,
+  "quality": {
+   "overall": 3.48,
+   "background": 4.19
+  },
+  "clone": {
+   "overall": 3.4,
+   "background": 4.15
+  },
+  "accent": {
+   "target": "american",
+   "clip": 0.99,
+   "clone": 0.99
+  }
+ },
+ "starter-easygoing-us": {
+  "sha256": "ece9babab458ad429d8576cfafb4864a226a6125e4f1bb29a2184bb6fb9e277c",
+  "bytes": 336256,
+  "seed": 5,
+  "quality": {
+   "overall": 3.41,
+   "background": 4.05
+  },
+  "clone": {
+   "overall": 3.4,
+   "background": 4.1
+  },
+  "accent": {
+   "target": "american",
+   "clip": 0.96,
+   "clone": 0.93
+  }
+ }
+}
