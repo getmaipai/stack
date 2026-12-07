@@ -61,6 +61,8 @@ export interface StashedClip {
   keepContext?: boolean;
   /** LIPSYNC-02: the clip speaks lines; after delivery its own voice drives a mouth pass (best effort). */
   lipsync?: boolean;
+  /** A private copy of a clean recording of the spoken lines; it replaces the clip's own sound track and the mouth pass follows it. Deleted when the job ends. */
+  voiceFile?: string;
   anchorToShot1?: boolean;
   anchorImagePath?: string;
   keepLatents?: boolean;
@@ -247,11 +249,11 @@ export function registerVideoJobs(): void {
       // The finish comes from the recipe the pack declared for this level and size (VF-FINISH-01); a recipe without one leaves the file as the engine made it.
       const finishSteps = chosenRecipe?.finish ?? [];
       // LIPSYNC-02: a clip with spoken lines gets its mouth re-animated from its own voice. Best effort: any problem keeps the delivered clip as it is.
-      if (clip.lipsync && result.audio && !signal.aborted) {
+      if (clip.lipsync && (result.audio || clip.voiceFile) && !signal.aborted) {
         try {
           update({ status: "Matching the lips to the voice" });
           const ffmpeg = await defaultToolbox.path("ffmpeg", () => {}, signal), ffprobe = await defaultToolbox.path("ffprobe", () => {}, signal);
-          const outcome = await lipsyncDelivered({ video, workDir: outputDir, ffmpeg, ffprobe, run: spawnRunner, signal });
+          const outcome = await lipsyncDelivered({ video, workDir: outputDir, ffmpeg, ffprobe, run: spawnRunner, signal, ...(clip.voiceFile ? { voiceFile: clip.voiceFile } : {}) });
           console.log(JSON.stringify({ event: "lipsync.outcome", job: job.id, ...outcome }));
         } catch (error) { /* the clip stays as delivered; the reason is kept beside it */ try { writeFileSync(join(outputDir, "lipsync.json"), JSON.stringify({ requested: true, applied: false, code: "error", message: error instanceof Error ? error.message.slice(0, 300) : String(error).slice(0, 300) })); } catch { /* nothing more to do */ } }
       } else if (clip.lipsync) {
@@ -299,6 +301,7 @@ export function registerVideoJobs(): void {
       throw error;
     } finally {
       rmSync(work, { recursive: true, force: true });
+      if (clip.voiceFile) rmSync(clip.voiceFile, { force: true });
     }
   }, { generator: { role: "video", memory: (job) => videoAdmission((job.input ?? {}) as Parameters<typeof videoAdmission>[0]) } });
 }
