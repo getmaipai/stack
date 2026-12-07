@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { FAST_LIPSYNC_COMMIT, __setLipsyncProbeForTests, __setLipsyncRunnerForTests, installLipsync, lipsync, lipsyncArgs, lipsyncEnv, lipsyncAvailableOn } from "@/video/lipsync";
@@ -10,8 +10,9 @@ afterEach(() => { __setLipsyncRunnerForTests(null); delete process.env.LIPSYNC_R
 function installed() {
   const tool = join(root, "fast-lipsync");
   mkdirSync(join(tool, "models", "coreml", "musetalk_unet_b8.mlpackage"), { recursive: true }); mkdirSync(join(tool, ".venv", "bin"), { recursive: true });
-  writeFileSync(join(tool, ".venv", "bin", "python"), "");
+  writeFileSync(join(tool, ".venv", "bin", "python"), ""); writeFileSync(join(root, "fast-lipsync.patch"), PATCH);
 }
+const PATCH = readFileSync(join(import.meta.dir, "../src/video/fast-lipsync.patch"), "utf8");
 const mac = lipsyncAvailableOn();
 
 describe("lipsync step (fake runner)", () => {
@@ -57,6 +58,39 @@ describe("lipsync step (fake runner)", () => {
   test.skipIf(!mac)("install failure gives one plain line", async () => {
     __setLipsyncRunnerForTests(async () => ({ code: 128, stdout: "", stderr: "fatal" }));
     expect(await installLipsync()).toEqual({ ok: false, line: "The lip-sync tool could not be installed. Check the internet connection and disk space, then try again." });
+  });
+  test.skipIf(!mac)("each run gives the tool a footage name of its own and removes that name's cache (every delivered clip is called video.mp4)", async () => {
+    installed(); const out = join(root, "o.mp4"), footage = join(root, "video.mp4"); writeFileSync(footage, "clip"); const names: string[] = [], caches: string[] = [];
+    __setLipsyncRunnerForTests(async (command) => {
+      const seen = command[2]!; names.push(seen); expect(readFileSync(seen, "utf8")).toBe("clip");
+      const cache = join(root, "fast-lipsync", "cache", "avatar", seen.split("/").pop()!.replace(/\.mp4$/, "")); mkdirSync(cache, { recursive: true }); writeFileSync(join(cache, "boxes.npy"), "x"); caches.push(cache);
+      writeFileSync(out, "x"); return { code: 0, stdout: "", stderr: "" };
+    });
+    expect((await lipsync({ footage, voice: "/v.wav", out })).ok).toBe(true); expect((await lipsync({ footage, voice: "/v.wav", out })).ok).toBe(true);
+    expect(names).toHaveLength(2); expect(names[0]).not.toBe(names[1]); expect(names).not.toContain(footage);
+    for (const name of names) expect(existsSync(name)).toBe(false);
+    for (const cache of caches) expect(existsSync(cache)).toBe(false);
+  });
+  test.skipIf(!mac)("an installed tool with an older patch gets ours before the run, with no reinstall", async () => {
+    installed(); writeFileSync(join(root, "fast-lipsync.patch"), "old patch"); const out = join(root, "o.mp4"); const seen: string[][] = [];
+    __setLipsyncRunnerForTests(async (command) => { seen.push(command); writeFileSync(out, "x"); return { code: 0, stdout: "", stderr: "" }; });
+    expect((await lipsync({ footage: "/a.mp4", voice: "/v.wav", out })).ok).toBe(true);
+    expect(seen.map((c) => c[0] === "git" ? c[3] : c[0])).toEqual(["checkout", "apply", "zsh"]); expect(readFileSync(join(root, "fast-lipsync.patch"), "utf8")).toBe(PATCH);
+    seen.length = 0; expect((await lipsync({ footage: "/a.mp4", voice: "/v.wav", out })).ok).toBe(true); expect(seen.map((c) => c[0])).toEqual(["zsh"]);
+  });
+  test.skipIf(!mac)("a patch that will not go on keeps the clip and is tried again next time", async () => {
+    installed(); writeFileSync(join(root, "fast-lipsync.patch"), "old patch");
+    __setLipsyncRunnerForTests(async (command) => ({ code: command[3] === "apply" ? 1 : 0, stdout: "", stderr: "" }));
+    expect(await lipsync({ footage: "/a.mp4", voice: "/v.wav", out: join(root, "o.mp4") })).toEqual({ ok: false, line: "The lip sync could not finish. Try a shorter clip." });
+    expect(readFileSync(join(root, "fast-lipsync.patch"), "utf8")).toBe("old patch");
+  });
+  test.skipIf(!mac)("no face, or a face too small, says so (the tool's exit code 3)", async () => {
+    installed();
+    __setLipsyncRunnerForTests(async () => ({ code: 3, stdout: "the face is under 40px wide", stderr: "" }));
+    expect(await lipsync({ footage: "/a.mp4", voice: "/v.wav", out: join(root, "o.mp4") })).toEqual({ ok: false, code: "no_face", line: "No face large enough to match the lips was found, so the clip was kept as made. Try a closer shot of the speaker." });
+  });
+  test("the patch fixes the small-face mouth: no old-lip detail added back, the blend stays inside the face box, tiny faces are skipped", () => {
+    expect(PATCH).toContain("big = gen.shape[1] > 256"); expect(PATCH).toContain("cv2.bitwise_and(mask, inside)"); expect(PATCH).toContain("MIN_FACE = 40"); expect(PATCH).toContain("sys.exit(L.NO_FACE_EXIT)");
   });
   test("the patch keeps our mouth blend: wide oval, wide feather, full colour match", async () => {
     const text = await Bun.file(join(import.meta.dir, "../src/video/fast-lipsync.patch")).text();

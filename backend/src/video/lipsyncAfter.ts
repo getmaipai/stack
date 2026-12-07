@@ -11,7 +11,7 @@ export interface LipsyncDeliveredInput {
   video: string; workDir: string; ffmpeg: string; ffprobe: string; run: Runner; signal?: AbortSignal;
   lipsync?: (input: { footage: string; voice: string; out: string; toolsDir?: string; signal?: AbortSignal }) => Promise<LipsyncResult>;
 }
-export interface LipsyncDeliveredResult { applied: boolean; code: "applied" | "no_voice" | "unsupported" | "environment_missing" | "failed" | "cancelled" | "mismatch" }
+export interface LipsyncDeliveredResult { applied: boolean; code: "applied" | "no_voice" | "unsupported" | "environment_missing" | "failed" | "cancelled" | "mismatch" | "no_face" }
 
 export async function lipsyncDelivered(input: LipsyncDeliveredInput): Promise<LipsyncDeliveredResult> {
   const voice = join(input.workDir, "lipsync-voice.wav"), synced = join(input.workDir, "lipsync-raw.mp4"), final = join(input.workDir, "lipsync-final.mp4");
@@ -24,9 +24,10 @@ export async function lipsyncDelivered(input: LipsyncDeliveredInput): Promise<Li
     if (extracted.code !== 0) return { applied: false, code: "failed" };
     const run = input.lipsync ?? realLipsync;
     const made = await run({ footage: input.video, voice, out: synced, toolsDir: dirname(input.ffmpeg), ...(input.signal ? { signal: input.signal } : {}) });
-    if (!made.ok) return { applied: false, code: made.code === "unsupported" || made.code === "environment_missing" || made.code === "cancelled" ? made.code : "failed" };
-    // The tool writes 25 fps; the film keeps the clip's own frame rate, size and length.
-    const normalized = await input.run([input.ffmpeg, "-hide_banner", "-nostdin", "-loglevel", "error", "-y", "-i", synced, "-vf", `fps=${fps}`, "-c:v", "libx264", "-crf", "16", "-preset", "medium", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", final], { ...(input.signal ? { signal: input.signal } : {}) });
+    if (!made.ok) return { applied: false, code: made.code === "unsupported" || made.code === "environment_missing" || made.code === "cancelled" || made.code === "no_face" ? made.code : "failed" };
+    // The tool writes 25 fps and carries the 16 kHz mono copy of the voice it listened to (nothing above 8 kHz: it sounds like a tin can). The film keeps the
+    // clip's own frame rate, size and length, and the clip's own sound track, copied untouched.
+    const normalized = await input.run([input.ffmpeg, "-hide_banner", "-nostdin", "-loglevel", "error", "-y", "-i", synced, "-i", input.video, "-map", "0:v:0", "-map", "1:a:0", "-vf", `fps=${fps}`, "-c:v", "libx264", "-crf", "16", "-preset", "medium", "-pix_fmt", "yuv420p", "-c:a", "copy", "-movflags", "+faststart", final], { ...(input.signal ? { signal: input.signal } : {}) });
     if (normalized.code !== 0) return { applied: false, code: "failed" };
     const after = await probeFile(input.run, input.ffprobe, final, input.signal);
     if (after.width !== before.width || after.height !== before.height || !after.has_audio || before.duration_s === null || after.duration_s === null || Math.abs(after.duration_s - before.duration_s) > 0.2) return { applied: false, code: "mismatch" };

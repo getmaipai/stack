@@ -30,10 +30,10 @@ index bff8a83..bc54141 100755
  HF=.venv/bin/huggingface-cli
  
 diff --git a/tools/lipsync.py b/tools/lipsync.py
-index 4672300..737fd88 100644
+index 4672300..9ede16c 100644
 --- a/tools/lipsync.py
 +++ b/tools/lipsync.py
-@@ -41,7 +41,7 @@ FPS = 25
+@@ -41,9 +41,12 @@ FPS = 25
  BATCH = 8           # matches the fixed batch of the Core ML UNet
  EXTRA_MARGIN = 10   # MuseTalk 1.5 extends the crop below the chin by this many px
  SMOOTH = 5          # frames in the moving average that steadies the face box
@@ -41,15 +41,62 @@ index 4672300..737fd88 100644
 +COLOR_MATCH = 1.0    # how far the generated mouth's colour is pulled to the real frame (0-1)
  DETAIL = 0.9         # amount of the real frame's fine texture added back onto the generated mouth
  SHARPEN = 0.6        # unsharp-mask strength on the upscaled 256px mouth
++SMALL_SHARPEN = 0.3   # unsharp-mask strength when the face box is 256px wide or less
++MIN_FACE = 40         # a face box narrower than this (px) gets a smeared, misplaced mouth; such a clip is left alone
++NO_FACE_EXIT = 3      # exit code for "no face, or the face is too small"
  SHAPE_STEP = 2       # real-mouth mode: run MuseTalk on every 2nd frame, interpolate the shape in between
-@@ -111,8 +111,8 @@ def mouth_mask(box, corners):
+ COREML_UNET = ROOT / "models/coreml/musetalk_unet_b8.mlpackage"
+ CACHE = ROOT / "cache"
+@@ -111,9 +114,14 @@ def mouth_mask(box, corners):
      w = rx - lx
      # top edge sits just above the upper lip so the real moustache is kept; the oval extends down over the chin
      cx, cy = (lx + rx) / 2 - xs, (ly + ry) / 2 - ys + 0.30 * w
 -    cv2.ellipse(mask, (int(cx), int(cy)), (int(w * 0.85), int(w * 0.52)), 0, 0, 360, 255, -1)
 -    k = int(w * 0.3) // 2 * 2 + 1
+-    return cv2.GaussianBlur(mask, (k, k), 0), crop_box
 +    cv2.ellipse(mask, (int(cx), int(cy)), (int(w * 1.1), int(w * 0.9)), 0, 0, 360, 255, -1)
 +    k = int(w * 0.5) // 2 * 2 + 1  # wider feather: a 0.3w edge left a visible ring
-     return cv2.GaussianBlur(mask, (k, k), 0), crop_box
++    # The generated face only covers the face box. Keep the oval a feather's width inside it, so the blend fades out
++    # before the box edge; otherwise the box's bottom edge shows as a hard line across the neck.
++    x1, y1, x2, y2 = box
++    inside = np.zeros_like(mask)
++    inside[max(0, y1 - ys + k):max(0, y2 - ys - k), max(0, x1 - xs + k):max(0, x2 - xs - k)] = 255
++    return cv2.GaussianBlur(cv2.bitwise_and(mask, inside), (k, k), 0), crop_box
  
+ 
+ @torch.no_grad()
+@@ -235,8 +243,12 @@ def refine_mouth(gen, src):
+     lab_g = (lab_g - mg) / sg * (COLOR_MATCH * ss + (1 - COLOR_MATCH) * sg) + COLOR_MATCH * ms + (1 - COLOR_MATCH) * mg
+     g = cv2.cvtColor(np.clip(lab_g, 0, 255).astype(np.uint8), cv2.COLOR_LAB2BGR).astype(np.float32)
+     s = src.astype(np.float32)
+-    g += DETAIL * (s - cv2.GaussianBlur(s, (0, 0), 0.9))      # real fine texture only (hair, pores), not lip edges
+-    g += SHARPEN * (g - cv2.GaussianBlur(g, (0, 0), 1.2))     # unsharp mask
++    # A face box wider than the 256px model crop is upscaled and needs the real texture and a sharpen. A smaller one is
++    # downscaled: there the frame's fine detail IS its old lip and teeth edges, and adding it back draws a second mouth.
++    big = gen.shape[1] > 256
++    if big:
++        g += DETAIL * (s - cv2.GaussianBlur(s, (0, 0), 0.9))  # real fine texture only (hair, pores), not lip edges
++    g += (SHARPEN if big else SMALL_SHARPEN) * (g - cv2.GaussianBlur(g, (0, 0), 1.2))  # unsharp mask
+     return np.clip(g, 0, 255).astype(np.uint8)
+ 
+ 
+diff --git a/tools/prepare.py b/tools/prepare.py
+index 6f1d911..d25185e 100644
+--- a/tools/prepare.py
++++ b/tools/prepare.py
+@@ -65,7 +65,14 @@ def prepare(need, source, out, cache, t0):
+ 
+     boxes, corners, opening = {}, {}, {}
+     for run in runs(need):
+-        bs, cs, os_ = L.smooth_faces([L.detect_face(frames[i], face) for i in run], height, width)
++        found = [L.detect_face(frames[i], face) for i in run]
++        if all(f is None for f in found):
++            print("no face found")
++            sys.exit(L.NO_FACE_EXIT)
++        bs, cs, os_ = L.smooth_faces(found, height, width)
++        if np.median([b[2] - b[0] for b in bs]) < L.MIN_FACE:
++            print(f"the face is under {L.MIN_FACE}px wide")
++            sys.exit(L.NO_FACE_EXIT)
+         for i, b, c, o in zip(run, bs, cs, os_):
+             boxes[i], corners[i], opening[i] = b, c, o
  

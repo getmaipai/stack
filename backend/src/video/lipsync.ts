@@ -1,7 +1,8 @@
 // LIPSYNC-01: re-animates only the mouth of a rendered talking-head clip from a voice track (MuseTalk 1.5 on Core ML, via the pinned fast-lipsync tool).
 // The clip keeps its own look; the tool draws new mouth shapes from the audio and blends them back. Apple silicon only. No network except the one-time install.
-import { existsSync, mkdirSync, writeFileSync } from "@/lib/fs";
-import { delimiter, join } from "node:path";
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, symlinkSync, writeFileSync } from "@/lib/fs";
+import { randomUUID } from "node:crypto";
+import { delimiter, dirname, join } from "node:path";
 import { managedEnv } from "@/lib/uvEnvironment";
 import { engineTagRoot } from "@/lib/store/layout";
 import patch from "./fast-lipsync.patch" with { type: "file" };
@@ -47,6 +48,9 @@ export function __setLipsyncProbeForTests(next: ((file: string, toolsDir?: strin
 const UNSUPPORTED = "Lip sync needs a Mac with Apple silicon.";
 const NOT_INSTALLED = "The lip-sync tool is not installed yet. Install it from the AI and models page, then try again.";
 const FAILED = "The lip sync could not finish. Try a shorter clip.";
+const NO_FACE = "No face large enough to match the lips was found, so the clip was kept as made. Try a closer shot of the speaker.";
+/** The tool's exit code for "no face, or the face is too small" (NO_FACE_EXIT in the patch). */
+const NO_FACE_EXIT = 3;
 const INSTALL_FAILED = "The lip-sync tool could not be installed. Check the internet connection and disk space, then try again.";
 
 /** The tool's environment: the Stack's ffmpeg folder first, then the usual Mac tool folders, so ffmpeg and ffprobe are found when the Stack runs as a service. */
@@ -79,11 +83,32 @@ export async function installLipsync(onProgress: (phase: string) => void = () =>
   return { ok: true };
 }
 
+/** An installed tool carries the patch it was installed with. When ours has changed, the tool's own files go back to the pinned commit and the new patch goes on;
+ *  the models and the Python environment are not touched, so nothing is downloaded again. */
+async function syncPatch(env: Record<string, string>): Promise<boolean> {
+  const root = lipsyncRoot(), tool = join(root, "fast-lipsync"), file = join(root, "fast-lipsync.patch"), next = `${file}.next`;
+  const want = await Bun.file(patch).text();
+  if (existsSync(file) && readFileSync(file, "utf8") === want) return true;
+  writeFileSync(next, want);
+  for (const command of [["git", "-C", tool, "checkout", "--", "."], ["git", "-C", tool, "apply", next]]) { const r = await runner(command, env); if (r.code !== 0) return false; }
+  renameSync(next, file); return true;
+}
+
 export async function lipsync(input: LipsyncInput): Promise<LipsyncResult> {
   if (!lipsyncAvailableOn()) return { ok: false, line: UNSUPPORTED, code: "unsupported" };
   if (!lipsyncReady()) return { ok: false, line: NOT_INSTALLED, code: "environment_missing" };
-  let r; try { r = await runner(lipsyncArgs(input), lipsyncEnv(input.toolsDir), input.signal); } catch { return { ok: false, line: FAILED }; }
+  // The tool caches face boxes and face pictures under the footage's file name. Every delivered clip is called video.mp4, so a second clip got the first clip's
+  // face pasted at the first clip's position. Each run therefore gets a name of its own, and its cache is removed afterwards.
+  const stem = `clip-${randomUUID()}`, link = join(dirname(input.out), `${stem}.mp4`), cache = join(lipsyncRoot(), "fast-lipsync", "cache", "avatar", stem);
+  const env = lipsyncEnv(input.toolsDir);
+  let r; try {
+    if (!(await syncPatch(env))) return input.signal?.aborted ? { ok: false, line: "The lip sync was cancelled before it finished.", code: "cancelled" } : { ok: false, line: FAILED };
+    symlinkSync(input.footage, link);
+    r = await runner(lipsyncArgs({ ...input, footage: link }), env, input.signal);
+  } catch { return { ok: false, line: FAILED }; }
+  finally { rmSync(link, { force: true }); rmSync(cache, { recursive: true, force: true }); }
   if (input.signal?.aborted) return { ok: false, line: "The lip sync was cancelled before it finished.", code: "cancelled" };
+  if (r.code === NO_FACE_EXIT) return { ok: false, line: NO_FACE, code: "no_face" };
   if (r.code !== 0 || !existsSync(input.out)) return { ok: false, line: FAILED };
   return { ok: true, out: input.out, seconds: await probe(input.out, input.toolsDir) };
 }

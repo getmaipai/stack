@@ -30,6 +30,10 @@ describe("lipsyncDelivered", () => {
     expect(result).toEqual({ applied: true, code: "applied" });
     expect(readFileSync(video, "utf8")).toBe("made");
     expect(calls.some((c) => c.includes("fps=24"))).toBe(true);
+    // The tool's copy of the voice is 16 kHz mono; the finished clip carries the delivered clip's own sound, copied untouched.
+    const mux = calls.find((c) => c.includes("fps=24"))!; const inputs = mux.flatMap((arg, i) => arg === "-i" ? [mux[i + 1]!] : []);
+    expect(inputs).toEqual([join(dir, "lipsync-raw.mp4"), video]);
+    expect(mux.join(" ")).toContain("-map 0:v:0 -map 1:a:0"); expect(mux.join(" ")).toContain("-c:a copy"); expect(mux).not.toContain("192k");
     expect(existsSync(join(dir, "lipsync-raw.mp4"))).toBe(false); expect(existsSync(join(dir, "lipsync-voice.wav"))).toBe(false);
   });
   test("a silent clip is left alone and the tool is never called", async () => {
@@ -41,6 +45,7 @@ describe("lipsyncDelivered", () => {
     const { run } = fakeRun({ "video.mp4": probeJson({ audio: true, seconds: 5 }) });
     expect(await lipsyncDelivered({ video, workDir: dir, ffmpeg: "ffmpeg", ffprobe: "ffprobe", run, lipsync: async () => ({ ok: false, line: "n", code: "environment_missing" }) })).toEqual({ applied: false, code: "environment_missing" });
     expect(await lipsyncDelivered({ video, workDir: dir, ffmpeg: "ffmpeg", ffprobe: "ffprobe", run, lipsync: async () => { throw new Error("boom"); } })).toEqual({ applied: false, code: "failed" });
+    expect(await lipsyncDelivered({ video, workDir: dir, ffmpeg: "ffmpeg", ffprobe: "ffprobe", run, lipsync: async () => ({ ok: false, line: "n", code: "no_face" }) })).toEqual({ applied: false, code: "no_face" });
     expect(readFileSync(video, "utf8")).toBe("original");
   });
   test("a result with another size or length is refused", async () => {
