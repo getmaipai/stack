@@ -119,7 +119,7 @@ export interface CatalogModelLike {
    * that reads pictures (llama-server's --image-max-tokens, VISION-02b);
    * the chat-template variables the record pins (llama-server's
    * --chat-template-kwargs: a model's reasoning strength). A request's own chat_template_kwargs win key by key. */
-  launch?: { contextLength?: number; imageMaxTokens?: number; chatTemplateKwargs?: Record<string, string>; readsPictures?: boolean };
+  launch?: { contextLength?: number; imageMaxTokens?: number; chatTemplateKwargs?: Record<string, string>; readsPictures?: boolean; extraEngineArgs?: string[] };
   /** Sampling defaults from the model's own card, with the source named;
    * a request's own values win. */
   sampling?: { temperature?: number; top_p?: number; top_k?: number; presence_penalty?: number; source: string };

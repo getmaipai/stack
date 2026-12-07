@@ -188,6 +188,14 @@
       "download_bytes": 1052513456,
       "installed_bytes": 1052513456
     },
+    "qwen4-35b-a3b-heretic-v2-ud-q4-k-xl": {
+      "download_bytes": 36239364384,
+      "installed_bytes": 36239364384
+    },
+    "qwen4-35b-a3b-dflash2-draft": {
+      "download_bytes": 790326352,
+      "installed_bytes": 790326352
+    },
     "qwen3-8-flash-next-177b-huihui-abliterated-iq4-xs": {
       "download_bytes": 93682584224,
       "installed_bytes": 93682584224

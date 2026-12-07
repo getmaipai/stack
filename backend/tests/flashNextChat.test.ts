@@ -147,8 +147,8 @@ test("removing it or its draft releases its own prepared folder and note, and th
 });
 
 test("it is optional: offered on p128 only, in its own disk row, never in a tier plan or a default binding", () => {
-  expect(SPLASH_LOCAL_CHAT_MODELS.map((entry) => entry.pin.id)).toEqual([MOE.id, FLASH.id]);
-  expect(splashChatInstallModels([], "p128").map((model) => model.id)).toEqual([MOE.id, "qwen3-6-35b-a3b-huihui-abliterated-dflash2-draft", FLASH.id, DRAFT.id]);
+  expect(SPLASH_LOCAL_CHAT_MODELS.map((entry) => entry.pin.id)).toEqual([MOE.id, "qwen4-35b-a3b-heretic-v2-ud-q4-k-xl", FLASH.id]);
+  expect(splashChatInstallModels([], "p128").map((model) => model.id)).toEqual([MOE.id, "qwen3-6-35b-a3b-huihui-abliterated-dflash2-draft", "qwen4-35b-a3b-heretic-v2-ud-q4-k-xl", "qwen4-35b-a3b-dflash2-draft", FLASH.id, DRAFT.id]);
   expect(splashChatInstallModels([], "p64").map((model) => model.id)).not.toContain(FLASH.id);
   const flash = splashChatInstallModels([], "p128").filter((model) => model.id === FLASH.id || model.id === DRAFT.id);
   expect(flash[0]).toMatchObject({ removable: true, engine: "splash", approx_bytes: 93_682_584_224 });

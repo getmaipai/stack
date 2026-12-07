@@ -223,9 +223,68 @@ export const STACK_CHAT_QWEN38_FLASH_NEXT_DRAFT: CatalogModelLike = {
   },
 };
 
+// Heretic v2 uncensored Qwen4-35B-A3B (OS-Software), the Standard chat model
+// from 2026-12-06 (owner decision: Qwen-Next-class intelligence in about 29 GB,
+// which frees memory for chat and coding to share one model or run more coding
+// lanes). Measured on Splash 1.7.7 with the RadixArk DFlash2 draft and
+// `--ple-memory 2G`: 27 GB resident, 128 to 137 tokens/s decode (Standard
+// Huihui Qwen3.6 35B was 195), tool calls 118 to 126 of 136 (129). The GGUF is
+// split in two parts (one model, one folder); each part is pinned by size and
+// sha256 (git-lfs oids). Splash's per-model flag lives here, not in Home.
+const QWEN4_HERETIC_REPO = "OS-Software/Qwen4-35B-A3B-Uncensored-Heretic-v2-GGUF";
+const QWEN4_HERETIC_REVISION = "9453bed061d2ff6e46a0546c129c7469c18dee45";
+const QWEN4_HERETIC_PARTS: Array<{ path: string; sha256: string; bytes: number }> = [
+  { path: "Qwen4-35B-A3B-Uncensored-Heretic-v2-UD-Q4_K_XL-00001-of-00002.gguf", sha256: "813130b3bc4ced01bb48cd3957d357d50d9c8643c1d0eb450013bc221cd59c26", bytes: 24_719_106_144 },
+  { path: "Qwen4-35B-A3B-Uncensored-Heretic-v2-UD-Q4_K_XL-00002-of-00002.gguf", sha256: "419b93856e79a6f2338160d98d3b6b75042c57786af92c3010405b7b808dc4b4", bytes: 11_520_258_240 },
+];
+export const STACK_CHAT_QWEN4_HERETIC_MODEL: CatalogModelLike = {
+  id: "qwen4-35b-a3b-heretic-v2-ud-q4-k-xl",
+  role: "chat",
+  repo: QWEN4_HERETIC_REPO,
+  license: "Apache-2.0",
+  revision: QWEN4_HERETIC_REVISION,
+  engine: "splash",
+  companions: ["qwen4-35b-a3b-dflash2-draft"],
+  sizing: { profile: "p64", quantization: "UD-Q4_K_XL" },
+  // `--ple-memory 2G` keeps the per-layer embeddings mostly on the SSD (measured 27 GB resident at 137 tokens/s).
+  launch: { extraEngineArgs: ["--ple-memory", "2G"] },
+  download: {
+    url: hfUrl(`${QWEN4_HERETIC_REPO}/resolve/${QWEN4_HERETIC_REVISION}/${QWEN4_HERETIC_PARTS[0]!.path}`),
+    sha256: QWEN4_HERETIC_PARTS[0]!.sha256,
+    approx_bytes: QWEN4_HERETIC_PARTS.reduce((sum, part) => sum + part.bytes, 0),
+    directory: "Qwen4-35B-A3B-Uncensored-Heretic-v2-UD-Q4_K_XL",
+    files: QWEN4_HERETIC_PARTS,
+  },
+  sampling: { temperature: 0.7, top_p: 0.8, top_k: 20, presence_penalty: 1.5, source: "Qwen3.6-35B-A3B model card, non-thinking sampling (the Qwen4 card sampling was not separately measured)" },
+};
+
+const QWEN4_DRAFT_REPO = "RadixArk/Qwen4-35B-A3B-Dflash2";
+const QWEN4_DRAFT_REVISION = "cb9d9b21871526620506c9a6fb4d3f5ffff1bdc7";
+export const STACK_CHAT_QWEN4_HERETIC_DRAFT: CatalogModelLike = {
+  id: "qwen4-35b-a3b-dflash2-draft",
+  role: "chat",
+  component: "draft",
+  repo: QWEN4_DRAFT_REPO,
+  license: "Apache-2.0",
+  revision: QWEN4_DRAFT_REVISION,
+  engine: "splash",
+  sizing: { profile: "p64", quantization: "BF16" },
+  download: {
+    url: hfUrl(`${QWEN4_DRAFT_REPO}/resolve/${QWEN4_DRAFT_REVISION}/model.safetensors`),
+    sha256: "50dd263ecee4e8e8ec26c1a7c3d3b9630450305483c35cad2f4b60cb7ad3dc9d",
+    approx_bytes: 790_326_352,
+    directory: "Qwen4-35B-A3B-DFlash2",
+    files: [
+      { path: "config.json", sha256: "62812584d0cb5a1824a8141d7996cd546a97df952fe785a8e6e0c07e96a0801f", bytes: 2_072 },
+      { path: "model.safetensors", sha256: "50dd263ecee4e8e8ec26c1a7c3d3b9630450305483c35cad2f4b60cb7ad3dc9d", bytes: 790_326_352 },
+    ],
+  },
+};
+
 /** The optional chat models Splash runs from a pinned GGUF and a DFlash2 draft through `--model-dir` and `--draft-model` (Splash prepares its own model folder from them): the one list the install, the launch, the disk plan and the tiers read. `profiles` are the machines that are offered it, `ssdBytes` the weights Splash keeps on the SSD instead of in memory, `measuredPeakBytes` the whole-process peak measured after long replies at the pinned window (the memory ledger and the mode check count this instead of the formula plus the Metal headroom; null when none was measured), `note` the file the install leaves beside Splash's data. */
 export const SPLASH_LOCAL_CHAT_MODELS: ReadonlyArray<{ pin: CatalogModelLike; draftPin: CatalogModelLike; profiles: readonly string[]; ssdBytes: number; measuredPeakBytes: number | null; note: string; row: string }> = [
   { pin: STACK_CHAT_QWEN36_HUIHUI_35B_ABLITERATED_MODEL, draftPin: STACK_CHAT_QWEN36_HUIHUI_35B_ABLITERATED_DRAFT, profiles: ["p64", "p128"], ssdBytes: 0, measuredPeakBytes: null, note: "prepared-qwen36-35b.json", row: "chat-splash-qwen36-abliterated" },
+  { pin: STACK_CHAT_QWEN4_HERETIC_MODEL, draftPin: STACK_CHAT_QWEN4_HERETIC_DRAFT, profiles: ["p128"], ssdBytes: 10_000_000_000, measuredPeakBytes: 29_000_000_000, note: "prepared-qwen4-heretic.json", row: "chat-splash-qwen4-heretic" },
   { pin: STACK_CHAT_QWEN38_FLASH_NEXT_MODEL, draftPin: STACK_CHAT_QWEN38_FLASH_NEXT_DRAFT, profiles: ["p128"], ssdBytes: 27_000_000_000, measuredPeakBytes: 74_000_000_000, note: "prepared-qwen38-flash-next.json", row: "chat-splash-qwen38-flash-next" },
 ];
 
@@ -1413,7 +1472,7 @@ export const STACK_WAKEWORD_MODELS: CatalogModelLike[] = [
 
 // Every pinned model this build ships, by role. The Catalog's signed
 // index replaces this list as the source at STACK-97's model half.
-export const STACK_MODELS: CatalogModelLike[] = [STACK_CHAT_8B_MODEL, STACK_CHAT_QWEN36_35B_MODEL, STACK_CHAT_QWEN36_35B_PROJECTOR, STACK_CHAT_QWEN38_UNCENSORED_MODEL, STACK_CHAT_QWEN38_UNCENSORED_PROJECTOR, STACK_CHAT_QWEN36_HUIHUI_35B_ABLITERATED_MODEL, STACK_CHAT_QWEN36_HUIHUI_35B_ABLITERATED_DRAFT, STACK_CHAT_QWEN38_FLASH_NEXT_MODEL, STACK_CHAT_QWEN38_FLASH_NEXT_DRAFT, STACK_RERANK_MODEL, STACK_JUDGE_MODEL, STACK_CODING_MODEL, STACK_CODING_DRAFT_MODEL, STACK_STT_MODEL, STACK_STT_PARAKEET_V2_MODEL, STACK_STT_PARAKEET_V3_MODEL, STACK_VAD_MODEL, STACK_DIARIZATION_SEGMENTATION_MODEL, STACK_DIARIZATION_EMBEDDING_MODEL, STACK_SOUND_TAGGING_MODEL, STACK_ENDPOINT_MODEL, STACK_TTS_MODEL, STACK_TTS_TOKENIZER, STACK_TTS_VOICE, STACK_TTS_CHATTERBOX_MODEL, ...STACK_TTS_CHATTERBOX_PARTS, STACK_RECORDED_SPEECH_MODEL, STACK_DEREVERB_MODEL, STACK_IMAGE_MODEL, ...STACK_IMAGE_TOOL_MODELS, ...STACK_LIVEPORTRAIT_MODELS, ...STACK_IMAGE_ENGINE_MODELS, ...STACK_IMAGE_H3_MODELS, ...STACK_IMAGE_RESTORE_MODELS, ...STACK_VIDEO_MODELS, ...STACK_VIDEO_MASK_MODELS, ...STACK_VIDEO_LTX25_MODELS, ...STACK_VIDEO_LTX25_MAX_MODELS, ...STACK_MUSIC_MODELS, ...STACK_MUSIC_YUE2_MODELS, STACK_MUSIC_WHISPER, ...STACK_MUSIC_XL_MODELS, ...STACK_MUSIC_MAX_MODELS, ...STACK_STEMS_MODELS, ...STACK_ALIGN_MODELS, ...STACK_SFX_MODELS, ...STACK_VOICE_CONVERT_MODELS, STACK_EMBED_MODEL, STACK_VISION_MODEL, STACK_VISION_PROJECTOR, STACK_CHAT_VL_8B_MODEL, STACK_CHAT_VL_8B_PROJECTOR, ...STACK_WAKEWORD_MODELS, ...STACK_TTS_VOXCPM2_MODELS, ...STACK_TTS_VOXCPM2_STT_MODELS, STACK_SPONSORSIEVE_MODEL];
+export const STACK_MODELS: CatalogModelLike[] = [STACK_CHAT_8B_MODEL, STACK_CHAT_QWEN36_35B_MODEL, STACK_CHAT_QWEN36_35B_PROJECTOR, STACK_CHAT_QWEN38_UNCENSORED_MODEL, STACK_CHAT_QWEN38_UNCENSORED_PROJECTOR, STACK_CHAT_QWEN36_HUIHUI_35B_ABLITERATED_MODEL, STACK_CHAT_QWEN36_HUIHUI_35B_ABLITERATED_DRAFT, STACK_CHAT_QWEN4_HERETIC_MODEL, STACK_CHAT_QWEN4_HERETIC_DRAFT, STACK_CHAT_QWEN38_FLASH_NEXT_MODEL, STACK_CHAT_QWEN38_FLASH_NEXT_DRAFT, STACK_RERANK_MODEL, STACK_JUDGE_MODEL, STACK_CODING_MODEL, STACK_CODING_DRAFT_MODEL, STACK_STT_MODEL, STACK_STT_PARAKEET_V2_MODEL, STACK_STT_PARAKEET_V3_MODEL, STACK_VAD_MODEL, STACK_DIARIZATION_SEGMENTATION_MODEL, STACK_DIARIZATION_EMBEDDING_MODEL, STACK_SOUND_TAGGING_MODEL, STACK_ENDPOINT_MODEL, STACK_TTS_MODEL, STACK_TTS_TOKENIZER, STACK_TTS_VOICE, STACK_TTS_CHATTERBOX_MODEL, ...STACK_TTS_CHATTERBOX_PARTS, STACK_RECORDED_SPEECH_MODEL, STACK_DEREVERB_MODEL, STACK_IMAGE_MODEL, ...STACK_IMAGE_TOOL_MODELS, ...STACK_LIVEPORTRAIT_MODELS, ...STACK_IMAGE_ENGINE_MODELS, ...STACK_IMAGE_H3_MODELS, ...STACK_IMAGE_RESTORE_MODELS, ...STACK_VIDEO_MODELS, ...STACK_VIDEO_MASK_MODELS, ...STACK_VIDEO_LTX25_MODELS, ...STACK_VIDEO_LTX25_MAX_MODELS, ...STACK_MUSIC_MODELS, ...STACK_MUSIC_YUE2_MODELS, STACK_MUSIC_WHISPER, ...STACK_MUSIC_XL_MODELS, ...STACK_MUSIC_MAX_MODELS, ...STACK_STEMS_MODELS, ...STACK_ALIGN_MODELS, ...STACK_SFX_MODELS, ...STACK_VOICE_CONVERT_MODELS, STACK_EMBED_MODEL, STACK_VISION_MODEL, STACK_VISION_PROJECTOR, STACK_CHAT_VL_8B_MODEL, STACK_CHAT_VL_8B_PROJECTOR, ...STACK_WAKEWORD_MODELS, ...STACK_TTS_VOXCPM2_MODELS, ...STACK_TTS_VOXCPM2_STT_MODELS, STACK_SPONSORSIEVE_MODEL];
 
 // Engines and models named in dev.md or the backlog for a role but not
 // pinned yet: the components inventory lists them as candidates, so a

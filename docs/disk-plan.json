@@ -24,7 +24,7 @@
     "p64.ai_required_free_bytes": 192201084835,
     "p128.required_free_bytes": 228223960707,
     "p128.minimum_required_free_bytes": 71260479323,
-    "p128.everything_required_free_bytes": 769102558466,
+    "p128.everything_required_free_bytes": 813538187349,
     "p128.needed_bytes": 191243063806,
     "p128.home_required_free_bytes": 3176323277,
     "p128.ai_required_free_bytes": 225047637430
@@ -2428,6 +2428,26 @@
           "minors_only": false
         },
         {
+          "id": "chat-splash-qwen4-heretic",
+          "label": "Qwen4 35B A3B (Heretic v2)",
+          "note": "Optional chat model run by Splash, with its speed-up files. Install both, then choose it in Settings.",
+          "kind": "model",
+          "need": "optional",
+          "selectable": true,
+          "download_bytes": 37029690736,
+          "installed_bytes": 37029690736,
+          "peak_temp_bytes": 0,
+          "model_ids": [
+            "qwen4-35b-a3b-heretic-v2-ud-q4-k-xl",
+            "qwen4-35b-a3b-dflash2-draft"
+          ],
+          "engines": [],
+          "installed": false,
+          "basis": "pins",
+          "feature": "chat",
+          "minors_only": false
+        },
+        {
           "id": "chat-splash-qwen38-flash-next",
           "label": "Qwen3.8 Flash Next 177B (Huihui)",
           "note": "Optional chat model run by Splash, with its speed-up files. Install both, then choose it in Settings.",
@@ -3735,11 +3755,11 @@
         "required_free_bytes": 71260479323
       },
       "everything": {
-        "download_bytes": 620451398610,
-        "installed_bytes": 629369789071,
+        "download_bytes": 657481089346,
+        "installed_bytes": 666399479807,
         "peak_temp_bytes": 13858811580,
-        "needed_bytes": 643228600651,
-        "required_free_bytes": 769102558466
+        "needed_bytes": 680258291387,
+        "required_free_bytes": 813538187349
       },
       "measured_on": "2026-10-17",
       "default_selected": [

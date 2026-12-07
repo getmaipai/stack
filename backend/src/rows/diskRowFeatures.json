@@ -3,6 +3,7 @@
   "chat-mlx": "chat",
   "reads-pictures": "chat",
   "chat-splash-qwen36-abliterated": "chat",
+  "chat-splash-qwen4-heretic": "chat",
   "chat-splash-qwen38-flash-next": "chat",
   "pictures": "pictures",
   "pictures-ernie": "pictures",

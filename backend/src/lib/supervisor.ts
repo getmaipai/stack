@@ -1213,6 +1213,12 @@ function measuredPeakFromPin(model: ModelRecord): number | null {
   return typeof measured?.footprintBytes === "number" && measured.footprintBytes > 0 ? measured.footprintBytes : null;
 }
 
+/** Engine flags a record declares for itself (`launch.extraEngineArgs`): plain strings, no whitespace tricks. */
+function declaredExtraEngineArgs(model: ModelRecord): string[] {
+  const launch = model.engineRequirements.launch as { extraEngineArgs?: unknown } | undefined;
+  return Array.isArray(launch?.extraEngineArgs) ? launch.extraEngineArgs.filter((arg): arg is string => typeof arg === "string" && /^[\w.=-]+$/.test(arg)) : [];
+}
+
 /** The context a record's own launch declares (the vision role's short
  * one), which the chat settings never move. */
 function declaredLaunchContext(model: ModelRecord): number | null {
@@ -1685,7 +1691,7 @@ export function splashLaunchPlan(model: ModelRecord, port: number, contextLength
     launchContext = fit;
   }
   const thinkingBudget = Math.max(0, Math.floor(Number(values["stack.engines.chat.thinking_budget_ceiling"] ?? 2000)));
-  const args = splashArgs({ model: layout.model, revision: layout.revision, port, servedModelName: model.id, thinkingBudgetTokens: chatRole ? thinkingBudget : coding.thinkingBudgetTokens, contextLength: launchContext, languageOnly: !declaredReadsPictures(model), ...(localModel ? { localModel: { modelDir: localModel.modelDir, draftDir: localModel.draftDir } } : {}), ...(modeCoding ? { defaultReasoningEffort: "none" as const, maxMemory: `${Math.max(1, Math.floor(maxMemoryBytes! / 1_073_741_824))}G`, decodeShare: 1.0 } : chatRole ? { maxMemory: `${Math.ceil(maxMemoryBytes! / 1_073_741_824)}G` } : {}) });
+  const args = splashArgs({ model: layout.model, revision: layout.revision, port, servedModelName: model.id, thinkingBudgetTokens: chatRole ? thinkingBudget : coding.thinkingBudgetTokens, contextLength: launchContext, languageOnly: !declaredReadsPictures(model), extraArgs: declaredExtraEngineArgs(model), ...(localModel ? { localModel: { modelDir: localModel.modelDir, draftDir: localModel.draftDir } } : {}), ...(modeCoding ? { defaultReasoningEffort: "none" as const, maxMemory: `${Math.max(1, Math.floor(maxMemoryBytes! / 1_073_741_824))}G`, decodeShare: 1.0 } : chatRole ? { maxMemory: `${Math.ceil(maxMemoryBytes! / 1_073_741_824)}G` } : {}) });
   const env = splashEnv(layout);
   // ISOLATION-04b: Splash takes a bearer key on every route but /health and /ready (its --api-key, here through SPLASH_API_KEY at spawn).
   const apiKey = newLaunchKey();
