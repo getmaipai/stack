@@ -74,7 +74,7 @@ rolesRoutes.openapi(rolesRoute, (c) => c.json({
     const perSlot = contextLength;
     const total = perSlot === null ? null : sharedPool ? perSlot : perSlot * (slots ?? 1);
     const choice = roleChoice(id);
-    const contextFields = { context_length: contextLength, context_per_slot: perSlot, context_total: total, slots, context_scope: status.contextScope ?? null };
+    const contextFields = { context_length: contextLength, context_per_slot: perSlot, context_total: total, slots, context_scope: status.contextScope ?? null, context_note: status.contextNote ?? null };
     return { id, ...ROLES[id], enabled: roleDisabledReason(id) === null, priority: rolePriorityOf(id), state, pending_install: pendingInstall(id), reason: state.reason ?? null, plain_reason: roleDisabledReason(id) ?? plainReasonOf(state.reason), model: model ? { id: model.id, sizeBytes: model.sizeBytes, measuredFootprintBytes: model.measuredFootprintBytes, measuredContextLength: model.measuredContextLength, estimated: model.measuredFootprintBytes === null, imageInput: roleReadsPictures(id, model) } : null, check: roleCheck(id), identity: identityCheck(id), ...(id === "chat" || id === "coding" ? contextFields : {}), ...(id === "chat" ? { models: selectableModels(id), picture_tokens_max: pictureTokensMax(id) } : {}), ...(id === "chat" || id === "vision" ? { reads_pictures: roleReadsPictures(id, model) } : {}), choice: choice ? { category: choice.category, level: choice.level, chosen: choice.chosen, chosen_by: choice.chosen_by, model: choice.model, answering: choice.answering, reason: choice.reason } : null, ...(id === "tts" ? { tts: ttsView() } : {}), ...(id === "coding" ? { coding: codingEngineStatus() } : {}) };
   }),
 }, 200));

@@ -59,6 +59,18 @@ test("the 1.7.7 chat pin is separate from the coding pin (same vendor archive) a
   expect(SPLASH_PIN.tag).toBe("1.7.7"); expect(engineNameTag("splash-chat-1.7.7")).toEqual({ name: "splash-chat", tag: "1.7.7" });
 });
 
+test("Splash chat launch passes its lane count and reports a per-lane window whose total is lanes x window (CHAT-LANES-01)", () => {
+  installModel(STACK_CHAT_QWEN38_UNCENSORED_MODEL); installModel(STACK_CODING_DRAFT_MODEL); installChatEngine();
+  const model = getModel(STACK_CHAT_QWEN38_UNCENSORED_MODEL.id)!;
+  const plan = splashLaunchPlan(model, 8813, 65_536, "splash-chat");
+  expect(plan.command[plan.command.indexOf("--max-concurrent-requests") + 1]).toBe("4");
+  expect(plan.slots).toBe(4); expect(plan.contextScope).toBe("per slot"); expect(plan.contextLength).toBe(65_536);
+  updateSettings({ "stack.engines.chat.lanes": 2 }); applyPendingSettings();
+  const two = splashLaunchPlan(model, 8813, 65_536, "splash-chat");
+  expect(two.command[two.command.indexOf("--max-concurrent-requests") + 1]).toBe("2");
+  expect(two.slots).toBe(2); expect(two.contextLength).toBe(65_536);
+});
+
 test("Splash chat launch uses pinned target and draft, offline args, the disk cache off and empties the cache", () => {
   const modelPath = installModel(STACK_CHAT_QWEN38_UNCENSORED_MODEL); installModel(STACK_CODING_DRAFT_MODEL); installChatEngine();
   const cache = splashTmpDir(); mkdirSync(cache, { recursive: true }); writeFileSync(join(cache, "old-prefix"), "cached");
@@ -89,7 +101,7 @@ test("Splash chat gets a full-context memory cap in normal mode: its need plus t
     const plan = splashLaunchPlan(model, 8812, context, "splash-chat");
     const args = plan.command;
     const cap = Number(args[args.indexOf("--max-memory") + 1]!.replace(/G$/, ""));
-    const estimate = splashFootprintEstimateBytes({ weightsBytes: model.sizeBytes ?? 0, draftBytes: STACK_CODING_DRAFT_MODEL.download!.approx_bytes, contextTokens: context });
+    const estimate = splashFootprintEstimateBytes({ weightsBytes: model.sizeBytes ?? 0, draftBytes: STACK_CODING_DRAFT_MODEL.download!.approx_bytes, contextTokens: plan.contextLength * plan.slots! }); // CHAT-LANES-01: the KV pool is lanes x window (the memory guard may have lowered either under another test's governor state)
     expect(args).toContain("--max-memory");
     expect(cap).toBe(Math.ceil((Math.max(estimate, model.measuredFootprintBytes ?? 0) + 12 * GIB) / GIB));
     expect(cap * GIB).toBeLessThan(estimate + 12 * GIB + getGovernorStatus().marginBytes);

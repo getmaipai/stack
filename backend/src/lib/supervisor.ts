@@ -38,7 +38,7 @@ import { CHAT_ENGINE_SETTING, clearChatEngineFailures, FALLBACK_AFTER_FAILURES, 
 import { clearTtsEngineFailures, isVoxcpm2Engine, markTtsEngineFailed, resolveTtsEngine, TTS_ENGINE_SETTING, TTS_ENGINES, type TtsEngineChoice, type TtsEngineId } from "@/speech/ttsEngines";
 import { HELPER_CONTEXT_TOKENS } from "@/lib/helperTools";
 import { STACK_HELPER_MODEL_ID, STACK_CODING_DRAFT_MODEL, voxcpm2PackFor, STACK_CODING_MODEL, STACK_CHAT_QWEN38_UNCENSORED_MODEL, SPLASH_LOCAL_CHAT_MODELS, STACK_TTS_CHATTERBOX_MODEL, STACK_TTS_CHATTERBOX_PARTS } from "@/lib/modelCatalog";
-import { clearCodingEngineFailures, codingEngineFailure, CODING_ENGINE_SETTING, markCodingEngineFailed, resolveCodingEngine, splashChatMemoryPlan, splashCodingMemoryPlan, splashEnv, splashFitChatWindowTokens, splashFootprintEstimateBytes, type CodingEngineChoice, type SplashFacts } from "@/lib/splash";
+import { clearCodingEngineFailures, codingEngineFailure, CODING_ENGINE_SETTING, markCodingEngineFailed, resolveCodingEngine, splashChatMemoryPlan, splashCodingMemoryPlan, splashEnv, splashFitChatWindowTokens, splashFootprintEstimateBytes, splashLanePlan, requestedLanes, CHAT_LANES_SETTING, type SplashLanePlan, type CodingEngineChoice, type SplashFacts } from "@/lib/splash";
 import { layOutSplashCache, SplashLayoutError, splashDirs, splashLocalModelFor, splashPairFor, splashResidentWeightsBytes, splashMeasuredPeakBytes, codingModeHeavy } from "@/lib/splashStore";
 import { TreeSnapshot, treeMemoryBytes } from "@/lib/processTree";
 import { registerOwned, type OwnedHandle } from "@/lib/ownedProcesses";
@@ -88,6 +88,8 @@ export interface RoleStatus {
   contextLength?: number | null;
   slots?: number | null;
   contextScope?: "total across slots" | "per slot" | null;
+  /** Plain words when the memory budget made the lane plan smaller than asked (CHAT-LANES-01), else null. */
+  contextNote?: string | null;
 }
 
 export type RoleStateCause = "mode_change" | "tier_reduced";
@@ -124,6 +126,7 @@ export interface RoleProcess {
   contextLength?: number;
   slots?: number;
   contextScope?: "total across slots" | "per slot";
+  contextNote?: string | null;
   modelId: string | null;
   /** The pinned revision of the model the process serves, for the reply headers. */
   modelRevision: string | null;
@@ -1123,7 +1126,7 @@ export function speechWorkerCommand(
   return [runtime.execPath, ...(viaBun ? [runtime.main] : []), ...workerArgs];
 }
 
-export interface LaunchPlan { command: string[]; engine: string; build: string; stdin: "pipe" | "ignore"; contextLength: number; slots?: number; contextScope?: "total across slots" | "per slot"; kind: "spawned" | "managed"; env?: Record<string, string>; healthPath?: string; /** A client of the engine's own (oMLX's wire differs a little from llama-server's). */ client?: (baseUrl: string) => EngineClient; /** What the engine cannot report about itself: the Stack knows both. */ identity?: { build: string; model: string }; /** A projector was loaded: the process reads pictures. */ imageInput?: boolean; /** The engine is a tree of processes (Splash: the launcher that becomes the server, and the native engine under it): a pause, a stop and a memory reading reach every member. */ tree?: boolean; /** Run after the engine is healthy: proves it serves the model the Stack launched (Splash lists its served name); throws EngineUnavailableError when it does not. */ verifyServed?: (baseUrl: string) => Promise<void>; /** The most tokens one picture takes in this process, when the record declares it. */ pictureTokensMax?: number | null; /** ISOLATION-04: the key this launch made for the engine (llama-server reads it from LLAMA_API_KEY); every request the Stack sends carries it, so a web page that finds the port gets 401. */ apiKey?: string; }
+export interface LaunchPlan { command: string[]; engine: string; build: string; stdin: "pipe" | "ignore"; contextLength: number; slots?: number; contextScope?: "total across slots" | "per slot"; contextNote?: string | null; kind: "spawned" | "managed"; env?: Record<string, string>; healthPath?: string; /** A client of the engine's own (oMLX's wire differs a little from llama-server's). */ client?: (baseUrl: string) => EngineClient; /** What the engine cannot report about itself: the Stack knows both. */ identity?: { build: string; model: string }; /** A projector was loaded: the process reads pictures. */ imageInput?: boolean; /** The engine is a tree of processes (Splash: the launcher that becomes the server, and the native engine under it): a pause, a stop and a memory reading reach every member. */ tree?: boolean; /** Run after the engine is healthy: proves it serves the model the Stack launched (Splash lists its served name); throws EngineUnavailableError when it does not. */ verifyServed?: (baseUrl: string) => Promise<void>; /** The most tokens one picture takes in this process, when the record declares it. */ pictureTokensMax?: number | null; /** ISOLATION-04: the key this launch made for the engine (llama-server reads it from LLAMA_API_KEY); every request the Stack sends carries it, so a web page that finds the port gets 401. */ apiKey?: string; }
 
 /** The refusal text when the fit plan cannot admit the minimum context:
  * what went wrong in the person's terms, then the next step (org STYLE.md,
@@ -1654,6 +1657,21 @@ export async function launchPlan(role: RoleId, model: ModelRecord, port: number,
   return { command: [binary, ...args], apiKey: newLaunchKey(), engine: "llama-server", build: currentEngineTag("llama-server") ?? pin.tag, stdin: "ignore", contextLength, slots, contextScope: "per slot", kind: "spawned", imageInput: !!projector?.modelPath, pictureTokensMax };
 }
 
+/** CHAT-LANES-01: the chat engine's lane plan for this model and window (see `splashLanePlan`). The one place the lane count, the KV pool and the
+ * memory budget meet: the launch, the admission estimate and the watchdog ceiling all read it, so they never disagree. The budget is what the
+ * governor's cap leaves after the other resident roles. */
+export function chatLanePlanFor(model: ModelRecord, windowTokens: number, values: Record<string, SettingValue> = settingValues()): SplashLanePlan {
+  const pair = splashPairFor(model.id);
+  const kv = (model.engineRequirements.launch as { kvBytesPerToken?: unknown } | undefined)?.kvBytesPerToken;
+  const status = getGovernorStatus();
+  const others = status.loaded.filter((item) => item.id !== PRIMARY_ROLE && item.kind === "resident").reduce((sum, item) => sum + Math.max(item.peakBytes, item.liveBytes ?? 0), 0);
+  return splashLanePlan({
+    lanes: requestedLanes(values[CHAT_LANES_SETTING]), windowTokens,
+    weightsBytes: splashResidentWeightsBytes(model.id, model.sizeBytes ?? 0), draftBytes: getModel(pair.draftPin.id)?.sizeBytes ?? pair.draftPin.download!.approx_bytes,
+    ...(typeof kv === "number" && kv > 0 ? { kvBytesPerToken: kv } : {}), budgetBytes: Math.max(0, status.capBytes - others),
+  });
+}
+
 /** The coding role on Splash (CODE-STACK-01 S5a): the bundled Python runs the launcher, which becomes the server and starts the native engine under it. The Stack lays out the hub cache first (hardlinks of its own pinned files), so the engine starts offline and downloads nothing; a layout it cannot make is a plain-words refusal that sends the request to llama-server. */
 export function splashLaunchPlan(model: ModelRecord, port: number, contextLength: number, pinName = "splash"): LaunchPlan {
   const pin = installedEnginePin(pinName);
@@ -1674,8 +1692,11 @@ export function splashLaunchPlan(model: ModelRecord, port: number, contextLength
   const governor = getGovernorStatus();
   const stayingBytes = modeCoding ? governor.loaded.filter((item) => ![PRIMARY_ROLE, "judge", HEAVY_ROLE].includes(item.id)).reduce((sum, item) => sum + item.peakBytes, 0) : 0;
   const draftRecord = getModel(pair.draftPin.id);
-  const estimate = splashFootprintEstimateBytes({ weightsBytes: splashResidentWeightsBytes(model.id, model.sizeBytes ?? 0), draftBytes: draftRecord?.sizeBytes ?? pair.draftPin.download!.approx_bytes, contextTokens: contextLength });
   const chatRole = pinName === "splash-chat";
+  // CHAT-LANES-01: chat sizes its KV pool for every lane at the full window (lanes x window), so a lane never shrinks the others'.
+  const lanePlan = chatRole && !modeCoding ? chatLanePlanFor(model, contextLength, values) : null;
+  if (lanePlan) contextLength = lanePlan.windowTokens;
+  const estimate = lanePlan ? lanePlan.needBytes : splashFootprintEstimateBytes({ weightsBytes: splashResidentWeightsBytes(model.id, model.sizeBytes ?? 0), draftBytes: draftRecord?.sizeBytes ?? pair.draftPin.download!.approx_bytes, contextTokens: contextLength });
   // Owner ruling 2026-11-04 lifts resource-management R1 for chat only: Splash gets a full-context Metal cap, and the watchdog may restart this process at its ceiling.
   // SPLASH-MEM-01: that cap is the model's need plus the headroom setting and nothing more (`splashChatMemoryPlan`); Splash fills
   // whatever budget it is given with cached request states, so the governor's working margin is never part of it.
@@ -1691,7 +1712,7 @@ export function splashLaunchPlan(model: ModelRecord, port: number, contextLength
     launchContext = fit;
   }
   const thinkingBudget = Math.max(0, Math.floor(Number(values["stack.engines.chat.thinking_budget_ceiling"] ?? 2000)));
-  const args = splashArgs({ model: layout.model, revision: layout.revision, port, servedModelName: model.id, thinkingBudgetTokens: chatRole ? thinkingBudget : coding.thinkingBudgetTokens, contextLength: launchContext, languageOnly: !declaredReadsPictures(model), extraArgs: declaredExtraEngineArgs(model), ...(localModel ? { localModel: { modelDir: localModel.modelDir, draftDir: localModel.draftDir } } : {}), ...(modeCoding ? { defaultReasoningEffort: "none" as const, maxMemory: `${Math.max(1, Math.floor(maxMemoryBytes! / 1_073_741_824))}G`, decodeShare: 1.0 } : chatRole ? { maxMemory: `${Math.ceil(maxMemoryBytes! / 1_073_741_824)}G` } : {}) });
+  const args = splashArgs({ model: layout.model, revision: layout.revision, port, servedModelName: model.id, thinkingBudgetTokens: chatRole ? thinkingBudget : coding.thinkingBudgetTokens, contextLength: launchContext, languageOnly: !declaredReadsPictures(model), extraArgs: declaredExtraEngineArgs(model), ...(lanePlan ? { maxConcurrentRequests: lanePlan.lanes } : {}), ...(localModel ? { localModel: { modelDir: localModel.modelDir, draftDir: localModel.draftDir } } : {}), ...(modeCoding ? { defaultReasoningEffort: "none" as const, maxMemory: `${Math.max(1, Math.floor(maxMemoryBytes! / 1_073_741_824))}G`, decodeShare: 1.0 } : chatRole ? { maxMemory: `${Math.ceil(maxMemoryBytes! / 1_073_741_824)}G` } : {}) });
   const env = splashEnv(layout);
   // ISOLATION-04b: Splash takes a bearer key on every route but /health and /ready (its --api-key, here through SPLASH_API_KEY at spawn).
   const apiKey = newLaunchKey();
@@ -1700,7 +1721,7 @@ export function splashLaunchPlan(model: ModelRecord, port: number, contextLength
     command: [executable, "-u", join(root, "install", "launcher.py"), ...args],
     apiKey, engine: chatRole ? "splash-chat" : "splash", build: tag, stdin: "ignore", contextLength: launchContext,
     // Splash schedules requests itself (its queue is 32 deep); `slots` is the number of coding requests Home should expect to run at once, reported, not enforced.
-    slots: coding.slots, contextScope: "total across slots", kind: "spawned", imageInput: false, pictureTokensMax: null,
+    ...(lanePlan ? { slots: lanePlan.lanes, contextScope: "per slot" as const, contextNote: lanePlan.note } : { slots: coding.slots, contextScope: "total across slots" as const }), kind: "spawned", imageInput: false, pictureTokensMax: null,
     env, healthPath: "/ready", tree: true,
     client: (baseUrl) => chatRole ? new SplashChatClient(new OpenAIEngineClient(baseUrl, "/ready", apiKey), model.id, { ...(model.engineRequirements.sampling as Record<string, unknown> ?? {}), thinking_budget_ceiling: thinkingBudget }) : new ServedNameClient(new OpenAIEngineClient(baseUrl, "/ready", apiKey), model.id),
     // Splash has no /props: the Stack knows both what it launched and which file it linked.
@@ -1840,7 +1861,7 @@ async function startSpawnedProcessOnce(role: RoleId, modelId: string | undefined
   const onSplash = (coding !== null && engineForRole(role) === "splash") || onChatSplash;
   const splashPair = onSplash ? splashPairFor(model.id) : null;
   const splashContext = onChatSplash ? declaredLaunchContext(model) ?? Math.max(32_768, Math.floor(Number(settingValues()["stack.engines.chat.context_length"] ?? model.measuredContextLength ?? 131_072))) : coding ? pinnedCodingWindow(model) ?? coding.contextLength : 0;
-  const splashEstimate = onSplash ? splashFootprintEstimateBytes({ weightsBytes: splashResidentWeightsBytes(model.id, model.sizeBytes ?? 0), draftBytes: getModel(splashPair!.draftPin.id)?.sizeBytes ?? splashPair!.draftPin.download!.approx_bytes, contextTokens: splashContext }) : null;
+  const splashEstimate = onChatSplash && !homeHeavyModeActive() ? chatLanePlanFor(model, splashContext).needBytes : onSplash ? splashFootprintEstimateBytes({ weightsBytes: splashResidentWeightsBytes(model.id, model.sizeBytes ?? 0), draftBytes: getModel(splashPair!.draftPin.id)?.sizeBytes ?? splashPair!.draftPin.download!.approx_bytes, contextTokens: splashContext }) : null;
   const codingWindow = coding ? (onSplash ? { contextLength: splashContext, dryRunPeakBytes: splashEstimate } : await codingContextFor(model, coding.contextLength)) : null;
   const ownContext = coding ? codingWindow!.contextLength : role === "helper" ? HELPER_CONTEXT_TOKENS : declaredLaunchContext(model);
   const declaredContextLength = ownContext ?? (onChatSplash ? settingValues()["stack.engines.chat.context_length"] as number : launchConfig.context_length);
@@ -2004,7 +2025,7 @@ async function startSpawnedProcessOnce(role: RoleId, modelId: string | undefined
     // The coding engine is the one engine the isolation gate may stop (it yields to chat); no other engine gets a pausable handle.
     const codingPausable = role === HEAVY_ROLE && plan.kind === "spawned" ? new PausableProcess(handle.pid, handle.exited, { engine: true, tree: plan.tree === true }) : undefined;
     const processRecord: RoleProcess = {
-      role, kind: plan.kind, client, identity, engine: plan.engine, contextLength: plan.contextLength, slots: plan.slots, contextScope: plan.contextScope, modelId: model.id, modelRevision: loadedRevision ?? model.revision, imageInput: readsPictures, projectorLoaded: plan.imageInput === true, pictureTokensMax: readsPictures ? plan.pictureTokensMax ?? null : null, pid: handle.pid, port, activeRequests: 0, retired: false,
+      role, kind: plan.kind, client, identity, engine: plan.engine, contextLength: plan.contextLength, slots: plan.slots, contextScope: plan.contextScope, contextNote: plan.contextNote ?? null, modelId: model.id, modelRevision: loadedRevision ?? model.revision, imageInput: readsPictures, projectorLoaded: plan.imageInput === true, pictureTokensMax: readsPictures ? plan.pictureTokensMax ?? null : null, pid: handle.pid, port, activeRequests: 0, retired: false,
       governorHandle: admission,
       stopGovernor: watchProcessMemory(role, handle.pid, keepsFootprint ? { modelId: model.id, contextLength } : undefined, tree ? (pid) => Promise.resolve(treeMemoryBytes(pid, (member) => getMemoryReader().processMemoryBytes(member))) : undefined),
       ...(role === HEAVY_ROLE && plan.kind === "spawned" ? { pausable: codingPausable } : {}),
@@ -2207,7 +2228,7 @@ export async function getProcess(requested: RoleId, modelId?: string): Promise<R
       current.retryAfter = 0;
       current.cannotFitReason = null;
       current.lastRealRequestAt = Date.now();
-      current.status = { kind: started.kind, state: "ready", reason: null, identity: started.identity, postLoadCheck: current.status.postLoadCheck, contextLength: started.contextLength ?? null, slots: started.slots ?? null, contextScope: started.contextScope ?? null };
+      current.status = { kind: started.kind, state: "ready", reason: null, identity: started.identity, postLoadCheck: current.status.postLoadCheck, contextLength: started.contextLength ?? null, slots: started.slots ?? null, contextScope: started.contextScope ?? null, contextNote: started.contextNote ?? null };
       emit({ id: "engine.state", data: { engine: role, state: "ready" } });
       emitRoleState(role, "ready");
       // The engine started and passed its post-load identity check: a "needs attention" row left by an older failed start is stale, so close it now instead of waiting for the next manual check.
@@ -2239,7 +2260,7 @@ export function getRoleStatus(requested: RoleId): RoleStatus {
   const role = processRoleFor(requested);
   const current = runtime(role);
   if (current.process && current.status.state !== "busy") current.status = { ...current.status, kind: current.process.kind, state: "ready", identity: current.process.identity, reason: null };
-  return { ...current.status, contextLength: current.process?.contextLength ?? current.status.contextLength ?? null, slots: current.process?.slots ?? current.status.slots ?? null, contextScope: current.process?.contextScope ?? current.status.contextScope ?? null };
+  return { ...current.status, contextLength: current.process?.contextLength ?? current.status.contextLength ?? null, slots: current.process?.slots ?? current.status.slots ?? null, contextScope: current.process?.contextScope ?? current.status.contextScope ?? null, contextNote: current.process?.contextNote ?? current.status.contextNote ?? null };
 }
 
 /** The model the role's running process loaded, or null when nothing runs (or a url binding, which names no model). */
@@ -2553,7 +2574,7 @@ export function chatSplashMemoryCapBytes(): number | null {
   const pair = splashPairFor(model.id);
   const draft = getModel(pair.draftPin.id);
   const contextLength = runtime(PRIMARY_ROLE).process?.contextLength ?? Number(settingValues()["stack.engines.chat.context_length"] ?? 131072);
-  const estimate = splashFootprintEstimateBytes({ weightsBytes: model.sizeBytes ?? 0, draftBytes: draft?.sizeBytes ?? pair.draftPin.download!.approx_bytes, contextTokens: contextLength });
+  const estimate = homeHeavyModeActive() ? splashFootprintEstimateBytes({ weightsBytes: model.sizeBytes ?? 0, draftBytes: draft?.sizeBytes ?? pair.draftPin.download!.approx_bytes, contextTokens: contextLength }) : chatLanePlanFor(model, contextLength).needBytes;
   // The same definition splashLaunchPlan passed as `--max-memory` (SPLASH-MEM-01).
   return splashChatMemoryPlan({ estimateBytes: estimate, measuredBytes: model.measuredFootprintBytes ?? null, headroomBytes: chatHeadroomBytes(settingValues()) }).capBytes;
 }

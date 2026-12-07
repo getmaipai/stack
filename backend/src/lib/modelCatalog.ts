@@ -247,7 +247,8 @@ export const STACK_CHAT_QWEN4_HERETIC_MODEL: CatalogModelLike = {
   companions: ["qwen4-35b-a3b-dflash2-draft"],
   sizing: { profile: "p64", quantization: "UD-Q4_K_XL" },
   // `--ple-memory 2G` keeps the per-layer embeddings mostly on the SSD (measured 27 GB resident at 137 tokens/s).
-  launch: { extraEngineArgs: ["--ple-memory", "2G"] },
+  // The window is the model's own (Splash measured 1,064,960 pool tokens on a 38 GiB budget, so four lanes of 262,144 fit); int8 KV costs 11,040 bytes a token (353,280 bytes a 32-token page).
+  launch: { extraEngineArgs: ["--ple-memory", "2G"], contextLength: 262_144, kvBytesPerToken: 11_040 },
   download: {
     url: hfUrl(`${QWEN4_HERETIC_REPO}/resolve/${QWEN4_HERETIC_REVISION}/${QWEN4_HERETIC_PARTS[0]!.path}`),
     sha256: QWEN4_HERETIC_PARTS[0]!.sha256,

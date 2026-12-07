@@ -106,8 +106,54 @@ export function resolveCodingEngine(options: { setting: unknown; facts: SplashFa
 export const SPLASH_OVERHEAD_FACTOR = 1.08;
 export const SPLASH_KV_BYTES_PER_TOKEN = 8192;
 
-export function splashFootprintEstimateBytes(input: { weightsBytes: number; draftBytes: number; contextTokens: number }): number {
-  return Math.ceil((input.weightsBytes + input.draftBytes) * SPLASH_OVERHEAD_FACTOR) + Math.max(0, input.contextTokens) * SPLASH_KV_BYTES_PER_TOKEN;
+export function splashFootprintEstimateBytes(input: { weightsBytes: number; draftBytes: number; contextTokens: number; kvBytesPerToken?: number }): number {
+  return Math.ceil((input.weightsBytes + input.draftBytes) * SPLASH_OVERHEAD_FACTOR) + Math.max(0, input.contextTokens) * (input.kvBytesPerToken ?? SPLASH_KV_BYTES_PER_TOKEN);
+}
+
+/** CHAT-LANES-01 (2026-12-06): how many requests the chat engine runs at once, and the rule that keeps every lane's window whole.
+ * Splash's `--max-context` is the limit of ONE request, and its KV cache is one pool shared by the lanes (`--max-concurrent-requests`,
+ * default 4): measured on the Qwen4 35B (int8 KV, 11,040 bytes a token) a 38 GiB budget held a 1,064,960-token pool, so four lanes of
+ * 262,144 tokens each fit. The window a lane gets is therefore a per-lane value and the pool the engine must hold is `lanes x window`:
+ * adding a lane never shrinks anyone's window. */
+export const SPLASH_DEFAULT_LANES = 4;
+export const SPLASH_MAX_LANES = 8;
+export const CHAT_LANES_SETTING = "stack.engines.chat.lanes";
+/** The lane count a setting value asks for: a whole number from 1 to 8, anything else the default of 4. */
+export function requestedLanes(value: unknown): number {
+  const n = typeof value === "number" && Number.isFinite(value) ? Math.floor(value) : 0;
+  return n >= 1 ? Math.min(n, SPLASH_MAX_LANES) : SPLASH_DEFAULT_LANES;
+}
+
+export interface SplashLanePlan {
+  /** Requests the engine runs at once (`--max-concurrent-requests`). */
+  lanes: number;
+  /** The window of each lane in tokens (`--max-context`). */
+  windowTokens: number;
+  /** The KV pool the engine must hold: `lanes x windowTokens`. */
+  poolTokens: number;
+  /** The footprint the plan needs, by the same estimate admission uses. */
+  needBytes: number;
+  /** Plain words when the memory budget made the plan smaller than asked (lanes first, then the window), else null. */
+  note: string | null;
+}
+
+/** The lane plan for the memory this role may use. When `lanes x window` does not fit `budgetBytes`, lanes come down first (never below one),
+ * and only when one lane at the full window does not fit does the window come down, in whole 1,024-token steps and never below the floor. */
+export function splashLanePlan(input: { lanes: number; windowTokens: number; weightsBytes: number; draftBytes: number; kvBytesPerToken?: number; budgetBytes: number | null; floorTokens?: number }): SplashLanePlan {
+  const requested = Math.max(1, Math.min(SPLASH_MAX_LANES, Math.floor(input.lanes)));
+  const need = (lanes: number, window: number) => splashFootprintEstimateBytes({ weightsBytes: input.weightsBytes, draftBytes: input.draftBytes, contextTokens: lanes * window, kvBytesPerToken: input.kvBytesPerToken });
+  const make = (lanes: number, window: number, note: string | null): SplashLanePlan => ({ lanes, windowTokens: window, poolTokens: lanes * window, needBytes: need(lanes, window), note });
+  const budget = input.budgetBytes;
+  if (budget === null || need(requested, input.windowTokens) <= budget) return make(requested, input.windowTokens, null);
+  let lanes = requested;
+  while (lanes > 1 && need(lanes, input.windowTokens) > budget) lanes--;
+  if (need(lanes, input.windowTokens) <= budget) return make(lanes, input.windowTokens, `Chat runs ${lanes} request${lanes === 1 ? "" : "s"} at once instead of ${requested}: ${requested} lanes of ${input.windowTokens.toLocaleString("en-US")} tokens do not fit this computer's memory, and every lane keeps its full window.`);
+  const floor = Math.min(input.floorTokens ?? CHAT_WINDOW_FLOOR_TOKENS, input.windowTokens);
+  const perToken = input.kvBytesPerToken ?? SPLASH_KV_BYTES_PER_TOKEN;
+  const room = budget - Math.ceil((input.weightsBytes + input.draftBytes) * SPLASH_OVERHEAD_FACTOR);
+  const fit = Math.max(floor, Math.floor(Math.max(0, room) / perToken / 1024) * 1024);
+  const window = Math.min(input.windowTokens, fit);
+  return make(1, window, `Chat runs one request at a time with a ${window.toLocaleString("en-US")}-token window: this computer's memory does not hold the ${input.windowTokens.toLocaleString("en-US")}-token window.`);
 }
 
 /** CHAT-FIT-WINDOW-01 (2026-12-06): what Splash measured on the Qwen3.6 35B chat engine (a 22 GiB `--max-memory` left room for 57,329 tokens):

@@ -240,6 +240,8 @@ export interface SplashArgsOptions {
   languageOnly?: boolean;
   /** Splash flags the model record declares for itself (`launch.extraEngineArgs`), appended before `--no-webui`. */
   extraArgs?: string[];
+  /** Requests the engine runs at once (`--max-concurrent-requests`); the KV pool is sized for this many full windows. */
+  maxConcurrentRequests?: number;
   /** A GGUF file and a DFlash2 draft folder on disk: Splash prepares its own model folder from them (`--model-dir`, `--draft-model`); `model` is then only the id the API reports, and no `--revision` is allowed. */
   localModel?: { modelDir: string; draftDir: string };
 }
@@ -272,6 +274,7 @@ export function splashArgs(options: SplashArgsOptions): string[] {
     ...(options.decodeShare !== undefined ? ["--decode-share", options.decodeShare.toFixed(1)] : []),
     // Splash frees its weights after 10 idle minutes by default; the Stack owns keep-warm (stack.engines.coding.keep_warm_minutes) and unloads the whole engine itself.
     "--idle-release", "off",
+    ...(options.maxConcurrentRequests ? ["--max-concurrent-requests", String(options.maxConcurrentRequests)] : []),
     ...(options.extraArgs ?? []),
     "--no-webui",
   ];
