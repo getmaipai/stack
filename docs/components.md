@@ -20,10 +20,10 @@ For each feature (role): the model the Stack starts on that profile, and how. **
 
 | Feature | p16 | p32 | p64 | p128 |
 | --- | --- | --- | --- | --- |
-| **Chat** (`chat`) | `qwen3-8b-instruct-q4-k-m`, always on | `qwen3-8b-instruct-q4-k-m`, always on | `qwen3-8b-instruct-q4-k-m`, always on | `qwen3-8b-instruct-q4-k-m`, always on |
-| **Coding** (`coding`) | - | - | on demand | on demand |
+| **Chat** (`chat`) | `qwen3-8b-instruct-q4-k-m`, always on | `qwen3-8b-instruct-q4-k-m`, always on | `qwen3-8b-instruct-q4-k-m`, always on | `qwen4-35b-a3b-heretic-v2-ud-q4-k-xl`, always on |
+| **Coding** (`coding`) | - | - | on demand | `qwen4-35b-a3b-heretic-v2-ud-q4-k-xl`, on demand (a lane on the chat process) |
 | **Judge** (`judge`) | `qwen3-8b-instruct-q4-k-m`, always on | `qwen3-4b-q4-k-m`, always on | `qwen3-4b-q4-k-m`, always on | `qwen3-4b-q4-k-m`, always on |
-| **Router** (`router`) | `qwen3-8b-instruct-q4-k-m`, always on | `qwen3-8b-instruct-q4-k-m`, always on | `qwen3-8b-instruct-q4-k-m`, always on | `qwen3-8b-instruct-q4-k-m`, always on |
+| **Router** (`router`) | `qwen3-8b-instruct-q4-k-m`, always on | `qwen3-8b-instruct-q4-k-m`, always on | `qwen3-8b-instruct-q4-k-m`, always on | `qwen4-35b-a3b-heretic-v2-ud-q4-k-xl`, always on |
 | **Embeddings** (`embed`) | `nomic-embed-text-v1-5-q4-k-m`, on demand | `nomic-embed-text-v1-5-q4-k-m`, always on | `nomic-embed-text-v1-5-q4-k-m`, always on | `nomic-embed-text-v1-5-q4-k-m`, always on |
 | **Re-rank** (`rerank`) | - | `bge-reranker-v2-m3-q4-k-m`, on demand | `bge-reranker-v2-m3-q4-k-m`, always on | `bge-reranker-v2-m3-q4-k-m`, always on |
 | **Vision** (`vision`) | - | - | - | `qwen3-vl-4b-instruct-q4-k-m`, on demand |
@@ -43,7 +43,7 @@ An engine is the program that runs a model. The Stack picks one per feature and 
 | Engine | Runs | Where | When the Stack uses it |
 | --- | --- | --- | --- |
 | llama-server (llama.cpp) | chat, coding, judge, router, embeddings, vision | macOS on Apple silicon; Linux and Windows with an NVIDIA card | The default on every profile. Also the fallback whenever another engine cannot start. |
-| Splash | coding; chat when chosen | macOS 26.4 or later on an M3 chip or newer, 36 GB or more (64 GB or more for coding) | Coding where the Mac qualifies (about 124 tokens/s against 27.6 on llama-server, same weights). Chat only when chosen. |
+| Splash | chat and coding with Qwen4 | macOS 26.4 or later on an M3 chip or newer, 36 GB or more | Runs the Qwen4 chat model that p128 computers start, with coding as a second lane on the same process. |
 | mlx-serve | chat | macOS on Apple silicon | Only when chosen. It is the second chat engine. |
 | oMLX | chat | macOS 15 or later on Apple silicon | Only when chosen, never automatically. It generated faster than llama-server but made more tool-call mistakes in tests (15 of 70 tool names wrong against 65 of 70 right), so llama-server stayed the default. |
 
@@ -69,31 +69,31 @@ One section per feature: how it runs, then the model per profile with its size, 
 
 ### Chat (`chat`)
 
-Engine: llama-server by default (see Engines above).
+Engine: llama-server by default (see Engines above). The Qwen4 chat model that p128 computers start runs on Splash.
 
 | Profile | Stance | Model | Quantization | Size | Measured memory | Licence | Source |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | p16 | always on | `qwen3-8b-instruct-q4-k-m` | Q4_K_M | 4.68 GB | not measured | Apache-2.0 | Qwen/Qwen3-8B-GGUF @ 7c41481f |
 | p32 | always on | `qwen3-8b-instruct-q4-k-m` | Q4_K_M | 4.68 GB | not measured | Apache-2.0 | Qwen/Qwen3-8B-GGUF @ 7c41481f |
 | p64 | always on | `qwen3-8b-instruct-q4-k-m` | Q4_K_M | 4.68 GB | not measured | Apache-2.0 | Qwen/Qwen3-8B-GGUF @ 7c41481f |
-| p128 | always on | `qwen3-8b-instruct-q4-k-m` | Q4_K_M | 4.68 GB | not measured | Apache-2.0 | Qwen/Qwen3-8B-GGUF @ 7c41481f |
+| p128 | always on | `qwen4-35b-a3b-heretic-v2-ud-q4-k-xl` | UD-Q4_K_XL | 33.75 GB | not measured | Apache-2.0 | OS-Software/Qwen4-35B-A3B-Uncensored-Heretic-v2-GGUF @ 9453bed0 |
 
-Also pinned, started only when chosen (Home's "load this model"): `qwen4-35b-a3b-heretic-v2-ud-q4-k-xl` (UD-Q4_K_XL, 33.75 GB, Apache-2.0, OS-Software/Qwen4-35B-A3B-Uncensored-Heretic-v2-GGUF @ 9453bed061d2ff6e46a0546c129c7469c18dee45); `qwen3-vl-8b-instruct-q4-k-m` (Q4_K_M, 4.68 GB, Apache-2.0, Qwen/Qwen3-VL-8B-Instruct-GGUF @ f982a07559d4a2f6c8744d840bf6fccab30eea96, reads pictures).
+Also pinned, started only when chosen (Home's "load this model"): `qwen3-vl-8b-instruct-q4-k-m` (Q4_K_M, 4.68 GB, Apache-2.0, Qwen/Qwen3-VL-8B-Instruct-GGUF @ f982a07559d4a2f6c8744d840bf6fccab30eea96, reads pictures).
 
 Installed beside the model, never selected on its own: `qwen4-35b-a3b-dflash2-draft` (draft, 0.74 GB, Apache-2.0, RadixArk/Qwen4-35B-A3B-Dflash2 @ cb9d9b21871526620506c9a6fb4d3f5ffff1bdc7); `qwen3-vl-8b-instruct-mmproj-q8-0` (projector, 0.70 GB, Apache-2.0, Qwen/Qwen3-VL-8B-Instruct-GGUF @ f982a07559d4a2f6c8744d840bf6fccab30eea96).
 
 ### Coding (`coding`)
 
-Runs on its own on-demand process (not chat's): Splash on an Apple silicon Mac with an M3 chip or newer, 64 GB of memory or more and macOS 26.4 or later, and llama-server everywhere else and whenever Splash cannot start (`stack.engines.coding.engine`: auto, llama-server or splash). Started by the first coding request and unloaded after `stack.engines.coding.keep_warm_minutes` idle (default 15); the memory governor admits it as an on-demand item that yields to a picture, video or music job and never evicts a resident model. While a chat, voice or picture-reading request is answered it is paused for at most 120 s at a time (`stack.engines.coding.yield_to_chat`, default on), so chat stays as fast as when coding is idle.
+Coding has no model or process of its own. Where the chat model serves coding (Qwen4 on p128), a coding request is one more lane on the chat process, so coding never loads a second engine or model. The `stack.engines.coding.engine` setting still picks llama-server or Splash for a profile whose chat model does not serve coding. Owner decision, December 2026.
 
-Engine: llama-server by default (see Engines above).
+Engine: llama-server by default (see Engines above). The Qwen4 chat model that p128 computers start runs on Splash.
 
 | Profile | Stance | Model | Quantization | Size | Measured memory | Licence | Source |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | p16 | not available |  |  |  |  |  |  |
 | p32 | not available |  |  |  |  |  |  |
 | p64 | on demand | not yet |  |  |  |  |  |
-| p128 | on demand | not yet |  |  |  |  |  |
+| p128 | on demand | `qwen4-35b-a3b-heretic-v2-ud-q4-k-xl` (the chat model) | UD-Q4_K_XL | 33.75 GB | not measured | Apache-2.0 | OS-Software/Qwen4-35B-A3B-Uncensored-Heretic-v2-GGUF @ 9453bed0 |
 
 ### Judge (`judge`)
 
@@ -116,16 +116,16 @@ Installed beside the model, never selected on its own: `qwen4-35b-a3b-dflash2-dr
 
 Shares `chat`'s model and process unless bound elsewhere; the rows below are `chat`'s pins seen from this feature.
 
-Engine: llama-server by default (see Engines above).
+Engine: llama-server by default (see Engines above). The Qwen4 chat model that p128 computers start runs on Splash.
 
 | Profile | Stance | Model | Quantization | Size | Measured memory | Licence | Source |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | p16 | always on | `qwen3-8b-instruct-q4-k-m` | Q4_K_M | 4.68 GB | not measured | Apache-2.0 | Qwen/Qwen3-8B-GGUF @ 7c41481f |
 | p32 | always on | `qwen3-8b-instruct-q4-k-m` | Q4_K_M | 4.68 GB | not measured | Apache-2.0 | Qwen/Qwen3-8B-GGUF @ 7c41481f |
 | p64 | always on | `qwen3-8b-instruct-q4-k-m` | Q4_K_M | 4.68 GB | not measured | Apache-2.0 | Qwen/Qwen3-8B-GGUF @ 7c41481f |
-| p128 | always on | `qwen3-8b-instruct-q4-k-m` | Q4_K_M | 4.68 GB | not measured | Apache-2.0 | Qwen/Qwen3-8B-GGUF @ 7c41481f |
+| p128 | always on | `qwen4-35b-a3b-heretic-v2-ud-q4-k-xl` | UD-Q4_K_XL | 33.75 GB | not measured | Apache-2.0 | OS-Software/Qwen4-35B-A3B-Uncensored-Heretic-v2-GGUF @ 9453bed0 |
 
-Also pinned, started only when chosen (Home's "load this model"): `qwen4-35b-a3b-heretic-v2-ud-q4-k-xl` (UD-Q4_K_XL, 33.75 GB, Apache-2.0, OS-Software/Qwen4-35B-A3B-Uncensored-Heretic-v2-GGUF @ 9453bed061d2ff6e46a0546c129c7469c18dee45); `qwen3-vl-8b-instruct-q4-k-m` (Q4_K_M, 4.68 GB, Apache-2.0, Qwen/Qwen3-VL-8B-Instruct-GGUF @ f982a07559d4a2f6c8744d840bf6fccab30eea96, reads pictures).
+Also pinned, started only when chosen (Home's "load this model"): `qwen3-vl-8b-instruct-q4-k-m` (Q4_K_M, 4.68 GB, Apache-2.0, Qwen/Qwen3-VL-8B-Instruct-GGUF @ f982a07559d4a2f6c8744d840bf6fccab30eea96, reads pictures).
 
 Installed beside the model, never selected on its own: `qwen4-35b-a3b-dflash2-draft` (draft, 0.74 GB, Apache-2.0, RadixArk/Qwen4-35B-A3B-Dflash2 @ cb9d9b21871526620506c9a6fb4d3f5ffff1bdc7); `qwen3-vl-8b-instruct-mmproj-q8-0` (projector, 0.70 GB, Apache-2.0, Qwen/Qwen3-VL-8B-Instruct-GGUF @ f982a07559d4a2f6c8744d840bf6fccab30eea96).
 

@@ -10,7 +10,7 @@ import { FFMPEG_PINS, FPCALC_PINS, MEDIA_COMPONENTS } from "@/media/pins";
 import { BUNDLED_RUNTIMES, ENGINE_BINARIES, engineRole, MANAGED_RUNTIMES, type BundledRuntime, type EngineBinaryPin, type ManagedRuntime } from "@/lib/engineCatalog";
 import packageJson from "../../package.json";
 import { BROWSER_LIBRARY } from "@/lib/browserEngine";
-import { ROLE_CANDIDATES, STACK_HELPER_MODEL_ID, STACK_MODELS, type RoleCandidate } from "@/lib/modelCatalog";
+import { ROLE_CANDIDATES, SPLASH_LOCAL_CHAT_MODELS, STACK_HELPER_MODEL_ID, STACK_MODELS, type RoleCandidate } from "@/lib/modelCatalog";
 import type { CatalogModelLike } from "@/lib/modelStore";
 import { PROFILE_MODEL_BINDINGS, PROFILE_TIERS, type ProfileTier } from "@/profiles";
 import { ROLE_IDS, ROLES, type RoleId, HEAVY_ROLE, PICTURE_READER_ROLE, PRIMARY_ROLE } from "@/roles";
@@ -31,11 +31,18 @@ export interface ComponentsCatalog {
   bindings?: Partial<Record<string, Partial<Record<string, string>>>>;
 }
 
+/** The chat model a profile starts when a Splash-run model is offered to it (Qwen4 on p128, owner decision 2026-12-06) instead of the llama-server pin profiles.ts binds. */
+function withSplashChat(bindings: Record<string, Partial<Record<string, string>>>): Record<string, Partial<Record<string, string>>> {
+  const merged = Object.fromEntries(Object.entries(bindings).map(([id, roles]) => [id, { ...roles }]));
+  for (const entry of SPLASH_LOCAL_CHAT_MODELS) for (const profile of entry.profiles) merged[profile] = { ...merged[profile], chat: entry.pin.id };
+  return merged;
+}
+
 export function collectComponentsCatalog(): ComponentsCatalog {
   const shares = Object.fromEntries(ROLE_IDS.flatMap((role) => { const definition = ROLES[role] as { sharesModelWith?: string }; return definition.sharesModelWith ? [[role, definition.sharesModelWith]] : []; }));
   const dependencies = (packageJson as { dependencies?: Record<string, string> }).dependencies ?? {};
   const runtimes = BUNDLED_RUNTIMES.map((runtime) => ({ ...runtime, version: dependencies[runtime.name] ?? "not in package.json" }));
-  return { roles: [...ROLE_IDS], labels: Object.fromEntries(ROLE_IDS.map((role) => [role, ROLES[role].label])), engines: ENGINE_BINARIES, profiles: PROFILE_TIERS, models: STACK_MODELS, candidates: ROLE_CANDIDATES, runtimes, managed: MANAGED_RUNTIMES, shares, bindings: PROFILE_MODEL_BINDINGS };
+  return { roles: [...ROLE_IDS], labels: Object.fromEntries(ROLE_IDS.map((role) => [role, ROLES[role].label])), engines: ENGINE_BINARIES, profiles: PROFILE_TIERS, models: STACK_MODELS, candidates: ROLE_CANDIDATES, runtimes, managed: MANAGED_RUNTIMES, shares, bindings: withSplashChat(PROFILE_MODEL_BINDINGS) };
 }
 
 const PROFILE_ORDER = PROFILE_IDS;
@@ -71,7 +78,7 @@ function quantization(model: CatalogModelLike): string {
 
 /** The model a tier starts for a role, with the role's stance there. One
  * rule for the profile matrix and the per-role tables. */
-function pick(catalog: ComponentsCatalog, profile: ProfileTier, role: RoleId): { stance: string; model?: CatalogModelLike } {
+function pick(catalog: ComponentsCatalog, profile: ProfileTier, role: RoleId): { stance: string; model?: CatalogModelLike; lane?: boolean } {
   const roleStance = stance(profile, role);
   if (roleStance === "not available") return { stance: roleStance };
   const modelRole = catalog.shares?.[role] ?? role;
@@ -81,7 +88,13 @@ function pick(catalog: ComponentsCatalog, profile: ProfileTier, role: RoleId): {
   const rowPins = catalog.models.filter((candidate) => candidate.role === rowRole && candidate.download?.sha256 && !candidate.component);
   const fitting = rowPins.filter((candidate) => fits(candidate, profile));
   const bound = catalog.bindings?.[profile.id]?.[rowRole];
-  return { stance: roleStance, model: fitting.find((candidate) => candidate.id === bound) ?? largest(fitting) };
+  const model = fitting.find((candidate) => candidate.id === bound) ?? largest(fitting);
+  if (role === HEAVY_ROLE && ownRolePins.length === 0) {
+    // Coding has no model of its own: when the chat model serves coding it is one more lane on the chat process.
+    const chat = pick(catalog, profile, PRIMARY_ROLE).model;
+    return { stance: roleStance, model: chat?.launch?.servesCoding ? chat : undefined, lane: Boolean(chat?.launch?.servesCoding) };
+  }
+  return { stance: roleStance, model };
 }
 
 const STANCE_WORDS: Record<string, string> = { resident: "always on", "on demand": "on demand", "installed only": "installed only" };
@@ -112,7 +125,7 @@ export function renderComponentsDoc(catalog: ComponentsCatalog): string {
       const chosen = pick(catalog, profile, role);
       if (chosen.stance === "not available") return "-";
       const words = STANCE_WORDS[chosen.stance] ?? chosen.stance;
-      return chosen.model ? `\`${chosen.model.id}\`, ${words}` : words;
+      return chosen.model ? `\`${chosen.model.id}\`, ${words}${chosen.lane ? " (a lane on the chat process)" : ""}` : words;
     }));
   }
   lines.push("");
@@ -124,7 +137,7 @@ export function renderComponentsDoc(catalog: ComponentsCatalog): string {
   lines.push("");
   row("Engine", "Runs", "Where", "When the Stack uses it"); row("---", "---", "---", "---");
   row("llama-server (llama.cpp)", "chat, coding, judge, router, embeddings, vision", "macOS on Apple silicon; Linux and Windows with an NVIDIA card", "The default on every profile. Also the fallback whenever another engine cannot start.");
-  row("Splash", "coding; chat when chosen", "macOS 26.4 or later on an M3 chip or newer, 36 GB or more (64 GB or more for coding)", "Coding where the Mac qualifies (about 124 tokens/s against 27.6 on llama-server, same weights). Chat only when chosen.");
+  row("Splash", "chat and coding with Qwen4", "macOS 26.4 or later on an M3 chip or newer, 36 GB or more", "Runs the Qwen4 chat model that p128 computers start, with coding as a second lane on the same process.");
   row("mlx-serve", "chat", "macOS on Apple silicon", "Only when chosen. It is the second chat engine.");
   row("oMLX", "chat", "macOS 15 or later on Apple silicon", "Only when chosen, never automatically. It generated faster than llama-server but made more tool-call mistakes in tests (15 of 70 tool names wrong against 65 of 70 right), so llama-server stayed the default.");
   lines.push("");
@@ -144,10 +157,10 @@ export function renderComponentsDoc(catalog: ComponentsCatalog): string {
     const shares = catalog.shares?.[role];
     if (shares) { lines.push(`Shares \`${shares}\`'s model and process unless bound elsewhere; the rows below are \`${shares}\`'s pins seen from this feature.`); lines.push(""); }
     if (role === "helper") { lines.push(`The admin page's chat assistant (HELPER-01). Not part of any machine profile: it runs the judge's pinned model \`${STACK_HELPER_MODEL_ID}\` (Qwen3-4B Q4_K_M, Apache-2.0) in a process of its own on llama-server, loaded by the first admin message and unloaded after \`stack.engines.helper.keep_warm_minutes\` idle (default 5). It is never on \`/v1\`. The bench that chose the model is \`docs/helper-bench.md\`; the model row is under judge.`); lines.push(""); continue; }
-    if (role === HEAVY_ROLE) { lines.push("Runs on its own on-demand process (not chat's): Splash on an Apple silicon Mac with an M3 chip or newer, 64 GB of memory or more and macOS 26.4 or later, and llama-server everywhere else and whenever Splash cannot start (`stack.engines.coding.engine`: auto, llama-server or splash). Started by the first coding request and unloaded after `stack.engines.coding.keep_warm_minutes` idle (default 15); the memory governor admits it as an on-demand item that yields to a picture, video or music job and never evicts a resident model. While a chat, voice or picture-reading request is answered it is paused for at most 120 s at a time (`stack.engines.coding.yield_to_chat`, default on), so chat stays as fast as when coding is idle."); lines.push(""); }
+    if (role === HEAVY_ROLE) { lines.push("Coding has no model or process of its own. Where the chat model serves coding (Qwen4 on p128), a coding request is one more lane on the chat process, so coding never loads a second engine or model. The `stack.engines.coding.engine` setting still picks llama-server or Splash for a profile whose chat model does not serve coding. Owner decision, December 2026."); lines.push(""); }
     const modelRole = shares ?? role;
     if (LLAMA_ROLES.has(role)) {
-      lines.push("Engine: llama-server by default (see Engines above).");
+      lines.push(SPLASH_LOCAL_CHAT_MODELS.length > 0 && (role === PRIMARY_ROLE || role === HEAVY_ROLE || role === "router") ? "Engine: llama-server by default (see Engines above). The Qwen4 chat model that p128 computers start runs on Splash." : "Engine: llama-server by default (see Engines above).");
       lines.push("");
     } else {
       // A tool pin (uv) serves the role its name maps to.
@@ -177,7 +190,7 @@ export function renderComponentsDoc(catalog: ComponentsCatalog): string {
       if (model) shown.add(model.id);
       const measured = model?.measured;
       const missing = modelCandidates.length > 0 ? `candidate (${modelCandidates.map((candidate) => candidate.name).join(", ")})` : "not yet";
-      row(profile.id, STANCE_WORDS[chosen.stance] ?? chosen.stance, model ? `\`${model.id}\`` : missing, model ? quantization(model) : "", model ? gb(model.download?.approx_bytes) : "", measured ? `${gb(measured.footprintBytes)} (${measured.hardware})` : model ? "not measured" : "", model?.license ?? "", model ? `${model.repo ?? "catalog"} @ ${(model.revision ?? "unknown").slice(0, 8)}` : "");
+      row(profile.id, STANCE_WORDS[chosen.stance] ?? chosen.stance, model ? `\`${model.id}\`${chosen.lane ? " (the chat model)" : ""}` : missing, model ? quantization(model) : "", model ? gb(model.download?.approx_bytes) : "", measured ? `${gb(measured.footprintBytes)} (${measured.hardware})` : model ? "not measured" : "", model?.license ?? "", model ? `${model.repo ?? "catalog"} @ ${(model.revision ?? "unknown").slice(0, 8)}` : "");
     }
     const alsoPinned = pinned.filter((model) => !shown.has(model.id));
     if (alsoPinned.length && shown.size > 0) {

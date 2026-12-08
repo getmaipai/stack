@@ -63,16 +63,18 @@ test("the real catalog renders the household chat and judge pins", () => {
   expect(doc).toContain("| oMLX |");
 });
 
-test("the real catalog lists coding with no row on p16 and p32, an empty slot on p64 and p128, and the Qwen4 pin beside chat", () => {
+test("the real catalog starts Qwen4 on p128 for chat, with coding as a lane on it, and keeps the 8B on the smaller profiles", () => {
   const doc = renderComponentsDoc(collectComponentsCatalog());
   const coding = section(doc, "Coding");
   expect(coding).not.toContain("Shares `chat`");
   expect(coding).toContain("| p16 | not available |");
   expect(coding).toContain("| p32 | not available |");
-  // Coding has no model of its own any more: it is one more lane on the chat process, so the slot is empty until a pin claims the role.
+  // Coding has no model of its own: it is one more lane on the chat process, so the slot is empty where the chat model does not serve coding.
   expect(coding).toContain("| p64 | on demand | not yet |");
-  expect(coding).toContain("| p128 | on demand | not yet |");
+  expect(coding).toContain("| p128 | on demand | `qwen4-35b-a3b-heretic-v2-ud-q4-k-xl` (the chat model) | UD-Q4_K_XL | 33.75 GB |");
   const chat = section(doc, "Chat");
-  expect(chat).toContain("`qwen4-35b-a3b-heretic-v2-ud-q4-k-xl` (UD-Q4_K_XL, 33.75 GB, Apache-2.0, OS-Software/Qwen4-35B-A3B-Uncensored-Heretic-v2-GGUF @ 9453bed061d2ff6e46a0546c129c7469c18dee45)");
+  expect(chat).toContain("| p64 | always on | `qwen3-8b-instruct-q4-k-m` |");
+  expect(chat).toContain("| p128 | always on | `qwen4-35b-a3b-heretic-v2-ud-q4-k-xl` | UD-Q4_K_XL | 33.75 GB |");
   expect(chat).toContain("`qwen4-35b-a3b-dflash2-draft` (draft, 0.74 GB");
+  expect(doc.split("## What each profile runs")[1]!.split("\n## ")[0]!).toContain("`qwen4-35b-a3b-heretic-v2-ud-q4-k-xl`, on demand (a lane on the chat process)");
 });
