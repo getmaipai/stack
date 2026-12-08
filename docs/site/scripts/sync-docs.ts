@@ -36,12 +36,19 @@ const clean = (s: string) => s.replace(/\[([^\]]+)\]\([^)]*\)/g, '$1').replace(/
 
 function convert(d: Doc): string {
   let body = readFileSync(join(docsRoot, d.src), 'utf8');
+  // A page may carry its own front matter (the decision pages do). Read the title from it and keep it out of the body.
+  const fm = body.match(/^---\n([\s\S]*?)\n---\n+/);
+  const fmTitle = fm?.[1].match(/^title:\s*"?(.+?)"?\s*$/m)?.[1];
+  if (fm) body = body.slice(fm[0].length);
   const h1 = body.match(/^# (.+)$/m);
-  const title = d.slug === 'user/index' ? 'User guide' : h1 ? clean(h1[1]) : d.slug;
+  const title = d.slug === 'user/index' ? 'User guide' : fmTitle ?? (h1 ? clean(h1[1]) : d.slug);
   body = body.replace(/^# .+\n+/m, '');
   const para = body.split(/\n\s*\n/).map((p) => p.trim()).find((p) => p && !/^(#|<|[-*>|]|\d+\.|```)/.test(p)) ?? '';
   let description = clean(para);
-  if (description.length > 160) description = description.slice(0, 157).replace(/\s+\S*$/, '') + '...';
+  if (d.src.startsWith('decisions/') && para) {
+    // The summary is shown once, as the subtitle under the title, in full.
+    body = body.replace(para, '').replace(/^\s+/, '');
+  } else if (description.length > 160) description = description.slice(0, 157).replace(/\s+\S*$/, '') + '...';
 
   if (d.ext === 'mdx') {
     body = body.replace(/<picture>\s*<source[^>]*srcset="\.\.\/images\/admin\/([^"]+)"[^>]*>\s*<img src="\.\.\/images\/admin\/([^"]+)" alt="([^"]*)"(?: width="(\d+)")?[^>]*>\s*<\/picture>/g,

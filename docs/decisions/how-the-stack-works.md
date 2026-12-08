@@ -1,66 +1,67 @@
 ---
 title: "How the Stack works"
 type: explanation
+audience: developer
 status: current
 date: 2026-12-08
 ---
 
-The Stack is the engine layer under MaiPai Home. It runs the local AI programs that chat, listen, speak and draw, and gives Home one address for all of them, so your household's AI stays on your own machines.
+`maipai-stack` is one Bun daemon on loopback port 8770 that runs the engines behind Home. It serves role routes at `/v1/*` and a control API at `/stack/v1/*`, supervises one process per role, and admits every load from measured memory.
 
-## What problem it solves
+## Process and API
 
-Local AI is a pile of parts. One program runs the chat model. Another turns speech into text. A third turns text into speech. A small model listens for the wake word, and a fourth draws pictures.
+The daemon is Bun with Hono, Zod routes through `@hono/zod-openapi`, and SQLite through Drizzle. It binds `127.0.0.1` only. launchd runs it on macOS (`com.maipai.stack`) and `systemd --user` on Linux (`maipai-stack.service`).
 
-Each part starts its own way, keeps its own files, needs its own slice of memory and breaks in its own way. Home should never have to know any of that.
+Wire shapes (reply headers, event envelope, health item, settings declaration) live in `@maipai/spec`, not here. The OpenAPI file in `docs/api/` is generated.
 
-Without the Stack, every product would carry its own copy of that knowledge. A child asking for a picture could then crash the family's chat.
+Every request is authenticated. Home sends `x-maipai-home-token`. The admin page uses a session. Other programs use an `mpk_` app key on the loopback listener, with no Home privileges.
 
-## What it does
+## Roles
 
-The Stack is one background service on the machine Home runs on. It also runs on the robot, where it uses the same configuration and the same API. It owns the processes Home launches to think, listen, speak, embed and generate.
+A role is a string with a declared wire shape and residency, set in `backend/src/roles.ts`: `chat`, `coding`, `judge`, `router`, `embed`, `rerank`, `vision`, `stt`, `tts`, `wakeword`, `image`, `video`, `music`. The request `model` field carries a role id, or a concrete model id when the caller must name one.
 
-A few terms help here:
+Every reply carries `x-maipai-engine`, `x-maipai-model` and `x-maipai-revision`. All three are `none` when no engine answered, including on a 503.
 
-- A role is a named job, such as `chat`, `embed`, `stt`, `tts` or `wakeword`. Later roles are `image`, `video` and `music`.
-- An engine is a program that does the work, such as llama-server or sherpa-onnx.
-- A model is the file of learned data an engine loads.
-- A pin fixes an engine build or model file by exact URL, revision and checksum, with its licence recorded.
-- A profile is a size class of the machine, set by its memory: p16, p32, p64 or p128.
+- An unbound role returns 503 with `{ error, role, state, offline_reason }`, never 404.
+- An unknown role or model returns 400 listing the role ids.
+- A model with incomplete provenance returns 409 naming the missing fields.
 
-The Stack sizes the machine and keeps one memory budget across every process it started. It keeps the previous build of each engine so an update can roll back. It reports state honestly: "ready" means a recent request through the public route succeeded with the expected identity. Health is a list of problems, each with one fix.
+Role state is `notInstalled | installed | loaded | ready | offline`. `ready` holds only while a real request or post-load check succeeded within `READY_TTL_MS` (one hour) and the process reported the expected identity.
 
-Today the household chat model is Qwen3 8B on p16 to p64, and Qwen4 on p128. The judge, a small model that checks answers, uses the chat process on p16. From p32 it has its own Qwen3 4B pin and process.
+## Engines and the supervisor
 
-## What it does not do
+An engine is `spawned` (pinned build, downloaded, run and restarted by the Stack), `managed` (a sidecar the Stack starts but does not compile, such as Pocket TTS in a pinned `uv` environment), or `url` (a read-only binding to a server the person runs, never started or updated by the Stack).
 
-- It has no interface of its own beyond one local admin page. Home draws the screens.
-- It knows no people. Anything that needs to know who is asking belongs to Home.
-- It holds no second copy of a Home feature, such as notifications, backups or the privacy page. It declares its facts as data and Home shows them.
-- It has no apps, packages or extension system. New engines and models enter only as pinned, recorded entries.
-- It does not control other tools such as Ollama or LM Studio. It never starts, stops or updates them.
+The supervisor holds one process per role binding. It guards generations so a reload never cuts a request in flight, and probes for a free port before launch. Load timeout is 60 s plus 60 s per GB of model, capped at 20 minutes.
 
-## The nine design principles
+A role is not `ready` until a real completion passes (with `enable_thinking: false`). On exit it restarts the process, records measured memory over the estimate, unloads when idle, and drains on stop. Only a failed health probe retires an engine. A live engine's 5xx passes through unchanged.
 
-1. Roles, not models: Home asks for a role, and the Stack maps it to an engine and a model.
-2. Hosts are engines, never the platform: any engine can be swapped behind one stable contract without changing Home.
-3. One caller, Home: the Stack serves Home and nothing else.
-4. One residency budget, owned here: sizing, memory pressure, admission and eviction live in the Stack alone.
-5. Provenance before selection: source, revision, licence, checksum and engine identity are recorded before a model can be chosen.
-6. Honest state, one feed: every reported state comes from a check the Stack ran, and one event feed carries every change.
-7. Zero phone-home, with the outbound list as data: the Stack declares every outbound endpoint, and no MaiPai-run service sits in the path.
-8. Same shape on every OS, Mac first: only the engine list differs by platform.
-9. Measured, not assumed: sizing decisions come from observed process peaks and the kernel's own pressure signal, never from file sizes.
+## Models and provenance
 
-## How a request flows
+A model record holds `id`, `roles`, `source`, `revision`, `sha256`, `sizeBytes`, `licence`, `engineRequirements`, `modelPath` and the measured footprint and context. A model is selectable only after its checksum is verified and its licence recorded.
 
-1. Home sends a request for a role, such as `chat`, to the Stack's one address. The address speaks the OpenAI-shaped format.
-2. The Stack maps that role to an engine and a model. Home never names either.
-3. The Stack checks that the model file is present and matches its pin, and that the process fits in the memory budget.
-4. The engine runs the request, and the Stack supervises it.
-5. The answer returns to Home with a header that names the engine and model that produced it.
+The pull route refuses a request without `url`, `sha256`, `licence` and `revision` before downloading a byte. A corrupt file raises `stored-blob-checksum-mismatch` and is never marked verified. Files use the Hugging Face cache layout under `data/models/hub`.
+
+## Memory admission
+
+The governor alone decides admission for processes the Stack launched. Until a model's first measured load, its peak is the file size times 1.3 (llama-server) or 1.4 (MLX servers).
+
+A load starts when available memory minus the requested peak still leaves the working margin (4, 8, 12 and 20 GB on p16, p32, p64 and p128), and the loaded total stays under the cap. The cap is total memory minus an 8 GB OS margin, or Metal's recommended working set, whichever is smaller.
+
+One generator runs at a time. A request that does not fit queues with a position or is refused with a reason. Three identical refusals raise `admission-refused-repeatedly`. Reserved roles (`chat`, `judge`, `router`, `embed`, `stt`, `tts`, `wakeword`) are never restarted for memory growth. Idle JIT models unload after 600 s, least recently used first under pressure.
+
+## Health and updates
+
+Health is one keyed list. An item has `code`, `severity`, `since`, `cause` and an optional `fix`. Home calls `POST /stack/v1/health/{code}/fix` and the Stack runs the repair.
+
+An engine update stages the verified archive beside the current tag, drains the role (up to 60 s, then SIGTERM, then SIGKILL after 10 s), flips the `current` link, and requires `/health` and the post-load completion to pass before routing. A failed swap relinks the previous tag and raises `failed-swap`. Model updates arrive as a new revision beside the old one, only on Home's call.
+
+## Settings
+
+Every setting is declared once in `backend/src/settings.ts` and served on `GET /stack/v1/settings`. Keys marked `needs_restart` stay pending until the next start.
 
 ## Where to go next
 
-- [Decisions](index.md)
-- [What the Stack supports](../components.md)
-- [Integration contract](../integrations.md)
+- [What the Stack supports](../components.md): engines, models and profiles.
+- [Integration contract](../integrations.md): every route, header and event.
+- [Decisions](index.md): why each choice was made.
