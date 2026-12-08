@@ -215,6 +215,7 @@ const RENAMED_KEYS: Record<string, string> = {
 };
 
 export function migrateRenamedSettingKeys(): number {
+  dropValuesCache();
   let moved = 0;
   for (const [oldKey, newKey] of Object.entries(RENAMED_KEYS)) {
     for (const [oldState, newState] of [["inEffect", "in_effect"], ["pending", "pending"]] as const) {
@@ -231,6 +232,7 @@ export function migrateRenamedSettingKeys(): number {
 }
 export const REMOVED_KEYS = ["stack.memory.model_budget_bytes", "stack.memory.reserve_gb", "modelBudgetBytes", "stack.storage.warn_free_gb", "stack.storage.critical_free_gb"] as const;
 export function removeRetiredSettingKeys(): number {
+  dropValuesCache();
   let removed = 0;
   for (const key of REMOVED_KEYS) for (const state of ["in_effect", "pending", "inEffect"] as const) {
     const rowKey = `settings.${key}.${state}`;
@@ -243,8 +245,8 @@ removeRetiredSettingKeys();
 
 function metaKey(key: string, state: "in_effect" | "pending"): string { return `settings.${key}.${state}`; }
 /** settingValues() is called on every status read, governor tick and request (selectedModel, processRoleFor), and rebuilding every declared setting cost about 3 ms. The map is kept until any setting row changes through this file, and for at most one second otherwise. */
-let valuesCache: { at: number; value: Record<string, SettingValue> } | null = null;
-const dropValuesCache = (): void => { valuesCache = null; };
+var valuesCache: { at: number; value: Record<string, SettingValue> } | null = null;
+function dropValuesCache(): void { valuesCache = null; }
 function read(key: string): string | null { return db.select({ value: meta.value }).from(meta).where(eq(meta.key, key)).get()?.value ?? null; }
 function write(key: string, value: unknown): void { dropValuesCache(); db.insert(meta).values({ key, value: JSON.stringify(value) }).onConflictDoUpdate({ target: meta.key, set: { value: JSON.stringify(value) } }).run(); }
 /** What goes to disk: a secret's ciphertext, anything else as is. */
