@@ -10,6 +10,8 @@ is published yet. This file tracks what either picks up.
 ## [Unreleased]
 
 ### Next release
+**Qwen4 only (2026-12-08).** Removed the Flash Next 177B, Huihui Qwen3.6 35B, Qwen3.6 35B, Huihui Qwen3.8 27B and Qwen3.8 27B coding models and their drafts and projectors from the catalog (they are in the retired list, so Tidy frees an upgraded machine's copies), and removed the Home coding mode (`/stack/v1/coding/mode`, `stack.engines.coding.home_mode`) and the Max level of chat and coding. Coding rides Qwen4's chat lanes.
+
 
 - Memory for AI on the AI and models page is one row per graphics card and one sentence; system memory and the rest sit behind "Details" (pins `@maipai/ui` 0.5.869).
 

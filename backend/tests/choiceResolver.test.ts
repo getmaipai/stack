@@ -20,7 +20,7 @@ import type { CategoryId } from "@/lib/choicesSchema";
 const GIB = 1_073_741_824;
 const hw = (gb: number): HardwareInfo => ({ platform: "darwin", arch: "arm64", totalRamGb: gb, cpuCount: 8, isAppleSilicon: true, unifiedMemoryGb: gb, cudaDevices: [], freeDiskBytes: 1e12, osVersion: "test" });
 const EIGHT = "qwen3-8b-instruct-q4-k-m";
-const HUIHUI = "qwen3-6-35b-a3b-huihui-abliterated-q4-k-m";
+const HUIHUI = "qwen4-35b-a3b-heretic-v2-ud-q4-k-xl";
 let installedParts = new Set<string>();
 let loadFails = new Set<string>();
 let startedWith: string[] = [];
@@ -167,11 +167,6 @@ test("the voice engine follows the stored pick without a restart of the Stack, a
   expect(activeTtsChoice().requested).toBe("pocket");
 });
 
-test("Max chat refuses a model coding mode cannot start, instead of saving a choice that changes nothing", async () => {
-  const refused = await choices("PUT", "/chat/max", { model: EIGHT, install: false });
-  expect(refused.status).toBe(409);
-  expect(await refused.json()).toMatchObject({ code: "not_runnable_at_level", error: expect.stringContaining("Flash Next") });
-});
 
 test("a level switched off runs nothing: a picture or clip asked for without a model is told so, and a pick that is not installed leaves the old default", async () => {
   writePicks(withPick({}, "p128", "pictures", "boost", { model: "off" }));

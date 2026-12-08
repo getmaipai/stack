@@ -16,18 +16,18 @@
     "p32.needed_bytes": 44302299055,
     "p32.home_required_free_bytes": 3176323277,
     "p32.ai_required_free_bytes": 49033267826,
-    "p64.required_free_bytes": 195377408111,
+    "p64.required_free_bytes": 171001498367,
     "p64.minimum_required_free_bytes": 37445360338,
-    "p64.everything_required_free_bytes": 318762926729,
-    "p64.needed_bytes": 163958729171,
+    "p64.everything_required_free_bytes": 267723890297,
+    "p64.needed_bytes": 143645471051,
     "p64.home_required_free_bytes": 3176323277,
-    "p64.ai_required_free_bytes": 192201084835,
-    "p128.required_free_bytes": 228223960707,
-    "p128.minimum_required_free_bytes": 71260479323,
-    "p128.everything_required_free_bytes": 813538187349,
-    "p128.needed_bytes": 191243063806,
+    "p64.ai_required_free_bytes": 167825175091,
+    "p128.required_free_bytes": 221620553158,
+    "p128.minimum_required_free_bytes": 89032981518,
+    "p128.everything_required_free_bytes": 648632681838,
+    "p128.needed_bytes": 185740224182,
     "p128.home_required_free_bytes": 3176323277,
-    "p128.ai_required_free_bytes": 225047637430
+    "p128.ai_required_free_bytes": 218444229881
   },
   "tiers": {
     "p16": {
@@ -1287,26 +1287,6 @@
           "minors_only": false
         },
         {
-          "id": "chat-splash-qwen36-abliterated",
-          "label": "Qwen3.6 35B A3B (Huihui)",
-          "note": "Optional chat model run by Splash, with its speed-up files. Install both, then choose it in Settings.",
-          "kind": "model",
-          "need": "optional",
-          "selectable": true,
-          "download_bytes": 22219272240,
-          "installed_bytes": 22219272240,
-          "peak_temp_bytes": 0,
-          "model_ids": [
-            "qwen3-6-35b-a3b-huihui-abliterated-q4-k-m",
-            "qwen3-6-35b-a3b-huihui-abliterated-dflash2-draft"
-          ],
-          "engines": [],
-          "installed": false,
-          "basis": "pins",
-          "feature": "chat",
-          "minors_only": false
-        },
-        {
           "id": "judge",
           "label": "Qwen3 4B",
           "note": "A second, smaller AI that double-checks answers.",
@@ -1323,26 +1303,6 @@
           "installed": false,
           "basis": "pins",
           "feature": null,
-          "minors_only": false
-        },
-        {
-          "id": "coding",
-          "label": "Qwen3.8 27B",
-          "note": "The model that writes code for the coding tools you connect. Its Max level uses the Max chat model, chosen under Chat.",
-          "kind": "model",
-          "need": "recommended",
-          "selectable": true,
-          "download_bytes": 20313258120,
-          "installed_bytes": 20313258120,
-          "peak_temp_bytes": 0,
-          "model_ids": [
-            "qwen3.8-27b-ud-q4-k-m",
-            "qwen3.8-27b-dflash2-draft"
-          ],
-          "engines": [],
-          "installed": false,
-          "basis": "pins",
-          "feature": "coding",
           "minors_only": false
         },
         {
@@ -2341,11 +2301,11 @@
         }
       ],
       "default": {
-        "download_bytes": 153411745562,
-        "installed_bytes": 157093394700,
+        "download_bytes": 133098487442,
+        "installed_bytes": 136780136580,
         "peak_temp_bytes": 6865334471,
-        "needed_bytes": 163958729171,
-        "required_free_bytes": 195377408111
+        "needed_bytes": 143645471051,
+        "required_free_bytes": 171001498367
       },
       "minimum": {
         "download_bytes": 26542381277,
@@ -2355,18 +2315,17 @@
         "required_free_bytes": 37445360338
       },
       "everything": {
-        "download_bytes": 247472134476,
-        "installed_bytes": 254780656659,
+        "download_bytes": 204939604116,
+        "installed_bytes": 212248126299,
         "peak_temp_bytes": 13026138738,
-        "needed_bytes": 267806795397,
-        "required_free_bytes": 318762926729
+        "needed_bytes": 225274265037,
+        "required_free_bytes": 267723890297
       },
       "measured_on": "2026-10-17",
       "default_selected": [
         "home",
         "chat",
         "judge",
-        "coding",
         "embed",
         "rerank",
         "stt",
@@ -2409,57 +2368,17 @@
         },
         {
           "id": "chat",
-          "label": "Chat AI (Qwen3.6 35B A3B (Huihui))",
+          "label": "Chat AI (Qwen4 35B A3B (Heretic v2))",
           "note": "The AI you talk to.",
           "kind": "model",
           "need": "required",
           "selectable": false,
-          "download_bytes": 22219272240,
-          "installed_bytes": 22219272240,
-          "peak_temp_bytes": 0,
-          "model_ids": [
-            "qwen3-6-35b-a3b-huihui-abliterated-q4-k-m",
-            "qwen3-6-35b-a3b-huihui-abliterated-dflash2-draft"
-          ],
-          "engines": [],
-          "installed": false,
-          "basis": "pins",
-          "feature": "chat",
-          "minors_only": false
-        },
-        {
-          "id": "chat-splash-qwen4-heretic",
-          "label": "Qwen4 35B A3B (Heretic v2)",
-          "note": "Optional chat model run by Splash, with its speed-up files. Install both, then choose it in Settings.",
-          "kind": "model",
-          "need": "optional",
-          "selectable": true,
           "download_bytes": 37029690736,
           "installed_bytes": 37029690736,
           "peak_temp_bytes": 0,
           "model_ids": [
             "qwen4-35b-a3b-heretic-v2-ud-q4-k-xl",
             "qwen4-35b-a3b-dflash2-draft"
-          ],
-          "engines": [],
-          "installed": false,
-          "basis": "pins",
-          "feature": "chat",
-          "minors_only": false
-        },
-        {
-          "id": "chat-splash-qwen38-flash-next",
-          "label": "Qwen3.8 Flash Next 177B (Huihui)",
-          "note": "Optional chat model run by Splash, with its speed-up files. Install both, then choose it in Settings.",
-          "kind": "model",
-          "need": "optional",
-          "selectable": true,
-          "download_bytes": 94888724232,
-          "installed_bytes": 94888724232,
-          "peak_temp_bytes": 0,
-          "model_ids": [
-            "qwen3-8-flash-next-177b-huihui-abliterated-iq4-xs",
-            "qwen3-8-flash-next-177b-dflash2-draft"
           ],
           "engines": [],
           "installed": false,
@@ -2504,26 +2423,6 @@
           "installed": false,
           "basis": "pins",
           "feature": null,
-          "minors_only": false
-        },
-        {
-          "id": "coding",
-          "label": "Qwen3.8 27B",
-          "note": "The model that writes code for the coding tools you connect. Its Max level uses the Max chat model, chosen under Chat.",
-          "kind": "model",
-          "need": "recommended",
-          "selectable": true,
-          "download_bytes": 20313258120,
-          "installed_bytes": 20313258120,
-          "peak_temp_bytes": 0,
-          "model_ids": [
-            "qwen3.8-27b-ud-q4-k-m",
-            "qwen3.8-27b-dflash2-draft"
-          ],
-          "engines": [],
-          "installed": false,
-          "basis": "pins",
-          "feature": "coding",
           "minors_only": false
         },
         {
@@ -3741,25 +3640,25 @@
         }
       ],
       "default": {
-        "download_bytes": 181475862213,
-        "installed_bytes": 184904484501,
+        "download_bytes": 175973022589,
+        "installed_bytes": 179401644877,
         "peak_temp_bytes": 6338579305,
-        "needed_bytes": 191243063806,
-        "required_free_bytes": 228223960707
+        "needed_bytes": 185740224182,
+        "required_free_bytes": 221620553158
       },
       "minimum": {
-        "download_bytes": 54979825822,
-        "installed_bytes": 56907878417,
+        "download_bytes": 69790244318,
+        "installed_bytes": 71718296913,
         "peak_temp_bytes": 2971025222,
-        "needed_bytes": 59878903639,
-        "required_free_bytes": 71260479323
+        "needed_bytes": 74689322135,
+        "required_free_bytes": 89032981518
       },
       "everything": {
-        "download_bytes": 657481089346,
-        "installed_bytes": 666399479807,
+        "download_bytes": 520059834754,
+        "installed_bytes": 528978225215,
         "peak_temp_bytes": 13858811580,
-        "needed_bytes": 680258291387,
-        "required_free_bytes": 813538187349
+        "needed_bytes": 542837036795,
+        "required_free_bytes": 648632681838
       },
       "measured_on": "2026-10-17",
       "default_selected": [
@@ -3767,7 +3666,6 @@
         "chat",
         "vision",
         "judge",
-        "coding",
         "embed",
         "rerank",
         "stt",

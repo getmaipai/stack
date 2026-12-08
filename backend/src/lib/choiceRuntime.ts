@@ -9,11 +9,9 @@ import { partDef } from "@/lib/partDefs";
 import { categoryOfRole, defOf, levelName, type CategoryDef } from "@/lib/choiceCategories";
 import { decide, liveEnv, type Intended, type ResolverEnv } from "@/lib/choiceResolver";
 import type { ChoiceTier } from "@/lib/choicesStore";
-import { currentHomeMode } from "@/lib/homeMode";
 import { reducedChatForcesLight } from "@/lib/reducedChat";
 import { activeTtsChoice, loadedModelId, selectableModel, selectedModel, ttsEngineInEffect } from "@/lib/supervisor";
 import { TTS_ENGINES } from "@/speech/ttsEngines";
-import { codingModeHeavy } from "@/lib/splashStore";
 import { componentInstalledNow } from "@/lib/components";
 import { DEFAULT_FAMILY, familyInstalled, installedFamilies, isFamilyId } from "@/images/models";
 import { qualityOfModelName, videoGen, VIDEO_SPECS } from "@/video/videoGen";
@@ -68,9 +66,9 @@ export function runningFor(env: ResolverEnv, def: CategoryDef, tier: ChoiceTier,
 
 /** The level a process role is serving right now: chat is Standard, Reduced while the swap is on, Max while coding mode is on. */
 export function activeLevelOf(role: RoleId): ChoiceTier {
-  if (role === PRIMARY_ROLE || role === "judge" || role === "router") return reducedChatForcesLight() ? "reduced" : currentHomeMode() === HEAVY_ROLE ? "max" : "standard";
+  if (role === PRIMARY_ROLE || role === "judge" || role === "router") return reducedChatForcesLight() ? "reduced" : "standard";
   const own = categoryOfRole(role);
-  if (own?.follows?.max || own?.heavyAt?.max) return currentHomeMode() === HEAVY_ROLE ? "max" : "standard";
+  if (own?.follows?.max) return "standard";
   return "standard";
 }
 
@@ -83,11 +81,6 @@ function processRunning(env: ResolverEnv, def: CategoryDef, tier: ChoiceTier, in
   const next = selectedModel(role)?.id ?? null;
   const serving = loaded ?? next;
   if (!wanted) return { active, model: serving, answering: false, reason: null };
-  if (def.heavyAt?.[tier] || def.follows?.[tier]) {
-    const heavy = codingModeHeavy().pin.id;
-    const answering = heavy === wanted;
-    return { active, model: heavy, answering, reason: answering ? null : `Coding mode runs ${name(heavy, env)}: ${name(wanted, env)} is chosen for Max but cannot start (it is not installed with its draft, or coding mode cannot run it).` };
-  }
   if (serving === wanted) return { active, model: serving, answering: true, reason: null };
   // Why the chosen model is not the one answering.
   const startable = selectableModel(role, wanted) !== null;

@@ -92,7 +92,7 @@ test("the real list names Z-Image-Turbo as an optional picture model on a 128 GB
   expect(z.full_bytes).toBe(diskTotalsFor(plan, [row.id]).download_bytes);
   expect(pins).toBeGreaterThan(32e9);
   expect(pins).toBeLessThan(35e9);
-  expect(list.components.every((c) => c.id && c.label && !c.label.includes("—"))).toBe(true);
+  expect(list.components.every((c) => c.id && c.label && !c.label.includes("\u2014"))).toBe(true);
 });
 
 test("a smaller computer cannot install Z-Image-Turbo and is told why; the install route refuses it", async () => {
@@ -364,24 +364,24 @@ test("the install route takes the accepted licence in its body and refuses witho
   rmSync(join(dataDir, "licence-acceptances.json"), { force: true });
 });
 
-test("the coding model is a removable component on p128 and p64 (not required), and unsupported on p32 (CODE-STACK-01 S1)", async () => {
+// Owner decision 2026-12-08: coding is one more lane on the chat process, so the Qwen4 lineup is the p128 chat pick and the 8B stays the smaller tiers' one.
+test("the Qwen4 chat model is a component on p128 and p64, required only where the tier plans it, and unsupported on p32", async () => {
   __setComponentUnitsForTests(null);
   for (const gb of [128, 64]) {
     const list = await listComponents(hw({ unifiedMemoryGb: gb, totalRamGb: gb }));
-    const coding = list.components.find((c) => c.id === "qwen3.8-27b-ud-q4-k-m")!;
-    expect(coding).toBeDefined();
-    expect(coding.requirement).toBe("optional");
-    expect(coding.plan_need).toBe("recommended");
-    // On Apple silicon the unit carries Splash's 3.8 GB draft beside the model (S5a); elsewhere the model alone.
-    expect(coding.full_bytes).toBe(process.platform === "darwin" && process.arch === "arm64" ? 16_464_440_224 + 3_848_817_896 : 16_464_440_224);
-    expect(coding.install_block).toBeNull();
-    // The chat models are still required; the coding model is the only coding row.
-    // p128 plans the 35B Huihui (and leaves the 8B out of its preset, so the 8B is removable there); p64 still plans the 8B.
-    expect(list.components.find((c) => c.id === (gb === 128 ? "qwen3-6-35b-a3b-huihui-abliterated-q4-k-m" : "qwen3-8b-instruct-q4-k-m"))!.requirement).toBe("required");
+    const qwen4 = list.components.find((c) => c.id === "qwen4-35b-a3b-heretic-v2-ud-q4-k-xl")!;
+    expect(qwen4).toBeDefined();
+    expect(qwen4.requirement).toBe(gb === 128 ? "required" : "optional");
+    expect(qwen4.plan_need).toBe(gb === 128 ? "required" : null);
+    // Splash's draft rides beside the model inside the same unit.
+    expect(qwen4.full_bytes).toBe(36_239_364_384 + 790_326_352);
+    expect(qwen4.install_block).toBeNull();
+    // The tier's own chat model is still required; p128 leaves the 8B out of its preset, so the 8B is optional there.
+    expect(list.components.find((c) => c.id === (gb === 128 ? "qwen4-35b-a3b-heretic-v2-ud-q4-k-xl" : "qwen3-8b-instruct-q4-k-m"))!.requirement).toBe("required");
     if (gb === 128) expect(list.components.find((c) => c.id === "qwen3-8b-instruct-q4-k-m")!.requirement).toBe("optional");
   }
   const small = await listComponents(hw({ unifiedMemoryGb: 32, totalRamGb: 32 }));
-  expect(small.components.find((c) => c.id === "qwen3.8-27b-ud-q4-k-m")!.requirement).toBe("unsupported");
+  expect(small.components.find((c) => c.id === "qwen4-35b-a3b-heretic-v2-ud-q4-k-xl")!.requirement).toBe("unsupported");
 });
 
 // ---- INSTALL-EVERYTHING-01: every picture model the Stack can run is a component Settings can install ----
@@ -393,7 +393,7 @@ test("every picture family has a component of its own, sized by its install-plan
   const planRows = new Set(diskPlanForTier("p128")!.rows.map((row) => row.id));
   // A component's row is the plan row named for it, or (where the tier's lineup swaps a part, as p128 does for pictures and voice) the row that holds its model.
   const planned = new Set(diskPlanForTier("p128")!.rows.flatMap((row) => row.model_ids));
-  const left = new Set(["flux3-image-klein", "voxcpm2-bf16", "chatterbox-turbo-fp16", "qwen3-6-35b-a3b-huihui-abliterated-q4-k-m"]);
+  const left = new Set(["flux3-image-klein", "voxcpm2-bf16", "chatterbox-turbo-fp16", "qwen4-35b-a3b-heretic-v2-ud-q4-k-xl"]);
   for (const [component, row] of Object.entries(DISK_ROW)) if (ids.has(component) && !left.has(component)) expect([component, planRows.has(row)]).toEqual([component, true]);
   for (const component of left) expect(planned.has(component)).toBe(component !== "chatterbox-turbo-fp16");
   const ernie = (await listComponents(hw())).components.find((c) => c.id === "ernie-image-turbo")!;

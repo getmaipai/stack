@@ -45,8 +45,8 @@ test("a 128 GB computer recommends the owner's lineup at every level", async () 
   const read = await view(128);
   expect(read.profile).toBe("p128");
   expect(table(read.categories, CATEGORIES)).toEqual({
-    chat: { reduced: "qwen3-4b-q4-k-m", standard: "qwen3-6-35b-a3b-huihui-abliterated-q4-k-m", boost: "qwen3.8-27b-ud-q4-k-m", max: "qwen3-8-flash-next-177b-huihui-abliterated-iq4-xs" },
-    coding: { standard: "qwen3.8-27b-ud-q4-k-m", max: "qwen3-8-flash-next-177b-huihui-abliterated-iq4-xs" },
+    chat: { reduced: "qwen3-4b-q4-k-m", standard: "qwen4-35b-a3b-heretic-v2-ud-q4-k-xl" },
+    coding: { standard: null },
     pictures: { standard: "flux3-image-klein", boost: "flux3-image-klein", max: "flux3-image-klein" },
     video: { standard: "ltx-2-5-q8-distilled-mlx", boost: "ltx-2-5-q8-distilled-mlx", max: "ltx-2-5-bf16-distilled-mlx-max" },
     music: { standard: "ace-step-1-5-turbo", boost: null, max: null },
@@ -60,8 +60,8 @@ test("a 128 GB computer recommends the owner's lineup at every level", async () 
 // what each level uses), with the governor's ledger set the way a 128 GB hub holds it.
 const GIB = 1_073_741_824;
 const LINEUP = {
-  chat: { reduced: "qwen3-4b-q4-k-m", standard: "qwen3-6-35b-a3b-huihui-abliterated-q4-k-m", boost: "qwen3.8-27b-ud-q4-k-m", max: "qwen3-8-flash-next-177b-huihui-abliterated-iq4-xs" },
-  coding: { standard: "qwen3.8-27b-ud-q4-k-m", max: "qwen3-8-flash-next-177b-huihui-abliterated-iq4-xs" },
+  chat: { reduced: "qwen3-4b-q4-k-m", standard: "qwen4-35b-a3b-heretic-v2-ud-q4-k-xl" },
+  coding: { standard: null },
   pictures: { standard: "flux3-image-klein", boost: "flux3-image-klein", max: "flux3-image-klein" },
   video: { standard: "ltx-2-5-q8-distilled-mlx", boost: "ltx-2-5-q8-distilled-mlx", max: "ltx-2-5-bf16-distilled-mlx-max" },
   music: { standard: "ace-step-1-5-turbo", boost: null, max: null },
@@ -100,14 +100,14 @@ test("with the hub's resident set loaded (the 35B's Splash budget, judge, embedd
 
 test("the 128 GB planner counts the 35B as the resident chat model; smaller computers keep the 8B", () => {
   const chatOf = (gb: number) => recommend({ hardware: hw(gb) }).custom_recommended!.plan.roles.find((role) => role.role === "chat")!.model;
-  expect(chatOf(128)).toBe("qwen3-6-35b-a3b-huihui-abliterated-q4-k-m");
+  expect(chatOf(128)).toBe("qwen4-35b-a3b-heretic-v2-ud-q4-k-xl");
   for (const gb of [16, 32, 64, 96]) expect(chatOf(gb)).toBe("qwen3-8b-instruct-q4-k-m");
 });
 
 test("64 GB and 32 GB computers keep their own recommendations", async () => {
   expect(table((await view(64)).categories, CATEGORIES)).toEqual({
-    chat: { reduced: "qwen3-4b-q4-k-m", standard: "qwen3-8b-instruct-q4-k-m", boost: "qwen3.8-27b-ud-q4-k-m", max: null },
-    coding: { standard: "qwen3.8-27b-ud-q4-k-m", max: null },
+    chat: { reduced: "qwen3-4b-q4-k-m", standard: "qwen3-8b-instruct-q4-k-m" },
+    coding: { standard: null },
     pictures: { standard: "flux3-image-klein", boost: "minimax-h3-image", max: null },
     video: {},
     music: { standard: "ace-step-1-5-turbo", boost: null, max: null },
@@ -116,7 +116,7 @@ test("64 GB and 32 GB computers keep their own recommendations", async () => {
     wakeword: { standard: "wakeword" },
   });
   expect(table((await view(32)).categories, ["chat", "pictures", "voice"])).toEqual({
-    chat: { reduced: "qwen3-4b-q4-k-m", standard: "qwen3-8b-instruct-q4-k-m", boost: null, max: null },
+    chat: { reduced: "qwen3-4b-q4-k-m", standard: "qwen3-8b-instruct-q4-k-m" },
     pictures: { standard: "minimax-h3-image", boost: "z-image-turbo", max: null },
     voice: { reduced: "pocket-tts-english", standard: "pocket-tts-english" },
   });
@@ -126,7 +126,7 @@ test("the models the 128 GB lineup dropped are still offered and still resolve a
   const read = await view(128);
   const dropped: Array<[string, string, string]> = [
     ["voice", "standard", "chatterbox-turbo-fp16"], ["voice", "standard", "pocket-tts-english"], ["voice", "reduced", "pocket-tts-english"],
-    ["chat", "standard", "qwen3-8b-instruct-q4-k-m"], ["chat", "standard", "qwen3-8-27b-huihui-abliterated-iq4-xs"],
+    ["chat", "standard", "qwen3-8b-instruct-q4-k-m"],
     ["pictures", "standard", "flux2-klein-4b"], ["pictures", "standard", "minimax-h3-image"], ["pictures", "boost", "minimax-h3-image"], ["pictures", "max", "qwen-image-2512-q8"],
     ["video", "standard", "minimax-h3"],
   ];

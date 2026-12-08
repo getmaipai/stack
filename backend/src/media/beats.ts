@@ -1,4 +1,4 @@
-import { readFileSync, rmSync } from "node:fs";
+import { readFileSync, rmSync } from "@/lib/fs";
 import { join } from "node:path";
 import type { Runner } from "./run";
 

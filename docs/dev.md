@@ -3105,3 +3105,16 @@ One step per poll, and only the steps the job needs (the shortest prefix that fi
 **Setting.** `stack.memory.shrink_for_waiting_jobs` (boolean, default on, advanced, live, section memory). Off: the old rules hold exactly, including the yielding model's race. The ladder applies to every caller (household, dev, test), because the refused Max render came from a dev script. Fresh installs get it on with nothing to set.
 
 **Tests.** `tests/shrinkLadder.test.ts` (10, fake ledger and fake hands): Boost with a warm coding model, the old race with the setting off, Max refused at once with the setting off, Max for dev and household made to fit by Reduced plus one pause, never-fit only past the whole ladder, the full ladder down to chat off and back in reverse with a failed check tried again, the quiet window and a busy role, a refused step skipped and no step while another job runs, and the setting turned off mid-job still bringing every role back. Turning the setting off never strands a shrunk role: the restore half keeps running until the ladder is empty.
+
+## Qwen4 is the only chat and coding model (owner decision, 2026-12-08)
+
+Qwen4 35B-A3B Heretic v2 (`qwen4-35b-a3b-heretic-v2-ud-q4-k-xl`, 4 lanes of 262,144) answers chat and coding. This supersedes every older section above that names the
+Qwen3.8 27B coding model, Flash Next 177B, the Max chat swap, the Huihui 35B and 27B chat models, or the Home coding mode.
+
+- **Removed from the catalog** (and listed in `retiredModels.ts`, so Tidy frees an upgraded machine's copies): `qwen3-8-flash-next-177b-huihui-abliterated-iq4-xs` and `-dflash2-draft`,
+  `qwen3-6-35b-a3b-huihui-abliterated-q4-k-m` and its draft, `qwen3-6-35b-a3b-ud-q4-k-xl` and its projector, `qwen3-8-27b-huihui-abliterated-iq4-xs` and its projector,
+  `qwen3.8-27b-ud-q4-k-m` and `qwen3.8-27b-dflash2-draft`. To bring one back, take its repository and revision from `retiredModels.ts` and the git history of `modelCatalog.ts`.
+- **Kept:** Qwen4 and its draft, `qwen3-8b-instruct` (the tier fallback and Reduced chat), `qwen3-4b` (judge and Helper), `qwen3-vl-4b-instruct` (vision), the embed, rerank, speech and picture models.
+- **Coding has no model of its own.** `coding` is a role that rides the chat engine's lanes (CODER-ON-CHAT-01). No profile binds a coding model.
+- **Gone:** the Home mode transaction (`homeMode.ts`, `homeModeRuntime.ts`, `GET/POST /stack/v1/coding/mode`, the `stack.engines.coding.home_mode` setting), `codingModeHeavy`,
+  the Max level of chat and coding (`heavyAt`), and the Splash coding-mode launch branch.

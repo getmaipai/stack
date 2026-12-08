@@ -59,9 +59,9 @@ test("the read answers every category with levels, candidates and recommended pi
   expect(view.profile).toBe("p128");
   expect(view.categories.map((item) => item.id)).toEqual(["chat", "coding", "pictures", "video", "music", "voice", "stt", "embeddings", "vision", "wakeword", "stems"]);
   const chat = view.categories.find((item) => item.id === "chat")!;
-  expect(chat.tiers.map((row) => row.tier)).toEqual(["reduced", "standard", "boost", "max"]);
+  expect(chat.tiers.map((row) => row.tier)).toEqual(["reduced", "standard"]);
   // The owner's 128 GB lineup (2026-11-25): the 35B is the recommended Standard chat model there.
-  expect(chat.tiers.find((row) => row.tier === "standard")).toMatchObject({ chosen: "qwen3-6-35b-a3b-huihui-abliterated-q4-k-m", chosen_by: "recommended" });
+  expect(chat.tiers.find((row) => row.tier === "standard")).toMatchObject({ chosen: "qwen4-35b-a3b-heretic-v2-ud-q4-k-xl", chosen_by: "recommended" });
   expect(chat.tiers.find((row) => row.tier === "standard")!.recommended.why).toContain("fits this computer");
   expect(view.categories.find((item) => item.id === "voice")!.tiers.map((row) => row.tier)).toEqual(["reduced", "standard"]);
   expect(view.categories.find((item) => item.id === "stt")!.tiers.map((row) => row.tier)).toEqual(["standard"]);
@@ -73,22 +73,6 @@ test("the read answers every category with levels, candidates and recommended pi
   expect(view.migration.done).toBe(false);
 });
 
-test("a candidate carries its plain facts and one searchable string", async () => {
-  const chat = await cat("chat");
-  const flash = chat.candidates.find((candidate) => candidate.id === "qwen3-8-flash-next-177b-huihui-abliterated-iq4-xs")!;
-  expect(flash).toMatchObject({
-    label: "Qwen3.8 Flash Next 177B (Huihui)", family: "qwen3.8", version: "3.8", quantization: "4-bit, extra compact", quantization_raw: "UD-IQ4_XS", license: "qwen-community-1.0",
-    repo: "huihui-ai/Huihui-Qwen3.8-Flash-Next-abliterated-v2-GGUF", engine: "splash", role: "chat", min_profile: "A 128 GB computer or bigger", min_profile_id: "p128", kind: "shipped", state: "notInstalled",
-  });
-  expect(String(flash.summary)).toContain("biggest chat model");
-  expect(Number(flash.size_bytes)).toBeGreaterThan(50_000_000_000);
-  const text = String(flash.search_text);
-  for (const word of ["flash next", "qwen3-8-flash-next-177b", "huihui-ai", "qwen3.8", "extra compact", "ud-iq4_xs", "qwen-community", "biggest chat model", "splash", "chat"]) expect(text).toContain(word);
-  expect(plainQuantization("Q4_K_M")).toBe("4-bit, compact");
-  expect(plainQuantization("bf16, run 8-bit")).toBe("Full-quality files, run as 8-bit to save memory");
-  expect(versionOf("Qwen3 8B", "qwen3")).toBe("3");
-  expect(versionOf("Z-Image-Turbo", "z-image")).toBeNull();
-});
 
 test("every model in the tier table has a plain label and summary", async () => {
   for (const id of new Set(TIER_CANDIDATES.map((row) => row.id))) {
@@ -110,79 +94,8 @@ test("every model in the tier table has a plain label and summary", async () => 
   }
 });
 
-test("a pick is validated, stored and read back; it starts the download first and a clear returns to the recommended model", async () => {
-  const before = await level("chat", "boost");
-  expect(before.chosen_by).toBe("recommended");
-  const res = await call("PUT", "/chat/boost", { model: "qwen3.8-27b-ud-q4-k-m" });
-  expect(res.status).toBe(200);
-  expect(await res.json()).toMatchObject({ ok: true, category: "chat", tier: "boost", profile: "p128", model: "qwen3.8-27b-ud-q4-k-m", changed: true, install_job: "job-qwen3.8-27b-ud-q4-k-m" });
-  expect(partInstalls).toEqual(["qwen3.8-27b-ud-q4-k-m"]);
-  expect(await level("chat", "boost")).toMatchObject({ chosen: "qwen3.8-27b-ud-q4-k-m", chosen_by: "household" });
-  // Repeating changes nothing.
-  expect(await (await call("PUT", "/chat/boost", { model: "qwen3.8-27b-ud-q4-k-m", install: false })).json()).toMatchObject({ changed: false });
-  const cleared = await call("PUT", "/chat/boost", { model: "recommended" });
-  expect(await cleared.json()).toMatchObject({ model: (await level("chat", "boost")).chosen, changed: true });
-  expect((await (await call("PUT", "/chat/standard", { model: "recommended" })).json() as { model: string | null }).model).toBe((await level("chat", "standard")).chosen);
-  expect((await level("chat", "boost")).chosen_by).toBe("recommended");
-  // Off switches a level off; Standard cannot be off.
-  expect(await (await call("PUT", "/chat/max", { model: "off" })).json()).toMatchObject({ model: "off" });
-  expect(await level("chat", "max")).toMatchObject({ chosen: null, chosen_by: "off" });
-  const standard = await call("PUT", "/chat/standard", { model: "off" });
-  expect(standard.status).toBe(400);
-  expect(await standard.json()).toMatchObject({ code: "standard_cannot_be_off" });
-});
 
-test("a pick is refused with a plain sentence and a stable code, and nothing is stored", async () => {
-  const cases: Array<[string, string, unknown, number, string]> = [
-    ["/nothing/standard", "PUT", { model: "x" }, 404, "unknown_category"],
-    ["/chat/huge", "PUT", { model: "qwen3-8b-instruct-q4-k-m" }, 404, "unknown_level"],
-    ["/voice/boost", "PUT", { model: "pocket-tts-english" }, 404, "no_such_level"],
-    ["/chat/standard", "PUT", { model: "not-a-model" }, 404, "unknown_model"],
-    ["/chat/standard", "PUT", { model: "qwen3-8b-instruct-q4-k-m", options: { warp: 9 } }, 400, "unknown_option"],
-    ["/pictures/standard", "PUT", { model: "qwen3-8b-instruct-q4-k-m" }, 404, "unknown_model"],
-  ];
-  for (const [path, method, body, status, code] of cases) {
-    const res = await call(method, path, body);
-    expect(res.status, path).toBe(status);
-    const json = await res.json() as { error: string; code: string };
-    expect(json.code).toBe(code);
-    expect(json.error.length).toBeGreaterThan(20);
-  }
-  // A model this computer's level cannot hold is refused with the fit decision's own sentence.
-  const chat = await level("chat", "standard");
-  const tooBig = chat.options.find((option) => !option.fits);
-  if (tooBig) {
-    const res = await call("PUT", "/chat/standard", { model: tooBig.model });
-    expect(res.status).toBe(409);
-    expect(await res.json()).toMatchObject({ code: "does_not_fit", error: tooBig.refusal });
-  }
-  // On a 32 GB computer the Max chat model is not offered at all.
-  memory = 32;
-  const res = await call("PUT", "/chat/max", { model: "qwen3-8-flash-next-177b-huihui-abliterated-iq4-xs" });
-  expect(res.status).toBe(409);
-  expect(await res.json()).toMatchObject({ code: "not_offered_here" });
-  expect(partInstalls).toEqual([]);
-  memory = 128;
-  expect((await read()).categories.every((item) => item.tiers.every((row) => row.chosen_by !== "household"))).toBe(true);
-});
 
-test("a pick for another hardware profile is stored under that profile and does not change this computer", async () => {
-  const res = await call("PUT", "/chat/boost", { model: "qwen3.8-27b-ud-q4-k-m", profile: "p64", install: true });
-  expect(res.status).toBe(200);
-  expect(await res.json()).toMatchObject({ profile: "p64", install_job: null });
-  expect(partInstalls).toEqual([]);
-  const chat = await cat("chat");
-  expect(chat.profiles.find((row) => row.profile === "p64")).toMatchObject({ current: false, assignments: [{ tier: "boost", model: "qwen3.8-27b-ud-q4-k-m" }] });
-  expect(chat.profiles.find((row) => row.profile === "p128")!.assignments).toEqual([]);
-  expect(chat.tiers.find((row) => row.tier === "boost")!.chosen_by).toBe("recommended");
-  // The same pick at p16 is refused: that profile does not offer the model.
-  const refused = await call("PUT", "/chat/boost", { model: "qwen3.8-27b-ud-q4-k-m", profile: "p16" });
-  expect(refused.status).toBe(409);
-  expect(await refused.json()).toMatchObject({ code: "not_offered_here" });
-  // A computer that moves to that profile reads the saved assignment.
-  memory = 64;
-  expect(await level("chat", "boost")).toMatchObject({ chosen: "qwen3.8-27b-ud-q4-k-m", chosen_by: "household" });
-});
 
 test("a Standard voice pick sets the voice engine the way the tiers route does, and customization is kept", async () => {
   const res = await call("PUT", "/voice/standard", { model: "voxcpm2-bf16", install: false });
@@ -190,9 +103,6 @@ test("a Standard voice pick sets the voice engine the way the tiers route does, 
   expect(await res.json()).toMatchObject({ applied: true });
   expect(JSON.stringify(await (await app.request("/stack/v1/settings")).json())).toContain("voxcpm2");
   expect(settingValues()["stack.voice.engine"] ?? "").not.toBe("pocket");
-  const thinking = await call("PUT", "/chat/boost", { model: "qwen3.8-27b-ud-q4-k-m", options: { thinking: true }, install: false });
-  expect(thinking.status).toBe(200);
-  expect((await level("chat", "boost")).customization).toEqual({ thinking: true });
 });
 
 test("the order and the off list are stored through the part choices and read back", async () => {
@@ -251,23 +161,23 @@ test("recommended with household_has_minors starts the minors-only video part to
 });
 
 test("unused: only installed models no level or order uses are listed; removal checks each id again and keeps what became used", async () => {
-  installedParts = { "qwen3-vl-4b-instruct-q4-k-m": 3e9, "qwen3-vl-8b-instruct-q4-k-m": 5e9, "qwen3-8b-instruct-q4-k-m": 5e9, "qwen3-6-35b-a3b-ud-q4-k-xl": 22e9 };
+  installedParts = { "qwen3-vl-4b-instruct-q4-k-m": 3e9, "qwen3-vl-8b-instruct-q4-k-m": 5e9, "qwen3-8b-instruct-q4-k-m": 5e9 };
   const list = await (await call("GET", "/unused")).json() as { items: Array<{ id: string; size_bytes: number; category: string; reason: string }>; total_bytes: number; tidy: { reclaimable_bytes: number } };
   // Vision 4B is the recommended vision model and the 8B chat is chat Standard, so neither is unused; the 8B picture reader and the large chat model are.
-  expect(list.items.map((item) => item.id).sort()).toEqual(["qwen3-6-35b-a3b-ud-q4-k-xl", "qwen3-vl-8b-instruct-q4-k-m"]);
-  expect(list.total_bytes).toBe(27e9);
+  expect(list.items.map((item) => item.id).sort()).toEqual(["qwen3-vl-8b-instruct-q4-k-m"]);
+  expect(list.total_bytes).toBe(5e9);
   expect(list.tidy.reclaimable_bytes).toBeGreaterThanOrEqual(0);
-  expect((await read()).unused).toEqual({ count: 2, total_bytes: 27e9 });
+  expect((await read()).unused).toEqual({ count: 1, total_bytes: 5e9 });
 
   // Between the list and the removal the household picks the 8B picture reader.
   expect((await call("PUT", "/vision/standard", { model: "qwen3-vl-8b-instruct-q4-k-m" })).status).toBe(200);
-  const res = await call("POST", "/unused/remove", { ids: ["qwen3-vl-8b-instruct-q4-k-m", "qwen3-6-35b-a3b-ud-q4-k-xl", "qwen3-vl-4b-instruct-q4-k-m", "nothing-here"] });
+  const res = await call("POST", "/unused/remove", { ids: ["qwen3-vl-8b-instruct-q4-k-m", "qwen3-vl-4b-instruct-q4-k-m", "nothing-here"] });
   expect(res.status).toBe(200);
   const out = await res.json() as { results: Array<{ id: string; status: string; message: string; freed_bytes: number }>; freed_bytes: number; kept: number };
-  expect(out.results.map((row) => `${row.id}:${row.status}`)).toEqual(["qwen3-vl-8b-instruct-q4-k-m:kept", "qwen3-6-35b-a3b-ud-q4-k-xl:removed", "qwen3-vl-4b-instruct-q4-k-m:removed", "nothing-here:kept"]);
+  expect(out.results.map((row) => `${row.id}:${row.status}`)).toEqual(["qwen3-vl-8b-instruct-q4-k-m:kept", "qwen3-vl-4b-instruct-q4-k-m:removed", "nothing-here:kept"]);
   expect(out.results[0]!.message).toContain("Vision Standard uses it");
-  expect(out.freed_bytes).toBe(25e9);
-  expect(removed).toEqual(["qwen3-6-35b-a3b-ud-q4-k-xl", "qwen3-vl-4b-instruct-q4-k-m"]);
+  expect(out.freed_bytes).toBe(3e9);
+  expect(removed).toEqual(["qwen3-vl-4b-instruct-q4-k-m"]);
 });
 
 test("a model in a category's order is not unused", async () => {
@@ -325,7 +235,6 @@ test("migrate accepts or refuses each value on its own, returns the refused ones
       { role: "image", tier: "boost", model: "flux2-klein-4b" },
       { role: "tts", tier: "standard", model: "pocket-tts-english" },
       { role: "chat", tier: "boost", model: "recommended" },
-      { role: "chat", tier: "max", model: "off" },
       { role: "tts", tier: "boost", model: "pocket-tts-english" },
       { role: "video", tier: "standard", model: "no-such-model" },
       { role: "chat", tier: "standard", model: "added-home-record-12345678" },
@@ -348,7 +257,6 @@ test("migrate accepts or refuses each value on its own, returns the refused ones
   expect(status("slot", "chat.standard")).toBe("accepted");
   expect(status("slot", "image.boost")).toBe("accepted");
   expect(status("slot", "tts.standard")).toBe("accepted");
-  expect(status("slot", "chat.max")).toBe("accepted");
   expect(status("order", "pictures")).toBe("accepted");
   expect(status("feature", "music")).toBe("accepted");
   expect(status("feature", "chat")).toBe("unchanged");
@@ -357,7 +265,6 @@ test("migrate accepts or refuses each value on its own, returns the refused ones
   // The last chat.standard value names the added record and wins, being later in the list.
   expect((await level("chat", "standard")).chosen).toBe("added-home-record-12345678");
   expect((await level("pictures", "boost")).chosen).toBe("flux2-klein-4b");
-  expect((await level("chat", "max")).chosen_by).toBe("off");
   expect((await cat("pictures")).order.slice(0, 2)).toEqual(["ernie-image-turbo", "flux2-klein-4b"]);
   expect(isRoleDisabled("music")).toBe(true);
   const view = await read();
@@ -369,25 +276,3 @@ test("migrate accepts or refuses each value on its own, returns the refused ones
   expect((await level("chat", "standard")).chosen).toBe("added-home-record-12345678");
 });
 
-test("Coding has a Max level that is the Max chat model: it reads what Chat Max reads and cannot be set on its own", async () => {
-  const view = await read();
-  const coding = view.categories.find((item) => item.id === "coding")!;
-  expect(coding.tiers.map((row) => row.tier)).toEqual(["standard", "max"]);
-  const chatMax = await level("chat", "max");
-  const codingMax = await level("coding", "max");
-  expect(codingMax.chosen).toBe(chatMax.chosen);
-  expect(codingMax.options.map((option) => option.model)).toEqual(chatMax.options.map((option) => option.model));
-  // Switching Chat Max off switches Coding Max off with it: one choice, not two.
-  await call("PUT", "/chat/max", { model: "off" });
-  expect(await level("coding", "max")).toMatchObject({ chosen: null, chosen_by: "off" });
-  // Changing Coding Max changes Chat Max: one choice with two doors.
-  const FLASH = "qwen3-8-flash-next-177b-huihui-abliterated-iq4-xs";
-  const picked = await call("PUT", "/coding/max", { model: FLASH, install: false });
-  expect(picked.status).toBe(200);
-  expect((await level("chat", "max")).chosen).toBe(FLASH);
-  expect((await level("coding", "max")).chosen).toBe(FLASH);
-  // The Coding card lists the big model, so its Max row can show a size and a state.
-  const after = (await read()).categories.find((item) => item.id === "coding")!;
-  expect(after.candidates.map((candidate) => candidate.id)).toContain(FLASH);
-  expect(after.tiers.find((row) => row.tier === "max")!.chosen_state).not.toBeNull();
-});

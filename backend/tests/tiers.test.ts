@@ -16,7 +16,7 @@ describe("tier resolver", () => {
     }
     const reduced = resolveTier({ category: "chat", tier: "reduced", profile: "p128", roomBytes: 72 * GB });
     expect(slots.find((row) => row.category === "chat" && row.tier === "reduced")?.peak_bytes).toBe(reduced?.peakBytes);
-    expect(slots.filter((row) => row.peak_bytes !== null).map(({ category, tier }) => `${category}:${tier}`)).toEqual(["chat:reduced", "chat:standard", "chat:boost", "chat:max", "pictures:standard", "pictures:boost", "pictures:max", "video:standard", "video:boost", "video:max", "music:standard", "voice:reduced", "voice:standard", "stems:standard"]);
+    expect(slots.filter((row) => row.peak_bytes !== null).map(({ category, tier }) => `${category}:${tier}`)).toEqual(["chat:reduced", "chat:standard", "pictures:standard", "pictures:boost", "pictures:max", "video:standard", "video:boost", "video:max", "music:standard", "voice:reduced", "voice:standard", "stems:standard"]);
     // p16 has the streaming MiniMax H3-Image as its Standard picture candidate (H3-IMAGE-STACK-01); nothing else but chat, voice and stems.
     expect(budgetSlots("p16", 12 * GB).filter((row) => row.peak_bytes !== null).every((row) => row.category === "chat" || row.category === "voice" || row.category === "stems" || (row.category === "pictures" && row.tier === "standard" && row.model === "minimax-h3-image"))).toBe(true);
     expect(budgetSlots("p16", 12 * GB).some((row) => row.category === "video" || row.category === "music")).toBe(false);
@@ -31,9 +31,7 @@ describe("tier resolver", () => {
     expect(resolveTier({ category: "pictures", tier: "standard", profile: "p32", roomBytes: 20 * GB, slot: { model: "flux2-klein-4b" } })?.model).toBe("flux2-klein-4b");
     const chat64 = resolveLadder("chat", "p64", 40 * GB);
     expect(chat64[0]?.resolved?.model).toBe("qwen3-8b-instruct-q4-k-m");
-    expect(chat64[1]?.resolved?.model).toBe("qwen3.8-27b-ud-q4-k-m");
-    expect(chat64[1]?.resolved?.options).toEqual({ thinking: true });
-    expect(chat64[1]?.hidden).toBe(false);
+    expect(chat64[1]?.resolved).toBeNull();
     const pic64 = resolveLadder("pictures", "p64", 40 * GB);
     expect(pic64[0]?.resolved?.model).toBe("minimax-h3-image");
     // Boost picks the same MiniMax H3-Image as Standard, so the ladder collapses the rung (Z-Image stays a pickable Boost candidate).
@@ -50,9 +48,8 @@ describe("tier resolver", () => {
     for (const category of ["chat", "pictures", "video", "music", "voice"] as const) {
       expect(resolveLadder(category, "p128", 72 * GB).some((row) => row.resolved !== null)).toBe(true);
     }
-    expect(resolveTier({ category: "chat", tier: "max", profile: "p128", roomBytes: 76 * GB })?.model).toBe("qwen3-8-flash-next-177b-huihui-abliterated-iq4-xs");
-    expect(resolveTier({ category: "chat", tier: "max", profile: "p128", roomBytes: 72 * GB })).toBeNull();
-    expect(resolveTier({ category: "chat", tier: "max", profile: "p128", roomBytes: 67 * GB, reducedFreedBytes: 9 * GB })?.model).toBe("qwen3-8-flash-next-177b-huihui-abliterated-iq4-xs");
+    // The Max chat swap is gone: no chat model is offered at Max however much room there is.
+    expect(resolveTier({ category: "chat", tier: "max", profile: "p128", roomBytes: 100 * GB })).toBeNull();
   });
 
   test("video Standard needs 0.6 R to hold the measured LTX-2.5 and Wan figures, Boost holds LTX-2.5, and Max lists the LTX profile", () => {
@@ -82,7 +79,7 @@ describe("tier resolver", () => {
   test("collapses equal pins and leaves option switches visible", () => {
     const same = resolveLadder("pictures", "p64", 40 * GB, { standard: { model: "minimax-h3-image" }, boost: { model: "minimax-h3-image" } });
     expect(same[1]?.hiddenReason).toBe("same_as_below");
-    const different = resolveLadder("chat", "p64", 40 * GB);
+    const different = resolveLadder("pictures", "p64", 40 * GB, { standard: { model: "minimax-h3-image" }, boost: { model: "z-image-turbo" } });
     expect(different[1]?.hiddenReason).toBeNull();
   });
 
@@ -162,14 +159,8 @@ describe("tier candidate lists for the slot dialog", () => {
     expect(customPickRefusal({ ...pick, tier: "boost", roomBytes: 40 * GB, reducedFreedBytes: 100 * GB })).toBe("This needs 62 GB. Boost keeps Home free, so it can't hold it. Use Max.");
   });
 
-  test("a vetting-only model is catalogued but never resolved or offered", () => {
-    const vetting = TIER_CANDIDATES.filter((candidate) => candidate.vetting);
-    expect(vetting.map((candidate) => candidate.id)).toEqual(["qwen3-6-35b-a3b-ud-q4-k-xl"]);
-    const ladder = resolveLadder("chat", "p128", 72 * GB).map((row) => row.resolved?.model);
-    expect(ladder).not.toContain("qwen3-6-35b-a3b-ud-q4-k-xl");
-    const ids = tierCandidateLists("chat", "p128", 72 * GB).flatMap((level) => level.candidates.map((row) => row.id));
-    expect(ids).not.toContain("qwen3-6-35b-a3b-ud-q4-k-xl");
-    expect(resolveTier({ category: "chat", tier: "standard", profile: "p128", roomBytes: 72 * GB, slot: { model: "qwen3-6-35b-a3b-ud-q4-k-xl" } })).toBeNull();
+  test("no catalogued model is vetting-only", () => {
+    expect(TIER_CANDIDATES.filter((candidate) => candidate.vetting)).toEqual([]);
   });
 });
 
@@ -188,13 +179,3 @@ describe("voice candidates name their engine (VOICE-VOXCPM2-01)", () => {
   });
 });
 
-// PRESET-AUDIT-01: the uncensored 27B chat model is a part the Stack serves for chat, so a chooser must be able to offer it: an admin's Standard pick on p64 and p128, never the recommended one, and never planned automatically.
-test("the Huihui 27B chat model is a Standard candidate on p64 and p128 and is never the recommended pick", async () => {
-  const { TIER_CANDIDATES } = await import("@/lib/tiers");
-  const { PLANNER_EXCLUDED_CHAT } = await import("@/lib/profilePlanner");
-  const rows = TIER_CANDIDATES.filter((item) => item.id === "qwen3-8-27b-huihui-abliterated-iq4-xs");
-  expect(rows.map((row) => ({ category: row.category, profiles: row.profiles, tiers: row.tiers }))).toEqual([{ category: "chat", profiles: ["p64"], tiers: ["standard"] }, { category: "chat", profiles: ["p128"], tiers: ["standard"] }]);
-  expect(PLANNER_EXCLUDED_CHAT).toContain("qwen3-8-27b-huihui-abliterated-iq4-xs");
-  const standard = TIER_CANDIDATES.filter((item) => item.category === "chat" && item.tiers.includes("standard") && item.profiles.includes("p128"));
-  expect(standard[0]!.id).not.toBe("qwen3-8-27b-huihui-abliterated-iq4-xs");
-});

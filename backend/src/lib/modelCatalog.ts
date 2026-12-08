@@ -20,208 +20,6 @@ export const STACK_CHAT_8B_MODEL: CatalogModelLike = {
   },
 };
 
-// MODEL-SWITCH-01 / CHAT-TPS-04 (2026-10-21): Qwen3.6-35B-A3B, an optional
-// chat model an admin installs and chooses in Home Settings, Models. It is
-// not bound to any tier.
-// Mixture of experts, 35B stored and 3B active per token, 40 layers (10
-// full-attention layers beside 30 Gated DeltaNet layers), 2 KV heads,
-// 262,144 context, Apache-2.0 on the card. Unsloth's GGUF repository,
-// pinned to one revision; sha256 and sizes are the repository's git-lfs
-// oids. The template reasons by default; the engine's `--reasoning off`
-// (every chat launch) turns that off, and a request's own
-// `chat_template_kwargs: { enable_thinking: true }` turns it back on for
-// one turn. The model has no `/nothink` soft switch. Sampling is the
-// card's non-thinking set. The F16 projector (0.9 GB) loads beside the
-// weights in the one chat process, so the model reads pictures.
-const QWEN36_35B_REPO = "unsloth/Qwen3.6-35B-A3B-GGUF";
-const QWEN36_35B_REVISION = "a483e9e6cbd595906af30beda3187c2663a1118c";
-export const STACK_CHAT_QWEN36_35B_PROJECTOR: CatalogModelLike = {
-  id: "qwen3-6-35b-a3b-mmproj-f16",
-  role: "chat",
-  component: "projector",
-  repo: QWEN36_35B_REPO,
-  license: "Apache-2.0",
-  revision: QWEN36_35B_REVISION,
-  engine: "llama-server",
-  sizing: { profile: "p64", quantization: "F16" },
-  download: {
-    url: hfUrl(`${QWEN36_35B_REPO}/resolve/${QWEN36_35B_REVISION}/mmproj-F16.gguf`),
-    sha256: "8971ee4f331ff0a4c609374f32984b3d4e6dc086c0aa35f1d637fad1829e887f",
-    approx_bytes: 899_283_680,
-  },
-};
-export const STACK_CHAT_QWEN36_35B_MODEL: CatalogModelLike = {
-  id: "qwen3-6-35b-a3b-ud-q4-k-xl",
-  role: "chat",
-  repo: QWEN36_35B_REPO,
-  license: "Apache-2.0",
-  revision: QWEN36_35B_REVISION,
-  engine: "llama-server",
-  sizing: { profile: "p64", quantization: "UD-Q4_K_XL" },
-  download: {
-    url: hfUrl(`${QWEN36_35B_REPO}/resolve/${QWEN36_35B_REVISION}/Qwen3.6-35B-A3B-UD-Q4_K_XL.gguf`),
-    sha256: "707a55a8a4397ecde44de0c499d3e68c1ad1d240d1da65826b4949d1043f4450",
-    approx_bytes: 22_360_456_160,
-  },
-  imageInput: { projector: STACK_CHAT_QWEN36_35B_PROJECTOR.id },
-  launch: { imageMaxTokens: 2560 },
-  sampling: { temperature: 0.7, top_p: 0.8, top_k: 20, presence_penalty: 1.5, source: "Qwen/Qwen3.6-35B-A3B model card, non-thinking (instruct) sampling" },
-};
-
-// Optional uncensored chat model: huihui-ai's abliterated Qwen3.8-27B GGUF
-// (UD-IQ4_XS), which replaced the HauhauCS Aggressive Q4_K_P build on
-// 2026-10-27 after a short side-by-side on this Mac (same answers on
-// reasoning, facts, tool calls and refusals; 3.5 GB smaller file). An admin
-// installs it on purpose and chooses it in Home Settings; no tier binds or
-// downloads it. Home's age and surface gates still apply. The file and
-// projector hashes below are the repository's git-lfs oids, one revision.
-const QWEN38_UNCENSORED_REPO = "huihui-ai/Huihui-Qwen3.8-27B-abliterated-GGUF";
-const QWEN38_UNCENSORED_REVISION = "1c69098e9c32db6dc06fc48f1d6cc75ad07da89e";
-export const STACK_CHAT_QWEN38_UNCENSORED_PROJECTOR: CatalogModelLike = {
-  id: "qwen3-8-27b-huihui-abliterated-mmproj-bf16",
-  role: "chat",
-  component: "projector",
-  repo: QWEN38_UNCENSORED_REPO,
-  license: "Apache-2.0",
-  revision: QWEN38_UNCENSORED_REVISION,
-  engine: "llama-server",
-  sizing: { profile: "p64", quantization: "BF16" },
-  download: {
-    url: hfUrl(`${QWEN38_UNCENSORED_REPO}/resolve/${QWEN38_UNCENSORED_REVISION}/mmproj-model-bf16.gguf`),
-    sha256: "c9a09064683620bea3d3bfed5d4462e1a97a7d2fff7e5045d6862a0a85eeb5b5",
-    approx_bytes: 931_145_888,
-  },
-};
-export const STACK_CHAT_QWEN38_UNCENSORED_MODEL: CatalogModelLike = {
-  id: "qwen3-8-27b-huihui-abliterated-iq4-xs",
-  role: "chat",
-  repo: QWEN38_UNCENSORED_REPO,
-  license: "Apache-2.0",
-  revision: QWEN38_UNCENSORED_REVISION,
-  engine: "llama-server",
-  sizing: { profile: "p64", quantization: "UD-IQ4_XS" },
-  download: {
-    url: hfUrl(`${QWEN38_UNCENSORED_REPO}/resolve/${QWEN38_UNCENSORED_REVISION}/Huihui-Qwen3.8-27B-abliterated-UD-IQ4_XS.gguf`),
-    sha256: "d83adbbbaace8acdfcfe28004f779326176b9df00b4ec99dc6c24d749723d3b9",
-    approx_bytes: 14_403_496_864,
-  },
-  imageInput: { projector: STACK_CHAT_QWEN38_UNCENSORED_PROJECTOR.id },
-  launch: { imageMaxTokens: 2560 },
-  sampling: { temperature: 0.7, top_p: 0.8, top_k: 20, presence_penalty: 1.5, source: "Qwen/Qwen3.8-27B model card, instruct/non-thinking sampling (the fine-tune's base model)" },
-};
-
-// Optional Huihui Qwen3.6-35B-A3B abliterated chat model, served by Splash,
-// which requires a DFlash2 draft. Like the dense model above, an admin installs
-// it on purpose and chooses it in Settings; no tier binds or downloads it. Splash 1.6.1 measured a 21 GB
-// resident footprint at 32k context (7x faster to first token than the dense
-// 27B on a 5.5k-token Home prompt). The dense Huihui Qwen3.8-27B above stays
-// installable and selectable.
-const QWEN36_HUIHUI_35B_REPO = "mradermacher/Huihui-Qwen3.6-35B-A3B-abliterated-GGUF";
-const QWEN36_HUIHUI_35B_REVISION = "0693fc2b47f66380f4b568b01e05195d22edd3a2";
-export const STACK_CHAT_QWEN36_HUIHUI_35B_ABLITERATED_MODEL: CatalogModelLike = {
-  id: "qwen3-6-35b-a3b-huihui-abliterated-q4-k-m",
-  role: "chat",
-  repo: QWEN36_HUIHUI_35B_REPO,
-  license: "Apache-2.0",
-  revision: QWEN36_HUIHUI_35B_REVISION,
-  engine: "splash",
-  companions: ["qwen3-6-35b-a3b-huihui-abliterated-dflash2-draft"],
-  sizing: { profile: "p64", quantization: "Q4_K_M" },
-  download: {
-    url: hfUrl(`${QWEN36_HUIHUI_35B_REPO}/resolve/${QWEN36_HUIHUI_35B_REVISION}/Huihui-Qwen3.6-35B-A3B-abliterated.Q4_K_M.gguf`),
-    sha256: "fbaa4eb3e2365abffd495c5efa7df88c2b2a5088ba32cd2895973d130991e92b",
-    approx_bytes: 21_166_758_784,
-  },
-  sampling: { temperature: 0.7, top_p: 0.8, top_k: 20, presence_penalty: 1.5, source: "Qwen/Qwen3.6-35B-A3B model card, non-thinking sampling" },
-};
-
-const QWEN36_HUIHUI_35B_DRAFT_REPO = "incoai/Qwen3.6-35B-A3B-DFlash2";
-const QWEN36_HUIHUI_35B_DRAFT_REVISION = "51ef7b6923ad6c14cb1bb41c37a9041446496ab6";
-export const STACK_CHAT_QWEN36_HUIHUI_35B_ABLITERATED_DRAFT: CatalogModelLike = {
-  id: "qwen3-6-35b-a3b-huihui-abliterated-dflash2-draft",
-  role: "chat",
-  component: "draft",
-  repo: QWEN36_HUIHUI_35B_DRAFT_REPO,
-  license: "Apache-2.0",
-  revision: QWEN36_HUIHUI_35B_DRAFT_REVISION,
-  engine: "splash",
-  sizing: { profile: "p64", quantization: "BF16" },
-  download: {
-    url: hfUrl(`${QWEN36_HUIHUI_35B_DRAFT_REPO}/resolve/${QWEN36_HUIHUI_35B_DRAFT_REVISION}/model.safetensors`),
-    sha256: "d1f16c0ff85afbe6166fabfae998af3ec16fa11da87da4391b5e0e0a7c796a4d",
-    approx_bytes: 1_052_513_456,
-    directory: "Qwen3.6-35B-A3B-DFlash2",
-    files: [
-      { path: "config.json", sha256: "86d2e8e57e7c70bb867240708d00c0535ae9ed3c828dbdcb21584471c7bbce59", bytes: 1_291 },
-      { path: "model.safetensors", sha256: "d1f16c0ff85afbe6166fabfae998af3ec16fa11da87da4391b5e0e0a7c796a4d", bytes: 1_052_513_456 },
-    ],
-  },
-};
-
-// Optional Huihui Qwen3.8 Flash Next 177B abliterated chat model, the Max chat
-// model, served by Splash with its DFlash2 draft (measured 2026-11-21 on a
-// 128 GB M5 Max, Splash 1.7.0: 70 GB in memory at a 32K window, 74 GB after
-// long code replies, 81 tokens/s, first token 1.13 s on a 6,400-token prompt).
-// Splash keeps about 27 GB of the 94 GB of weights on the SSD, so only the rest
-// counts as resident. The GGUF is split in three parts (a split GGUF is one
-// model, Splash reads the parts from one folder): the three parts are one
-// directory model, each part pinned by size and sha256 (git-lfs oids). It runs
-// alone (Max drains the other loads first), is never a tier's recommended
-// model and is never installed by default. Licence: Qwen community licence.
-const FLASH_NEXT_REPO = "huihui-ai/Huihui-Qwen3.8-Flash-Next-abliterated-v2-GGUF";
-const FLASH_NEXT_REVISION = "cbc7fba13f1939ac3fa42b18d77ccf43847d74ef";
-const FLASH_NEXT_FOLDER = "unsloth-UD-IQ4_XS";
-const FLASH_NEXT_PARTS: Array<{ path: string; sha256: string; bytes: number }> = [
-  { path: `${FLASH_NEXT_FOLDER}/Qwen3.8-Flash-Next-UD-IQ4_XS-00001-of-00003.gguf`, sha256: "5ce89370720f8bf90890f439361282104c1aa1482d4013bb9a50923e758e71a4", bytes: 10_946_624 },
-  { path: `${FLASH_NEXT_FOLDER}/Qwen3.8-Flash-Next-UD-IQ4_XS-00002-of-00003.gguf`, sha256: "ede87d3bd3e354d43f0e710b2df6791d3479e396847e53adbe2b48be7ba6d663", bytes: 49_835_229_856 },
-  { path: `${FLASH_NEXT_FOLDER}/Qwen3.8-Flash-Next-UD-IQ4_XS-00003-of-00003.gguf`, sha256: "f8aa8bd7ba134b3b7fe4fc95b9131fc8f6678ace374a0fa6e632225031665995", bytes: 43_836_407_744 },
-];
-export const STACK_CHAT_QWEN38_FLASH_NEXT_MODEL: CatalogModelLike = {
-  id: "qwen3-8-flash-next-177b-huihui-abliterated-iq4-xs",
-  role: "chat",
-  repo: FLASH_NEXT_REPO,
-  license: "qwen-community-1.0",
-  revision: FLASH_NEXT_REVISION,
-  engine: "splash",
-  // 2026-11-21, provisional: 5 of 5 on a five-task repo coding check 81 tokens/s, 70 to 74 GB at 32K. Coding mode loads it when it and its draft are installed, and the everyday coding model (Qwen3.8 27B) when they are not; the window stays at the pinned 32K (larger windows are unmeasured).
-  modeVerdict: "offer_with_limits",
-  companions: ["qwen3-8-flash-next-177b-dflash2-draft"],
-  sizing: { profile: "p128", quantization: "UD-IQ4_XS" },
-  // The window Splash was measured and budgeted at; the chat launch honours it instead of the window setting.
-  launch: { contextLength: 32_768 },
-  download: {
-    // The first part names the pin (the weights file of a directory model); `files` holds all three, which a re-install verifies and fetches one by one.
-    url: hfUrl(`${FLASH_NEXT_REPO}/resolve/${FLASH_NEXT_REVISION}/${FLASH_NEXT_PARTS[0]!.path}`),
-    sha256: FLASH_NEXT_PARTS[0]!.sha256,
-    approx_bytes: FLASH_NEXT_PARTS.reduce((sum, part) => sum + part.bytes, 0),
-    directory: "Qwen3.8-Flash-Next-UD-IQ4_XS",
-    files: FLASH_NEXT_PARTS,
-  },
-  sampling: { temperature: 0.7, top_p: 0.8, top_k: 20, presence_penalty: 1.5, source: "Qwen3.8 family non-thinking sampling, as the Qwen3.8-27B card (the Flash Next card was not checked)" },
-};
-
-const FLASH_NEXT_DRAFT_REPO = "incoai/Qwen3.8-Flash-Next-DFlash2";
-const FLASH_NEXT_DRAFT_REVISION = "a22a1744e85c17364dcc54a6a420af7135d4c7f6";
-export const STACK_CHAT_QWEN38_FLASH_NEXT_DRAFT: CatalogModelLike = {
-  id: "qwen3-8-flash-next-177b-dflash2-draft",
-  role: "chat",
-  component: "draft",
-  repo: FLASH_NEXT_DRAFT_REPO,
-  license: "Apache-2.0",
-  revision: FLASH_NEXT_DRAFT_REVISION,
-  engine: "splash",
-  sizing: { profile: "p128", quantization: "BF16" },
-  download: {
-    url: hfUrl(`${FLASH_NEXT_DRAFT_REPO}/resolve/${FLASH_NEXT_DRAFT_REVISION}/model.safetensors`),
-    sha256: "d6723f2a359eaf33ec0c95f22ae8edda896774020c552296a85e1913b4d3186f",
-    approx_bytes: 1_206_140_008,
-    directory: "Qwen3.8-Flash-Next-DFlash2",
-    files: [
-      { path: "config.json", sha256: "2409575986f9ea24d455343eb469c0e6940def5edab1d1be503bb8eb4cc3b1b9", bytes: 1_236 },
-      { path: "model.safetensors", sha256: "d6723f2a359eaf33ec0c95f22ae8edda896774020c552296a85e1913b4d3186f", bytes: 1_206_140_008 },
-    ],
-  },
-};
 
 // Heretic v2 uncensored Qwen4-35B-A3B (OS-Software), the Standard chat model
 // from 2026-12-06 (owner decision: Qwen-Next-class intelligence in about 29 GB,
@@ -285,9 +83,7 @@ export const STACK_CHAT_QWEN4_HERETIC_DRAFT: CatalogModelLike = {
 
 /** The optional chat models Splash runs from a pinned GGUF and a DFlash2 draft through `--model-dir` and `--draft-model` (Splash prepares its own model folder from them): the one list the install, the launch, the disk plan and the tiers read. `profiles` are the machines that are offered it, `ssdBytes` the weights Splash keeps on the SSD instead of in memory, `measuredPeakBytes` the whole-process peak measured after long replies at the pinned window (the memory ledger and the mode check count this instead of the formula plus the Metal headroom; null when none was measured), `note` the file the install leaves beside Splash's data. */
 export const SPLASH_LOCAL_CHAT_MODELS: ReadonlyArray<{ pin: CatalogModelLike; draftPin: CatalogModelLike; profiles: readonly string[]; ssdBytes: number; measuredPeakBytes: number | null; note: string; row: string }> = [
-  { pin: STACK_CHAT_QWEN36_HUIHUI_35B_ABLITERATED_MODEL, draftPin: STACK_CHAT_QWEN36_HUIHUI_35B_ABLITERATED_DRAFT, profiles: ["p64", "p128"], ssdBytes: 0, measuredPeakBytes: null, note: "prepared-qwen36-35b.json", row: "chat-splash-qwen36-abliterated" },
   { pin: STACK_CHAT_QWEN4_HERETIC_MODEL, draftPin: STACK_CHAT_QWEN4_HERETIC_DRAFT, profiles: ["p128"], ssdBytes: 10_000_000_000, measuredPeakBytes: 29_000_000_000, note: "prepared-qwen4-heretic.json", row: "chat-splash-qwen4-heretic" },
-  { pin: STACK_CHAT_QWEN38_FLASH_NEXT_MODEL, draftPin: STACK_CHAT_QWEN38_FLASH_NEXT_DRAFT, profiles: ["p128"], ssdBytes: 27_000_000_000, measuredPeakBytes: 74_000_000_000, note: "prepared-qwen38-flash-next.json", row: "chat-splash-qwen38-flash-next" },
 ];
 
 // The household's background worker pin, exposed as Stack's distinct
@@ -312,68 +108,6 @@ export const STACK_JUDGE_MODEL: CatalogModelLike = {
 // Chosen by the bench in docs/helper-bench.md.
 export const STACK_HELPER_MODEL_ID = STACK_JUDGE_MODEL.id;
 
-// The `coding` pin (CODE-STACK-01 S1, owner decision 2026-10-18): Qwen3.8-27B,
-// dense, at Unsloth's UD-Q4_K_M, bound on p64 and p128 and loaded only while
-// someone is coding. unsloth/Qwen3.8-27B-GGUF at HEAD 4ca72078 (read from
-// huggingface.co/api/models on 2026-10-18); the file's size and sha256 are
-// the repository's git-lfs oid and size, and the sha256 was re-hashed from
-// the copy the owner benchmarked. Licence Apache-2.0 on both the GGUF
-// repository's metadata and Qwen/Qwen3.8-27B's model card. Sampling is the
-// Qwen card's "Thinking Mode" set (Best Practices); the card gives no
-// coding-only set, and its SWE-bench runs used temperature 1.0 and top_p 0.95.
-// The card's min_p 0.0 and repetition_penalty 1.0 are the engines' defaults.
-const QWEN38_27B_REPO = "unsloth/Qwen3.8-27B-GGUF";
-const QWEN38_27B_REVISION = "4ca720788d1e01f1bff70c033e0d0028fd02e502";
-export const STACK_CODING_MODEL: CatalogModelLike = {
-  id: "qwen3.8-27b-ud-q4-k-m",
-  role: "coding",
-  repo: QWEN38_27B_REPO,
-  license: "Apache-2.0",
-  revision: QWEN38_27B_REVISION,
-  engine: "llama-server",
-  companions: ["qwen3.8-27b-dflash2-draft"],
-  sizing: { profile: "p64", quantization: "UD-Q4_K_M" },
-  download: {
-    url: hfUrl(`${QWEN38_27B_REPO}/resolve/${QWEN38_27B_REVISION}/Qwen3.8-27B-UD-Q4_K_M.gguf`),
-    sha256: "322e194ff79741c7baa497c240f677f54b201b0efab44ca8e50f122b39123482",
-    approx_bytes: 16_464_440_224,
-  },
-  sampling: { temperature: 1.0, top_p: 0.95, top_k: 20, presence_penalty: 0.0, source: "Qwen/Qwen3.8-27B model card, Best Practices, Thinking Mode (the card has no coding-only set; its SWE-bench runs used temperature 1.0 and top_p 0.95)" },
-};
-
-// The coding model's Splash draft (CODE-STACK-01 S5a): Inco's DFlash2 draft for
-// Qwen3.8-27B, the speculative-decoding model Splash pairs with the target to reach
-// about 124 tokens/s on the Studio against 27.6 on llama-server. incoai/Qwen3.8-27B-DFlash2
-// at commit 015e7956 (huggingface.co/api/models, 2026-10-18); Apache-2.0 (the repository's
-// metadata). Two files: config.json (1,239 bytes, a plain git blob, so its sha256 was hashed
-// from the download) and model.safetensors (BF16, 3,848,817,896 bytes, sha256 = the
-// repository's git-lfs oid, confirmed by the HEAD request's x-linked-etag). It installs and
-// is removed with the coding model (`companions` on the coding pin), is installed only where
-// Splash can run, and only Splash reads it: llama-server and every other engine ignore it.
-// The Stack lays both files into Splash's own hub-cache folder by hardlink (lib/splashStore.ts)
-// and Splash never downloads them: the Stack's downloader verifies the hashes here.
-export const QWEN38_27B_DRAFT_REPO = "incoai/Qwen3.8-27B-DFlash2";
-const QWEN38_27B_DRAFT_REVISION = "015e795645c74b1a0eeef3b570031fb62e769bc5";
-export const STACK_CODING_DRAFT_MODEL: CatalogModelLike = {
-  id: "qwen3.8-27b-dflash2-draft",
-  role: "coding",
-  component: "draft",
-  repo: QWEN38_27B_DRAFT_REPO,
-  license: "Apache-2.0",
-  revision: QWEN38_27B_DRAFT_REVISION,
-  engine: "splash",
-  sizing: { profile: "p64", quantization: "BF16" },
-  download: {
-    url: hfUrl(`${QWEN38_27B_DRAFT_REPO}/resolve/${QWEN38_27B_DRAFT_REVISION}/model.safetensors`),
-    sha256: "67fc76d68dc5a9415511a4f394ef744d67510cd20e93b37cc2cc7d28e4bab65c",
-    approx_bytes: 3_848_817_896,
-    directory: "Qwen3.8-27B-DFlash2",
-    files: [
-      { path: "config.json", sha256: "873e3556509b0da06e29654ba00d4944888d4b5e8a33afde25f7eb27d321e980", bytes: 1_239 },
-      { path: "model.safetensors", sha256: "67fc76d68dc5a9415511a4f394ef744d67510cd20e93b37cc2cc7d28e4bab65c", bytes: 3_848_817_896 },
-    ],
-  },
-};
 
 // The `vision` pins (VISION-01b): Qwen's own GGUF of Qwen3-VL-4B-Instruct,
 // the language model at Q4_K_M and its multimodal projector at Q8_0 (the
@@ -1474,7 +1208,7 @@ export const STACK_WAKEWORD_MODELS: CatalogModelLike[] = [
 
 // Every pinned model this build ships, by role. The Catalog's signed
 // index replaces this list as the source at STACK-97's model half.
-export const STACK_MODELS: CatalogModelLike[] = [STACK_CHAT_8B_MODEL, STACK_CHAT_QWEN36_35B_MODEL, STACK_CHAT_QWEN36_35B_PROJECTOR, STACK_CHAT_QWEN38_UNCENSORED_MODEL, STACK_CHAT_QWEN38_UNCENSORED_PROJECTOR, STACK_CHAT_QWEN36_HUIHUI_35B_ABLITERATED_MODEL, STACK_CHAT_QWEN36_HUIHUI_35B_ABLITERATED_DRAFT, STACK_CHAT_QWEN4_HERETIC_MODEL, STACK_CHAT_QWEN4_HERETIC_DRAFT, STACK_CHAT_QWEN38_FLASH_NEXT_MODEL, STACK_CHAT_QWEN38_FLASH_NEXT_DRAFT, STACK_RERANK_MODEL, STACK_JUDGE_MODEL, STACK_CODING_MODEL, STACK_CODING_DRAFT_MODEL, STACK_STT_MODEL, STACK_STT_PARAKEET_V2_MODEL, STACK_STT_PARAKEET_V3_MODEL, STACK_VAD_MODEL, STACK_DIARIZATION_SEGMENTATION_MODEL, STACK_DIARIZATION_EMBEDDING_MODEL, STACK_SOUND_TAGGING_MODEL, STACK_ENDPOINT_MODEL, STACK_TTS_MODEL, STACK_TTS_TOKENIZER, STACK_TTS_VOICE, STACK_TTS_CHATTERBOX_MODEL, ...STACK_TTS_CHATTERBOX_PARTS, STACK_RECORDED_SPEECH_MODEL, STACK_DEREVERB_MODEL, STACK_IMAGE_MODEL, ...STACK_IMAGE_TOOL_MODELS, ...STACK_LIVEPORTRAIT_MODELS, ...STACK_IMAGE_ENGINE_MODELS, ...STACK_IMAGE_H3_MODELS, ...STACK_IMAGE_RESTORE_MODELS, ...STACK_VIDEO_MODELS, ...STACK_VIDEO_MASK_MODELS, ...STACK_VIDEO_LTX25_MODELS, ...STACK_VIDEO_LTX25_MAX_MODELS, ...STACK_MUSIC_MODELS, ...STACK_MUSIC_YUE2_MODELS, STACK_MUSIC_WHISPER, ...STACK_MUSIC_XL_MODELS, ...STACK_MUSIC_MAX_MODELS, ...STACK_STEMS_MODELS, ...STACK_ALIGN_MODELS, ...STACK_SFX_MODELS, ...STACK_VOICE_CONVERT_MODELS, STACK_EMBED_MODEL, STACK_VISION_MODEL, STACK_VISION_PROJECTOR, STACK_CHAT_VL_8B_MODEL, STACK_CHAT_VL_8B_PROJECTOR, ...STACK_WAKEWORD_MODELS, ...STACK_TTS_VOXCPM2_MODELS, ...STACK_TTS_VOXCPM2_STT_MODELS, STACK_SPONSORSIEVE_MODEL];
+export const STACK_MODELS: CatalogModelLike[] = [STACK_CHAT_8B_MODEL, STACK_CHAT_QWEN4_HERETIC_MODEL, STACK_CHAT_QWEN4_HERETIC_DRAFT, STACK_RERANK_MODEL, STACK_JUDGE_MODEL, STACK_STT_MODEL, STACK_STT_PARAKEET_V2_MODEL, STACK_STT_PARAKEET_V3_MODEL, STACK_VAD_MODEL, STACK_DIARIZATION_SEGMENTATION_MODEL, STACK_DIARIZATION_EMBEDDING_MODEL, STACK_SOUND_TAGGING_MODEL, STACK_ENDPOINT_MODEL, STACK_TTS_MODEL, STACK_TTS_TOKENIZER, STACK_TTS_VOICE, STACK_TTS_CHATTERBOX_MODEL, ...STACK_TTS_CHATTERBOX_PARTS, STACK_RECORDED_SPEECH_MODEL, STACK_DEREVERB_MODEL, STACK_IMAGE_MODEL, ...STACK_IMAGE_TOOL_MODELS, ...STACK_LIVEPORTRAIT_MODELS, ...STACK_IMAGE_ENGINE_MODELS, ...STACK_IMAGE_H3_MODELS, ...STACK_IMAGE_RESTORE_MODELS, ...STACK_VIDEO_MODELS, ...STACK_VIDEO_MASK_MODELS, ...STACK_VIDEO_LTX25_MODELS, ...STACK_VIDEO_LTX25_MAX_MODELS, ...STACK_MUSIC_MODELS, ...STACK_MUSIC_YUE2_MODELS, STACK_MUSIC_WHISPER, ...STACK_MUSIC_XL_MODELS, ...STACK_MUSIC_MAX_MODELS, ...STACK_STEMS_MODELS, ...STACK_ALIGN_MODELS, ...STACK_SFX_MODELS, ...STACK_VOICE_CONVERT_MODELS, STACK_EMBED_MODEL, STACK_VISION_MODEL, STACK_VISION_PROJECTOR, STACK_CHAT_VL_8B_MODEL, STACK_CHAT_VL_8B_PROJECTOR, ...STACK_WAKEWORD_MODELS, ...STACK_TTS_VOXCPM2_MODELS, ...STACK_TTS_VOXCPM2_STT_MODELS, STACK_SPONSORSIEVE_MODEL];
 
 // Engines and models named in dev.md or the backlog for a role but not
 // pinned yet: the components inventory lists them as candidates, so a

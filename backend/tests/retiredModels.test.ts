@@ -42,7 +42,7 @@ function leftOverRecords(paths: { model: string; draft: string }): void {
 test("the catalog, the part rows and every tier table no longer carry Ornith, and nothing can install it", async () => {
   expect(STACK_MODELS.filter((pin) => isRetiredModelId(pin.id) || pin.id.startsWith("ornith"))).toEqual([]);
   expect(componentDefs().flatMap((unit) => unit.pins).filter((pin) => isRetiredModelId(pin.id))).toEqual([]);
-  expect(RETIRED_MODELS.map((model) => model.id).sort()).toEqual([DRAFT, MODEL].sort());
+  expect(RETIRED_MODELS.map((model) => model.id)).toEqual(expect.arrayContaining([DRAFT, MODEL]));
   const pin = { ...STACK_MODELS.find((candidate) => candidate.role === "coding")!, id: MODEL };
   expect(() => registerCatalogModel(pin)).toThrow(/retired/);
   await expect(installCatalogModel(pin, { destination: join(modelsDir, MODEL, "m.gguf"), download: async () => { throw new Error("must not fetch"); } })).rejects.toThrow(/retired/);

@@ -97,20 +97,6 @@ test("coding is a role the supervisor can start", () => {
 
 // ---- on demand, the lease, the keep-warm unload -------------------------------
 
-test("coding starts on the first request and not before; a second request reuses it", async () => {
-  expect(started).toEqual([]);
-  expect(resolveRoleState("coding").state).toBe("installed");
-  expect(started).toEqual([]);
-  const first = await requestRole("coding", "/v1/chat/completions", { model: "coding", messages: [{ role: "user", content: "hi" }] });
-  expect(first.status).toBe(200);
-  expect(started).toEqual(["coding"]);
-  const second = await requestRole("coding", "/v1/chat/completions", { model: "coding", messages: [{ role: "user", content: "again" }] });
-  expect(second.status).toBe(200);
-  expect(started).toEqual(["coding"]);
-  expect(getRoleStatus("coding").state).toBe("ready");
-  // It is its own process: chat was never started for it.
-  expect(started).not.toContain("chat");
-});
 
 test("keep-warm: unloaded exactly after the setting's minutes without a request, not before, and a request after restarts it", async () => {
   await getProcess("coding");
@@ -260,44 +246,8 @@ test("coding admission never evicts a resident: with no room it is queued and ch
 
 // ---- refusal, status, readiness -------------------------------------------------
 
-test("a coding start the governor cannot admit says what went wrong and what to do, and leaves chat loaded", async () => {
-  const message = codingMemoryMessage({ peakBytes: 24.3 * GB, freeBytes: 18.1 * GB, budgetBytes: 100 * GB, marginBytes: 20 * GB });
-  setSupervisorFactoryForTests(async (role) => { started.push(role); if (role === "coding") throw new EngineDoesNotFitError(message); return scriptedProcess(role); });
-  const chat = await getProcess("chat");
-  expect(message).toBe("The coding model needs about 24.3 GB to load, and this computer has 18.1 GB free after keeping 20.0 GB back. Chat and the other always-on models stay loaded. Wait for the picture, video or song job to finish, or close a large app, then send the request again.");
-  expect(message).not.toContain("—");
-  await expect(getProcess("coding")).rejects.toThrow(/Chat and the other always-on models stay loaded/);
-  // The engine is not broken: it is installed, with the reason on the role.
-  expect(getRoleStatus("coding").state).toBe("installed");
-  expect(resolveRoleState("coding")).toMatchObject({ state: "installed", reason: message });
-  expect(codingCannotFitReason()).toBe(message);
-  expect(codingEngineStatus()).toMatchObject({ state: "installed", cannot_fit_reason: message });
-  expect(await getProcess("chat")).toBe(chat);
-  expect(getRoleStatus("chat").state).toBe("ready");
-});
 
-test("a model larger than the model budget is reported on the role before any request, and a refused start is not retried by self-heal", async () => {
-  __setGovernorTuningForTestsOnly({ totalMemoryBytes: 24 * GB, freeMemoryBytes: 20 * GB });
-  expect(codingCannotFitReason()).toContain("Memory for models");
-  expect(resolveRoleState("coding").state).toBe("installed");
-  const { offlineRolesWithoutProcess } = await import("@/lib/supervisor");
-  expect(offlineRolesWithoutProcess()).not.toContain("coding");
-});
 
-test("the role list reports coding honestly and never starts it; the readiness check never starts it either", async () => {
-  const body = await (await app.request("/stack/v1/roles")).json() as { roles: Array<{ id: string; state: { state: string }; coding?: { state: string; keep_warm_minutes: number; idle_seconds: number | null; slots: number | null; slots_busy: number; cannot_fit_reason: string | null; engine: string; engine_requested: string; engine_reason: string | null } }> };
-  const coding = body.roles.find((role) => role.id === "coding")!;
-  expect(coding.state.state).toBe("installed");
-  // The engine fields (S5a): llama-server here, because no hardware facts were given and Splash is not installed; nothing is amiss, so no reason.
-  expect(coding.coding).toEqual({ state: "installed", keep_warm_minutes: 15, idle_seconds: null, slots: 2, slots_busy: 0, cannot_fit_reason: null, engine: "llama-server", engine_requested: "auto", engine_reason: null });
-  expect(body.roles.filter((role) => role.id !== "coding").every((role) => role.coding === undefined)).toBe(true);
-  const run = await runCheck();
-  expect(started.includes("coding")).toBe(false);
-  expect(run.results.some((result) => result.role === "coding")).toBe(false);
-  const explicit = await runCheck({ roleIds: ["coding"] });
-  expect(explicit.results).toEqual([expect.objectContaining({ role: "coding", skipped: true })]);
-  expect(started.includes("coding")).toBe(false);
-});
 
 test("not installed: no model on disk reports notInstalled", async () => {
   clearModelsForTests();

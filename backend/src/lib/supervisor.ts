@@ -37,9 +37,9 @@ import { OmlxEngineClient } from "@/chat/omlxClient";
 import { CHAT_ENGINE_SETTING, clearChatEngineFailures, FALLBACK_AFTER_FAILURES, markChatEngineFailed, resolveChatEngine, type ChatEngineChoice, type ChatEngineId } from "@/lib/chatEngines";
 import { clearTtsEngineFailures, isVoxcpm2Engine, markTtsEngineFailed, resolveTtsEngine, TTS_ENGINE_SETTING, TTS_ENGINES, type TtsEngineChoice, type TtsEngineId } from "@/speech/ttsEngines";
 import { HELPER_CONTEXT_TOKENS } from "@/lib/helperTools";
-import { STACK_HELPER_MODEL_ID, STACK_CODING_DRAFT_MODEL, voxcpm2PackFor, STACK_CODING_MODEL, STACK_CHAT_QWEN38_UNCENSORED_MODEL, SPLASH_LOCAL_CHAT_MODELS, STACK_TTS_CHATTERBOX_MODEL, STACK_TTS_CHATTERBOX_PARTS } from "@/lib/modelCatalog";
+import { STACK_HELPER_MODEL_ID, voxcpm2PackFor, STACK_CHAT_QWEN4_HERETIC_MODEL, SPLASH_LOCAL_CHAT_MODELS, STACK_TTS_CHATTERBOX_MODEL, STACK_TTS_CHATTERBOX_PARTS } from "@/lib/modelCatalog";
 import { clearCodingEngineFailures, codingEngineFailure, CODING_ENGINE_SETTING, markCodingEngineFailed, resolveCodingEngine, splashChatMemoryPlan, splashCodingMemoryPlan, splashEnv, splashFitChatWindowTokens, splashFootprintEstimateBytes, splashLanePlan, requestedLanes, CHAT_LANES_SETTING, type SplashLanePlan, type CodingEngineChoice, type SplashFacts } from "@/lib/splash";
-import { layOutSplashCache, SplashLayoutError, splashDirs, splashLocalModelFor, splashPairFor, splashResidentWeightsBytes, splashMeasuredPeakBytes, codingModeHeavy } from "@/lib/splashStore";
+import { layOutSplashCache, SplashLayoutError, splashDirs, splashLocalModelFor, splashPairFor, splashResidentWeightsBytes, splashMeasuredPeakBytes } from "@/lib/splashStore";
 import { TreeSnapshot, treeMemoryBytes } from "@/lib/processTree";
 import { registerOwned, type OwnedHandle } from "@/lib/ownedProcesses";
 import { comfyuiCommand, comfyuiEnv, comfyuiInstalled, COMFYUI_VERSION, linkCheckpoint, probeGenerator } from "@/generators/comfyui";
@@ -71,7 +71,6 @@ import { estimatorAvailable, largestAdmittedContext, placedOnProcessor, runGgufP
 import { getGovernorStatus } from "@/lib/governor";
 import { codingPauseBoundMs, heavyGate, isolationRules, PausableProcess, setProtectedPidProvider, type Lease, type PausableWorker } from "@/lib/heavyGate";
 import { readMlxKvBytesPerToken } from "@/lib/mlxMemory";
-import { currentHomeMode, homeHeavyModeActive, homeModeEnteringCoding, homeModeLeavingCoding, homeModeSwitching } from "@/lib/homeMode";
 import { installedDiarizationFiles } from "@/speech/diarization";
 import { soundTaggingFilesFor } from "@/speech/soundTagging";
 import { getReducedChatState, reducedChatForcesLight, reducedChatModels, resetReducedChatForTests, setReducedChatModels, setReducedChatState } from "@/lib/reducedChat";
@@ -189,7 +188,6 @@ export const SPEECH_PATH = "/tts";
 /** CODER-ON-CHAT-01: true when the selected chat model declares `launch.servesCoding` (Qwen4 Heretic v2) and coding mode is not active: a coding request then
  * takes one of the chat engine's lanes (no second engine, no swap, no lease). The 177B never declares it; it loads only as an explicit Max pick. */
 export function codingRidesChat(): boolean {
-  if (currentHomeMode() === HEAVY_ROLE) return false;
   // processRoleFor runs on every status read, governor tick and request; reading the model list each time (about 9 ms) pinned the live Stack at 100% CPU. The answer only changes with a model pick, so it is kept for one second.
   const now = Date.now();
   if (ridesChatCache && now - ridesChatCache.at < 1000) return ridesChatCache.value;
@@ -204,7 +202,6 @@ let ridesChatCache: { at: number; value: boolean } | null = null;
  * `router` share chat's model and process unless bound elsewhere. */
 export function processRoleFor(role: RoleId): RoleId {
   if (role === HEAVY_ROLE && codingRidesChat()) return PRIMARY_ROLE;
-  if (currentHomeMode() === HEAVY_ROLE && !homeModeLeavingCoding() && MODE_FOLLOWER_ROLES.includes(role)) return HEAVY_ROLE;
   const definition = ROLES[role] as { sharesModelWith?: RoleId };
   if (role === "judge" && machineTier && PROFILE_MODEL_BINDINGS[machineTier]?.judge) return role;
   if (role === "judge" && !machineTier) return PRIMARY_ROLE;
@@ -243,7 +240,6 @@ export function reducedVoiceAllowed(): false { return false; }
 
 export function enterReducedChat(): Promise<{ ok: true; swapMs: number } | { ok: false; waiting: true } | { ok: false; reason: string }> { return reducedSwapContext.run(true, enterReducedChatInner); }
 async function enterReducedChatInner(): Promise<{ ok: true; swapMs: number } | { ok: false; waiting: true } | { ok: false; reason: string }> {
-  if (currentHomeMode() === HEAVY_ROLE) return { ok: false, reason: "Reduced chat is unavailable while coding mode is active." };
   if (getReducedChatState() !== "off") return { ok: false, reason: "A Reduced chat change is already in progress." };
   const light = reducedLightModel();
   if (!light) return { ok: false, reason: "The smaller chat model is not installed and selectable." };
@@ -723,7 +719,6 @@ function chatEngineInstalled(id: ChatEngineId): boolean {
 }
 /** The optional chat models only Splash runs (a pinned GGUF plus its draft); each is chosen by hand and never recommended by a tier. */
 const SPLASH_ONLY_CHAT_IDS: string[] = SPLASH_LOCAL_CHAT_MODELS.map((entry) => entry.pin.id);
-const SPLASH_CHAT_IDS: string[] = [STACK_CHAT_QWEN38_UNCENSORED_MODEL.id, ...SPLASH_ONLY_CHAT_IDS];
 function splashPairReady(id: string): boolean {
   const pair = splashPairFor(id);
   return [pair.pin, pair.draftPin].every((pin) => {
@@ -734,8 +729,8 @@ function splashPairReady(id: string): boolean {
 /** The model Splash serves for chat: the one Home chose (the stored setting) when it is a Splash model, else the household's Huihui Qwen3.8-27B. */
 function splashChatModelId(): string {
   const stored = preferredModels.get(PRIMARY_ROLE) ?? String(settingValues()["stack.engines.chat.model"] ?? "");
-  if (SPLASH_CHAT_IDS.includes(stored)) return stored;
-  return STACK_CHAT_QWEN38_UNCENSORED_MODEL.id;
+  if (SPLASH_ONLY_CHAT_IDS.includes(stored)) return stored;
+  return STACK_CHAT_QWEN4_HERETIC_MODEL.id;
 }
 function splashModelPairInstalled(): boolean { return splashPairReady(splashChatModelId()); }
 /** What the choice checks: oMLX falls back to llama-server until it and its model are installed; an explicit mlx-serve is honoured as before (its start says what is missing). */
@@ -812,7 +807,7 @@ export function splashInstalledForHomeMode(): boolean { return engineInstalled("
 function recordEngineFor(role: RoleId): string | null { if (role === HEAVY_ROLE) return null; const engine = engineForRole(role); return engine === "splash" ? "llama-server" : engine; }
 
 function engineForRole(role: RoleId): string | null {
-  if (role === HEAVY_ROLE) return homeHeavyModeActive() ? "splash" : codingRidesChat() ? chatEngine() : activeCodingChoice().engine;
+  if (role === HEAVY_ROLE) return codingRidesChat() ? chatEngine() : activeCodingChoice().engine;
   // The vision projector is a llama-server feature (mtmd); the MLX
   // engine choice for chat never moves it.
   if (role === PICTURE_READER_ROLE || role === "helper") return "llama-server";
@@ -1035,7 +1030,7 @@ export function projectorFor(model: ModelRecord): ModelRecord | null {
  * on disk, for the role's engine, and for `vision` declaring picture
  * input. */
 function servesRole(model: ModelRecord, role: RoleId, engine: string | null): boolean {
-  const selectedChatSplash = role === PRIMARY_ROLE && SPLASH_CHAT_IDS.includes(model.id) && engineForRole(role) === "splash" && model.id === splashChatModelId();
+  const selectedChatSplash = role === PRIMARY_ROLE && SPLASH_ONLY_CHAT_IDS.includes(model.id) && engineForRole(role) === "splash" && model.id === splashChatModelId();
   // The optional Splash-only chat models (the 35B, Flash Next) are ones `recordEngineFor` (which maps Splash to llama-server records) would hide: each is listed and loadable once it and its draft are installed, so Home's chooser can pick it. Never bound or recommended by a Standard or Boost tier.
   const optionalSplashChat = role === PRIMARY_ROLE && SPLASH_ONLY_CHAT_IDS.includes(model.id) && splashPairReady(model.id);
   return model.roles.includes(role) && !isComponent(model) && isModelSelectable(model) && !!model.modelPath && (selectedChatSplash || optionalSplashChat || !engine || !model.engineRequirements.engine || model.engineRequirements.engine === engine) && (role !== PICTURE_READER_ROLE || declaresImageInput(model));
@@ -1046,14 +1041,6 @@ export function selectedModel(role: RoleId): ModelRecord | null {
   if (role === "helper") {
     const pinned = getModel(STACK_HELPER_MODEL_ID);
     return pinned && isModelSelectable(pinned) && !!pinned.modelPath ? pinned : null;
-  }
-  if (currentHomeMode() === HEAVY_ROLE && !homeModeLeavingCoding() && MODE_FOLLOWER_ROLES.includes(role)) {
-    const heavy = getModel(codingModeHeavy().pin.id);
-    return heavy && isModelSelectable(heavy) && !!heavy.modelPath ? heavy : null;
-  }
-  if (role === HEAVY_ROLE && currentHomeMode() === HEAVY_ROLE) {
-    const heavy = getModel(codingModeHeavy().pin.id);
-    return heavy && isModelSelectable(heavy) && !!heavy.modelPath ? heavy : null;
   }
   if (reducedChatForcesLight() && MODE_FOLLOWER_ROLES.includes(role)) {
     return reducedLightModel();
@@ -1082,7 +1069,6 @@ export function selectedModel(role: RoleId): ModelRecord | null {
  * Kept beside selection so the API and dispatcher share the same
  * provenance, file and engine-compatibility rules. */
 export function selectableModels(role: RoleId): Array<{ id: string; name: string }> {
-  if (currentHomeMode() === HEAVY_ROLE && MODE_FOLLOWER_ROLES.includes(role)) return selectedModel(PRIMARY_ROLE) ? [{ id: codingModeHeavy().pin.id, name: codingModeHeavy().pin.id }] : [];
   const engine = recordEngineFor(role);
   return listModels()
     .filter((model) => servesRole(model, role, engine))
@@ -1093,7 +1079,6 @@ export function selectableModels(role: RoleId): Array<{ id: string; name: string
 export function selectableModel(role: RoleId, modelId: string): ModelRecord | null {
   if (reducedChatForcesLight() && MODE_FOLLOWER_ROLES.includes(role)) { const forced = selectedModel(role); if (forced?.id === modelId) return forced; }
   // The mode's big model may be a chat-role record (Flash Next): the mode starts it for coding, as selectedModel names it.
-  if (role === HEAVY_ROLE && modelId === codingModeHeavy().pin.id) { const heavy = getModel(modelId); return heavy && isModelSelectable(heavy) && !!heavy.modelPath ? heavy : null; }
   const engine = recordEngineFor(role);
   return listModels().find((model) => model.id === modelId && servesRole(model, role, engine)) ?? null;
 }
@@ -1351,7 +1336,6 @@ export function codingKeepWarmSeconds(): number { return codingLaunchSettings().
 /** `stack.engines.coding.yield_to_chat` (default true), read live: an admin can turn the yield off and the engine continues at once. */
 export function codingYieldsToChat(values: Record<string, SettingValue> = settingValues()): boolean {
   // In Home's coding mode the coding process IS the chat process: yielding to chat would pause the engine that is answering it (a 20 second wait on every request, found by the end to end run).
-  if (homeHeavyModeActive()) return false;
   return values["stack.engines.coding.yield_to_chat"] !== false;
 }
 
@@ -1710,31 +1694,19 @@ export function splashLaunchPlan(model: ModelRecord, port: number, contextLength
   const values = settingValues();
   const coding = codingLaunchSettings(values);
   const tag = currentEngineTag(pinName) ?? pin.tag;
-  const modeCoding = homeHeavyModeActive();
-  const governor = getGovernorStatus();
-  const stayingBytes = modeCoding ? governor.loaded.filter((item) => ![PRIMARY_ROLE, "judge", HEAVY_ROLE].includes(item.id)).reduce((sum, item) => sum + item.peakBytes, 0) : 0;
   const draftRecord = getModel(pair.draftPin.id);
   const chatRole = pinName === "splash-chat";
   // CHAT-LANES-01: chat sizes its KV pool for every lane at the full window (lanes x window), so a lane never shrinks the others'.
-  const lanePlan = chatRole && !modeCoding ? chatLanePlanFor(model, contextLength, values) : null;
+  const lanePlan = chatRole ? chatLanePlanFor(model, contextLength, values) : null;
   if (lanePlan) contextLength = lanePlan.windowTokens;
   const estimate = lanePlan ? lanePlan.needBytes : splashFootprintEstimateBytes({ weightsBytes: splashResidentWeightsBytes(model.id, model.sizeBytes ?? 0), draftBytes: draftRecord?.sizeBytes ?? pair.draftPin.download!.approx_bytes, contextTokens: contextLength });
   // Owner ruling 2026-11-04 lifts resource-management R1 for chat only: Splash gets a full-context Metal cap, and the watchdog may restart this process at its ceiling.
   // SPLASH-MEM-01: that cap is the model's need plus the headroom setting and nothing more (`splashChatMemoryPlan`); Splash fills
   // whatever budget it is given with cached request states, so the governor's working margin is never part of it.
-  const maxMemoryBytes = modeCoding ? Math.max(1, Math.min(governor.capBytes - stayingBytes, estimate + governor.marginBytes)) : chatRole ? splashChatMemoryPlan({ estimateBytes: estimate, measuredBytes: model.measuredFootprintBytes ?? null, headroomBytes: chatHeadroomBytes(values) }).capBytes : splashCodingMemoryPlan({ estimateBytes: estimate, measuredBytes: model.measuredFootprintBytes ?? null }).capBytes;
-  // CHAT-FIT-WINDOW-01: while the Max mode holds the memory, the chat cap is what is left, not the chat plan; a window that does not fit made Splash
-  // refuse to start ("--max-context 131072 exceeds the 57329 tokens ... allow") and the Stack fell back to the 4B for good. Ask for the window that fits,
-  // or say the engine must wait (a launch error the supervisor retries), never start it on a window it will refuse.
-  let launchContext = contextLength;
-  if (modeCoding && chatRole) {
-    const capGiB = Math.max(1, Math.floor(maxMemoryBytes / 1_073_741_824)) * 1_073_741_824;
-    const fit = splashFitChatWindowTokens({ weightsBytes: splashResidentWeightsBytes(model.id, model.sizeBytes ?? 0), draftBytes: draftRecord?.sizeBytes ?? pair.draftPin.download!.approx_bytes, capBytes: capGiB, requestedTokens: contextLength });
-    if (fit === null) throw new EngineUnavailableError("Chat is waiting for memory: the picture, video or song job holds it and the chat model does not fit beside it yet. It starts by itself when the job ends.");
-    launchContext = fit;
-  }
+  const maxMemoryBytes = chatRole ? splashChatMemoryPlan({ estimateBytes: estimate, measuredBytes: model.measuredFootprintBytes ?? null, headroomBytes: chatHeadroomBytes(values) }).capBytes : splashCodingMemoryPlan({ estimateBytes: estimate, measuredBytes: model.measuredFootprintBytes ?? null }).capBytes;
+  const launchContext = contextLength;
   const thinkingBudget = Math.max(0, Math.floor(Number(values["stack.engines.chat.thinking_budget_ceiling"] ?? 2000)));
-  const args = splashArgs({ model: layout.model, revision: layout.revision, port, servedModelName: model.id, thinkingBudgetTokens: chatRole ? thinkingBudget : coding.thinkingBudgetTokens, contextLength: launchContext, languageOnly: !declaredReadsPictures(model), extraArgs: declaredExtraEngineArgs(model), ...(lanePlan ? { maxConcurrentRequests: lanePlan.lanes } : {}), ...(localModel ? { localModel: { modelDir: localModel.modelDir, draftDir: localModel.draftDir } } : {}), ...(modeCoding ? { defaultReasoningEffort: "none" as const, maxMemory: `${Math.max(1, Math.floor(maxMemoryBytes! / 1_073_741_824))}G`, decodeShare: 1.0 } : chatRole ? { maxMemory: `${Math.ceil(maxMemoryBytes! / 1_073_741_824)}G` } : {}) });
+  const args = splashArgs({ model: layout.model, revision: layout.revision, port, servedModelName: model.id, thinkingBudgetTokens: chatRole ? thinkingBudget : coding.thinkingBudgetTokens, contextLength: launchContext, languageOnly: !declaredReadsPictures(model), extraArgs: declaredExtraEngineArgs(model), ...(lanePlan ? { maxConcurrentRequests: lanePlan.lanes } : {}), ...(localModel ? { localModel: { modelDir: localModel.modelDir, draftDir: localModel.draftDir } } : {}), ...(chatRole ? { maxMemory: `${Math.ceil(maxMemoryBytes! / 1_073_741_824)}G` } : {}) });
   const env = splashEnv(layout);
   // ISOLATION-04b: Splash takes a bearer key on every route but /health and /ready (its --api-key, here through SPLASH_API_KEY at spawn).
   const apiKey = newLaunchKey();
@@ -1883,7 +1855,7 @@ async function startSpawnedProcessOnce(role: RoleId, modelId: string | undefined
   const onSplash = (coding !== null && engineForRole(role) === "splash") || onChatSplash;
   const splashPair = onSplash ? splashPairFor(model.id) : null;
   const splashContext = onChatSplash ? declaredLaunchContext(model) ?? Math.max(32_768, Math.floor(Number(settingValues()["stack.engines.chat.context_length"] ?? model.measuredContextLength ?? 131_072))) : coding ? pinnedCodingWindow(model) ?? coding.contextLength : 0;
-  const splashEstimate = onChatSplash && !homeHeavyModeActive() ? chatLanePlanFor(model, splashContext).needBytes : onSplash ? splashFootprintEstimateBytes({ weightsBytes: splashResidentWeightsBytes(model.id, model.sizeBytes ?? 0), draftBytes: getModel(splashPair!.draftPin.id)?.sizeBytes ?? splashPair!.draftPin.download!.approx_bytes, contextTokens: splashContext }) : null;
+  const splashEstimate = onChatSplash ? chatLanePlanFor(model, splashContext).needBytes : onSplash ? splashFootprintEstimateBytes({ weightsBytes: splashResidentWeightsBytes(model.id, model.sizeBytes ?? 0), draftBytes: getModel(splashPair!.draftPin.id)?.sizeBytes ?? splashPair!.draftPin.download!.approx_bytes, contextTokens: splashContext }) : null;
   const codingWindow = coding ? (onSplash ? { contextLength: splashContext, dryRunPeakBytes: splashEstimate } : await codingContextFor(model, coding.contextLength)) : null;
   const ownContext = coding ? codingWindow!.contextLength : role === "helper" ? HELPER_CONTEXT_TOKENS : declaredLaunchContext(model);
   const declaredContextLength = ownContext ?? (onChatSplash ? settingValues()["stack.engines.chat.context_length"] as number : launchConfig.context_length);
@@ -1932,7 +1904,7 @@ async function startSpawnedProcessOnce(role: RoleId, modelId: string | undefined
     const projectorBytes = launchProjectorFor(role, model)?.sizeBytes ?? 0;
   const pinMeasured = measuredPeakFromPin(model);
   const request = {
-    id: role, kind: JIT_ROLES.includes(role) && !(role === HEAVY_ROLE && (homeHeavyModeActive())) ? "jit" as const : "resident" as const,
+    id: role, kind: JIT_ROLES.includes(role) ? "jit" as const : "resident" as const,
     requestedBytes: managed && !generator ? (model.measuredFootprintBytes ?? TTS_ENGINES[activeTtsChoice().engine].estimatedFootprintBytes) : (model.sizeBytes ?? 0) + projectorBytes,
     modelFileBytes: managed && !generator ? null : (model.sizeBytes ?? 0) + projectorBytes || null,
     // A jit role's pin carries the whole-machine cost measured on a real
@@ -1942,12 +1914,12 @@ async function startSpawnedProcessOnce(role: RoleId, modelId: string | undefined
     dryRunPeakBytes: onSplash ? splashEstimate : dryRunPeakBytes === null ? null : dryRunPeakBytes + projectorBytes,
     // Chat on Splash is admitted for its whole Metal budget (SPLASH-MEM-01): the process grows to that budget with cached
     // request states, and a ledger that held only the estimate let a song job wait on memory that was never free.
-    headroomBytes: onSplash && !onChatSplash && !homeHeavyModeActive() ? splashCodingMemoryPlan({ estimateBytes: splashEstimate!, measuredBytes: model.measuredFootprintBytes ?? null }).ledgerHeadroomBytes : onChatSplash && splashMeasuredPeakBytes(model.id) !== null ? 0 : onChatSplash ? splashChatMemoryPlan({ estimateBytes: splashEstimate!, measuredBytes: model.measuredFootprintBytes ?? null, headroomBytes: chatHeadroomBytes(settingValues()) }).ledgerHeadroomBytes
+    headroomBytes: onSplash && !onChatSplash ? splashCodingMemoryPlan({ estimateBytes: splashEstimate!, measuredBytes: model.measuredFootprintBytes ?? null }).ledgerHeadroomBytes : onChatSplash && splashMeasuredPeakBytes(model.id) !== null ? 0 : onChatSplash ? splashChatMemoryPlan({ estimateBytes: splashEstimate!, measuredBytes: model.measuredFootprintBytes ?? null, headroomBytes: chatHeadroomBytes(settingValues()) }).ledgerHeadroomBytes
       : engineForRole(role) === "mlx-serve" && !managed && !generator && !SPEECH_ROLES.includes(role) ? mlxHeadroomBytes({ modelDir: model.modelPath!, contextTokens: contextLength }) : null,
     engine: generator ? "comfyui" : managed ? TTS_ENGINES[activeTtsChoice().engine].catalogEngine : SPEECH_ROLES.includes(role) ? "sherpa-onnx-node" : engineForRole(role) === "mlx-serve" ? "mlx-serve" : engineForRole(role) === "omlx" ? "oMLX" : onChatSplash ? "splash-chat" : onSplash ? "splash" : "llama-server",
     pinned: pinnedModels.has(model.id),
     // The coding engine gives way to a generator job while it is idle (CODE-STACK-01 S2).
-    ...(role === HEAVY_ROLE ? { yieldsToGenerators: !(homeHeavyModeActive()), pinned: homeHeavyModeActive() || pinnedModels.has(model.id) } : {}),
+    ...(role === HEAVY_ROLE ? { yieldsToGenerators: true, pinned: pinnedModels.has(model.id) } : {}),
   };
   // The coding engine's own keep-warm limit replaces the governor-wide idle limit for it.
   if (role === HEAVY_ROLE) applyCodingKeepWarm();
@@ -2121,7 +2093,7 @@ async function startOne(role: RoleId, modelId?: string): Promise<RoleProcess> {
   if (bound) return startUrlProcess(role, bound.url);
   if (role === "tts") return startVoiceWithFallback(modelId);
   if (role === PRIMARY_ROLE) return startChatWithFallback(modelId);
-  if (role === HEAVY_ROLE) return homeHeavyModeActive() ? startSpawnedProcess(HEAVY_ROLE, codingModeHeavy().pin.id) : startCodingWithFallback(modelId);
+  if (role === HEAVY_ROLE) return startCodingWithFallback(modelId);
   return startSpawnedProcess(role, modelId);
 }
 
@@ -2596,7 +2568,7 @@ export function chatSplashMemoryCapBytes(): number | null {
   const pair = splashPairFor(model.id);
   const draft = getModel(pair.draftPin.id);
   const contextLength = runtime(PRIMARY_ROLE).process?.contextLength ?? Number(settingValues()["stack.engines.chat.context_length"] ?? 131072);
-  const estimate = homeHeavyModeActive() ? splashFootprintEstimateBytes({ weightsBytes: model.sizeBytes ?? 0, draftBytes: draft?.sizeBytes ?? pair.draftPin.download!.approx_bytes, contextTokens: contextLength }) : chatLanePlanFor(model, contextLength).needBytes;
+  const estimate = chatLanePlanFor(model, contextLength).needBytes;
   // The same definition splashLaunchPlan passed as `--max-memory` (SPLASH-MEM-01).
   return splashChatMemoryPlan({ estimateBytes: estimate, measuredBytes: model.measuredFootprintBytes ?? null, headroomBytes: chatHeadroomBytes(settingValues()) }).capBytes;
 }
@@ -2671,7 +2643,6 @@ export interface IdleUnloadOptions { now?: Date; onBattery: boolean; idleMinutes
 
 export async function unloadIdleRole(requested: RoleId, options: IdleUnloadOptions): Promise<boolean> {
   const role = processRoleFor(requested);
-  if (role === HEAVY_ROLE && (homeHeavyModeActive())) return false;
   if (!options.onBattery && options.keep?.includes(role)) return false;
   const current = runtime(role);
   const processRecord = current.process;
@@ -2791,16 +2762,7 @@ function splashChatRequestBody(role: RoleId, processRecord: RoleProcess, body: R
   return out;
 }
 
-export function applyHomeModeCodingDefaults(requested: RoleId, body: Record<string, unknown>): Record<string, unknown> {
-  if (requested !== HEAVY_ROLE || currentHomeMode() !== HEAVY_ROLE) return body;
-  const out = { ...body };
-  if (out.reasoning_effort === undefined) out.reasoning_effort = "medium";
-  if (out.thinking_budget_tokens === undefined) out.thinking_budget_tokens = codingLaunchSettings().thinkingBudgetTokens;
-  return clampThinking(out, codingLaunchSettings().thinkingBudgetTokens);
-}
-
 export async function requestRole(requested: RoleId, path: string, body: Record<string, unknown>, signal?: AbortSignal): Promise<RoleReply> {
-  if (homeModeSwitching() && [PRIMARY_ROLE, "judge", "router", HEAVY_ROLE].includes(requested)) throw new EngineUnavailableError("Home is changing modes. Try the request again in a few seconds.");
   const role = processRoleFor(requested);
   const requestedModel = typeof body.model === "string" && body.model !== requested ? body.model : undefined;
   const processRecord = await acquireRequestProcess(requested, requestedModel);
@@ -2810,7 +2772,7 @@ export async function requestRole(requested: RoleId, path: string, body: Record<
   if (watch) ensureStallTimer();
   try {
     const completionMs = typeof body.timeout_ms === "number" && body.timeout_ms > 0 ? body.timeout_ms : (timeoutOverrides.completionMs ?? DEFAULT_COMPLETION_TIMEOUT_MS);
-  const dispatchBody = splashChatRequestBody(role, processRecord, samplingFor(role, requested, path, processRecord.modelId, requestedModel && processRecord.kind !== "url" ? { ...applyHomeModeCodingDefaults(requested, body), model: role } : applyHomeModeCodingDefaults(requested, body), false));
+  const dispatchBody = splashChatRequestBody(role, processRecord, samplingFor(role, requested, path, processRecord.modelId, requestedModel && processRecord.kind !== "url" ? { ...body, model: role } : body, false));
     const timedOut = () => new EngineUnavailableError(`Engine request timed out after ${Math.ceil(completionMs / 1000)}s.`);
     const answered = watch ? Promise.race([processRecord.client.request(path, dispatchBody, signal), watch.stalled]) : processRecord.client.request(path, dispatchBody, signal);
     const result = await (role === HEAVY_ROLE ? withActiveTimeout(answered, completionMs, () => codingPausedMs(processRecord), timedOut) : withTimeout(answered, completionMs, timedOut));
@@ -2873,7 +2835,6 @@ function trackedStream(role: RoleId, processRecord: RoleProcess, upstream: Reada
 }
 
 export async function streamRole(requested: RoleId, path: string, body: Record<string, unknown>, signal?: AbortSignal): Promise<RoleStreamReply> {
-  if (homeModeSwitching() && [PRIMARY_ROLE, "judge", "router", HEAVY_ROLE].includes(requested)) throw new EngineUnavailableError("Home is changing modes. Try the request again in a few seconds.");
   const role = processRoleFor(requested);
   const requestedModel = typeof body.model === "string" && body.model !== requested ? body.model : undefined;
   const processRecord = await acquireRequestProcess(requested, requestedModel);
@@ -2881,7 +2842,7 @@ export async function streamRole(requested: RoleId, path: string, body: Record<s
   let watch: StallWatchHandle | undefined;
   try {
     if (!processRecord.client.stream) throw new EngineUnavailableError("The engine does not support streaming.");
-    const dispatchBody = splashChatRequestBody(role, processRecord, samplingFor(role, requested, path, processRecord.modelId, requestedModel && processRecord.kind !== "url" ? { ...applyHomeModeCodingDefaults(requested, body), model: role } : applyHomeModeCodingDefaults(requested, body), true));
+    const dispatchBody = splashChatRequestBody(role, processRecord, samplingFor(role, requested, path, processRecord.modelId, requestedModel && processRecord.kind !== "url" ? { ...body, model: role } : body, true));
     watch = stallLimitMs(role) === null ? undefined : beginStallWatch(processRecord);
     ensureStallTimer();
     const opening = processRecord.client.stream(path, { ...dispatchBody, stream: true }, signal);

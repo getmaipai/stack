@@ -10,7 +10,7 @@ test("MODE_FOLLOWER_ROLES is exactly chat, judge, router in order", () => {
   expect(MODE_FOLLOWER_ROLES).toEqual(["chat", "judge", "router"]);
 });
 
-for (const rel of ["src/lib/supervisor.ts", "src/lib/router.ts", "src/lib/homeModeRuntime.ts"]) {
+for (const rel of ["src/lib/supervisor.ts", "src/lib/router.ts"]) {
   test(`${rel} does not repeat the follower role literal`, () => {
     const source = readFileSync(join(import.meta.dir, "..", rel), "utf8");
     // The three-follower list, brackets included; the four-role list that

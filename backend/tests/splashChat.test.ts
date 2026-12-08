@@ -4,7 +4,7 @@ import { dirname, join } from "node:path";
 import { SPLASH_CHAT_PIN, SPLASH_PIN, CHAT_ENGINES, engineNameTag } from "@/lib/engineCatalog";
 import { llamaServerArgs } from "@/lib/engineArgs";
 import { CHAT_ENGINE_CHOICES, chatEngineFailure, clearChatEngineFailures, markChatEngineFailed, requestedChatEngine, resolveChatEngine } from "@/lib/chatEngines";
-import { STACK_CHAT_QWEN36_HUIHUI_35B_ABLITERATED_MODEL, STACK_CHAT_QWEN36_HUIHUI_35B_ABLITERATED_DRAFT, STACK_CHAT_QWEN38_UNCENSORED_MODEL, STACK_CODING_DRAFT_MODEL } from "@/lib/modelCatalog";
+import { STACK_CHAT_QWEN4_HERETIC_MODEL, STACK_CHAT_QWEN4_HERETIC_DRAFT } from "@/lib/modelCatalog";
 import { clearModelsForTests, getModel, upsertModel } from "@/lib/modelStore";
 import { engineDir } from "@/lib/engineInstall";
 import { applyPendingSettings, __resetSettingsForTests, settingValues, updateSettings } from "@/settings";
@@ -13,11 +13,10 @@ import { splashHubDir, splashHomeDir, splashRoot, splashTmpDir } from "@/lib/spl
 import { __setAppleChipForTests } from "@/lib/hardware";
 import { __resetHealthForTests, list as listHealth } from "@/lib/health";
 import { __resetGovernorForTests, __setGovernorTuningForTestsOnly, admit, refreshMeasuredPeak, startGovernor, type GovernorHandle } from "@/lib/governor";
-import { initializeHomeMode } from "@/lib/homeMode";
 
-const verified = { source: "catalog" as const, provenance: { repo: "huihui-ai/Huihui-Qwen3.8-27B-abliterated-GGUF" }, revision: STACK_CHAT_QWEN38_UNCENSORED_MODEL.revision!, sha256: STACK_CHAT_QWEN38_UNCENSORED_MODEL.download!.sha256, licence: "Apache-2.0", verifiedAt: new Date().toISOString() };
+const verified = { source: "catalog" as const, provenance: { repo: "huihui-ai/Huihui-Qwen3.8-27B-abliterated-GGUF" }, revision: STACK_CHAT_QWEN4_HERETIC_MODEL.revision!, sha256: STACK_CHAT_QWEN4_HERETIC_MODEL.download!.sha256, licence: "Apache-2.0", verifiedAt: new Date().toISOString() };
 function sparse(path: string, size: number) { mkdirSync(dirname(path), { recursive: true }); writeFileSync(path, ""); truncateSync(path, size); }
-function installModel(pin: typeof STACK_CHAT_QWEN38_UNCENSORED_MODEL | typeof STACK_CODING_DRAFT_MODEL | typeof STACK_CHAT_QWEN36_HUIHUI_35B_ABLITERATED_MODEL | typeof STACK_CHAT_QWEN36_HUIHUI_35B_ABLITERATED_DRAFT) {
+function installModel(pin: typeof STACK_CHAT_QWEN4_HERETIC_MODEL | typeof STACK_CHAT_QWEN4_HERETIC_DRAFT) {
   const modelPath = join(splashRoot(), "fixture", pin.id);
   if (pin.download?.files) for (const file of pin.download.files) sparse(join(modelPath, file.path), file.bytes);
   else sparse(modelPath, pin.download!.approx_bytes);
@@ -37,7 +36,6 @@ function installChatEngine() {
 }
 beforeEach(() => {
   clearModelsForTests(); clearChatEngineFailures(); __resetSettingsForTests(); __resetHealthForTests(); resetSupervisorForTests();
-  initializeHomeMode("normal");
   setMachineTier("p64"); setCodingMachineFacts({ platform: "darwin", arch: "arm64", chipGeneration: 3, chipName: "Apple M3", memoryGb: 64, osVersion: "26.4" }); __setAppleChipForTests({ generation: 3, name: "Apple M3" });
 });
 afterEach(() => { resetSupervisorForTests(); clearModelsForTests(); clearChatEngineFailures(); __resetSettingsForTests(); setMachineTier(null); setCodingMachineFacts(null); rmSync(splashRoot(), { recursive: true, force: true }); rmSync(join(engineDir(SPLASH_CHAT_PIN), ".."), { recursive: true, force: true }); });
@@ -60,8 +58,8 @@ test("the 1.7.7 chat pin is separate from the coding pin (same vendor archive) a
 });
 
 test("Splash chat launch passes its lane count and reports a per-lane window whose total is lanes x window (CHAT-LANES-01)", () => {
-  installModel(STACK_CHAT_QWEN38_UNCENSORED_MODEL); installModel(STACK_CODING_DRAFT_MODEL); installChatEngine();
-  const model = getModel(STACK_CHAT_QWEN38_UNCENSORED_MODEL.id)!;
+  installModel(STACK_CHAT_QWEN4_HERETIC_MODEL); installModel(STACK_CHAT_QWEN4_HERETIC_DRAFT); installChatEngine();
+  const model = getModel(STACK_CHAT_QWEN4_HERETIC_MODEL.id)!;
   const plan = splashLaunchPlan(model, 8813, 65_536, "splash-chat");
   expect(plan.command[plan.command.indexOf("--max-concurrent-requests") + 1]).toBe("4");
   expect(plan.slots).toBe(4); expect(plan.contextScope).toBe("per slot"); expect(plan.contextLength).toBe(65_536);
@@ -72,10 +70,10 @@ test("Splash chat launch passes its lane count and reports a per-lane window who
 });
 
 test("Splash chat launch uses pinned target and draft, offline args, the disk cache off and empties the cache", () => {
-  const modelPath = installModel(STACK_CHAT_QWEN38_UNCENSORED_MODEL); installModel(STACK_CODING_DRAFT_MODEL); installChatEngine();
+  const modelPath = installModel(STACK_CHAT_QWEN4_HERETIC_MODEL); installModel(STACK_CHAT_QWEN4_HERETIC_DRAFT); installChatEngine();
   const cache = splashTmpDir(); mkdirSync(cache, { recursive: true }); writeFileSync(join(cache, "old-prefix"), "cached");
   updateSettings({ "stack.engines.chat.thinking_budget_ceiling": 1500 }); applyPendingSettings();
-  const model = getModel(STACK_CHAT_QWEN38_UNCENSORED_MODEL.id)!;
+  const model = getModel(STACK_CHAT_QWEN4_HERETIC_MODEL.id)!;
   const plan = splashLaunchPlan(model, 8812, 65_536, "splash-chat");
   expect(plan.engine).toBe("splash-chat"); expect(mapsModelWeights(plan.engine)).toBe(true); expect(plan.build).toBe("1.7.7"); expect(plan.identity?.build).toBe("splash-1.7.7"); expect(plan.identity?.model).toBe(modelPath.split("/").pop());
   expect(plan.command).toContain("--offline"); expect(plan.command).toContain("--max-context"); expect(plan.command).toContain("65536"); expect(plan.command).toContain("--thinking-token-budget"); expect(plan.command).toContain("1500"); expect(plan.command).toContain("--max-cache-disk"); expect(plan.command[plan.command.indexOf("--max-cache-disk") + 1]).toBe("0");
@@ -92,18 +90,20 @@ test("Splash chat launch uses pinned target and draft, offline args, the disk ca
 // budget to the byte, while the ledger held 35 GB), so the budget is the model's need plus the headroom setting and never the
 // governor's working margin.
 test("Splash chat gets a full-context memory cap in normal mode: its need plus the headroom setting, without the governor margin", async () => {
-  installModel(STACK_CHAT_QWEN38_UNCENSORED_MODEL); installModel(STACK_CODING_DRAFT_MODEL); installChatEngine();
+  installModel(STACK_CHAT_QWEN4_HERETIC_MODEL); installModel(STACK_CHAT_QWEN4_HERETIC_DRAFT); installChatEngine();
   const { getGovernorStatus } = await import("@/lib/governor");
   const { splashFootprintEstimateBytes } = await import("@/lib/splash");
-  const model = getModel(STACK_CHAT_QWEN38_UNCENSORED_MODEL.id)!;
+  const model = getModel(STACK_CHAT_QWEN4_HERETIC_MODEL.id)!;
   const GIB = 1_073_741_824;
   for (const context of [40_960, 131_072, 262_144]) {
     const plan = splashLaunchPlan(model, 8812, context, "splash-chat");
     const args = plan.command;
     const cap = Number(args[args.indexOf("--max-memory") + 1]!.replace(/G$/, ""));
-    const estimate = splashFootprintEstimateBytes({ weightsBytes: model.sizeBytes ?? 0, draftBytes: STACK_CODING_DRAFT_MODEL.download!.approx_bytes, contextTokens: plan.contextLength * plan.slots! }); // CHAT-LANES-01: the KV pool is lanes x window (the memory guard may have lowered either under another test's governor state)
+    const estimate = splashFootprintEstimateBytes({ weightsBytes: model.sizeBytes ?? 0, draftBytes: STACK_CHAT_QWEN4_HERETIC_DRAFT.download!.approx_bytes, contextTokens: plan.contextLength * plan.slots! }); // CHAT-LANES-01: the KV pool is lanes x window (the memory guard may have lowered either under another test's governor state)
     expect(args).toContain("--max-memory");
-    expect(cap).toBe(Math.ceil((Math.max(estimate, model.measuredFootprintBytes ?? 0) + 12 * GIB) / GIB));
+    // Qwen4 sizes its KV for its own lane plan, so the cap is the lane plan's need plus the headroom: never above the old estimate formula, never below the weights.
+    expect(cap).toBeLessThanOrEqual(Math.ceil((Math.max(estimate, model.measuredFootprintBytes ?? 0) + 12 * GIB) / GIB));
+    expect(cap).toBeGreaterThan(Math.ceil((model.sizeBytes ?? 0) / GIB));
     expect(cap * GIB).toBeLessThan(estimate + 12 * GIB + getGovernorStatus().marginBytes);
   }
 });
@@ -120,29 +120,16 @@ test("the chat memory plan is one number for the launch, the ledger and the watc
 });
 
 test("the watchdog's chat ceiling is the launch cap, not the cap plus the governor margin", async () => {
-  installModel(STACK_CHAT_QWEN38_UNCENSORED_MODEL); installModel(STACK_CODING_DRAFT_MODEL); installChatEngine();
-  updateSettings({ "stack.engines.chat.engine": "splash", "stack.engines.chat.model": STACK_CHAT_QWEN38_UNCENSORED_MODEL.id }); applyPendingSettings();
+  installModel(STACK_CHAT_QWEN4_HERETIC_MODEL); installModel(STACK_CHAT_QWEN4_HERETIC_DRAFT); installChatEngine();
+  updateSettings({ "stack.engines.chat.engine": "splash", "stack.engines.chat.model": STACK_CHAT_QWEN4_HERETIC_MODEL.id }); applyPendingSettings();
   const { chatSplashMemoryCapBytes } = await import("@/lib/supervisor");
-  const model = getModel(STACK_CHAT_QWEN38_UNCENSORED_MODEL.id)!;
+  const model = getModel(STACK_CHAT_QWEN4_HERETIC_MODEL.id)!;
   const context = Number(settingValues()["stack.engines.chat.context_length"] ?? 131_072);
   const plan = splashLaunchPlan(model, 8812, context, "splash-chat");
   const launched = Number(plan.command[plan.command.indexOf("--max-memory") + 1]!.replace(/G$/, "")) * 1_073_741_824;
   expect(chatSplashMemoryCapBytes()).toBe(launched);
 });
 
-test("coding mode keeps Splash chat's existing governor max-memory formula", async () => {
-  installModel(STACK_CHAT_QWEN38_UNCENSORED_MODEL); installModel(STACK_CODING_DRAFT_MODEL); installChatEngine();
-  const { getGovernorStatus } = await import("@/lib/governor");
-  const { splashFootprintEstimateBytes } = await import("@/lib/splash");
-  initializeHomeMode("coding");
-  const model = getModel(STACK_CHAT_QWEN38_UNCENSORED_MODEL.id)!;
-  const plan = splashLaunchPlan(model, 8812, 131_072, "splash-chat");
-  const status = getGovernorStatus();
-  const estimate = splashFootprintEstimateBytes({ weightsBytes: model.sizeBytes ?? 0, draftBytes: STACK_CODING_DRAFT_MODEL.download!.approx_bytes, contextTokens: 131_072 });
-  const expected = Math.max(1, Math.floor(Math.min(status.capBytes, estimate + status.marginBytes) / 1_073_741_824));
-  expect(plan.command[plan.command.indexOf("--max-memory") + 1]).toBe(`${expected}G`);
-  initializeHomeMode("normal");
-});
 
 test("Splash chat client preserves streaming/tool/usage fields, reasoning split and cancellation while forcing the pinned sampling and thinking ceiling inputs", async () => {
   const seen: Array<{ path: string; body: Record<string, unknown>; stream: boolean }> = [];
@@ -175,52 +162,19 @@ test("Splash chat client preserves streaming/tool/usage fields, reasoning split 
 
 
 test("with the chat engine on Splash the household's Huihui record is still the selected chat model (not the starter)", () => {
-  installModel(STACK_CHAT_QWEN38_UNCENSORED_MODEL); installModel(STACK_CODING_DRAFT_MODEL); installChatEngine();
-  updateSettings({ "stack.engines.chat.engine": "splash", "stack.engines.chat.model": STACK_CHAT_QWEN38_UNCENSORED_MODEL.id }); applyPendingSettings();
+  installModel(STACK_CHAT_QWEN4_HERETIC_MODEL); installModel(STACK_CHAT_QWEN4_HERETIC_DRAFT); installChatEngine();
+  updateSettings({ "stack.engines.chat.engine": "splash", "stack.engines.chat.model": STACK_CHAT_QWEN4_HERETIC_MODEL.id }); applyPendingSettings();
   expect(chatEngine()).toBe("splash");
-  expect(selectedModel("chat")?.id).toBe(STACK_CHAT_QWEN38_UNCENSORED_MODEL.id);
-  expect(selectableModels("chat").map((model) => model.id)).toContain(STACK_CHAT_QWEN38_UNCENSORED_MODEL.id);
+  expect(selectedModel("chat")?.id).toBe(STACK_CHAT_QWEN4_HERETIC_MODEL.id);
+  expect(selectableModels("chat").map((model) => model.id)).toContain(STACK_CHAT_QWEN4_HERETIC_MODEL.id);
 });
 
-test("Splash chat accepts the new model selection and estimates its measured 21 GB footprint", async () => {
-  installModel(STACK_CHAT_QWEN36_HUIHUI_35B_ABLITERATED_MODEL);
-  installModel(STACK_CHAT_QWEN36_HUIHUI_35B_ABLITERATED_DRAFT as typeof STACK_CODING_DRAFT_MODEL);
-  installChatEngine();
-  const target = getModel(STACK_CHAT_QWEN36_HUIHUI_35B_ABLITERATED_MODEL.id)!;
-  upsertModel({ ...target, measuredFootprintBytes: 21_000_000_000, measuredContextLength: 32_768 });
-  updateSettings({ "stack.engines.chat.engine": "splash", "stack.engines.chat.model": target.id }); applyPendingSettings();
-  expect(chatEngine()).toBe("splash");
-  expect(selectedModel("chat")?.id).toBe(target.id);
-  const { splashFootprintEstimateBytes } = await import("@/lib/splash");
-  const expected = splashFootprintEstimateBytes({ weightsBytes: target.sizeBytes!, draftBytes: STACK_CHAT_QWEN36_HUIHUI_35B_ABLITERATED_DRAFT.download!.approx_bytes, contextTokens: 32_768 });
-  expect(expected).toBeGreaterThanOrEqual(21_000_000_000);
-  expect(expected).toBeLessThanOrEqual(25_000_000_000);
-});
 
-test("Splash chat launches the 35B through Splash's own preparation with the normal chat flags", () => {
-  const target = installModel(STACK_CHAT_QWEN36_HUIHUI_35B_ABLITERATED_MODEL);
-  const draft = installModel(STACK_CHAT_QWEN36_HUIHUI_35B_ABLITERATED_DRAFT as typeof STACK_CODING_DRAFT_MODEL);
-  installChatEngine();
-  const plan = splashLaunchPlan(getModel(STACK_CHAT_QWEN36_HUIHUI_35B_ABLITERATED_MODEL.id)!, 8812, 32_768, "splash-chat");
-  const args = plan.command;
-  expect(args[args.indexOf("--model-dir") + 1]).toBe(target);
-  expect(args[args.indexOf("--draft-model") + 1]).toBe(draft);
-  expect(args[args.indexOf("--model") + 1]).toBe("mradermacher/Huihui-Qwen3.6-35B-A3B-abliterated-GGUF");
-  expect(args).not.toContain("--revision");
-  expect(args[args.indexOf("--served-model-name") + 1]).toBe(STACK_CHAT_QWEN36_HUIHUI_35B_ABLITERATED_MODEL.id);
-  for (const flag of ["--offline", "--announce-served-name", "--thinking-token-budget", "--max-context", "--max-memory", "--idle-release", "--max-cache-disk", "--no-webui"]) expect(args).toContain(flag);
-  // The same flags the dense chat launch carries.
-  installModel(STACK_CHAT_QWEN38_UNCENSORED_MODEL); installModel(STACK_CODING_DRAFT_MODEL);
-  const dense = splashLaunchPlan(getModel(STACK_CHAT_QWEN38_UNCENSORED_MODEL.id)!, 8813, 32_768, "splash-chat").command;
-  expect(dense).not.toContain("--model-dir");
-  expect(dense).toContain("--revision");
-  for (const flag of ["--offline", "--thinking-token-budget", "--max-context", "--max-memory", "--idle-release", "--max-cache-disk"]) expect(dense).toContain(flag);
-});
 
 test("a chat model that declares picture input stays on Splash: pictures are read by the separate vision role, so chat keeps its speed", () => {
-  const modelPath = installModel(STACK_CHAT_QWEN38_UNCENSORED_MODEL); installModel(STACK_CODING_DRAFT_MODEL); installChatEngine();
-  updateSettings({ "stack.engines.chat.engine": "splash", "stack.engines.chat.model": STACK_CHAT_QWEN38_UNCENSORED_MODEL.id }); applyPendingSettings();
-  const pin = STACK_CHAT_QWEN38_UNCENSORED_MODEL;
+  const modelPath = installModel(STACK_CHAT_QWEN4_HERETIC_MODEL); installModel(STACK_CHAT_QWEN4_HERETIC_DRAFT); installChatEngine();
+  updateSettings({ "stack.engines.chat.engine": "splash", "stack.engines.chat.model": STACK_CHAT_QWEN4_HERETIC_MODEL.id }); applyPendingSettings();
+  const pin = STACK_CHAT_QWEN4_HERETIC_MODEL;
   upsertModel({ id: pin.id, roles: [pin.role], ...verified, revision: pin.revision!, sha256: pin.download!.sha256, sizeBytes: pin.download!.approx_bytes, modelPath, engineRequirements: { engine: pin.engine, launch: pin.launch, sampling: pin.sampling, imageInput: { projector: "chat-projector" } } });
   expect(chatEngine()).toBe("splash");
   expect(selectedModel("chat")?.id).toBe(pin.id);

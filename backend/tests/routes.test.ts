@@ -311,7 +311,7 @@ test("the budget route reports the active tier, its margin and a degraded readin
   expect(p128.profile).toBe("p128");
   expect(p128.slots.length).toBeGreaterThan(0);
   // The owner's 128 GB lineup (2026-11-25): the 35B is the Standard chat model there.
-  expect(p128.slots.find((slot) => slot.category === "chat" && slot.tier === "standard")).toMatchObject({ model: "qwen3-6-35b-a3b-huihui-abliterated-q4-k-m", peak_bytes: 23_000_000_000, verified: true });
+  expect(p128.slots.find((slot) => slot.category === "chat" && slot.tier === "standard")).toMatchObject({ model: "qwen4-35b-a3b-heretic-v2-ud-q4-k-xl", peak_bytes: 29_000_000_000, verified: true });
   __resetGovernorForTests();
   __setGovernorTuningForTestsOnly({ totalMemoryBytes: 16 * GB, freeMemoryBytes: 4 * GB, tier: "p16" });
   const reader = scriptedMemoryReader([

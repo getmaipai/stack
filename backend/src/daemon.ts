@@ -66,7 +66,6 @@ import { setMetalCapBytes, getGovernorStatus } from "@/lib/governor";
 import { wireMaxWindowReduced } from "@/lib/maxWindowReduced";
 import { wireShrinkLadder } from "@/lib/shrinkLadder";
 import { resetReducedChatOnBoot } from "@/lib/reducedChatLease";
-import { setupHomeModeRuntime } from "@/lib/homeModeRuntime";
 import { startFeatureModes } from "@/lib/featureModesRuntime";
 import { checkEngineUpdates } from "@/lib/engineUpdates";
 import { registerDiskVolumes } from "@/lib/disks";
@@ -124,7 +123,6 @@ async function serve(): Promise<void> {
   wireShrinkLadder();
   // The governor's working margin follows the machine's tier from here on.
   const { tier, stop: stopTierWatch } = await setMachineTierFromHardware();
-  await setupHomeModeRuntime(settingValues()["stack.engines.coding.home_mode"] === "coding" ? "coding" : "normal");
   void readMetalCapBytes().then((bytes) => {
     const previousCapBytes = getGovernorStatus().capBytes;
     setMetalCapBytes(bytes);

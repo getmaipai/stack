@@ -6,7 +6,7 @@ const ids = (tier: string) => plannedPinsFor(PROFILE_TIERS.find((t) => t.id === 
 
 test("the 128 GB preset is the owner's lineup and leaves the dropped parts out", () => {
   const plan = ids("p128");
-  expect(plan[0]).toBe("qwen3-6-35b-a3b-huihui-abliterated-q4-k-m");
+  expect(plan[0]).toBe("qwen4-35b-a3b-heretic-v2-ud-q4-k-xl");
   expect(plan).toContain("voxcpm2-bf16");
   expect(plan).toContain("flux3-image-klein");
   for (const gone of ["qwen3-8b-instruct-q4-k-m", "chatterbox-turbo-fp16", "pocket-tts-english", "flux2-klein-4b"]) expect(plan).not.toContain(gone);

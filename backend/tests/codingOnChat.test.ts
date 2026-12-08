@@ -14,11 +14,6 @@ test("the Qwen4 catalog row declares that it serves coding lanes", () => {
   expect((STACK_CHAT_QWEN4_HERETIC_MODEL.launch as { servesCoding?: boolean }).servesCoding).toBe(true);
 });
 
-test("the 177B catalog row never declares it: it stays an explicit pick", async () => {
-  const { STACK_CHAT_QWEN38_FLASH_NEXT_MODEL } = await import("@/lib/modelCatalog");
-  expect((STACK_CHAT_QWEN38_FLASH_NEXT_MODEL.launch as { servesCoding?: boolean }).servesCoding).toBeUndefined();
-});
-
 test("coding is served by the chat process when the chat model serves coding", () => {
   upsertModel({ id: "qwen4-x", roles: ["chat"], ...verified, engineRequirements: { launch: { servesCoding: true } } } as never);
   expect(codingRidesChat()).toBe(true);

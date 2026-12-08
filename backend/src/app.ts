@@ -37,7 +37,6 @@ import { licencesRoutes } from "@/routes/licences";
 import { lorasRoutes } from "@/routes/loras";
 import { declarationRoutes } from "@/routes/declarations";
 import { voicesRoutes } from "@/routes/voices";
-import { homeModeRoutes } from "@/routes/homeMode";
 import { featureModesRoutes } from "@/routes/featureModes";
 import { fitPlanRoutes } from "@/routes/fitPlan";
 import { fitSolverRoutes } from "@/routes/fitSolver";
@@ -261,7 +260,6 @@ app.route("/stack/v1/settings", settingsRoutes);
 app.route("/stack/v1/licences", licencesRoutes);
 app.route("/stack/v1", declarationRoutes);
 app.route("/stack/v1/voices", voicesRoutes);
-app.route("/stack/v1", homeModeRoutes);
 app.route("/stack/v1", featureModesRoutes);
 
 // The admin page (admin-ui/, built with `bun run build:admin`): static files only, GET and HEAD; its data comes from /stack/v1/* behind the sign-in.

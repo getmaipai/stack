@@ -7,7 +7,7 @@ import { knownAppleChip, type HardwareInfo, type MemorySource } from "@/lib/hard
 import { splashDraftWanted } from "@/lib/splash";
 import { SPLASH_LOCAL_CHAT_MODELS, STACK_SFX_MODELS, STACK_IMAGE_ERNIE_MODELS, STACK_IMAGE_H3_MODELS, STACK_IMAGE_KLEIN3_MODELS, STACK_IMAGE_KLEIN_MODELS, STACK_IMAGE_QWEN_MODELS, STACK_IMAGE_RESTORE_MODELS, STACK_IMAGE_TOOL_MODELS, STACK_IMAGE_ZIMAGE_MODELS, STACK_LIVEPORTRAIT_MODELS, STACK_MODELS, STACK_MUSIC_MODELS, STACK_MUSIC_WHISPER, STACK_MUSIC_MAX_MODELS, STACK_MUSIC_YUE2_MODELS, STACK_MUSIC_XL_MODELS, STACK_STEMS_MODELS, STACK_VIDEO_LTX25_MAX_MODELS, STACK_VIDEO_LTX25_MODELS, STACK_VIDEO_MASK_MODELS, STACK_VIDEO_MODELS, STACK_TTS_CHATTERBOX_MODEL, STACK_TTS_CHATTERBOX_PARTS, STACK_DEREVERB_MODEL } from "@/lib/modelCatalog";
 import { tierDefaultTtsEngine } from "@/speech/ttsEngines";
-import { STACK_TTS_MODEL, STACK_TTS_TOKENIZER, STACK_TTS_VOICE, STACK_CHAT_QWEN36_HUIHUI_35B_ABLITERATED_DRAFT, STACK_CHAT_QWEN36_HUIHUI_35B_ABLITERATED_MODEL, VOXCPM2_ENGINE, voxcpm2PackFor } from "@/lib/modelCatalog";
+import { STACK_TTS_MODEL, STACK_TTS_TOKENIZER, STACK_TTS_VOICE, STACK_CHAT_QWEN4_HERETIC_DRAFT, STACK_CHAT_QWEN4_HERETIC_MODEL, VOXCPM2_ENGINE, voxcpm2PackFor } from "@/lib/modelCatalog";
 import type { CatalogModelLike } from "@/lib/modelStore";
 import type { RoleId } from "@/roles";
 import { ROLES, HEAVY_ROLE, PICTURE_READER_ROLE, PRIMARY_ROLE } from "@/roles";
@@ -211,8 +211,8 @@ function lineupPlan(planned: Array<{ pin: CatalogModelLike; starter: boolean; re
   const kept = planned.filter((entry) => !LINEUP_LEFT_OUT.has(entry.pin.id));
   const have = new Set(kept.map((entry) => entry.pin.id));
   const added: Array<{ pin: CatalogModelLike; starter: boolean; removable?: boolean }> = [
-    { pin: STACK_CHAT_QWEN36_HUIHUI_35B_ABLITERATED_MODEL, starter: true },
-    { pin: STACK_CHAT_QWEN36_HUIHUI_35B_ABLITERATED_DRAFT, starter: false },
+    { pin: STACK_CHAT_QWEN4_HERETIC_MODEL, starter: true },
+    { pin: STACK_CHAT_QWEN4_HERETIC_DRAFT, starter: false },
     ...voxcpm2PackFor(VOXCPM2_ENGINE).map((pin) => ({ pin, starter: false })),
     ...STACK_IMAGE_KLEIN3_MODELS.map((pin) => ({ pin, starter: false })),
   ].filter((entry) => !have.has(entry.pin.id));

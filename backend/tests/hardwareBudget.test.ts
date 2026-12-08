@@ -25,7 +25,7 @@ describe("hardware budget (TIER-BUDGET-01)", () => {
     expect(typeof body.margin_bytes).toBe("number");
     expect(typeof body.reading_degraded).toBe("boolean");
     const withPeak = body.slots.filter((row) => typeof row.peak_bytes === "number").map((row) => `${row.category}:${row.tier}`);
-    for (const key of ["chat:reduced", "chat:standard", "chat:boost", "chat:max", "pictures:standard", "pictures:boost", "pictures:max", "video:standard", "video:max", "music:standard", "voice:reduced", "voice:standard"]) expect(withPeak).toContain(key);
+    for (const key of ["chat:reduced", "chat:standard", "pictures:standard", "pictures:boost", "pictures:max", "video:standard", "video:max", "music:standard", "voice:reduced", "voice:standard"]) expect(withPeak).toContain(key);
     for (const row of body.slots.filter((item) => item.peak_bytes !== null)) expect(row.basis === "measured" || row.basis === "estimated").toBe(true);
   });
 
@@ -38,8 +38,9 @@ describe("hardware budget (TIER-BUDGET-01)", () => {
 
   test("fits_ever compares the peak with the level's cap", () => {
     const small = budgetSlots("p128", 40 * GB);
-    expect(small.find((row) => row.category === "chat" && row.tier === "standard")?.fits_ever).toBe(true);
-    expect(small.find((row) => row.category === "chat" && row.tier === "max")).toMatchObject({ peak_bytes: 75_000_000_000, fits_ever: false });
+    expect(small.find((row) => row.category === "chat" && row.tier === "standard")?.fits_ever).toBe(false);
+    expect(budgetSlots("p128", 60 * GB).find((row) => row.category === "chat" && row.tier === "standard")?.fits_ever).toBe(true);
+    expect(small.find((row) => row.category === "chat" && row.tier === "max")?.peak_bytes ?? null).toBeNull();
   });
 
   test("role slot budget auto grows for negligible slots and reports governor refusal plainly", async () => {

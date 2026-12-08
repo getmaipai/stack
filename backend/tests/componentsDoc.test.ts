@@ -55,13 +55,16 @@ test("the real catalog renders the household chat and judge pins", () => {
   expect(doc).toContain("MIT");
 });
 
-test("the real catalog lists coding with no row on p16 and p32 and the Qwen3.8-27B pin on p64 and p128 (CODE-STACK-01 S1)", () => {
+test("the real catalog lists coding with no row on p16 and p32, an empty slot on p64 and p128, and the Qwen4 pin beside chat", () => {
   const doc = renderComponentsDoc(collectComponentsCatalog());
   const section = doc.split("## coding ")[1]!.split("\n## ")[0]!;
   expect(section).not.toContain("Shares `chat`");
   expect(section).toContain("| p16 | not available |");
   expect(section).toContain("| p32 | not available |");
-  expect(section).toContain("| p64 | on demand | `qwen3.8-27b-ud-q4-k-m` | UD-Q4_K_M |");
-  expect(section).toContain("| p128 | on demand | `qwen3.8-27b-ud-q4-k-m` | UD-Q4_K_M |");
-  expect(section).toContain("unsloth/Qwen3.8-27B-GGUF @ 4ca720788d1e01f1bff70c033e0d0028fd02e502");
+  // Coding has no model of its own any more: it is one more lane on the chat process, so the slot is empty until a pin claims the role.
+  expect(section).toContain("| p64 | on demand |  |  |  |  |  |  |  | not yet |");
+  expect(section).toContain("| p128 | on demand |  |  |  |  |  |  |  | not yet |");
+  const chat = doc.split("## chat ")[1]!.split("\n## ")[0]!;
+  expect(chat).toContain("`qwen4-35b-a3b-heretic-v2-ud-q4-k-xl` (UD-Q4_K_XL, 33.75 GB, Apache-2.0, OS-Software/Qwen4-35B-A3B-Uncensored-Heretic-v2-GGUF @ 9453bed061d2ff6e46a0546c129c7469c18dee45)");
+  expect(chat).toContain("`qwen4-35b-a3b-dflash2-draft` (draft, 0.74 GB");
 });

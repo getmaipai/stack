@@ -155,7 +155,12 @@
       "peak_temp_bytes": 32902204,
       "basis": "measured"
     },
-    "minimax-h3-video-gen": { "installed_bytes": 400000000, "download_bytes": 250000000, "peak_temp_bytes": 250000000, "basis": "estimate" },
+    "minimax-h3-video-gen": {
+      "installed_bytes": 400000000,
+      "download_bytes": 250000000,
+      "peak_temp_bytes": 250000000,
+      "basis": "estimate"
+    },
     "h3-image-gen": {
       "installed_bytes": 250000000,
       "download_bytes": 80000000,
@@ -168,26 +173,6 @@
       "download_bytes": 5027783488,
       "installed_bytes": 5027783488
     },
-    "qwen3-6-35b-a3b-ud-q4-k-xl": {
-      "download_bytes": 22360456160,
-      "installed_bytes": 22360456160
-    },
-    "qwen3-6-35b-a3b-mmproj-f16": {
-      "download_bytes": 899283680,
-      "installed_bytes": 899283680
-    },
-    "qwen3-8-27b-huihui-abliterated-iq4-xs": {
-      "download_bytes": 14403496864,
-      "installed_bytes": 14403496864
-    },
-    "qwen3-6-35b-a3b-huihui-abliterated-q4-k-m": {
-      "download_bytes": 21166758784,
-      "installed_bytes": 21166758784
-    },
-    "qwen3-6-35b-a3b-huihui-abliterated-dflash2-draft": {
-      "download_bytes": 1052513456,
-      "installed_bytes": 1052513456
-    },
     "qwen4-35b-a3b-heretic-v2-ud-q4-k-xl": {
       "download_bytes": 36239364384,
       "installed_bytes": 36239364384
@@ -195,26 +180,6 @@
     "qwen4-35b-a3b-dflash2-draft": {
       "download_bytes": 790326352,
       "installed_bytes": 790326352
-    },
-    "qwen3-8-flash-next-177b-huihui-abliterated-iq4-xs": {
-      "download_bytes": 93682584224,
-      "installed_bytes": 93682584224
-    },
-    "qwen3-8-flash-next-177b-dflash2-draft": {
-      "download_bytes": 1206140008,
-      "installed_bytes": 1206140008
-    },
-    "qwen3-8-27b-huihui-abliterated-mmproj-bf16": {
-      "download_bytes": 931145888,
-      "installed_bytes": 931145888
-    },
-    "qwen3.8-27b-ud-q4-k-m": {
-      "download_bytes": 16464440224,
-      "installed_bytes": 16464440224
-    },
-    "qwen3.8-27b-dflash2-draft": {
-      "download_bytes": 3848817896,
-      "installed_bytes": 3848817896
     },
     "qwen3-4b-q4-k-m": {
       "download_bytes": 2497280256,

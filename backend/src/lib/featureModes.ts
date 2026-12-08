@@ -14,8 +14,8 @@ export type Level = (typeof LEVELS)[number];
  * The levels each feature offers: only those something really applies (Home reads a Boost pin as the level when nobody says). Standard is always one (it means no change).
  * A feature without a level simply cannot be pinned to it. Add a level here in the same change that makes it do something. */
 export const FEATURE_LEVELS: Record<Feature, Level[]> = {
-  chat: ["reduced", "standard", "max"],
-  coding: ["standard", "max"],
+  chat: ["reduced", "standard"],
+  coding: ["standard"],
   pictures: ["standard", "boost"],
   video: ["standard", "boost"],
   image: ["standard"],

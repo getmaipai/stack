@@ -6,15 +6,15 @@ import { upsertModel, removeModel } from "@/lib/modelStore";
 describe("feature moves", () => {
   test("a feature with installed files reports its drive; one with none is left out", () => {
     writeFileSync("/tmp/stack-loc-test.gguf", "x");
-    upsertModel({ id: "qwen3.8-27b-ud-q4-k-m", roles: ["coding"], source: "catalog", provenance: {}, revision: "r1", modelPath: "/tmp/stack-loc-test.gguf", sha256: null });
+    upsertModel({ id: "qwen4-35b-a3b-heretic-v2-ud-q4-k-xl", roles: ["chat"], source: "catalog", provenance: {}, revision: "r1", modelPath: "/tmp/stack-loc-test.gguf", sha256: null });
     try {
-      const coding = featureLocations().find((f) => f.feature_id === "coding");
-      expect(coding?.drive_ids).toEqual(["main"]); expect(coding?.drives[0]?.connected).toBe(true);
+      const chat = featureLocations().find((f) => f.feature_id === "chat");
+      expect(chat?.drive_ids).toEqual(["main"]); expect(chat?.drives[0]?.connected).toBe(true);
       expect(featureLocations().find((f) => f.feature_id === "video")).toBeUndefined();
-    } finally { removeModel("qwen3.8-27b-ud-q4-k-m"); rmSync("/tmp/stack-loc-test.gguf", { force: true }); }
+    } finally { removeModel("qwen4-35b-a3b-heretic-v2-ud-q4-k-xl"); rmSync("/tmp/stack-loc-test.gguf", { force: true }); }
   });
   test("a model belongs to the feature its disk row names", () => {
-    expect(featureOf("qwen3.8-27b-ud-q4-k-m")).toBe("coding"); expect(featureOf("no-such-model")).toBeNull();
+    expect(featureOf("qwen4-35b-a3b-heretic-v2-ud-q4-k-xl")).toBe("chat"); expect(featureOf("no-such-model")).toBeNull();
   });
   test("an unknown feature is refused in plain words", () => {
     expect(() => modelIdsForFeature("no-such-feature")).toThrow("There is no feature called");

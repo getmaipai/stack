@@ -16,6 +16,17 @@ export interface RetiredModel { id: string; /** The repository Splash's layout u
 export const RETIRED_MODELS: readonly RetiredModel[] = [
   { id: "ornith-1-5-122b-mlx-4bit", repo: "ezoushen/ornith-1.5-122b-mlx-4bit", retiredOn: "2026-11-21", why: "Replaced by Flash Next (Max coding and Max chat) and Qwen3.8 27B (everyday coding)." },
   { id: "ornith-1-5-122b-dflash2-draft", repo: "incoai/Ornith-1.5-122B-DFlash2", retiredOn: "2026-11-21", why: "The draft of the retired Ornith 1.5 122B model." },
+  // Owner decision 2026-12-08: Qwen4 35B-A3B Heretic v2 is the one chat and coding model. Re-download ids are the repositories below (revisions: git history of modelCatalog.ts).
+  { id: "qwen3-8-flash-next-177b-huihui-abliterated-iq4-xs", repo: "huihui-ai/Huihui-Qwen3.8-Flash-Next-abliterated-v2-GGUF", retiredOn: "2026-12-08", why: "Qwen4 Heretic v2 is the only chat and coding model; the Max chat swap is gone." },
+  { id: "qwen3-8-flash-next-177b-dflash2-draft", repo: "incoai/Qwen3.8-Flash-Next-DFlash2", retiredOn: "2026-12-08", why: "The draft of the retired Flash Next 177B model." },
+  { id: "qwen3-6-35b-a3b-huihui-abliterated-q4-k-m", repo: "mradermacher/Huihui-Qwen3.6-35B-A3B-abliterated-GGUF", retiredOn: "2026-12-08", why: "Replaced by Qwen4 Heretic v2." },
+  { id: "qwen3-6-35b-a3b-huihui-abliterated-dflash2-draft", repo: "incoai/Qwen3.6-35B-A3B-DFlash2", retiredOn: "2026-12-08", why: "The draft of the retired Huihui Qwen3.6 35B model." },
+  { id: "qwen3-6-35b-a3b-ud-q4-k-xl", repo: "unsloth/Qwen3.6-35B-A3B-GGUF", retiredOn: "2026-12-08", why: "Replaced by Qwen4 Heretic v2." },
+  { id: "qwen3-6-35b-a3b-mmproj-f16", repo: "unsloth/Qwen3.6-35B-A3B-GGUF", retiredOn: "2026-12-08", why: "The picture projector of the retired Qwen3.6 35B model." },
+  { id: "qwen3-8-27b-huihui-abliterated-iq4-xs", repo: "huihui-ai/Huihui-Qwen3.8-27B-abliterated-GGUF", retiredOn: "2026-12-08", why: "Replaced by Qwen4 Heretic v2." },
+  { id: "qwen3-8-27b-huihui-abliterated-mmproj-bf16", repo: "huihui-ai/Huihui-Qwen3.8-27B-abliterated-GGUF", retiredOn: "2026-12-08", why: "The picture projector of the retired Huihui Qwen3.8 27B model." },
+  { id: "qwen3.8-27b-ud-q4-k-m", repo: "unsloth/Qwen3.8-27B-GGUF", retiredOn: "2026-12-08", why: "Coding now rides Qwen4 Heretic v2's chat lanes; there is no separate coding model." },
+  { id: "qwen3.8-27b-dflash2-draft", repo: "incoai/Qwen3.8-27B-DFlash2", retiredOn: "2026-12-08", why: "The draft of the retired coding model." },
 ];
 
 const retiredIds = new Set(RETIRED_MODELS.map((model) => model.id));

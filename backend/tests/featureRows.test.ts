@@ -12,14 +12,15 @@ test("category ids in order", () => {
   expect(CATEGORY_DEFS.map((def) => def.id)).toEqual(["chat", "coding", "pictures", "video", "music", "voice", "stt", "embeddings", "vision", "wakeword", "stems"]);
 });
 
-test("coding follows chat at max", () => {
+test("coding has no Max level and no model of its own: it rides chat's engine", () => {
   const coding = CATEGORY_DEFS.find((def) => def.id === "coding");
-  expect(coding?.follows?.max).toBe("chat");
+  expect(coding?.levels).toEqual(["standard"]);
+  expect(coding?.partIds ?? []).toEqual([]);
 });
 
-test("chat max is a heavy process tier with two models", () => {
+test("chat has no Max level: the Max chat swap is gone", () => {
   const chat = CATEGORY_DEFS.find((def) => def.id === "chat");
-  expect(chat?.heavyAt?.max?.length).toBe(2);
+  expect(chat?.levels).not.toContain("max");
   expect(chat?.process).toBe(true);
 });
 

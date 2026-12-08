@@ -63,9 +63,12 @@ test("POST touch restarts the timer, and in_flight keeps the mode with no timer"
 });
 
 test("PUT takes a level, pins it, and a level the feature lacks is a 400 with a sentence", async () => {
-  const res = await app.request("/stack/v1/modes/chat", json({ level: "max", pinned: true, held_by: "operator" }));
+  const res = await app.request("/stack/v1/modes/chat", json({ level: "standard", pinned: true, held_by: "operator" }));
   expect(res.status).toBe(200);
-  expect(await res.json()).toMatchObject({ level: "max", pinned: true, pin: { level: "max", set_by: "operator" }, enforced: true });
+  expect(await res.json()).toMatchObject({ level: "standard", pinned: true, pin: { level: "standard", set_by: "operator" } });
+  const noMax = await app.request("/stack/v1/modes/chat", json({ level: "max", held_by: "operator" }));
+  expect(noMax.status).toBe(400);
+  expect((await noMax.json() as { error: string }).error).toBe("Chat has no max level. Use one of: reduced, standard.");
   const bad = await app.request("/stack/v1/modes/music", json({ level: "boost", held_by: "operator" }));
   expect(bad.status).toBe(400);
   expect((await bad.json() as { error: string }).error).toBe("Music has no boost level. Use one of: standard.");

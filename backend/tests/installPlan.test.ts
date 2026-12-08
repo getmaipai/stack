@@ -71,14 +71,14 @@ test("plan: the chat model is first and the only starter, then stt, tts, embed, 
   expect(plan.models[0]).toMatchObject({ id: "qwen3-8b-instruct-q4-k-m", starter: true });
   expect(plan.models.filter((model) => model.starter)).toHaveLength(1);
   // Klein is a required disk-plan row on p64 (AIMODELS-DATA-01), so the picture model rides the plan.
-  expect(plan.models.filter((model) => !model.component).map((model) => model.role)).toEqual(["chat", "stt", "tts", "tts", "embed", "rerank", "judge", "coding", "image"]);
+  expect(plan.models.filter((model) => !model.component).map((model) => model.role)).toEqual(["chat", "stt", "tts", "tts", "embed", "rerank", "judge", "image"]);
   // No smaller starter ships ahead of the chat model.
   expect(plan.models.map((model) => model.id)).not.toContain("qwen3-1.7b-q8-0");
 });
-test("plan: the chat pull is the 8B on every tier but p128 (the 35B Huihui lineup), with no larger chat pin elsewhere", () => {
+test("plan: the chat pull is the 8B on every tier but p128 (the Qwen4 Splash lineup), with no larger chat pin elsewhere", () => {
   const p128 = buildInstallPlan(hw({ unifiedMemoryGb: 128, totalRamGb: 128 }));
-  expect(p128.models.filter((model) => model.role === "chat" && !model.component).map((model) => model.id)).toEqual(["qwen3-6-35b-a3b-huihui-abliterated-q4-k-m"]);
-  expect(p128.models.find((model) => model.id === "qwen3-6-35b-a3b-huihui-abliterated-q4-k-m")).toMatchObject({ approx_bytes: 21_166_758_784, starter: true });
+  expect(p128.models.filter((model) => model.role === "chat" && !model.component).map((model) => model.id)).toEqual(["qwen4-35b-a3b-heretic-v2-ud-q4-k-xl"]);
+  expect(p128.models.find((model) => model.id === "qwen4-35b-a3b-heretic-v2-ud-q4-k-xl")).toMatchObject({ approx_bytes: 36_239_364_384, starter: true });
   expect(p128.models.map((model) => model.id)).not.toContain("qwen3-8b-instruct-q4-k-m");
   for (const gb of [16, 24, 32, 64]) {
     const plan = buildInstallPlan(hw({ unifiedMemoryGb: gb, totalRamGb: gb }));
@@ -120,50 +120,46 @@ test("route: answers the plan, accepts vram_gb in range and refuses it out of ra
   expect((await app.request("/stack/v1/install-plan?vram_gb=24")).status).toBe(200);
 });
 
-// CODE-STACK-01 S1: the recommended setup brings the coding model on p64 and p128, removable; never on p16 or p32.
-test("plan: p64 and p128 include the coding model as a removable pull body; p16 and p32 never do", () => {
-  for (const gb of [64, 128]) {
+// Owner decision 2026-12-08: coding is one more lane on the chat process, so no tier plans a coding model of its own any more.
+test("plan: no tier plans a coding model; the picture reader is the only removable model, on p128", () => {
+  for (const gb of [16, 24, 32, 64]) {
     const plan = buildInstallPlan(hw({ unifiedMemoryGb: gb, totalRamGb: gb }));
-    const coding = plan.models.filter((model) => model.role === "coding");
-    // The model, and (S5a) Splash's draft beside it on Apple silicon: both removable, the draft a component of the coding model.
-    expect(coding.map((model) => model.id)).toEqual(["qwen3.8-27b-ud-q4-k-m", "qwen3.8-27b-dflash2-draft"]);
-    expect(coding[1]).toMatchObject({ id: "qwen3.8-27b-dflash2-draft", component: "draft", engine: "splash", removable: true, approx_bytes: 3_848_817_896, repo: "incoai/Qwen3.8-27B-DFlash2", revision: "015e795645c74b1a0eeef3b570031fb62e769bc5", licence: "Apache-2.0", sha256: "67fc76d68dc5a9415511a4f394ef744d67510cd20e93b37cc2cc7d28e4bab65c" });
-    expect(coding[0]).toMatchObject({ id: "qwen3.8-27b-ud-q4-k-m", removable: true, starter: false, installed: false, approx_bytes: 16_464_440_224, licence: "Apache-2.0", engine: "llama-server", revision: "4ca720788d1e01f1bff70c033e0d0028fd02e502", sha256: "322e194ff79741c7baa497c240f677f54b201b0efab44ca8e50f122b39123482" });
-    // Only the coding model, its draft and (p128) the picture reader are flagged removable; everything else is required.
-    expect(plan.models.filter((model) => model.removable).map((model) => model.id).filter((id) => id !== "qwen3-vl-4b-instruct-q4-k-m")).toEqual(["qwen3.8-27b-ud-q4-k-m", "qwen3.8-27b-dflash2-draft"]);
-    // Chat is still the starter and still first; coding changes neither (p128 starts with the 35B Huihui, p64 with the 8B).
-    expect(plan.models[0]).toMatchObject({ id: gb === 128 ? "qwen3-6-35b-a3b-huihui-abliterated-q4-k-m" : "qwen3-8b-instruct-q4-k-m", starter: true });
-  }
-  for (const gb of [16, 24, 32]) {
-    const plan = buildInstallPlan(hw({ unifiedMemoryGb: gb, totalRamGb: gb }));
-    expect(plan.models.some((model) => model.role === "coding" || model.id === "qwen3.8-27b-ud-q4-k-m")).toBe(false);
+    expect(plan.models.some((model) => model.role === "coding")).toBe(false);
     expect(plan.models.some((model) => model.removable)).toBe(false);
   }
+  const p128 = buildInstallPlan(hw({ unifiedMemoryGb: 128, totalRamGb: 128 }));
+  expect(p128.models.some((model) => model.role === "coding")).toBe(false);
+  expect(p128.models.filter((model) => model.removable).map((model) => model.id)).toEqual(["qwen3-vl-4b-instruct-q4-k-m"]);
+  // Chat is still the starter and still first (p128 starts with the Qwen4, p64 with the 8B).
+  expect(p128.models[0]).toMatchObject({ id: "qwen4-35b-a3b-heretic-v2-ud-q4-k-xl", starter: true });
+  expect(buildInstallPlan(hw({ unifiedMemoryGb: 64, totalRamGb: 64 })).models[0]).toMatchObject({ id: "qwen3-8b-instruct-q4-k-m", starter: true });
 });
-test("plan: the coding model adds its size to the totals and a pull body for it is complete", () => {
+test("plan: the chat model adds its size to the totals and a pull body for it is complete", () => {
   const with64 = buildInstallPlan(hw({ unifiedMemoryGb: 64, totalRamGb: 64 }));
   expect(with64.total_bytes).toBe(with64.models.reduce((sum, model) => sum + model.approx_bytes, 0));
-  const installed = buildInstallPlan(hw({ unifiedMemoryGb: 64, totalRamGb: 64 }), { installedIds: ["qwen3.8-27b-ud-q4-k-m"] });
-  expect(installed.models.find((model) => model.id === "qwen3.8-27b-ud-q4-k-m")?.installed).toBe(true);
-  expect(installed.remaining_bytes).toBe(with64.total_bytes - 16_464_440_224);
-  // The draft is part of the total and of what is left until it is installed too.
-  const both = buildInstallPlan(hw({ unifiedMemoryGb: 64, totalRamGb: 64 }), { installedIds: ["qwen3.8-27b-ud-q4-k-m", "qwen3.8-27b-dflash2-draft"] });
-  expect(both.remaining_bytes).toBe(with64.total_bytes - 16_464_440_224 - 3_848_817_896);
+  const installed = buildInstallPlan(hw({ unifiedMemoryGb: 64, totalRamGb: 64 }), { installedIds: ["qwen3-8b-instruct-q4-k-m"] });
+  expect(installed.models.find((model) => model.id === "qwen3-8b-instruct-q4-k-m")?.installed).toBe(true);
+  expect(installed.remaining_bytes).toBe(with64.total_bytes - 5_027_783_488);
+  // On p128 the Qwen4 lineup brings Splash's draft, which counts toward the total and toward what is left until it is installed too.
+  const p128 = buildInstallPlan(hw({ unifiedMemoryGb: 128, totalRamGb: 128 }));
+  const draft = p128.models.find((model) => model.id === "qwen4-35b-a3b-dflash2-draft");
+  const both = buildInstallPlan(hw({ unifiedMemoryGb: 128, totalRamGb: 128 }), { installedIds: ["qwen4-35b-a3b-heretic-v2-ud-q4-k-xl", "qwen4-35b-a3b-dflash2-draft"] });
+  expect(both.remaining_bytes).toBe(p128.total_bytes - 36_239_364_384 - (draft?.approx_bytes ?? 0));
 });
-test("plan: the optional 35B and its draft are offered as removable parts; only the p128 lineup plans them", () => {
-  expect(buildInstallPlan(hw({ unifiedMemoryGb: 128, totalRamGb: 128 })).models.map((model) => model.id)).toEqual(expect.arrayContaining(["qwen3-6-35b-a3b-huihui-abliterated-q4-k-m", "qwen3-6-35b-a3b-huihui-abliterated-dflash2-draft"]));
-  for (const gb of [16, 32, 64]) expect(buildInstallPlan(hw({ unifiedMemoryGb: gb, totalRamGb: gb })).models.map((model) => model.id)).not.toContain("qwen3-6-35b-a3b-huihui-abliterated-q4-k-m");
-  const optional = splashChatInstallModels([], "p64");
-  expect(optional.map((model) => model.id)).toEqual(["qwen3-6-35b-a3b-huihui-abliterated-q4-k-m", "qwen3-6-35b-a3b-huihui-abliterated-dflash2-draft"]);
-  expect(optional[0]).toMatchObject({ removable: true, approx_bytes: 21_166_758_784, engine: "splash" });
-  expect(optional[1]).toMatchObject({ removable: true, component: "draft", engine: "splash", approx_bytes: 1_052_513_456 });
+test("plan: the Splash Qwen4 lineup and its draft are offered as removable parts on p128 alone", () => {
+  expect(buildInstallPlan(hw({ unifiedMemoryGb: 128, totalRamGb: 128 })).models.map((model) => model.id)).toEqual(expect.arrayContaining(["qwen4-35b-a3b-heretic-v2-ud-q4-k-xl", "qwen4-35b-a3b-dflash2-draft"]));
+  for (const gb of [16, 32, 64]) expect(buildInstallPlan(hw({ unifiedMemoryGb: gb, totalRamGb: gb })).models.map((model) => model.id)).not.toContain("qwen4-35b-a3b-heretic-v2-ud-q4-k-xl");
+  expect(splashChatInstallModels([], "p64")).toEqual([]);
+  const optional = splashChatInstallModels([], "p128");
+  expect(optional.map((model) => model.id)).toEqual(["qwen4-35b-a3b-heretic-v2-ud-q4-k-xl", "qwen4-35b-a3b-dflash2-draft"]);
+  expect(optional[0]).toMatchObject({ removable: true, approx_bytes: 36_239_364_384, engine: "splash" });
+  expect(optional[1]).toMatchObject({ removable: true, component: "draft", engine: "splash", approx_bytes: 790_326_352 });
 });
-test("route: the plan's coding model carries removable: true in the response", async () => {
+test("route: the plan's removable models carry removable: true in the response", async () => {
   const body = await (await app.request("/stack/v1/install-plan?vram_gb=64")).json() as { models: Array<{ id: string; removable?: boolean }> };
-  const entries = body.models.filter((model) => model.id === "qwen3.8-27b-ud-q4-k-m");
   // The route sizes from the real machine first; the override only applies when none is detected, so assert the shape either way.
-  for (const entry of entries) expect(entry.removable).toBe(true);
-  expect(body.models.filter((model) => model.removable).every((model) => model.id === "qwen3.8-27b-ud-q4-k-m" || model.id === "qwen3.8-27b-dflash2-draft" || model.id === "qwen3-vl-4b-instruct-q4-k-m")).toBe(true);
+  for (const entry of body.models.filter((model) => model.removable)) expect(entry.removable).toBe(true);
+  expect(body.models.filter((model) => model.removable).every((model) => model.id === "qwen3-vl-4b-instruct-q4-k-m")).toBe(true);
 });
 
 test("plan: stt is Parakeet alone on p64 and p128, Moonshine alone on p16 and p32 (STT-PARAKEET-03)", () => {

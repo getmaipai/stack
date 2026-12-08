@@ -166,11 +166,6 @@ test("an engine's own error status and body pass through on every wire, streamed
 
 // ---- which role answers ----------------------------------------------------------
 
-test("the coding model id selects the coding role the way every role's model id does", async () => {
-  const response = await post("/v1/messages", { ...messagesBody, model: CODING_MODEL });
-  expect(response.status).toBe(200);
-  expect(started).toEqual(["coding"]);
-});
 
 test("a role other than coding is told which role answers, and nothing starts", async () => {
   for (const path of ["/v1/messages", "/v1/messages/count_tokens", "/v1/responses"]) {
@@ -272,19 +267,6 @@ test("an engine that answers 404 for a wire (a build without it) is a 501, strea
 
 // ---- GET /v1/models --------------------------------------------------------------
 
-test("GET /v1/models?role=coding lists only the coding role's served model with its window and thinking ceiling, and never starts the engine", async () => {
-  const response = await app.request("/v1/models?role=coding");
-  expect(response.status).toBe(200);
-  expect(await response.json()).toEqual({ object: "list", data: [{ id: CODING_MODEL, object: "model", created: 0, owned_by: "maipai-stack", role: "coding", context_length: 131_072, thinking_budget_ceiling: 2000, shares_chat: false }] });
-  updateSettings({ "stack.engines.coding.thinking_budget_ceiling": 800, "stack.engines.coding.context_length": 65_536 });
-  // Both need a restart: until the coding engine next starts the value in effect is the one it was launched with.
-  expect(((await (await app.request("/v1/models?role=coding")).json()) as { data: Array<{ thinking_budget_ceiling: number }> }).data[0]!.thinking_budget_ceiling).toBe(2000);
-  applyPendingSettings();
-  const changed = (await (await app.request("/v1/models?role=coding")).json() as { data: Array<{ context_length: number; thinking_budget_ceiling: number }> }).data[0]!;
-  expect(changed.thinking_budget_ceiling).toBe(800);
-  expect(changed.context_length).toBe(65_536);
-  expect(started).toEqual([]);
-});
 
 test("GET /v1/models?role=coding is empty when no coding model is installed, and refuses other roles with a plain sentence", async () => {
   clearModelsForTests();

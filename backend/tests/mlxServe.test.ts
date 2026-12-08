@@ -23,7 +23,7 @@ import { db } from "@/db";
 import { meta } from "@/db/schema";
 import { pullSpec } from "@/routes/models";
 // A shipped multi-file directory pin (Flash Next, 3 GGUF parts) stands in for "a pin with a verified file list".
-import { STACK_CHAT_QWEN38_FLASH_NEXT_MODEL as STACK_MLX_CHAT_MODEL } from "@/lib/modelCatalog";
+import { STACK_CHAT_QWEN4_HERETIC_MODEL as STACK_MLX_CHAT_MODEL } from "@/lib/modelCatalog";
 
 beforeEach(() => { __resetHealthForTests(); __resetSettingsForTests(); clearModelsForTests(); });
 afterEach(() => { setSupervisorFactoryForTests(null); resetSupervisorForTests(); clearModelsForTests(); __resetSettingsForTests(); });

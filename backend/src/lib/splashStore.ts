@@ -26,7 +26,7 @@ import { dataDir } from "@/lib/paths";
 import { currentEngineBinary, engineBinaryPath, engineDir } from "@/lib/engineInstall";
 import { ENGINE_READY_MARKER, installedEnginePin } from "@/lib/engineCatalog";
 import { getModel, type CatalogModelLike, type ModelRecord } from "@/lib/modelStore";
-import { STACK_CHAT_QWEN38_FLASH_NEXT_DRAFT, STACK_CHAT_QWEN38_FLASH_NEXT_MODEL, STACK_CODING_DRAFT_MODEL, STACK_CODING_MODEL, STACK_CHAT_QWEN38_UNCENSORED_MODEL, SPLASH_LOCAL_CHAT_MODELS } from "@/lib/modelCatalog";
+import { STACK_CHAT_QWEN4_HERETIC_DRAFT, STACK_CHAT_QWEN4_HERETIC_MODEL, SPLASH_LOCAL_CHAT_MODELS } from "@/lib/modelCatalog";
 
 export const splashRoot = (): string => join(dataDir, "splash");
 /** The hub cache Splash reads (HF_HUB_CACHE): the Stack's own layout of the pinned files, not the store's `models/hub`. */
@@ -67,7 +67,7 @@ export function removeSplashHubFolder(repo: string): boolean {
 const urlFileName = (url: string): string => basename(new URL(url).pathname);
 
 /** The two repositories the pins describe, resolved against the store's records (`getModel` is the store's lookup, passed in so this file never imports the store at run time). Refuses, in plain words, when a pin is missing, differs from what is installed, or has a file of the wrong size. */
-export function splashRepositories(getModel: (id: string) => ModelRecord | null, pin: CatalogModelLike = STACK_CODING_MODEL, draftPin: CatalogModelLike = STACK_CODING_DRAFT_MODEL): { target: LayoutRepo; draft: LayoutRepo; variant: string } {
+export function splashRepositories(getModel: (id: string) => ModelRecord | null, pin: CatalogModelLike = STACK_CHAT_QWEN4_HERETIC_MODEL, draftPin: CatalogModelLike = STACK_CHAT_QWEN4_HERETIC_DRAFT): { target: LayoutRepo; draft: LayoutRepo; variant: string } {
   const model = getModel(pin.id);
   if (!model?.modelPath || !model.verifiedAt || !existsSync(model.modelPath)) throw new SplashLayoutError(`The coding model (${pin.id}) is not installed and verified, so Splash has nothing to load. Install the coding model from Settings, then send the request again.`);
   if (model.sha256?.toLowerCase() !== pin.download!.sha256.toLowerCase() || model.revision !== pin.revision) throw new SplashLayoutError(`The coding model on this computer is not the pinned ${pin.id} (revision ${pin.revision?.slice(0, 8)}), so Splash will not load it. Install the coding model again from Settings.`);
@@ -153,19 +153,6 @@ export function splashResidentWeightsBytes(modelId: string, sizeBytes: number): 
   return Math.max(0, sizeBytes - (splashLocalEntry(modelId)?.ssdBytes ?? 0));
 }
 
-/** The big model Home's coding mode (and so Max chat) loads: Flash Next when it and its draft are installed and verified, else the everyday coding pair (Qwen3.8 27B and its draft; Ornith was retired 2026-11-21). The one place the mode picks its model. */
-export function codingModeHeavy(lookup: (id: string) => ModelRecord | null = getModel): { pin: CatalogModelLike; draftPin: CatalogModelLike } {
-  const ready = (id: string) => { const record = lookup(id); return !!record?.modelPath && !!record.verifiedAt; };
-  const flash = { pin: STACK_CHAT_QWEN38_FLASH_NEXT_MODEL, draftPin: STACK_CHAT_QWEN38_FLASH_NEXT_DRAFT };
-  const everyday = { pin: STACK_CODING_MODEL, draftPin: STACK_CODING_DRAFT_MODEL };
-  const flashReady = ready(flash.pin.id) && ready(flash.draftPin.id);
-  // The household's Max chat pick (docs/dev/choices.md, "What runs"): the two models that have a draft and run on Splash are the ones coding mode can start. Max is judged on the Max room, so the fit is not asked here (Home's mode check refuses what cannot load). A pick of one that is not ready, or of any other model, leaves the rule below.
-  const picked = chosenToRun(PRIMARY_ROLE, "max", { ignoreFit: true })?.model;
-  if (picked === everyday.pin.id && ready(everyday.pin.id) && ready(everyday.draftPin.id)) return everyday;
-  if (picked === flash.pin.id && flashReady) return flash;
-  return flashReady ? flash : everyday;
-}
-
 /** The measured whole-process peak of a model Splash runs from local files (see SPLASH_LOCAL_CHAT_MODELS), or null: the memory ledger and the coding-mode fit check use it in place of the formula and the Metal budget's headroom, which overstate it. */
 export function splashMeasuredPeakBytes(modelId: string): number | null {
   return SPLASH_LOCAL_CHAT_MODELS.find((entry) => entry.pin.id === modelId)?.measuredPeakBytes ?? null;
@@ -175,12 +162,11 @@ export function splashMeasuredPeakBytes(modelId: string): number | null {
 export function splashPairFor(modelId: string): { pin: CatalogModelLike; draftPin: CatalogModelLike } {
   const local = splashLocalEntry(modelId);
   if (local && local.pin.id === modelId) return { pin: local.pin, draftPin: local.draftPin };
-  if (modelId === STACK_CHAT_QWEN38_UNCENSORED_MODEL.id) return { pin: STACK_CHAT_QWEN38_UNCENSORED_MODEL, draftPin: STACK_CODING_DRAFT_MODEL };
-  return { pin: STACK_CODING_MODEL, draftPin: STACK_CODING_DRAFT_MODEL };
+  return { pin: STACK_CHAT_QWEN4_HERETIC_MODEL, draftPin: STACK_CHAT_QWEN4_HERETIC_DRAFT };
 }
 
 /** Lays the pinned target and draft out as Splash's hub cache, creates its state and temporary folders (the temporary one emptied), and returns what the launch needs. Idempotent and cheap: stat calls and a few links. Throws SplashLayoutError, in plain words, when it cannot. */
-export function layOutSplashCache(getModel: (id: string) => ModelRecord | null, pin: CatalogModelLike = STACK_CODING_MODEL, draftPin: CatalogModelLike = STACK_CODING_DRAFT_MODEL): SplashLayout {
+export function layOutSplashCache(getModel: (id: string) => ModelRecord | null, pin: CatalogModelLike = STACK_CHAT_QWEN4_HERETIC_MODEL, draftPin: CatalogModelLike = STACK_CHAT_QWEN4_HERETIC_DRAFT): SplashLayout {
   const { target, draft, variant } = splashRepositories(getModel, pin, draftPin);
   const placed: SplashLayout["placed"] = [];
   mkdirSync(splashHubDir(), { recursive: true, mode: 0o700 });
@@ -299,6 +285,6 @@ export function removePreparedSplashModel(modelId: string): void {
 export function releaseSplashLayoutFor(id: string): void {
   const local = splashLocalEntry(id);
   if (local) { removePreparedSplashModel(local.pin.id); return; }
-  if (![STACK_CODING_MODEL.id, STACK_CODING_DRAFT_MODEL.id, STACK_CHAT_QWEN38_UNCENSORED_MODEL.id].includes(id)) return;
+  if (![STACK_CHAT_QWEN4_HERETIC_MODEL.id, STACK_CHAT_QWEN4_HERETIC_DRAFT.id].includes(id)) return;
   try { rmSync(splashRoot(), { recursive: true, force: true }); } catch { /* a running engine's folder may refuse; the next layout repairs it */ }
 }

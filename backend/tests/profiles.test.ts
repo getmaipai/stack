@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { PROFILE_MODEL_BINDINGS, PROFILE_TIERS, proposeProfile } from "@/profiles";
-import { STACK_CODING_MODEL, STACK_MODELS } from "@/lib/modelCatalog";
+import { STACK_MODELS } from "@/lib/modelCatalog";
 import { ROLES, type RoleId } from "@/roles";
 import type { HardwareInfo } from "@/lib/hardware";
 
@@ -106,24 +106,12 @@ test("coding is unavailable on p16 and p32, on demand on p64 and p128, and never
     expect(tier(id).notAvailable).not.toContain("coding");
   }
 });
-test("coding binds Qwen3.8-27B UD-Q4_K_M on p64 and p128 only, and the binding resolves to a complete pin", () => {
-  expect(PROFILE_MODEL_BINDINGS.p16?.coding).toBeUndefined();
-  expect(PROFILE_MODEL_BINDINGS.p32?.coding).toBeUndefined();
-  for (const id of ["p64", "p128"] as const) {
-    const pin = STACK_MODELS.find((candidate) => candidate.id === PROFILE_MODEL_BINDINGS[id]?.coding)!;
-    expect(pin).toBe(STACK_CODING_MODEL);
-    expect(pin).toMatchObject({ id: "qwen3.8-27b-ud-q4-k-m", role: "coding", repo: "unsloth/Qwen3.8-27B-GGUF", license: "Apache-2.0", engine: "llama-server", revision: "4ca720788d1e01f1bff70c033e0d0028fd02e502" });
-    expect(pin.download).toMatchObject({ sha256: "322e194ff79741c7baa497c240f677f54b201b0efab44ca8e50f122b39123482", approx_bytes: 16_464_440_224 });
-    expect(pin.download!.url).toBe("https://huggingface.co/unsloth/Qwen3.8-27B-GGUF/resolve/4ca720788d1e01f1bff70c033e0d0028fd02e502/Qwen3.8-27B-UD-Q4_K_M.gguf");
-    expect(pin.sampling).toMatchObject({ temperature: 1.0, top_p: 0.95, top_k: 20, presence_penalty: 0.0 });
-    expect(pin.sampling!.source).toContain("Qwen/Qwen3.8-27B model card");
-  }
+test("no profile binds a coding model: coding rides the chat engine", () => {
+  for (const id of ["p16", "p32", "p64", "p128"] as const) expect(PROFILE_MODEL_BINDINGS[id]?.coding).toBeUndefined();
 });
-test("the coding binding does not touch chat or the judge on any tier", () => {
+test("no tier binds a coding model, and the catalog has none", () => {
   expect(PROFILE_MODEL_BINDINGS.p16).toEqual({ chat: "qwen3-8b-instruct-q4-k-m", stt: "moonshine-tiny-en-int8" });
   expect(PROFILE_MODEL_BINDINGS.p32).toEqual({ chat: "qwen3-8b-instruct-q4-k-m", judge: "qwen3-4b-q4-k-m", stt: "moonshine-tiny-en-int8" });
-  for (const id of ["p64", "p128"] as const) expect(PROFILE_MODEL_BINDINGS[id]).toEqual({ chat: "qwen3-8b-instruct-q4-k-m", judge: "qwen3-4b-q4-k-m", coding: "qwen3.8-27b-ud-q4-k-m", stt: "parakeet-tdt-0.6b-v2-int8" });
-  // The coding model, and Splash's draft beside it (S5a), a component that no tier binds and nothing selects.
-  expect(STACK_MODELS.filter((pin) => pin.role === "coding").map((pin) => pin.id)).toEqual(["qwen3.8-27b-ud-q4-k-m", "qwen3.8-27b-dflash2-draft"]);
-  expect(STACK_MODELS.filter((pin) => pin.role === "coding" && !pin.component).map((pin) => pin.id)).toEqual(["qwen3.8-27b-ud-q4-k-m"]);
+  for (const id of ["p64", "p128"] as const) expect(PROFILE_MODEL_BINDINGS[id]).toEqual({ chat: "qwen3-8b-instruct-q4-k-m", judge: "qwen3-4b-q4-k-m", stt: "parakeet-tdt-0.6b-v2-int8" });
+  expect(STACK_MODELS.filter((pin) => pin.role === "coding")).toEqual([]);
 });

@@ -1,5 +1,5 @@
-// ROLE-UNITS-01: the six ordinary role units (chat, judge, coding, vision,
-// embed, stt) take their group, serves and usedBy text from rows/roleUnits.json.
+// ROLE-UNITS-01: the six ordinary role units (chat, judge, vision,
+// embed, rerank, stt) take their group, serves and usedBy text from rows/roleUnits.json.
 // The expected tuples below are copied from the if/else chain the rows replaced,
 // so the units cannot drift. The last check pins the source shape: components.ts
 // no longer names the chat role in code.
@@ -11,9 +11,9 @@ import { expect, test } from "bun:test";
 const EXPECTED: Array<[string, string, string, string[]]> = [
   ["chat", "chat", "chat", ["Chat"]],
   ["judge", "chat", "judge", ["Quick checks"]],
-  ["coding", "chat", "coding", ["Coding"]],
   ["vision", "chat", "vision", ["Describing pictures"]],
   ["embed", "chat", "embed", ["Memory and search"]],
+  ["rerank", "chat", "rerank", ["Search re-ranking"]],
   ["stt", "voice", "stt", ["Listening"]],
 ];
 

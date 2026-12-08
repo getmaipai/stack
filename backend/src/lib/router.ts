@@ -11,7 +11,6 @@ import { getReducedChatState } from "@/lib/reducedChat";
 import { videoRoleState } from "@/video/videoGen";
 import { musicRoleStateAll } from "@/music/songEngine";
 import { imageEngineActive, imageRoleState } from "@/images/imageEngine";
-import { currentHomeMode, homeModeSwitching } from "@/lib/homeMode";
 
 export interface RoleResolution { role: RoleId; modelId: string | null; }
 
@@ -64,7 +63,6 @@ function flatState(role: RoleId): RoleState {
 export function resolveRoleState(role: RoleId): RoleStateRecord {
   const switchedOff = roleDisabledReason(role);
   if (switchedOff) return { state: "offline", since: new Date().toISOString(), reason: switchedOff, cause: "disabled" };
-  if (homeModeSwitching() && MODE_FOLLOWER_ROLES.includes(role)) return { state: "loaded", since: new Date().toISOString(), cause: "mode_change" };
   const reduced = getReducedChatState();
   if ((reduced === "entering" || reduced === "leaving") && MODE_FOLLOWER_ROLES.includes(role)) return { state: "loaded", since: new Date().toISOString(), cause: "mode_change" };
   if (reduced === "reduced" && MODE_FOLLOWER_ROLES.includes(role)) {

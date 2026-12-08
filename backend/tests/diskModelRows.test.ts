@@ -14,12 +14,9 @@ const r = (id: string, label: string, note: string, need: string, model_ids: str
 // Rows every template that offers them gets with the same words.
 const HOME = r("home", "Home itself", "Home, the AI program that runs the models, and the space the install needs to build them.", "required");
 const CHAT = r("chat", "Chat AI (Qwen3 8B)", "The AI you talk to.", "required", ["qwen3-8b-instruct-q4-k-m"]);
-const SPLASH_QWEN36 = r("chat-splash-qwen36-abliterated", "Qwen3.6 35B A3B (Huihui)", "Optional chat model run by Splash, with its speed-up files. Install both, then choose it in Settings.", "optional", ["qwen3-6-35b-a3b-huihui-abliterated-q4-k-m", "qwen3-6-35b-a3b-huihui-abliterated-dflash2-draft"]);
 const SPLASH_QWEN4 = r("chat-splash-qwen4-heretic", "Qwen4 35B A3B (Heretic v2)", "Optional chat model run by Splash, with its speed-up files. Install both, then choose it in Settings.", "optional", ["qwen4-35b-a3b-heretic-v2-ud-q4-k-xl", "qwen4-35b-a3b-dflash2-draft"]);
-const SPLASH_FLASH = r("chat-splash-qwen38-flash-next", "Qwen3.8 Flash Next 177B (Huihui)", "Optional chat model run by Splash, with its speed-up files. Install both, then choose it in Settings.", "optional", ["qwen3-8-flash-next-177b-huihui-abliterated-iq4-xs", "qwen3-8-flash-next-177b-dflash2-draft"]);
 const VISION = r("vision", "Qwen3-VL 4B", "Describes pictures for the parts of Home that need to look at one.", "recommended", ["qwen3-vl-4b-instruct-q4-k-m", "qwen3-vl-4b-instruct-mmproj-q8-0"]);
 const JUDGE = r("judge", "Qwen3 4B", "A second, smaller AI that double-checks answers.", "required", ["qwen3-4b-q4-k-m"]);
-const CODING = r("coding", "Qwen3.8 27B", "The model that writes code for the coding tools you connect. Its Max level uses the Max chat model, chosen under Chat.", "recommended", ["qwen3.8-27b-ud-q4-k-m", "qwen3.8-27b-dflash2-draft"]);
 const EMBED = r("embed", "Memory and search model", "Lets Home find the right memory or page by meaning.", "required", ["nomic-embed-text-v1-5-q4-k-m"]);
 // STACK-RERANK-FILL-01: the re-ranker is a recommended row beside the embedding model on every template that lists the rerank role.
 const RERANK = r("rerank", "Search re-ranker", "Puts the best search results first.", "recommended", ["bge-reranker-v2-m3-q4-k-m"]);
@@ -96,16 +93,16 @@ const SNAPSHOT: Record<string, SnapRow[]> = {
     ...eng("python", "voice", "image-tools", "score", "stems", "align", "voice-convert", "recorded-speech")],
   p32: [HOME, CHAT, JUDGE, EMBED, STT_SMALL, VOICE_SMALL, VOXCPM2_REDUCED, IMAGE_TOOLS, TOOL_LOOK, SOUND_EFFECTS, SCORE, STEMS, STEMS_FT, STEMS_6S, ALIGN, VOICE_CONVERT, RECORDED_SPEECH, FFMPEG, SHAZAM, SPONSORSIEVE, SEARCH,
     ...eng("python", "voice", "voice-voxcpm2", "image-tools", "sound-effects", "score", "stems", "align", "voice-convert", "recorded-speech")],
-  p64: [HOME, CHAT, SPLASH_QWEN36, JUDGE, CODING, EMBED, STT_BIG, VOICE_BIG, VOICE_BETTER, VOXCPM2, VOXCPM2_REDUCED, IMAGE_TOOLS, TOOL_LOOK, TALKING_PICTURES, PICTURES, PICTURES_ERNIE, PICTURES_H3, PICTURES_KLEIN3, PICTURES_CLEARER, MUSIC, MUSIC_SONG, MUSIC_TRANSCRIBE, SOUND_EFFECTS, SCORE, STEMS, STEMS_FT, STEMS_6S, ALIGN, VOICE_CONVERT, RECORDED_SPEECH, FFMPEG, SHAZAM, SPONSORSIEVE, SEARCH,
+  p64: [HOME, CHAT, JUDGE, EMBED, STT_BIG, VOICE_BIG, VOICE_BETTER, VOXCPM2, VOXCPM2_REDUCED, IMAGE_TOOLS, TOOL_LOOK, TALKING_PICTURES, PICTURES, PICTURES_ERNIE, PICTURES_H3, PICTURES_KLEIN3, PICTURES_CLEARER, MUSIC, MUSIC_SONG, MUSIC_TRANSCRIBE, SOUND_EFFECTS, SCORE, STEMS, STEMS_FT, STEMS_6S, ALIGN, VOICE_CONVERT, RECORDED_SPEECH, FFMPEG, SHAZAM, SPONSORSIEVE, SEARCH,
     ...eng("python", "voice", "voice-better", "voice-voxcpm2", "pictures", "pictures-h3", "image-tools", "liveportrait", "music", "song", "sound-effects", "score", "stems", "align", "voice-convert", "recorded-speech")],
-  p128: [HOME, CHAT, SPLASH_QWEN36, SPLASH_QWEN4, SPLASH_FLASH, VISION, JUDGE, CODING, EMBED, STT_BIG, VOICE_BIG, VOICE_BETTER, VOXCPM2, VOXCPM2_REDUCED, IMAGE_TOOLS, TOOL_LOOK, TALKING_PICTURES, PICTURES, PICTURES_ERNIE, PICTURES_H3, PICTURES_KLEIN3, PICTURES_ZIMAGE, PICTURES_QWEN, PICTURES_CLEARER, VIDEO, MUSIC, MUSIC_SONG, MUSIC_TRANSCRIBE, MUSIC_BOOST, MUSIC_MAX, VIDEO_LTX25, VIDEO_LTX25_MAX, VIDEO_H3, VIDEO_MASK, SOUND_EFFECTS, SCORE, STEMS, STEMS_FT, STEMS_6S, ALIGN, VOICE_CONVERT, RECORDED_SPEECH, FFMPEG, SHAZAM, SPONSORSIEVE, SEARCH,
+  p128: [HOME, CHAT, SPLASH_QWEN4, VISION, JUDGE, EMBED, STT_BIG, VOICE_BIG, VOICE_BETTER, VOXCPM2, VOXCPM2_REDUCED, IMAGE_TOOLS, TOOL_LOOK, TALKING_PICTURES, PICTURES, PICTURES_ERNIE, PICTURES_H3, PICTURES_KLEIN3, PICTURES_ZIMAGE, PICTURES_QWEN, PICTURES_CLEARER, VIDEO, MUSIC, MUSIC_SONG, MUSIC_TRANSCRIBE, MUSIC_BOOST, MUSIC_MAX, VIDEO_LTX25, VIDEO_LTX25_MAX, VIDEO_H3, VIDEO_MASK, SOUND_EFFECTS, SCORE, STEMS, STEMS_FT, STEMS_6S, ALIGN, VOICE_CONVERT, RECORDED_SPEECH, FFMPEG, SHAZAM, SPONSORSIEVE, SEARCH,
     ...eng("python", "voice", "voice-better", "voice-voxcpm2", "pictures", "pictures-h3", "image-tools", "liveportrait", "video", "video-ltx25", "video-ltx25-max", "video-mask", "music", "song", "sound-effects", "score", "swap-composite", "stems", "align", "voice-convert", "recorded-speech")],
 };
 
 // The 128 GB recommended preset is the owner's lineup (2026-11-27): chat is the 35B Huihui with its draft, the voice is VoxCPM2, pictures are FLUX 3 Image Klein.
 // Those rows replace the 8B, Pocket TTS and FLUX.2 Klein rows, and the optional rows that would repeat a planned model (Splash 35B, Chatterbox, full VoxCPM2, FLUX 3 Klein) and their engine rows drop out.
-const P128_LINEUP: SnapRow[] = SNAPSHOT.p128!.filter((row) => !["chat-splash-qwen36-abliterated", "voice-better", "voice-voxcpm2", "pictures-klein3", "engine:voice", "engine:voice-better"].includes(row.id)).map((row) => {
-  if (row.id === "chat") return r("chat", "Chat AI (Qwen3.6 35B A3B (Huihui))", CHAT.note, "required", SPLASH_QWEN36.model_ids);
+const P128_LINEUP: SnapRow[] = SNAPSHOT.p128!.filter((row) => !["chat-splash-qwen4-heretic", "voice-better", "voice-voxcpm2", "pictures-klein3", "engine:voice", "engine:voice-better"].includes(row.id)).map((row) => {
+  if (row.id === "chat") return r("chat", "Chat AI (Qwen4 35B A3B (Heretic v2))", CHAT.note, "required", SPLASH_QWEN4.model_ids);
   if (row.id === "voice") return r("voice", VOXCPM2.label, "An optional, very natural speaking voice that can copy a voice from a short recording. The full-size version, for larger computers.", "required", VOXCPM2.model_ids);
   if (row.id === "pictures") return r("pictures", PICTURES_KLEIN3.label, PICTURES_KLEIN3.note, "required", PICTURES_KLEIN3.model_ids);
   return row;

@@ -15,8 +15,6 @@ export interface CategoryDef {
   description: string;
   /** A level that is the same choice as the same level of another category (one store, two doors): it offers, resolves, lists and saves exactly what that category does. */
   follows?: Partial<Record<ChoiceTier, CategoryId>>;
-  /** Levels that run through coding mode, and the only models coding mode can start there (a pick outside the list is refused). */
-  heavyAt?: Partial<Record<ChoiceTier, readonly string[]>>;
   /** True when a model process serves this category (a live load, swap and "answering" state) instead of a job. */
   process?: true;
   /** The household may add its own models to this feature. */

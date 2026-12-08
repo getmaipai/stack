@@ -26,7 +26,7 @@ import { getModel, removeModel } from "@/lib/modelStore";
 import { listJobs } from "@/lib/jobs";
 import { modelView } from "@/routes/models";
 import { InspectRefusal, inspectModel } from "@/lib/modelInspect";
-import { STACK_CHAT_QWEN38_FLASH_NEXT_MODEL, STACK_CODING_MODEL, STACK_MODELS } from "@/lib/modelCatalog";
+import { STACK_MODELS } from "@/lib/modelCatalog";
 import { DiskRefusalError } from "@/lib/diskState";
 import { planTidy, runTidy } from "@/lib/tidy";
 import { applyProfile, type ApplyOutcome } from "@/lib/profileApply";
@@ -433,12 +433,6 @@ function judgePick(state: State, input: PickInput, system: boolean): Judged {
   const candidateRow = (entry.row && TIER_CANDIDATES.find((row) => row.category === entry.row!.category && row.id === entry.id && row.profiles.includes(profile))) ?? entry.row;
   const offeredElsewhere = entry.kind === "added" || (candidateRow ? candidateRow.profiles.includes(profile) && (tier === "reduced" ? candidateRow.tiers.includes("reduced") : candidateRow.tiers.some((item) => item !== "reduced")) : def.role === null || !profileTier.notAvailable.includes(def.role));
   if (!offeredElsewhere) return refuse(409, "not_offered_here", `${labelOf(state, entry.id)} is not offered for ${levelName(tier)} on a ${profileTier.minUnifiedGb} GB computer.`);
-  // Boost and Max chat run through the coding role (Max through coding mode, which starts Qwen3.8 27B or Flash Next): a model the Stack cannot start there is refused, never saved as a choice that changes nothing.
-  const runnable = def.heavyAt?.[tier];
-  if (runnable && !runnable.includes(entry.id)) {
-    const names = runnable.map((id) => labelOf(state, id));
-    return refuse(409, "not_runnable_at_level", `${levelName(tier)} ${def.label.toLowerCase()} runs through coding mode, which starts ${names.join(" or ")}. ${labelOf(state, entry.id)} cannot run there. Choose ${runnable.length > 1 ? "one of those" : "that model"} for ${levelName(tier)}, or use Standard for this one.`);
-  }
   if (input.options) {
     const known = new Set(candidateRow?.peaks.flatMap((peak) => Object.keys(peak.options)) ?? []);
     const bad = Object.keys(input.options).find((key) => !known.has(key));
@@ -485,7 +479,6 @@ async function applyPick(def: CategoryDef, tier: ChoiceTier, entry: PoolEntry, i
     if (loaded === null || loaded === entry.id) return { applied: true, pending_restart: false, note: null };
     if (supervisor.activeRequestsOf(role) > 0) return { applied: false, pending_restart: true, note: `${def.label} is answering a request now. The new model starts the next time ${def.label.toLowerCase()} restarts.` };
     if (role === PRIMARY_ROLE && (await import("@/lib/reducedChat")).reducedChatForcesLight()) return { applied: false, pending_restart: true, note: "Chat is in Reduced now. The new model starts when Reduced ends." };
-    if (role === PRIMARY_ROLE && (await import("@/lib/homeMode")).currentHomeMode() === HEAVY_ROLE) return { applied: false, pending_restart: true, note: "Coding mode is on. The new chat model starts when coding mode ends." };
     // The pick holds the choice from here on: the load's session preference is dropped so a later change to the pick or the order is not shadowed by it.
     try { await supervisor.loadModelForRole(role, entry.id); supervisor.preferModel(role, null); return { applied: true, pending_restart: false, note: null }; }
     catch (error) {
