@@ -1,5 +1,7 @@
 # MaiPai Stack: design record
 
+> This is the working log: long, dated and partly superseded. It is not published on the docs site. For readers, start with [How the Stack works](decisions/how-the-stack-works.md) and the [decision pages](decisions/index.md).
+
 MaiPai Stack is the engine foundation of MaiPai Home: the headless
 service that installs, sizes, runs, watches, updates and tests the
 engines and models behind Home, and gives Home one stable address by

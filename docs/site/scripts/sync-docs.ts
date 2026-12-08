@@ -3,27 +3,31 @@
 // Generated files are git-ignored. Run: bun scripts/sync-docs.ts
 import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
+import { runGate, type Entry } from './check-pages';
 
 const docsRoot = resolve('..');           // <repo>/docs
 const out = resolve('content/docs');
 const GH = 'https://github.com/getmaipai/stack/blob/main/docs';
 rmSync(out, { recursive: true, force: true });
 
-type Doc = { src: string; slug: string; ext: 'mdx' | 'md'; title?: string; description?: string };
+type Doc = { src: string; slug: string; ext: 'mdx' | 'md'; title?: string; description?: string; type?: string; generated?: boolean };
 const user = readdirSync(join(docsRoot, 'user')).filter((f) => f.endsWith('.md')).sort();
+const decisions = readdirSync(join(docsRoot, 'decisions')).filter((f) => f.endsWith('.md') && f !== 'index.md' && f !== 'how-the-stack-works.md').sort();
 const docs: Doc[] = [
-  ...user.map((f): Doc => ({ src: `user/${f}`, slug: `user/${f === 'index.md' ? 'index' : f.replace(/\.md$/, '')}`, ext: 'mdx' })),
-  { src: 'dev/installer.md', slug: 'developers/installer', ext: 'md' },
-  { src: 'dev/admin-api.md', slug: 'developers/admin-api', ext: 'md' },
-  { src: 'dev/helper.md', slug: 'developers/helper', ext: 'md' },
-  { src: 'integrations.md', slug: 'developers/integrations', ext: 'md' },
-  { src: 'components.md', slug: 'developers/components', ext: 'md' },
-  { src: 'notifications.md', slug: 'developers/notifications', ext: 'md' },
-  { src: 'dev/egress.md', slug: 'developers/egress', ext: 'md' },
-  { src: 'dev/choices.md', slug: 'developers/choices', ext: 'md' },
-  { src: 'dev/segments.md', slug: 'developers/segments', ext: 'md' },
-  { src: 'dev.md', slug: 'developers/design-record', ext: 'md' },
-  { src: 'BACKLOG.md', slug: 'developers/backlog', ext: 'md' },
+  ...user.map((f): Doc => ({ src: `user/${f}`, slug: `user/${f === 'index.md' ? 'index' : f.replace(/\.md$/, '')}`, ext: 'mdx', type: f === 'index.md' ? 'explanation' : f === 'privacy.md' ? 'explanation' : 'how-to' })),
+  { src: 'decisions/how-the-stack-works.md', slug: 'developers/how-it-works', ext: 'md', type: 'explanation' },
+  { src: 'components.md', slug: 'developers/components', ext: 'md', type: 'reference', generated: true },
+  { src: 'dev/installer.md', slug: 'developers/installer', ext: 'md', type: 'reference' },
+  { src: 'dev/admin-api.md', slug: 'developers/admin-api', ext: 'md', type: 'reference' },
+  { src: 'integrations.md', slug: 'developers/integrations', ext: 'md', type: 'reference' },
+  { src: 'dev/helper.md', slug: 'developers/helper', ext: 'md', type: 'explanation' },
+  { src: 'notifications.md', slug: 'developers/notifications', ext: 'md', type: 'reference', generated: true },
+  { src: 'dev/egress.md', slug: 'developers/egress', ext: 'md', type: 'explanation' },
+  { src: 'dev/choices.md', slug: 'developers/choices', ext: 'md', type: 'explanation' },
+  { src: 'dev/segments.md', slug: 'developers/segments', ext: 'md', type: 'explanation' },
+  { src: 'BACKLOG.md', slug: 'developers/backlog', ext: 'md', type: 'reference' },
+  { src: 'decisions/index.md', slug: 'decisions/index', ext: 'md', type: 'reference' },
+  ...decisions.map((f): Doc => ({ src: `decisions/${f}`, slug: `decisions/${f.replace(/\.md$/, '')}`, ext: 'md', type: 'decision' })),
 ];
 const bySrc = new Map(docs.map((d) => [d.src, d]));
 const urlOf = (d: Doc) => '/docs/' + d.slug.replace(/\/index$/, '');
@@ -58,6 +62,8 @@ function convert(d: Doc): string {
   return `---\ntitle: ${JSON.stringify(title)}\ndescription: ${JSON.stringify(description)}\n---\n\n${esc}`;
 }
 
+runGate(docs as Entry[], docsRoot, resolve('pages-baseline.json'));
+
 for (const d of docs) {
   const file = join(out, `${d.slug}.${d.ext}`);
   mkdirSync(dirname(file), { recursive: true });
@@ -69,8 +75,9 @@ const meta = (dir: string, title: string, pages: string[]) => {
   writeFileSync(join(out, dir, 'meta.json'), JSON.stringify({ title, pages }, null, 2) + '\n');
 };
 meta('user', 'User guide', ['index', 'install', 'sign-in', 'features-and-models', 'admin-page', 'helper', 'app-keys', 'update-and-go-back', 'privacy', 'fix-a-problem']);
-meta('developers', 'Developer guide', ['components', 'installer', 'admin-api', 'integrations', 'helper', 'notifications', 'egress', 'choices', 'segments', 'design-record', 'backlog']);
-writeFileSync(join(out, 'meta.json'), JSON.stringify({ pages: ['index', 'user', 'developers'] }, null, 2) + '\n');
+meta('developers', 'Developer guide', ['how-it-works', 'components', 'installer', 'admin-api', 'integrations', 'helper', 'notifications', 'egress', 'choices', 'segments', 'backlog']);
+meta('decisions', 'Decisions', ['index', ...decisions.map((f) => f.replace(/\.md$/, ''))]);
+writeFileSync(join(out, 'meta.json'), JSON.stringify({ pages: ['index', 'user', 'developers', 'decisions'] }, null, 2) + '\n');
 
 writeFileSync(join(out, 'index.mdx'), `---
 title: MaiPai Stack documentation
@@ -84,6 +91,8 @@ Start with the user guide. It covers installing the Stack, signing in, choosing 
   <Card title="User guide" href="/docs/user">Sign in, choose features and models, update, and fix a problem.</Card>
   <Card title="Connect your apps" href="/docs/developers/integrations">The one local address your apps use, and what each call does.</Card>
   <Card title="Admin API" href="/docs/developers/admin-api">What the admin page calls, for scripts and tools.</Card>
+  <Card title="How it works" href="/docs/developers/how-it-works">What the Stack does, what it leaves to Home, and why.</Card>
+  <Card title="Decisions" href="/docs/decisions">One short page for each choice we made, with the reason.</Card>
 </Cards>
 `);
 

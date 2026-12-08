@@ -1,0 +1,48 @@
+{
+  "user/admin-page.md": [
+    "summary-long",
+    "length",
+    "link-duplicate"
+  ],
+  "user/features-and-models.md": [
+    "length",
+    "link-duplicate"
+  ],
+  "user/helper.md": [
+    "summary-long"
+  ],
+  "user/privacy.md": [
+    "summary-long"
+  ],
+  "dev/installer.md": [
+    "summary-long",
+    "link-duplicate"
+  ],
+  "dev/admin-api.md": [
+    "summary-long"
+  ],
+  "integrations.md": [
+    "summary-long"
+  ],
+  "dev/helper.md": [
+    "summary-long",
+    "length"
+  ],
+  "dev/egress.md": [
+    "length"
+  ],
+  "dev/choices.md": [
+    "summary-long",
+    "length"
+  ],
+  "dev/segments.md": [
+    "summary-long",
+    "length"
+  ],
+  "BACKLOG.md": [
+    "one-h1",
+    "summary-long",
+    "link-duplicate",
+    "filler-word"
+  ]
+}
