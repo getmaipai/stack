@@ -242,14 +242,17 @@ migrateRenamedSettingKeys();
 removeRetiredSettingKeys();
 
 function metaKey(key: string, state: "in_effect" | "pending"): string { return `settings.${key}.${state}`; }
+/** settingValues() is called on every status read, governor tick and request (selectedModel, processRoleFor), and rebuilding every declared setting cost about 3 ms. The map is kept until any setting row changes through this file, and for at most one second otherwise. */
+let valuesCache: { at: number; value: Record<string, SettingValue> } | null = null;
+const dropValuesCache = (): void => { valuesCache = null; };
 function read(key: string): string | null { return db.select({ value: meta.value }).from(meta).where(eq(meta.key, key)).get()?.value ?? null; }
-function write(key: string, value: unknown): void { db.insert(meta).values({ key, value: JSON.stringify(value) }).onConflictDoUpdate({ target: meta.key, set: { value: JSON.stringify(value) } }).run(); }
+function write(key: string, value: unknown): void { dropValuesCache(); db.insert(meta).values({ key, value: JSON.stringify(value) }).onConflictDoUpdate({ target: meta.key, set: { value: JSON.stringify(value) } }).run(); }
 /** What goes to disk: a secret's ciphertext, anything else as is. */
 function stored(declaration: SettingDeclaration, value: SettingValue): SettingValue { return declaration.secret && typeof value === "string" && value !== "" ? encryptSecret(value) : value; }
 /** What a reader outside the launch code sees of a secret: whether it is set. */
 export const SECRET_SET = "set";
 function redact(declaration: SettingDeclaration, value: SettingValue): SettingValue { return declaration.secret ? (typeof value === "string" && value !== "" ? SECRET_SET : "") : value; }
-function clear(key: string): void { db.delete(meta).where(eq(meta.key, key)).run(); }
+function clear(key: string): void { dropValuesCache(); db.delete(meta).where(eq(meta.key, key)).run(); }
 
 function decode(value: string | null, declaration: SettingDeclaration): SettingValue {
   if (value === null) return declaration.default as SettingValue;
@@ -293,7 +296,11 @@ export function settingIntent(key: string): SettingValue | undefined {
 }
 
 export function settingValues(): Record<string, SettingValue> {
-  return Object.fromEntries(readSettings({ reveal: true }).map((setting) => [setting.key, setting.in_effect as SettingValue]));
+  const now = Date.now();
+  if (valuesCache && now - valuesCache.at < 1000) return { ...valuesCache.value };
+  const value = Object.fromEntries(readSettings({ reveal: true }).map((setting) => [setting.key, setting.in_effect as SettingValue]));
+  valuesCache = { at: now, value };
+  return { ...value };
 }
 
 /** The values a spawned engine's launch reads: every key under its
@@ -412,6 +419,7 @@ export function applySettingsToRuntime(): void {
 }
 
 export function __resetSettingsForTests(): void {
+  dropValuesCache();
   db.delete(meta).where(like(meta.key, "settings.%")).run();
   // The model choices mirror the chat and voice settings into the Standard pick (choiceResolver.ts); a reset setting must not leave its copy behind.
   db.delete(meta).where(eq(meta.key, "choices.picks")).run();
