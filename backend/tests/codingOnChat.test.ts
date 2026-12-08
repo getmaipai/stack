@@ -47,3 +47,20 @@ test("the coding model list says the lane is chat's, so Home takes no lease", ()
   upsertModel({ id: "qwen4-x", roles: ["chat"], ...verified, engineRequirements: { launch: { servesCoding: true } } } as never);
   expect(codingServedModel()).toMatchObject({ id: "qwen4-x", shares_chat: true });
 });
+
+test("processRoleFor is cheap on the hot path: 200 calls with 40 installed models cost under 50 ms in all (the live Stack spun at 100% CPU when each call re-read the model list)", () => {
+  for (let i = 0; i < 40; i++) upsertModel({ id: `chat-${i}`, roles: ["chat"], ...verified } as never);
+  upsertModel({ id: "qwen4-x", roles: ["chat"], ...verified, engineRequirements: { launch: { servesCoding: true } } } as never);
+  const started = performance.now();
+  for (let i = 0; i < 200; i++) processRoleFor("coding");
+  expect(performance.now() - started).toBeLessThan(50);
+});
+
+test("the cached answer follows a model change within a second", async () => {
+  upsertModel({ id: "chat-a", roles: ["chat"], ...verified } as never);
+  expect(codingRidesChat()).toBe(false);
+  clearModelsForTests();
+  upsertModel({ id: "qwen4-x", roles: ["chat"], ...verified, engineRequirements: { launch: { servesCoding: true } } } as never);
+  await new Promise((resolve) => setTimeout(resolve, 1100));
+  expect(codingRidesChat()).toBe(true);
+});

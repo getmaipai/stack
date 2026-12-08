@@ -190,9 +190,15 @@ export const SPEECH_PATH = "/tts";
  * takes one of the chat engine's lanes (no second engine, no swap, no lease). The 177B never declares it; it loads only as an explicit Max pick. */
 export function codingRidesChat(): boolean {
   if (currentHomeMode() === HEAVY_ROLE) return false;
+  // processRoleFor runs on every status read, governor tick and request; reading the model list each time (about 9 ms) pinned the live Stack at 100% CPU. The answer only changes with a model pick, so it is kept for one second.
+  const now = Date.now();
+  if (ridesChatCache && now - ridesChatCache.at < 1000) return ridesChatCache.value;
   const launch = selectedModel(PRIMARY_ROLE)?.engineRequirements?.launch as { servesCoding?: unknown } | undefined;
-  return launch?.servesCoding === true;
+  const value = launch?.servesCoding === true;
+  ridesChatCache = { at: now, value };
+  return value;
 }
+let ridesChatCache: { at: number; value: boolean } | null = null;
 
 /** The role whose process serves this role: `coding`, `judge` and
  * `router` share chat's model and process unless bound elsewhere. */
@@ -2911,6 +2917,7 @@ function stopSpawnedForTests(processRecord: RoleProcess | null): void {
 }
 
 export function resetSupervisorForTests(): void {
+  ridesChatCache = null;
   if (stallTimer) { clearInterval(stallTimer); stallTimer = null; }
   for (const current of runtimes.values()) {
     stopSpawnedForTests(current.process);
