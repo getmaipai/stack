@@ -1,18 +1,45 @@
 {
   "user/admin-page.md": [
+    "user-length",
+    "user-jargon",
     "summary-long",
     "length",
     "link-duplicate"
   ],
+  "user/app-keys.md": [
+    "user-jargon"
+  ],
   "user/features-and-models.md": [
+    "user-length",
     "length",
     "link-duplicate"
   ],
+  "user/fix-a-problem.md": [
+    "user-length",
+    "user-jargon"
+  ],
   "user/helper.md": [
+    "user-length",
+    "user-jargon",
     "summary-long"
   ],
+  "user/install.md": [
+    "user-jargon"
+  ],
+  "user/network-routes.md": [
+    "user-jargon"
+  ],
   "user/privacy.md": [
+    "user-length",
+    "user-jargon",
     "summary-long"
+  ],
+  "user/sign-in.md": [
+    "user-jargon"
+  ],
+  "user/update-and-go-back.md": [
+    "user-length",
+    "user-jargon"
   ],
   "dev/installer.md": [
     "summary-long",

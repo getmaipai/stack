@@ -10,11 +10,11 @@ const out = resolve('content/docs');
 const GH = 'https://github.com/getmaipai/stack/blob/main/docs';
 rmSync(out, { recursive: true, force: true });
 
-type Doc = { src: string; slug: string; ext: 'mdx' | 'md'; title?: string; description?: string; type?: string; generated?: boolean };
+type Doc = { src: string; slug: string; ext: 'mdx' | 'md'; title?: string; description?: string; type?: string; audience?: string; generated?: boolean };
 const user = readdirSync(join(docsRoot, 'user')).filter((f) => f.endsWith('.md')).sort();
 const decisions = readdirSync(join(docsRoot, 'decisions')).filter((f) => f.endsWith('.md') && f !== 'index.md' && f !== 'how-the-stack-works.md').sort();
 const docs: Doc[] = [
-  ...user.map((f): Doc => ({ src: `user/${f}`, slug: `user/${f === 'index.md' ? 'index' : f.replace(/\.md$/, '')}`, ext: 'mdx', type: f === 'index.md' ? 'explanation' : f === 'privacy.md' ? 'explanation' : 'how-to' })),
+  ...user.map((f): Doc => ({ src: `user/${f}`, slug: `user/${f === 'index.md' ? 'index' : f.replace(/\.md$/, '')}`, ext: 'mdx', audience: 'user', type: f === 'index.md' ? 'explanation' : f === 'privacy.md' ? 'explanation' : 'how-to' })),
   { src: 'decisions/how-the-stack-works.md', slug: 'developers/how-it-works', ext: 'md', type: 'explanation' },
   { src: 'components.md', slug: 'developers/components', ext: 'md', type: 'reference', generated: true },
   { src: 'dev/installer.md', slug: 'developers/installer', ext: 'md', type: 'reference' },
@@ -62,6 +62,7 @@ function convert(d: Doc): string {
   return `---\ntitle: ${JSON.stringify(title)}\ndescription: ${JSON.stringify(description)}\n---\n\n${esc}`;
 }
 
+for (const d of docs) d.audience ??= 'developer';
 runGate(docs as Entry[], docsRoot, resolve('pages-baseline.json'));
 
 for (const d of docs) {

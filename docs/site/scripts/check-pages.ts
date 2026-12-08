@@ -12,6 +12,7 @@ export type Entry = {
   slug: string;
   src: string;          // path of the source file, relative to the docs root
   type?: string;
+  audience?: string;    // 'user' or 'developer'
   generated?: boolean;  // a generated page is exempt from the summary and length rules
 };
 
@@ -30,6 +31,13 @@ export function checkPage(entry: Entry, root: string): string[] {
   const out: string[] = [];
 
   if (!entry.type || !PAGE_TYPES.includes(entry.type as PageType)) out.push('type');
+  if (entry.audience !== 'user' && entry.audience !== 'developer') out.push('audience');
+  if (entry.audience === 'user') {
+    // A user page is plain: short, and free of setting keys, file paths and API words.
+    if (words(stripCode(raw.replace(/^<!--[\s\S]*?-->/, ''))) > 450) out.push('user-length');
+    const bare = raw.replace(/```[\s\S]*?```/g, '');
+    if (/\b(api|endpoint)s?\b/i.test(bare) || /\bstack\.[a-z_]+\.[a-z_.]+/.test(bare) || /`[^`\n]*\/[^`\n]*`/.test(bare)) out.push('user-jargon');
+  }
 
   const lines = text.split('\n');
   const h1 = lines.filter((l) => /^# /.test(l)).length;
