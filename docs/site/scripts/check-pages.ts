@@ -20,6 +20,8 @@ const SUMMARY_WORDS = 40;
 const LENGTH_LIMIT = 800;       // tutorial, how-to, explanation, decision
 const BANNED_LINK_TEXT = /^(click here|here|this|this page|this document|this link|link|read more|more|see more)$/i;
 const BANNED_WORDS = /\b(delve|seamless|robust|leverage|empower|streamline|game-changer)\b/i;
+// Words Apple's style guide says to avoid in user help (doc-standard skill, "Words to avoid").
+const USER_AVOID = /\b(click on|tap on|e\.g\.|i\.e\.|etc\.|and\/or|in order to|via|versus|please|simply|just|let you|lets you|launch|activate|enable|disable|uncheck|hover|toggle|long press|error message|crash|bug|cursor|GUI|whitelist|blacklist|wheelchair-bound|visually impaired|hearing impaired|handicapped)\b|\bwe\b|\busers?\b(?! (account|name|docs|guide))/i;
 const EMOJI = /\p{Extended_Pictographic}/u;
 
 const stripCode = (s: string) => s.replace(/```[\s\S]*?```/g, '').replace(/`[^`\n]*`/g, '');
@@ -37,6 +39,8 @@ export function checkPage(entry: Entry, root: string): string[] {
     if (words(stripCode(raw.replace(/^<!--[\s\S]*?-->/, ''))) > 450) out.push('user-length');
     const bare = raw.replace(/```[\s\S]*?```/g, '');
     if (/\b(api|endpoint)s?\b/i.test(bare) || /\bstack\.[a-z_]+\.[a-z_.]+/.test(bare) || /`[^`\n]*\/[^`\n]*`/.test(bare)) out.push('user-jargon');
+    if (USER_AVOID.test(stripCode(raw))) out.push('user-wording');
+    if (/!/.test(bare.replace(/!\[/g, ''))) out.push('user-exclaim');
   }
 
   const lines = text.split('\n');
