@@ -2613,6 +2613,10 @@
                             "type": "integer",
                             "description": "With ?role=coding: the window in tokens (the running engine's, or the one the next start asks for)."
                           },
+                          "shares_chat": {
+                            "type": "boolean",
+                            "description": "With ?role=coding: true when a coding request is one more lane on the chat engine (no second process, no coding-mode swap)."
+                          },
                           "thinking_budget_ceiling": {
                             "type": "integer",
                             "description": "With ?role=coding: the most thinking tokens one answer gets (stack.engines.coding.thinking_budget_ceiling); a request's own budget is clamped to it."
