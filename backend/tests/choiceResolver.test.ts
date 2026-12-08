@@ -128,7 +128,10 @@ test("the order puts a model first and the off list keeps one from running", () 
   writePartChoices({ chat: { order: [], off: [HUIHUI] } });
   writePicks(withPick({}, "p128", "chat", "standard", { model: HUIHUI }));
   expect(selectedModel("chat")?.id).toBe(EIGHT);
-  expect(decide(liveEnv()!, "chat", "standard")).toMatchObject({ model: EIGHT, problem: expect.stringContaining("switched off") });
+  // Which other model answers follows the recommended lineup (the 8B here, Qwen4 once the lineup names it), so only "not the switched-off pick" and the plain reason are pinned.
+  const resolved = decide(liveEnv()!, "chat", "standard");
+  expect(resolved.model).not.toBe(HUIHUI);
+  expect(resolved).toMatchObject({ problem: expect.stringContaining("switched off") });
 });
 
 test("Home's older push, the chat model setting, and the pick are one value in both directions", async () => {
