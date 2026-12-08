@@ -209,8 +209,8 @@ test("a picture-reading model launched without its projector does not store that
 test("the components inventory shows the bound chat model per tier and lists the VL-8B as also pinned", async () => {
   const { collectComponentsCatalog, renderComponentsDoc } = await import("@/lib/componentsDoc");
   const doc = renderComponentsDoc(collectComponentsCatalog());
-  const chat = doc.slice(doc.indexOf("## chat"), doc.indexOf("## coding"));
-  expect(chat).toContain("| p16 | resident | `qwen3-8b-instruct-q4-k-m` |");
+  const chat = doc.slice(doc.indexOf("### Chat ("), doc.indexOf("### Coding ("));
+  expect(chat).toContain("| p16 | always on | `qwen3-8b-instruct-q4-k-m` |");
   expect(chat).toMatch(/Also pinned, started only when chosen[^\n]*`qwen3-vl-8b-instruct-q4-k-m` \([^)]*reads pictures\)/);
 });
 

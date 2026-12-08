@@ -18,6 +18,12 @@ const docs: Doc[] = [
   { src: 'dev/helper.md', slug: 'developers/helper', ext: 'md' },
   { src: 'integrations.md', slug: 'developers/integrations', ext: 'md' },
   { src: 'components.md', slug: 'developers/components', ext: 'md' },
+  { src: 'notifications.md', slug: 'developers/notifications', ext: 'md' },
+  { src: 'dev/egress.md', slug: 'developers/egress', ext: 'md' },
+  { src: 'dev/choices.md', slug: 'developers/choices', ext: 'md' },
+  { src: 'dev/segments.md', slug: 'developers/segments', ext: 'md' },
+  { src: 'dev.md', slug: 'developers/design-record', ext: 'md' },
+  { src: 'BACKLOG.md', slug: 'developers/backlog', ext: 'md' },
 ];
 const bySrc = new Map(docs.map((d) => [d.src, d]));
 const urlOf = (d: Doc) => '/docs/' + d.slug.replace(/\/index$/, '');
@@ -63,7 +69,7 @@ const meta = (dir: string, title: string, pages: string[]) => {
   writeFileSync(join(out, dir, 'meta.json'), JSON.stringify({ title, pages }, null, 2) + '\n');
 };
 meta('user', 'User guide', ['index', 'install', 'sign-in', 'features-and-models', 'admin-page', 'helper', 'app-keys', 'update-and-go-back', 'privacy', 'fix-a-problem']);
-meta('developers', 'Developer guide', ['installer', 'admin-api', 'helper', 'integrations', 'components']);
+meta('developers', 'Developer guide', ['components', 'installer', 'admin-api', 'integrations', 'helper', 'notifications', 'egress', 'choices', 'segments', 'design-record', 'backlog']);
 writeFileSync(join(out, 'meta.json'), JSON.stringify({ pages: ['index', 'user', 'developers'] }, null, 2) + '\n');
 
 writeFileSync(join(out, 'index.mdx'), `---
