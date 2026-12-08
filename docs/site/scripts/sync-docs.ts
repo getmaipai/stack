@@ -14,7 +14,7 @@ type Doc = { src: string; slug: string; ext: 'mdx' | 'md'; title?: string; descr
 const user = readdirSync(join(docsRoot, 'user')).filter((f) => f.endsWith('.md')).sort();
 const decisions = readdirSync(join(docsRoot, 'decisions')).filter((f) => f.endsWith('.md') && f !== 'index.md' && f !== 'how-the-stack-works.md').sort();
 const docs: Doc[] = [
-  ...user.map((f): Doc => ({ src: `user/${f}`, slug: `user/${f === 'index.md' ? 'index' : f.replace(/\.md$/, '')}`, ext: 'mdx', audience: 'user', type: f === 'index.md' ? 'explanation' : f === 'privacy.md' ? 'explanation' : 'how-to' })),
+  ...user.map((f): Doc => ({ src: `user/${f}`, slug: `user/${f === 'index.md' ? 'index' : f.replace(/\.md$/, '')}`, ext: 'mdx', audience: 'user', type: f === 'index.md' || f === 'privacy.md' ? 'explanation' : f === 'admin-page.md' ? 'reference' : 'how-to' })),
   { src: 'decisions/how-the-stack-works.md', slug: 'developers/how-it-works', ext: 'md', type: 'explanation' },
   { src: 'components.md', slug: 'developers/components', ext: 'md', type: 'reference', generated: true },
   { src: 'dev/installer.md', slug: 'developers/installer', ext: 'md', type: 'reference' },

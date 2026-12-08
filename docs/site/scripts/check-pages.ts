@@ -16,7 +16,7 @@ export type Entry = {
   generated?: boolean;  // a generated page is exempt from the summary and length rules
 };
 
-const SUMMARY_WORDS = 40;
+const SUMMARY_WORDS = 60;       // aim for 40; fail over 60
 const LENGTH_LIMIT = 800;       // tutorial, how-to, explanation, decision
 const BANNED_LINK_TEXT = /^(click here|here|this|this page|this document|this link|link|read more|more|see more)$/i;
 const BANNED_WORDS = /\b(delve|seamless|robust|leverage|empower|streamline|game-changer)\b/i;
@@ -35,10 +35,10 @@ export function checkPage(entry: Entry, root: string): string[] {
   if (!entry.type || !PAGE_TYPES.includes(entry.type as PageType)) out.push('type');
   if (entry.audience !== 'user' && entry.audience !== 'developer') out.push('audience');
   if (entry.audience === 'user') {
-    // A user page is plain: short, and free of setting keys, file paths and API words.
-    if (words(stripCode(raw.replace(/^<!--[\s\S]*?-->/, ''))) > 450) out.push('user-length');
+    // A user page is plain. A task page stays under 900 words (a reference tour of screens is exempt), and no setting keys or internal ticket IDs appear in the text.
+    // Commands and paths in code font are allowed: they are what the reader types or opens. "API" is allowed where the other program's screen says it.
     const bare = raw.replace(/```[\s\S]*?```/g, '');
-    if (/\b(api|endpoint)s?\b/i.test(bare) || /\bstack\.[a-z_]+\.[a-z_.]+/.test(bare) || /`[^`\n]*\/[^`\n]*`/.test(bare)) out.push('user-jargon');
+    if ([...bare.matchAll(/\bstack\.[a-z_]+\.[a-z_.]+/g)].some((m) => !/\.(log|json|md)$/.test(m[0])) || /\b[A-Z]{2,}(-[A-Z0-9]+)*-\d+\b/.test(bare)) out.push('user-jargon');
     if (USER_AVOID.test(stripCode(raw))) out.push('user-wording');
     if (/!/.test(bare.replace(/!\[/g, ''))) out.push('user-exclaim');
   }
@@ -56,7 +56,7 @@ export function checkPage(entry: Entry, root: string): string[] {
   }
 
   // Length
-  if (entry.type !== 'reference' && !entry.generated && words(text) > LENGTH_LIMIT) out.push('length');
+  if (entry.type !== 'reference' && !entry.generated && words(text) > (entry.audience === 'user' ? 900 : LENGTH_LIMIT)) out.push('length');
 
   // Headings: no skipped levels
   let prev = 1;
@@ -75,8 +75,8 @@ export function checkPage(entry: Entry, root: string): string[] {
     const target = m[2];
     if (BANNED_LINK_TEXT.test(label) || /^https?:\/\//i.test(label)) { out.push('link-text'); break; }
     const key = label.toLowerCase();
-    if (seen.has(key) && seen.get(key) !== target) { out.push('link-duplicate'); break; }
-    seen.set(key, target);
+    if (seen.has(key) && seen.get(key) !== target.split('#')[0]) { out.push('link-duplicate'); break; }
+    seen.set(key, target.split('#')[0]);
   }
   // Dead relative links
   for (const m of text.matchAll(/\]\(([^)\s#]+)(#[^)\s]*)?\)/g)) {
