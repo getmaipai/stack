@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { getStars } from '@/kit/stars';
+import { withBase } from '@/kit/base';
 import { Banner, Footer, InfoCards, Kit, Nav, Section, Sponsors, Stats } from '@/kit/blocks';
 import { CodeSample, Frame, ILLUS, Pic } from '@/components/visuals';
 import { docUrl, features, site } from '@/lib/site';
@@ -42,7 +43,7 @@ export default async function Page() {
             </p>
             <p className="small">Open source, AGPL-3.0. Runs on macOS with Apple silicon. Linux is built but not tested yet.</p>
             <div className="cta">
-              <a className="btn pri" href={site.getStartedHref}>Install Stack</a>
+              <a className="btn pri" href={withBase(site.getStartedHref)}>Install Stack</a>
               <Link className="btn" href={site.featuresHref}>What it takes care of</Link>
             </div>
             <div className="dl">

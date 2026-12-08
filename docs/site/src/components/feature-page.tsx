@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { Footer, Kit, Nav } from '@/kit/blocks';
+import { withBase } from '@/kit/base';
 import { Icon } from '@/kit/icons';
 import { docUrl, featuresBase, features, site } from '@/lib/site';
 import { CodeSample, Frame, ILLUS, Lanes, Pic } from './visuals';
@@ -30,7 +31,7 @@ export function FeaturePage({ a, stars }: { a: Area; stars: string | null }) {
             <p className="lead">{a.lead}</p>
             <div className="cta">
               <a className="btn pri" href={docUrl(a.guide.doc)}>Read the {a.guide.title}</a>
-              <a className="btn" href={site.getStartedHref}>Get started</a>
+              <a className="btn" href={withBase(site.getStartedHref)}>Get started</a>
             </div>
           </div>
           <div className="stack-hero-r"><Visual a={a} /></div>

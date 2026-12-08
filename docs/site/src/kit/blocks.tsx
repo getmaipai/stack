@@ -30,7 +30,7 @@ export function Nav({ site, stars }: { site: SiteConfig; stars: string | null })
         </Link>
         <div className="links">
           <Link href={site.featuresHref}>Features</Link>
-          <a href={site.docsHref}>Docs</a>
+          <a href={withBase(site.docsHref)}>Docs</a>
           {site.extraLinks?.map((l) => (
             <Link href={l.href} key={l.href}>{l.text}</Link>
           ))}
@@ -63,7 +63,7 @@ export function Footer({ site }: { site: SiteConfig }) {
       <div className="wrap">
         <span>{site.name}, AGPL-3.0. Private, local AI that is yours.</span>
         <span>
-          <a href={gh}>GitHub</a> &middot; <a href={site.docsHref}>Docs</a> &middot; <a href={site.sponsorHref}>Sponsor</a> &middot; <a href={site.privacyHref}>Privacy</a>
+          <a href={gh}>GitHub</a> &middot; <a href={withBase(site.docsHref)}>Docs</a> &middot; <a href={site.sponsorHref}>Sponsor</a> &middot; <a href={withBase(site.privacyHref)}>Privacy</a>
         </span>
       </div>
     </footer>
