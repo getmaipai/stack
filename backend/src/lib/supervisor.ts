@@ -186,9 +186,18 @@ const GENERATOR_ROLES: RoleId[] = rolesWith("generator");
 const JIT_ROLES: RoleId[] = rolesWith("jitAdmitted");
 export const SPEECH_PATH = "/tts";
 
+/** CODER-ON-CHAT-01: true when the selected chat model declares `launch.servesCoding` (Qwen4 Heretic v2) and coding mode is not active: a coding request then
+ * takes one of the chat engine's lanes (no second engine, no swap, no lease). The 177B never declares it; it loads only as an explicit Max pick. */
+export function codingRidesChat(): boolean {
+  if (currentHomeMode() === HEAVY_ROLE) return false;
+  const launch = selectedModel(PRIMARY_ROLE)?.engineRequirements?.launch as { servesCoding?: unknown } | undefined;
+  return launch?.servesCoding === true;
+}
+
 /** The role whose process serves this role: `coding`, `judge` and
  * `router` share chat's model and process unless bound elsewhere. */
 export function processRoleFor(role: RoleId): RoleId {
+  if (role === HEAVY_ROLE && codingRidesChat()) return PRIMARY_ROLE;
   if (currentHomeMode() === HEAVY_ROLE && !homeModeLeavingCoding() && MODE_FOLLOWER_ROLES.includes(role)) return HEAVY_ROLE;
   const definition = ROLES[role] as { sharesModelWith?: RoleId };
   if (role === "judge" && machineTier && PROFILE_MODEL_BINDINGS[machineTier]?.judge) return role;
@@ -797,7 +806,7 @@ export function splashInstalledForHomeMode(): boolean { return engineInstalled("
 function recordEngineFor(role: RoleId): string | null { if (role === HEAVY_ROLE) return null; const engine = engineForRole(role); return engine === "splash" ? "llama-server" : engine; }
 
 function engineForRole(role: RoleId): string | null {
-  if (role === HEAVY_ROLE) return homeHeavyModeActive() ? "splash" : activeCodingChoice().engine;
+  if (role === HEAVY_ROLE) return homeHeavyModeActive() ? "splash" : codingRidesChat() ? chatEngine() : activeCodingChoice().engine;
   // The vision projector is a llama-server feature (mtmd); the MLX
   // engine choice for chat never moves it.
   if (role === PICTURE_READER_ROLE || role === "helper") return "llama-server";
@@ -1474,12 +1483,19 @@ export function codingEngineName(): string | null { return codingEngineForTests 
 export function setCodingEngineForTests(engine: string | null | undefined): void { codingEngineForTests = engine; }
 
 /** What `GET /v1/models?role=coding` lists: the coding role's one served model, or null when none is bound. The window is the running engine's when loaded and the one the next start asks for otherwise; the ceiling is the live setting. Never starts the engine. */
-export function codingServedModel(): { id: string; context_length: number; thinking_budget_ceiling: number } | null {
+export function codingServedModel(): { id: string; context_length: number; thinking_budget_ceiling: number; shares_chat: boolean } | null {
+  // CODER-ON-CHAT-01: coding is a lane of the chat process, so the served model is chat's and the window is one lane's.
+  if (codingRidesChat()) {
+    const chat = selectedModel(PRIMARY_ROLE);
+    if (!chat) return null;
+    const running = runtime(PRIMARY_ROLE).process;
+    return { id: chat.id, context_length: running && !running.retired && running.contextLength ? running.contextLength : codingLaunchSettings().contextLength, thinking_budget_ceiling: codingLaunchSettings().thinkingBudgetTokens, shares_chat: true };
+  }
   const model = selectedModel(HEAVY_ROLE);
   if (!model) return null;
   const settings = codingLaunchSettings();
   const running = runtime(HEAVY_ROLE).process;
-  return { id: model.id, context_length: running && !running.retired && running.contextLength ? running.contextLength : settings.contextLength, thinking_budget_ceiling: settings.thinkingBudgetTokens };
+  return { id: model.id, context_length: running && !running.retired && running.contextLength ? running.contextLength : settings.contextLength, thinking_budget_ceiling: settings.thinkingBudgetTokens, shares_chat: false };
 }
 
 /** Why coding cannot load right now, from facts at hand (no dry run, no process): the last refusal for memory, or a model whose estimated peak exceeds the model budget outright. */

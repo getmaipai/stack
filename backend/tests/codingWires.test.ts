@@ -275,7 +275,7 @@ test("an engine that answers 404 for a wire (a build without it) is a 501, strea
 test("GET /v1/models?role=coding lists only the coding role's served model with its window and thinking ceiling, and never starts the engine", async () => {
   const response = await app.request("/v1/models?role=coding");
   expect(response.status).toBe(200);
-  expect(await response.json()).toEqual({ object: "list", data: [{ id: CODING_MODEL, object: "model", created: 0, owned_by: "maipai-stack", role: "coding", context_length: 131_072, thinking_budget_ceiling: 2000 }] });
+  expect(await response.json()).toEqual({ object: "list", data: [{ id: CODING_MODEL, object: "model", created: 0, owned_by: "maipai-stack", role: "coding", context_length: 131_072, thinking_budget_ceiling: 2000, shares_chat: false }] });
   updateSettings({ "stack.engines.coding.thinking_budget_ceiling": 800, "stack.engines.coding.context_length": 65_536 });
   // Both need a restart: until the coding engine next starts the value in effect is the one it was launched with.
   expect(((await (await app.request("/v1/models?role=coding")).json()) as { data: Array<{ thinking_budget_ceiling: number }> }).data[0]!.thinking_budget_ceiling).toBe(2000);

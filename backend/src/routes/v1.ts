@@ -87,6 +87,7 @@ const ModelsResponseSchema = z.object({ object: z.literal("list"), data: z.array
   id: z.string(), object: z.literal("model"), created: z.number(), owned_by: z.literal("maipai-stack"),
   role: z.string().optional().openapi({ description: "With ?role=coding: the role the model serves." }),
   context_length: z.number().int().optional().openapi({ description: "With ?role=coding: the window in tokens (the running engine's, or the one the next start asks for)." }),
+  shares_chat: z.boolean().optional().openapi({ description: "With ?role=coding: true when a coding request is one more lane on the chat engine (no second process, no coding-mode swap)." }),
   thinking_budget_ceiling: z.number().int().optional().openapi({ description: "With ?role=coding: the most thinking tokens one answer gets (stack.engines.coding.thinking_budget_ceiling); a request's own budget is clamped to it." }),
 })) });
 const ModelsQuerySchema = z.object({ role: z.string().optional().openapi({ description: "Only `coding`: list just that role's served model, with its context length and thinking ceiling. Left out, the list is every role id and installed model id." }) });
@@ -313,7 +314,7 @@ v1Routes.openapi(modelsRoute, (c) => {
   if (role === undefined) return c.json({ object: "list" as const, data: [...new Set([...ROLE_IDS, ...listModels().map((model) => model.id)])].map((id) => ({ id, object: "model" as const, created: 0, owned_by: "maipai-stack" as const })) }, 200) as never;
   if (role !== HEAVY_ROLE) return jsonReply(c, { error: `Only the coding role has a scoped model list; '${role}' is not supported. Leave out ?role to list every role and model.` }, 400, identityHeaders(null)) as never;
   const served = codingServedModel();
-  return c.json({ object: "list" as const, data: served ? [{ id: served.id, object: "model" as const, created: 0, owned_by: "maipai-stack" as const, role: HEAVY_ROLE, context_length: served.context_length, thinking_budget_ceiling: served.thinking_budget_ceiling }] : [] }, 200) as never;
+  return c.json({ object: "list" as const, data: served ? [{ id: served.id, object: "model" as const, created: 0, owned_by: "maipai-stack" as const, role: HEAVY_ROLE, context_length: served.context_length, thinking_budget_ceiling: served.thinking_budget_ceiling, shares_chat: served.shares_chat }] : [] }, 200) as never;
 });
 v1Routes.openapi(messagesRoute, (c) => codingWireReply(c, "messages", c.req.valid("json")) as never);
 v1Routes.openapi(countTokensRoute, (c) => codingWireReply(c, "count_tokens", c.req.valid("json")) as never);
