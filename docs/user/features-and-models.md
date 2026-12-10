@@ -1,3 +1,8 @@
+---
+type: how-to
+audience: user
+---
+
 # Choose features and models
 
 You decide which jobs the Stack does, which model does each job, and who gets memory first when it runs short.

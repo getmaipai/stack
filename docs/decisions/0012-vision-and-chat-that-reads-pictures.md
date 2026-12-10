@@ -3,6 +3,7 @@ title: "One resident chat process that reads pictures replaces a second vision m
 type: decision
 status: accepted
 date: 2026-10-06
+audience: developer
 ---
 The Stack ships a picture-reading chat model so one process can answer text and pictures. A separate `vision` role stays as an on-demand fallback, because it did not fit beside chat on the 24 GB machine.
 

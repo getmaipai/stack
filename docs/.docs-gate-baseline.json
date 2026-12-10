@@ -1,0 +1,18 @@
+{
+  "docs/BACKLOG.md": [
+    "one-h1",
+    "link-duplicate"
+  ],
+  "docs/dev/choices.md": [
+    "length"
+  ],
+  "docs/dev/egress.md": [
+    "length"
+  ],
+  "docs/dev/helper.md": [
+    "length"
+  ],
+  "docs/dev/segments.md": [
+    "length"
+  ]
+}

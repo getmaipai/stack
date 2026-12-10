@@ -3,6 +3,7 @@ title: "The Stack owns the media tools, and Home never runs ffmpeg or yt-dlp its
 type: decision
 status: accepted
 date: 2026-10-17
+audience: developer
 ---
 The Stack runs ffprobe, ffmpeg and yt-dlp for Home's media apps. It already pins and checksums downloads, queues jobs and publishes its outbound hosts, so no second copy is needed.
 

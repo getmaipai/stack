@@ -1,3 +1,8 @@
+---
+type: reference
+audience: developer
+---
+
 # Backlog
 
 What is built and what is missing in MaiPai Stack, per area. Scannable,

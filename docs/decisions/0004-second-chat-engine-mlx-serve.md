@@ -3,6 +3,7 @@ title: "mlx-serve is the second chat engine"
 type: decision
 status: accepted
 date: 2026-09-20
+audience: developer
 ---
 The Stack added mlx-serve as a second chat engine beside llama-server. It ships as a prebuilt archive with the same shape as llama-server's, so it installs and rolls back with no new machinery.
 

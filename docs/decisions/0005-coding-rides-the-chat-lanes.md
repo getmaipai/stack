@@ -3,6 +3,7 @@ title: "Coding rides the chat lanes instead of running its own model"
 type: decision
 status: superseded
 date: 2026-12-08
+audience: developer
 ---
 Superseded design: coding first got its own on-demand model (2026-10-18), then moved onto the chat engine's lanes (2026-12). One model on one process means coding never loads a second engine.
 

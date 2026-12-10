@@ -1,9 +1,8 @@
 import Link from 'next/link';
-import { getStars } from '@/kit/stars';
-import { withBase } from '@/kit/base';
-import { Banner, Footer, InfoCards, Kit, Nav, Section, Sponsors, Stats } from '@/kit/blocks';
+import { withBase } from '@maipai/docs-kit';
+import { Banner, Footer, InfoCards, Kit, Nav, Section, Sponsors, Stats } from '@maipai/docs-kit';
 import { CodeSample, Frame, ILLUS, Pic } from '@/components/visuals';
-import { docUrl, features, site } from '@/lib/site';
+import { docUrl, features, featuresBase, homeHref, site } from '@/lib/site';
 
 export const metadata = {
   title: 'MaiPai Stack: local AI without the homework',
@@ -25,12 +24,11 @@ const questions: [string, string, string, string][] = [
 ];
 
 export default async function Page() {
-  const stars = await getStars(site.repo.user, site.repo.repo);
   return (
     <Kit product="stack">
-      <Nav site={site} stars={stars} />
+      <Nav site={site} />
       <Banner>
-        <b>Pre-1.0:</b> MaiPai Home runs on Stack every day. The first release, v0.1.0, is out for Macs with Apple silicon. Expect rough edges.{' '}
+        <b>Pre-1.0:</b> MaiPai Home runs on Stack every day. The latest release, v0.3.5, runs on Macs with Apple silicon. Expect rough edges.{' '}
         <a href={docUrl('user/install.md')}>Install it</a>
       </Banner>
       <div className="herobg">
@@ -44,7 +42,7 @@ export default async function Page() {
             <p className="small">Open source, AGPL-3.0. Runs on macOS with Apple silicon. Linux is built but not tested yet.</p>
             <div className="cta">
               <a className="btn pri" href={withBase(site.getStartedHref)}>Install Stack</a>
-              <Link className="btn" href={site.featuresHref}>What it takes care of</Link>
+              <Link className="btn" href={featuresBase}>What it takes care of</Link>
             </div>
             <div className="dl">
               <span className="badge b-ok">macOS, Apple silicon</span>
@@ -61,7 +59,7 @@ export default async function Page() {
       <div className="wrap">
         <div className="needs">
           <b>Want a ready-made family app?</b> MaiPai Home is the first app built on Stack, with profiles, podcasts, music, films and a robot friend.{' '}
-          <a href={site.sister.href}>See Home &rarr;</a>
+          <a href={homeHref}>See Home &rarr;</a>
         </div>
         <Stats items={[
           { value: '1', label: 'address for all your AI' },
@@ -119,7 +117,7 @@ export default async function Page() {
               </Link>
             ))}
           </div>
-          <p style={{ marginTop: 22 }}><Link className="btn" href={site.featuresHref}>See all {features.areas.length} features &rarr;</Link></p>
+          <p style={{ marginTop: 22 }}><Link className="btn" href={featuresBase}>See all {features.areas.length} features &rarr;</Link></p>
         </div>
       </section>
       <section className="alt-bg">
@@ -129,7 +127,7 @@ export default async function Page() {
               <div className="eyebrow">One example</div>
               <h2>Home is the first app built on Stack.</h2>
               <p className="sub">Add MaiPai Home for chat, voice, pictures, video, music, podcasts, profiles with child safety, and a robot friend. One foundation, a family app on top.</p>
-              <a className="btn" href={site.sister.href}>Explore MaiPai Home &rarr;</a>
+              <a className="btn" href={homeHref}>Explore MaiPai Home &rarr;</a>
             </div>
             <Frame caption={ILLUS}>
               <div className="podui">

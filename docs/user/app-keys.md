@@ -1,3 +1,8 @@
+---
+type: how-to
+audience: user
+---
+
 # Let another program use the Stack
 
 Another program on this computer can use the Stack if you give it an app key. It takes about 2 minutes. You need to be signed in to the admin page (see [Sign in for the first time](sign-in.md)).

@@ -1,3 +1,8 @@
+---
+type: how-to
+audience: user
+---
+
 # Send some traffic through a route
 
 A route sends one kind of Stack traffic through a proxy you already run. This can hide your home address from a site or keep a download from showing your home address.

@@ -1,7 +1,7 @@
 import Link from 'next/link';
-import { Footer, Kit, Nav } from '@/kit/blocks';
-import { withBase } from '@/kit/base';
-import { Icon } from '@/kit/icons';
+import { Footer, Kit, Nav } from '@maipai/docs-kit';
+import { withBase } from '@maipai/docs-kit';
+import { Icon } from '@maipai/docs-kit';
 import { docUrl, featuresBase, features, site } from '@/lib/site';
 import { CodeSample, Frame, ILLUS, Lanes, Pic } from './visuals';
 
@@ -18,11 +18,11 @@ function Visual({ a }: { a: Area }) {
   );
 }
 
-export function FeaturePage({ a, stars }: { a: Area; stars: string | null }) {
+export function FeaturePage({ a }: { a: Area }) {
   const more = features.areas.filter((x) => x.slug !== a.slug).slice(0, 3);
   return (
     <Kit product="stack">
-      <Nav site={site} stars={stars} />
+      <Nav site={site} />
       <div className="herobg">
         <div className="wrap h2c">
           <div className="stack-hero-l">

@@ -1,3 +1,8 @@
+---
+type: explanation
+audience: developer
+---
+
 # Network routes
 
 Network routes choose which HTTP proxy carries Stack web requests. The Stack stores routes and rules, applies them in one request door, and refuses a request when its selected route cannot carry it.

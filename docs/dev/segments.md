@@ -1,3 +1,8 @@
+---
+type: explanation
+audience: developer
+---
+
 # Segments: finding and cutting ads
 
 Reference for the Stack's `segments` service: what it does to an audio file, in what order, and the numbers that decide a cut. The HTTP routes and job input are in [integrations.md](../integrations.md) (search "Media segments"). The plan, the measurements and the open questions are in [the ad skip plan](../plans/ad-skip-2026-11-27.md).

@@ -1,3 +1,8 @@
+---
+type: how-to
+audience: user
+---
+
 # If something is not working
 
 Find what you see below. Each fix is short.

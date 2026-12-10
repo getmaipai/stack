@@ -1,15 +1,13 @@
 import Link from 'next/link';
-import { getStars } from '@/kit/stars';
-import { Footer, Kit, Nav, Section } from '@/kit/blocks';
-import { docUrl, site } from '@/lib/site';
+import { Footer, Kit, Nav, Section } from '@maipai/docs-kit';
+import { docUrl, homeHref, site } from '@/lib/site';
 
 export const metadata = { title: 'Works with: MaiPai Stack', description: 'The apps, engines and hardware MaiPai Stack works with.' };
 
 export default async function Page() {
-  const stars = await getStars(site.repo.user, site.repo.repo);
   return (
     <Kit product="stack">
-      <Nav site={site} stars={stars} />
+      <Nav site={site} />
       <div className="herobg">
         <div className="wrap pagehead">
           <div className="eyebrow">Works with</div>
@@ -33,7 +31,7 @@ export default async function Page() {
           <div className="card">
             <b>MaiPai Home</b>
             <p>The first app built on Stack: profiles with child safety, podcasts, music, films and a robot friend. Home installs the Stack for you, and it can run on a different computer in the same home.</p>
-            <em><a href={site.sister.href}>See Home &rarr;</a></em>
+            <em><a href={homeHref}>See Home &rarr;</a></em>
           </div>
         </div>
       </Section>

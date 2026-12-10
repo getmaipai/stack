@@ -1,3 +1,8 @@
+---
+type: how-to
+audience: user
+---
+
 # Update, and go back
 
 There are two kinds of update: the engines and models the Stack runs, and the Stack itself. Both can be undone. Each takes about 5 minutes.

@@ -1,6 +1,13 @@
+---
+type: reference
+audience: developer
+---
+
 # The admin page and its API
 
-The admin page is a static single-page app (`admin-ui/`: Vite, React 19, the `@maipai/ui` kit) that the Stack serves at `/admin/`. It holds no logic of its own. Every number on it comes from `/stack/v1/*`, the same routes Home calls, so nothing here is a second definition. The generated reference is [docs/api/openapi.json](../api/openapi.json). The role routes and the contract Home builds against are in [integrations.md](../integrations.md); the design record is [dev.md](../dev.md); the plan this came from is [plans/admin-and-standalone-2026-11-21.md](../plans/admin-and-standalone-2026-11-21.md).
+The admin page is a static single-page app (`admin-ui/`: Vite, React 19, the `@maipai/ui` kit) that the Stack serves at `/admin/`. It holds no logic of its own: every number comes from `/stack/v1/*`, the same routes Home calls.
+
+The generated reference is [docs/api/openapi.json](../api/openapi.json). The role routes and the contract Home builds against are in [integrations.md](../integrations.md); the design record is [dev.md](../dev.md); the plan this came from is [plans/admin-and-standalone-2026-11-21.md](../plans/admin-and-standalone-2026-11-21.md).
 
 ## Who may call
 

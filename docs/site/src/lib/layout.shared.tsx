@@ -1,6 +1,6 @@
 import type { BaseLayoutProps } from 'fumadocs-ui/layouts/shared';
-import { withBase } from '@/kit/base';
-import { site } from './site';
+import { withBase } from '@maipai/docs-kit';
+import { featuresBase, site } from './site';
 
 // Docs nav: same links as the landing nav. Fumadocs' own theme switch is the light/dark toggle.
 export function baseOptions(): BaseLayoutProps {
@@ -8,10 +8,10 @@ export function baseOptions(): BaseLayoutProps {
     themeSwitch: { enabled: true },
     githubUrl: `https://github.com/${site.repo.user}/${site.repo.repo}`,
     links: [
-      { text: 'Features', url: site.featuresHref },
-      ...(site.extraLinks ?? []).map((l) => ({ text: l.text, url: l.href })),
+      { text: 'Features', url: featuresBase },
       { text: 'Docs', url: site.docsHref },
-      { text: site.sister.name, url: site.sister.href, external: true },
+      { text: 'Sponsor', url: site.sponsorHref, external: true },
+      { text: 'View on GitHub', url: `https://github.com/${site.repo.user}/${site.repo.repo}`, external: true },
     ],
     nav: {
       url: '/',

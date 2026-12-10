@@ -3,6 +3,7 @@ title: "Speech in and out run as two roles, stt on sherpa-onnx and tts on Pocket
 type: decision
 status: accepted
 date: 2026-09-20
+audience: developer
 ---
 The Stack turns speech into text with `stt` on sherpa-onnx and text into speech with `tts` on Pocket TTS. Both are pinned, checksummed engines the Stack starts and watches like any other.
 

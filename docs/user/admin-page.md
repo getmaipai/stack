@@ -1,3 +1,8 @@
+---
+type: reference
+audience: user
+---
+
 # A tour of the admin page
 
 The admin page has these screens, in five groups: General, Models, Styles, Monitor and Maintain. This page covers the ones you will use most. Pick one from the list on the left, or on a phone from the bar at the bottom. Press `Command` and `K` to jump to any screen by name.

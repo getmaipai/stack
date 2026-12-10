@@ -1,6 +1,13 @@
+---
+type: explanation
+audience: developer
+---
+
 # The Helper
 
-The Helper is the admin page's chat assistant (HELPER-01, ADMIN-09). It answers questions about the Stack and, with an approval click, changes things. It has its own role, process and model, so it works when `chat` is down. The bench that chose its model is [docs/helper-bench.md](../helper-bench.md). The code is `backend/src/lib/helper.ts` (the chat loop), `helperInterpret.ts` (reads a message first), `helperKnowledge.ts` (glossary, GB formatting, role words), `helperReads.ts` (read tools), `helperActions.ts` (proposals), `helperTools.ts` (tool list and prompt), `backend/src/routes/helper.ts`, and in the page `Helper.tsx`, `HelperPanel.tsx` and `helperChat.tsx`.
+The Helper is the admin page's chat assistant (HELPER-01, ADMIN-09). It answers questions about the Stack and, with an approval click, changes things. It has its own role, process and model, so it works when `chat` is down.
+
+The bench that chose its model is [docs/helper-bench.md](../helper-bench.md). The code is `backend/src/lib/helper.ts` (the chat loop), `helperInterpret.ts` (reads a message first), `helperKnowledge.ts` (glossary, GB formatting, role words), `helperReads.ts` (read tools), `helperActions.ts` (proposals), `helperTools.ts` (tool list and prompt), `backend/src/routes/helper.ts`, and in the page `Helper.tsx`, `HelperPanel.tsx` and `helperChat.tsx`.
 
 ## The role
 

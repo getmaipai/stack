@@ -3,6 +3,7 @@ title: "The Stack ships as one compiled binary with a checksummed, rollback-safe
 type: decision
 status: accepted
 date: 2026-11-29
+audience: developer
 ---
 The Stack compiles to one binary plus real sibling folders, installed by a script that verifies a checksum and swaps a link. A bad update returns to the old build on its own.
 

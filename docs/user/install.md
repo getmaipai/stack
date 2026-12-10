@@ -1,3 +1,8 @@
+---
+type: how-to
+audience: user
+---
+
 # Install the Stack
 
 You install the Stack with one script. It downloads one file, checks it, starts the Stack, and tells you where to go next. It takes about 5 minutes.

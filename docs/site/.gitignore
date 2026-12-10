@@ -8,3 +8,5 @@ next-env.d.ts
 # generated from ../user and ../dev by scripts/sync-docs.ts
 /content/docs/
 /public/docs-img/
+/.kit/
+/content/

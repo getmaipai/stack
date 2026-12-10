@@ -3,6 +3,7 @@ title: "Every engine and model is pinned, kept beside the previous build, and pr
 type: decision
 status: accepted
 date: 2026-09-20
+audience: developer
 ---
 The Stack pins each engine build and model by tag and recorded checksum, keeps the previous build, and swaps through a drain and a post-load check. A live proof (STACK-96) showed the swap and rollback work.
 

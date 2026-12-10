@@ -9,12 +9,11 @@
 
 <p align="center">Install, set up and manage your local AI from one place, then let the Stack keep it running.</p>
 
-<p align="center">
-  <a href="https://getmaipai.github.io/stack/"><b>Website</b></a> ·
-  <a href="https://getmaipai.github.io/stack/docs">Docs</a> ·
-  <a href="#install">Install</a> ·
-  <a href="https://getmaipai.github.io/home/">MaiPai Home</a>
-</p>
+<div align="center">
+
+[Documentation](https://getmaipai.github.io/stack/docs) · [Install](#install) · [Releases](https://github.com/getmaipai/stack/releases) · [Sponsor](https://github.com/sponsors/getmaipai) · [Website](https://getmaipai.github.io/stack/) · [MaiPai Home](https://getmaipai.github.io/home/)
+
+</div>
 
 <p align="center">
   <picture>
@@ -39,18 +38,27 @@ On a Mac with Apple silicon, or a Linux computer with a 64-bit Intel or AMD proc
 curl -fsSL https://github.com/getmaipai/stack/releases/latest/download/install.sh | bash
 ```
 
-Then open `http://127.0.0.1:8770/admin/` and enter the one-time setup code the installer shows. Steps: [docs/user/install.md](docs/user/install.md). Current release: v0.2.6. Windows is not supported.
+Then open `http://127.0.0.1:8770/admin/` and enter the one-time setup code the installer shows. Steps: [docs/user/install.md](docs/user/install.md). Windows is not supported.
+
+## Status
+
+Pre-1.0. MaiPai Home runs on the Stack every day, and the latest release is [v0.3.5](https://github.com/getmaipai/stack/releases/latest). Expect rough edges, and tell us about them.
 
 ## Documentation
 
 - [User docs](docs/user/index.md): install, sign in, choose features and models, update, fix a problem, privacy.
 - [Developer docs](docs/dev.md): the design record, plus the [admin API](docs/dev/admin-api.md), the [Helper](docs/dev/helper.md) and the [installer](docs/dev/installer.md).
 - [Integration contract](docs/integrations.md) for Home and Bot, and [what is pinned today](docs/components.md).
-- Found a bug? Open an issue on this repo.
+- [API reference](docs/api/openapi.json), generated from the code.
+- Found a bug? [Open an issue](https://github.com/getmaipai/stack/issues).
 
 ## How it was built
 
 MaiPai Stack was built with the help of AI. All code is tested and scanned before release.
+
+## Sponsor
+
+MaiPai is free and open source. Sponsorships pay for the hardware and time it takes to build and test it. [Sponsor on GitHub](https://github.com/sponsors/getmaipai).
 
 <details>
 <summary>Legal notice</summary>
@@ -59,4 +67,4 @@ MaiPai is open-source software for personal, self-hosted, non-commercial use by 
 
 </details>
 
-Licensed under [AGPL-3.0](LICENSE).
+Code and documentation are licensed under [AGPL-3.0](LICENSE).

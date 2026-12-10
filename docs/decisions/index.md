@@ -3,6 +3,7 @@ title: "Decisions"
 type: reference
 status: current
 date: 2026-12-08
+audience: developer
 ---
 Each page records one choice we made about the Stack: what we chose, why, and what it costs. Start with how the Stack works, then read the decision you need.
 

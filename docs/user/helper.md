@@ -1,3 +1,8 @@
+---
+type: how-to
+audience: user
+---
+
 # Ask the Helper a question
 
 The Helper is a small assistant on the admin page. It answers questions about your computer's Stack, like "Is everything healthy?" or "How much memory is free?". When a change is needed, it shows a card and waits for your click. It takes about 3 minutes to set up.

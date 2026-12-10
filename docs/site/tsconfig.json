@@ -21,6 +21,12 @@
     "paths": {
       "@/*": [
         "./src/*"
+      ],
+      "@maipai/docs-kit": [
+        "./.kit/src/index.ts"
+      ],
+      "@maipai/docs-kit/*": [
+        "./.kit/src/*"
       ]
     },
     "plugins": [
@@ -37,6 +43,7 @@
     ".next/dev/types/**/*.ts"
   ],
   "exclude": [
-    "node_modules"
+    "node_modules",
+    ".kit/scripts"
   ]
 }

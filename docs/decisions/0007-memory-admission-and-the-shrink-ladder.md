@@ -3,6 +3,7 @@ title: "Memory is admitted from measured use, and a waiting job shrinks other ro
 type: decision
 status: accepted
 date: 2026-12-05
+audience: developer
 ---
 The governor admits work on real, measured memory with no development reserve. When a generator job (video, music, picture) cannot fit, it frees memory in a fixed order: warm models, then chat and voice, then chat off.
 

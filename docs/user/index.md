@@ -1,3 +1,8 @@
+---
+type: explanation
+audience: user
+---
+
 # MaiPai Stack user docs
 
 The Stack runs the AI engines on your computer and gives you one web page to manage them. Pick what you want to do.

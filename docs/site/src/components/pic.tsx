@@ -1,4 +1,4 @@
-import { withBase } from '@/kit/base';
+import { withBase } from '@maipai/docs-kit';
 
 // One admin-page screenshot with a light and a dark picture. Files are copied
 // from docs/images/admin into public/docs-img by scripts/sync-docs.ts.

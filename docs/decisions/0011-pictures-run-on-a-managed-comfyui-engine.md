@@ -3,6 +3,7 @@ title: "Pictures run on a managed ComfyUI engine with one pinned Stable Diffusio
 type: decision
 status: accepted
 date: 2026-09-20
+audience: developer
 ---
 The `image` role runs ComfyUI v0.36.0 as an engine the Stack builds, starts and watches. One pinned Stable Diffusion 1.5 file keeps the first install small and verifiable.
 

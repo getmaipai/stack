@@ -3,6 +3,7 @@ title: "Qwen4 is the only chat and coding model"
 type: decision
 status: accepted
 date: 2026-12-08
+audience: developer
 ---
 One model, Qwen4 35B-A3B Heretic v2, answers both chat and coding. The owner removed every older chat and coding model so the Stack carries fewer models to download, verify and keep in memory.
 

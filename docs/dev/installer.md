@@ -1,3 +1,8 @@
+---
+type: reference
+audience: developer
+---
+
 # The installer and the release flow
 
 Two scripts, both in `scripts/` (ADMIN-10): `release-stack.sh` makes a release, `install.sh` installs, updates, rolls back and removes it. Neither tags, pushes or publishes anything. The first release, v0.1.0, was published on GitHub with the tarball, `SHA256SUMS` and `install.sh` attached. Home's own installer is a separate path, described in [integrations.md](../integrations.md#install-and-service-hand-off); this is for a Stack with no Home.

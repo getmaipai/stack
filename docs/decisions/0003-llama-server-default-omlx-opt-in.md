@@ -3,6 +3,7 @@ title: "llama-server is the default chat engine and oMLX is opt-in"
 type: decision
 status: accepted
 date: 2026-10-17
+audience: developer
 ---
 llama-server runs chat on every tier unless an admin chooses oMLX. oMLX was faster, but it made far more tool-name mistakes in the quality benches against Home's tool turns.
 

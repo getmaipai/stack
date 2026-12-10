@@ -1,3 +1,8 @@
+---
+type: explanation
+audience: developer
+---
+
 # Model choices
 
 The Stack stores every model choice. Home and the admin page are two views over one API (owner decision, 2026-11-21; the Home half is `docs/plans/stack-owns-model-choices-2026-11-21.md` in `getmaipai/home`). The routes are documented in [integrations.md](../integrations.md); this page says where the values live and how a read is built.

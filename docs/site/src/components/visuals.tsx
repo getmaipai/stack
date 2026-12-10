@@ -1,4 +1,4 @@
-import { withBase } from '@/kit/base';
+import { withBase } from '@maipai/docs-kit';
 
 /** A real admin screenshot, light and dark pair. CSS shows the one that matches the theme. */
 export function Pic({ shot, alt, crop }: { shot: string; alt: string; crop?: boolean }) {

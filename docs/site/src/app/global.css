@@ -1,7 +1,7 @@
 @import 'tailwindcss';
 @import 'fumadocs-ui/css/neutral.css';
 @import 'fumadocs-ui/css/preset.css';
-@import '../kit/kit.css';
+@import '../../.kit/src/kit.css';
 @import './stack.css';
 
 html { scrollbar-gutter: stable; }

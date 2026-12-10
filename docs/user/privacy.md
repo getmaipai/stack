@@ -1,3 +1,8 @@
+---
+type: explanation
+audience: user
+---
+
 # What stays on your computer
 
 Your chats, voice, pictures and settings stay on your computer. The Stack never sends them anywhere. It only reaches out for software: a check for new releases (on by default, and you can turn it off), and the downloads and updates you start.

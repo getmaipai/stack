@@ -54,7 +54,8 @@ test("the real catalog renders the household chat and judge pins", () => {
   expect([...doc.matchAll(/^### (.+?) \(/gm)]).toHaveLength(16);
   expect(doc).toContain("`qwen3-8b-instruct-q4-k-m`");
   expect(doc).toContain("`qwen3-4b-q4-k-m`");
-  expect(doc.startsWith("<!-- GENERATED")).toBe(true);
+  expect(doc.startsWith("---\ntype: reference\naudience: developer\ngenerated: true\n---")).toBe(true);
+  expect(doc).toContain("<!-- GENERATED");
   expect(doc).toContain("shazam-signature (shazamio-core)");
   expect(doc).toContain("shazamio-core==2.0.0");
   expect(doc).toContain("MIT");

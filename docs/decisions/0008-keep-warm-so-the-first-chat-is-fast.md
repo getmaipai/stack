@@ -3,6 +3,7 @@ title: "The Stack keeps the core roles warm so the first chat is fast"
 type: decision
 status: accepted
 date: 2026-10-17
+audience: developer
 ---
 The Stack loads and primes chat, embed, judge, stt and tts at start, so no person pays the cold load. The cost is memory held all the time.
 

@@ -3,6 +3,7 @@ title: "Chat uses Qwen3 8B on p16 to p64 and Qwen4 on p128"
 type: decision
 status: accepted
 date: 2026-11-17
+audience: developer
 ---
 Profiles p16, p32 and p64 bind Qwen3 8B as the chat model, and p128 starts Qwen4. The owner dropped the larger Muse Glimmer pins on 2026-11-17 because Qwen3 8B was the best cleared chat part left.
 

@@ -3,9 +3,12 @@
 // Generated files are git-ignored. Run: bun scripts/sync-docs.ts
 import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
-import { runGate, type Entry } from './check-pages';
+import { spawnSync } from 'node:child_process';
 
+const repoRoot = resolve('../..');       // <repo>
 const docsRoot = resolve('..');           // <repo>/docs
+const STD_TAG = 'std-v0.4.2';
+const requireGate = process.argv.includes('--require-gate');
 const out = resolve('content/docs');
 const GH = 'https://github.com/getmaipai/stack/blob/main/docs';
 rmSync(out, { recursive: true, force: true });
@@ -70,7 +73,25 @@ function convert(d: Doc): string {
 }
 
 for (const d of docs) d.audience ??= 'developer';
-runGate(docs as Entry[], docsRoot, resolve('pages-baseline.json'));
+
+// Publish rule and gate: the org standards core's docs gate (docs/.docs-gate-baseline.json holds the debt).
+// A file with no front matter is a log, plan or note and is never published; a half front matter stops the sync.
+for (const d of docs) {
+  const fm = readFileSync(join(docsRoot, d.src), 'utf8').match(/^---\n([\s\S]*?)\n---\n/)?.[1] ?? '';
+  if (!/^type:/m.test(fm) || !/^audience:/m.test(fm)) { console.error(`${d.src}: front matter needs both type and audience before it can be published.`); process.exit(1); }
+}
+const stdRepo = resolve(process.env.MAIPAI_STANDARDS_DIR ?? join(repoRoot, '..', '.github'));
+const tagged = existsSync(join(stdRepo, 'standards/bin/ensure-tag.sh')) ? spawnSync('bash', [join(stdRepo, 'standards/bin/ensure-tag.sh'), STD_TAG], { encoding: 'utf8' }) : null;
+const gate = tagged && tagged.status === 0 ? join(tagged.stdout.trim().split('\n').pop()!, 'standards/bin/docs-gate.ts') : '';
+if (gate && existsSync(gate)) {
+  for (const args of [[repoRoot], ['--publishable', ...docs.map((d) => join(docsRoot, d.src))]]) {
+    if (spawnSync('bun', [gate, ...args], { stdio: 'inherit' }).status !== 0) { console.error('docs gate failed. Fix the pages listed above, then run the sync again.'); process.exit(1); }
+  }
+} else {
+  const msg = `docs gate not available: ${STD_TAG} was not found through ${stdRepo} (set MAIPAI_STANDARDS_DIR to a getmaipai/.github checkout).`;
+  if (requireGate) { console.error(`${msg} --require-gate is set, so the sync stops.`); process.exit(1); }
+  console.warn(`WARNING: ${msg} Local build continues; publishing needs the gate.`);
+}
 
 for (const d of docs) {
   const file = join(out, `${d.slug}.${d.ext}`);
@@ -82,7 +103,7 @@ const meta = (dir: string, title: string, pages: string[]) => {
   mkdirSync(join(out, dir), { recursive: true });
   writeFileSync(join(out, dir, 'meta.json'), JSON.stringify({ title, pages }, null, 2) + '\n');
 };
-meta('user', 'User guide', ['index', 'install', 'sign-in', 'features-and-models', 'admin-page', 'helper', 'app-keys', 'update-and-go-back', 'privacy', 'fix-a-problem']);
+meta('user', 'User guide', ['index', 'install', 'sign-in', 'features-and-models', 'admin-page', 'helper', 'app-keys', 'update-and-go-back', 'network-routes', 'privacy', 'fix-a-problem']);
 meta('developers', 'Developer guide', ['how-it-works', 'components', 'installer', 'admin-api', 'integrations', 'helper', 'notifications', 'egress', 'choices', 'segments', 'backlog']);
 meta('decisions', 'Decisions', ['index', ...decisions.map((f) => f.replace(/\.md$/, ''))]);
 writeFileSync(join(out, 'meta.json'), JSON.stringify({ pages: ['index', 'user', 'developers', 'decisions'] }, null, 2) + '\n');
@@ -91,6 +112,8 @@ writeFileSync(join(out, 'index.mdx'), `---
 title: MaiPai Stack documentation
 description: Install, set up and manage your local AI, and keep it running.
 ---
+
+<Pic light="overview-desktop-light.webp" dark="overview-desktop-dark.webp" alt="The Stack admin page Overview: status, version, memory, and one card per feature showing which model answers." width={720} />
 
 Start with the user guide. It covers installing the Stack, signing in, choosing models and fixing a problem. The developer guide is for people who connect apps to the Stack or work on it.
 

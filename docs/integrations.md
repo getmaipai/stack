@@ -1,3 +1,8 @@
+---
+type: reference
+audience: developer
+---
+
 # MaiPai Stack: the contract with Home
 
 This is the central document for anything that talks to the Stack. Home
@@ -5,7 +10,9 @@ is the only caller; Bot calls it by running Home's platform code on the
 robot. The API itself is self-documenting (Hono routes as Zod schemas,
 the generated `docs/api/openapi.json`, the explorer at `/api/docs`);
 this file is the design of the seams and the shapes Home builds
-against. Every change to a seam is additive (org compatibility rule): a
+against.
+
+Every change to a seam is additive (org compatibility rule): a
 field or endpoint Home relies on is never removed or repurposed without
 a versioned path and a changelog note. The wire shapes named below are
 pinned in `@maipai/spec` (tag `spec-v0.1.2` in `getmaipai/commons`),

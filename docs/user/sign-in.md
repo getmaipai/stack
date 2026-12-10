@@ -1,3 +1,8 @@
+---
+type: how-to
+audience: user
+---
+
 # Sign in for the first time
 
 The first time, you pick the one admin password. You need the setup code that the installer saved for you. It takes about 2 minutes.
