@@ -13,7 +13,7 @@ Each page records one choice we made about the Stack: what we chose, why, and wh
 
 ## Models and engines
 
-- [0001: Qwen4 is the only chat and coding model](0001-qwen4-only-chat-and-coding.md)
+- [0001: Qwen4 is the only coding model and the p128 chat model](0001-qwen4-only-chat-and-coding.md)
 - [0002: Chat uses Qwen3 8B on p16 to p64 and Qwen4 on p128](0002-chat-model-per-tier.md)
 - [0003: llama-server is the default chat engine and oMLX is opt-in](0003-llama-server-default-omlx-opt-in.md)
 - [0004: mlx-serve is the second chat engine](0004-second-chat-engine-mlx-serve.md)
