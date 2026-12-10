@@ -25,7 +25,7 @@ Estimates kept being wrong. Chat admitted at 29.9 GB grew to 37.9 GB, so a queue
 ## Consequences
 The ladder takes one step per poll and only the steps the job needs. It waits for a quiet window (60 s after the last chat or voice request) and never touches a role serving a request. When the job ends, every step is undone in reverse, and a role counts as back only after its post-load check. A restore that fails 5 times raises `shrink-ladder-restore-failed.<role>`.
 
-Open: the footprint estimate of 8 KB per KV token is four times too low for the 35B model and is left alone for admission.
+The footprint estimate uses 8 KB per context token (`SPLASH_KV_BYTES_PER_TOKEN`), which is about four times too low for the 35B model. Admission still uses it, and no change is planned yet.
 
 ## Alternatives we turned down
 - A reserve for development work. It held 24 GB while tools used 1.3 GB.

@@ -22,7 +22,7 @@ An install that still has the old files boots. The parts leave the part list, th
 
 The mechanism the Muse work added stays: a catalog record's `launch.chatTemplateKwargs` is passed as `--chat-template-kwargs`, and a request's own `chat_template_kwargs` win key by key.
 
-Open: the source gives Qwen3 8B as 5.0 GB in one place and the components page gives 4.68 GB, so this page states no size.
+Qwen3 8B is 4.68 GB on disk, the size pinned in the catalog and listed in [components.md](../components.md). The design log still says 5.0 GB in one older note; the catalog is the one to trust.
 
 ## Where to read more
 The full working notes are in the [design log](../dev.md), section "The household chat pin: Qwen3 8B on every tier (2026-11-17)".

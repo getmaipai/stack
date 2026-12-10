@@ -20,7 +20,7 @@ The current vision pin per profile is listed in `docs/components.md`.
 
 ## Consequences
 A chat process with a projector keeps its declared slots. Chunk reuse is off, since llama-server disables it for multimodal. Measured 2026-10-06 on the 24 GB laptop, the VL-8B used 8.43 GB after load and 9.73 GB after one picture. Admission for the 4B vision role needed about 8.5 GB available, so p16 keeps `vision` in `notAvailable`.
-Open: the fit plan picked a 108,544-token context for the VL-8B, needing about 20 GB free. Jesse must choose a 40,960 ceiling or a plan that never picks a context admission cannot admit.
+Not decided yet: the fit plan picked a 108,544-token context for the VL-8B, which needs about 20 GB free. The owner has to choose between a 40,960 ceiling for the chat record and a plan that never picks a context admission cannot admit.
 
 ## Alternatives we turned down
 - **A second vision process beside chat.** It did not fit on 24 GB under the governor's rules.

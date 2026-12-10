@@ -21,7 +21,7 @@ The current design: `coding` is a role that rides the chat engine's lanes (CODER
 ## Consequences
 Coding never starts a second engine, so a long coding job cannot push chat out of memory. The Home coding-mode routes, the `home_mode` setting and the Qwen3.8 27B pin are gone. The `stack.engines.coding.engine` setting still picks llama-server or Splash for a profile whose chat model does not serve coding.
 
-Open: the source names the lane design (CODER-ON-CHAT-01) but this page does not state its lane count per profile beyond Qwen4's 4 lanes of 262,144.
+Qwen4 runs 4 lanes of 262,144 tokens. Other profiles get the lane count the fit plan works out for their memory, so no fixed number is promised here.
 
 ## Where to read more
 The full working notes are in the [design log](../dev.md), section "The coding role: its own model (CODE-STACK-01, slice S1, 2026-10-18)".

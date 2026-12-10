@@ -20,7 +20,7 @@ Home's installer needs one thing to place and run. Bun's compiled binary hides o
 - `lib/managedPython.ts` finds engine venvs whose Python link is dead, downloads pinned Python 3.12 again with the pinned uv, and raises `engines.python-missing` only if that fails.
 
 ## Consequences
-The compiled `stt` path was proven live: the bundled clip returned HTTP 200 with the expected text. Home's installer must keep `backend-src/` beside the binary and set `STACK_BUN_BIN`. The same progress files live in `getmaipai/home` and must stay identical. Open: only the macOS arm64 speech package is bundled so far, so a Linux build is not done.
+The compiled `stt` path was proven live: the bundled clip returned HTTP 200 with the expected text. Home's installer must keep `backend-src/` beside the binary and set `STACK_BUN_BIN`. The same progress files live in `getmaipai/home` and must stay identical. Only the macOS arm64 speech package is bundled so far, so a Linux build is not done.
 
 ## Alternatives we turned down
 For the bun bug: requiring the native `.node` file by path (too few bindings), `--external`, a true `await import()`, and hiding the require specifier. None worked.
