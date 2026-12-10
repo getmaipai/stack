@@ -11,7 +11,7 @@ The Stack compiles to one binary plus real sibling folders, installed by a scrip
 Home's installer needs one thing to place and run. Bun's compiled binary hides ordinary files, so migrations and the speech engine needed special handling. A person may also install the Stack alone, with no Home.
 
 ## Decision
-- `scripts/build-binary.sh` runs `bun build src/index.ts --compile`. The output is a folder: the binary, `migrations/` and `backend-src/` as real siblings. Paths resolve from `process.execPath` when `isCompiledBinary` is set.
+- `scripts/build-binary.sh` runs `bun build src/index.ts --compile`. The output is a folder: the binary, `migrations/` and `backend-src/` as real siblings (`release-stack.sh` also packs `admin-ui/` and `ort-wasm/`). Paths resolve from `process.execPath` when `isCompiledBinary` is set.
 - The `stt` worker never runs as the compiled binary. A bun bug (`getmaipai/stack#8`) stops `sherpa-onnx-node` loading once any other `require()` is in the same build. The worker runs under a real `bun` named by `STACK_BUN_BIN`, on the dereferenced `backend-src/` copy.
 - `scripts/release-stack.sh vX.Y.Z` packages `maipai-stack-<tag>-<platform>-<arch>.tar.gz` with a `SHA256SUMS` line. It makes no tag and publishes nothing.
 - `scripts/install.sh` has five commands: `install`, `update`, `rollback`, `status`, `uninstall [--remove-data]`. It checks the tarball checksum before unpacking. Each build lives in `releases/<tag>/`, with `current` and `previous` links. `data/` is touched only by `uninstall --remove-data`.

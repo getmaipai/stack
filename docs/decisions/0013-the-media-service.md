@@ -14,7 +14,7 @@ Home's media apps (Videos, Shows and Films, Music, Podcasts, Books) need ffprobe
 - **One lane.** `media.probe`, `media.fetch`, `media.transcode`, `media.preview` and `media.setup` share one idle-priority queue. One job runs at a time and 64 can wait. Every kind has a deadline, and a cancelled or crashed job never blocks the next.
 - **Quiet mode.** Four push-back failures in a row from one site (a 429 or a sign-in wall) rest that site for 30 minutes. Background fetches are refused meanwhile. A fetch a person started still runs.
 - **Folders.** Home declares the folders the Stack may read and write. Every path is checked after symlinks resolve.
-- **Pins.** ffmpeg and ffprobe 8.1.3 from jellyfin-ffmpeg 8.1.3-1 (a GPL build, no nonfree parts). yt-dlp 2026.8.19 from a hashed PyPI requirements file in a `uv` environment.
+- **Pins.** ffmpeg and ffprobe 8.1.3 from jellyfin-ffmpeg 8.1.3-1 (a GPL build, no nonfree parts). yt-dlp 2026.08.19 from a hashed PyPI requirements file in a `uv` environment.
 - **No live video requests.** Nothing in the Stack or its tests contacts YouTube or any video service. Real-tool tests use a localhost fixture server only.
 
 ## Consequences

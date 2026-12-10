@@ -5,7 +5,7 @@ status: accepted
 date: 2026-11-17
 audience: developer
 ---
-Profiles p16, p32 and p64 bind Qwen3 8B as the chat model, and p128 starts Qwen4. The owner dropped the larger Muse Glimmer pins on 2026-11-17 because Qwen3 8B was the best cleared chat part left.
+Profiles p16, p32 and p64 bind Qwen3 8B as the chat model. p128 bound it too until the owner chose Qwen4 for p128 on 2026-12-06. The owner dropped the larger Muse Glimmer pins on 2026-11-17 because Qwen3 8B was the best cleared chat part left.
 
 ## Context
 From 2026-10-16 (STACK-MUSE-01) the Stack pinned Muse Glimmer 30B above 24 GB. The owner removed that family on 2026-11-17, with its three chat parts, its picture projector, its MLX build and the unused Qwen3 1.7B chat parts. The Qwen3.6 35B A3B was still being vetted, so Qwen3 8B was the highest-priority chat part cleared for the Standard slot.
@@ -22,7 +22,7 @@ An install that still has the old files boots. The parts leave the part list, th
 
 The mechanism the Muse work added stays: a catalog record's `launch.chatTemplateKwargs` is passed as `--chat-template-kwargs`, and a request's own `chat_template_kwargs` win key by key.
 
-Qwen3 8B is 4.68 GB on disk, the size pinned in the catalog and listed in [components.md](../components.md). The design log still says 5.0 GB in one older note; the catalog is the one to trust.
+Qwen3 8B Q4_K_M is 5,027,783,488 bytes, which is 5.03 GB or 4.68 GiB. The design log rounds to 5.0 GB, and the components page prints GiB under the label GB.
 
 ## Where to read more
 The full working notes are in the [design log](../dev.md), section "The household chat pin: Qwen3 8B on every tier (2026-11-17)".

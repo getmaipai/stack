@@ -13,7 +13,7 @@ The Stack needed an MLX engine for Apple silicon (STACK-93). The prebuilt rule s
 ## Decision
 - The archive holds one binary and its libraries. It installs, swaps and rolls back through the engine store and the Catalog engine index.
 - It answers `GET /health` and a `GET /props` in llama-server's shape, so the supervisor's one identity reader and post-load check serve both engines.
-- `stack.engines.chat.engine` (`llama-server` or `mlx-serve`, a `needs_restart` setting) names the chat engine. A model record names the engine it is for, so switching is the setting plus a restart.
+- `stack.engines.chat.engine` (a `needs_restart` setting) names the chat engine. It took `llama-server` or `mlx-serve` when this landed and now also takes `auto` and `omlx`. A model record names the engine it is for, so switching is the setting plus a restart.
 - The setting refuses an engine with no pinned build for the machine.
 - An MLX model is a directory of files, so the store gained multi-file pins (`download.files`, each with path, size and sha256).
 

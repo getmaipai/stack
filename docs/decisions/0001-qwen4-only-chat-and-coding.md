@@ -1,11 +1,11 @@
 ---
-title: "Qwen4 is the only chat and coding model"
+title: "Qwen4 is the only coding model and the p128 chat model"
 type: decision
 status: accepted
 date: 2026-12-08
 audience: developer
 ---
-One model, Qwen4 35B-A3B Heretic v2, answers both chat and coding. The owner removed every older chat and coding model so the Stack carries fewer models to download, verify and keep in memory.
+On p128, Qwen4 35B-A3B Heretic v2 answers both chat and coding, and it is the only coding model. Profiles p16 to p64 still run Qwen3 8B for chat. The owner removed every older chat and coding model so the Stack carries fewer models to download, verify and keep in memory.
 
 ## Context
 Before this date the Stack pinned several large chat and coding models, plus a Home coding mode that swapped between them. Each one was a separate download, a separate memory budget and a separate thing to verify. The owner decided on 2026-12-08 that one model should do both jobs.

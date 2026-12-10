@@ -5,7 +5,7 @@ status: accepted
 date: 2026-09-20
 audience: developer
 ---
-The `image` role runs ComfyUI v0.36.0 as an engine the Stack builds, starts and watches. One pinned Stable Diffusion 1.5 file keeps the first install small and verifiable.
+The `image` role started on ComfyUI v0.36.0, an engine the Stack builds, starts and watches, with one pinned Stable Diffusion 1.5 file that kept the first install small and verifiable. ComfyUI is still a pinned engine, but p64 and p128 now default to other picture models (see [components.md](../components.md)).
 
 ## Context
 Home asks for pictures at `/v1/images/generations` and should never know which engine draws them. The engine needed the same rules as every other: pinned, checksummed, kept under `data/`, and admitted by the memory governor before it starts.

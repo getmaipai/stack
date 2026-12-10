@@ -16,7 +16,7 @@ Home needs a speech-to-text role (`stt`) and a text-to-speech role (`tts`). The 
 - **Long files.** Transcription jobs use the Parakeet TDT 0.6B v2 int8 model with Silero. It ran at a real-time factor of 0.059 and 2.8 percent word error on a 57 s clip, measured 2026-11-06.
 - **`tts` engine.** Kyutai Pocket TTS 3.1.0 (MIT, CPU only), built as a managed engine by a pinned `uv` 0.12.17 from a hashed requirements file. Jesse's listening tests put its real-time factor at 0.09 to 0.10 against Kokoro's 0.57.
 - **Offline engine.** The engine runs with `HF_HUB_OFFLINE=1`. The Stack fetches voices and weights itself, pinned and checksummed, only when a request needs them. Voice cloning is off by default and needs a token.
-- **Second voice engine.** On p64 and p128 the default is Chatterbox Turbo on MLX (0.45 s to first audio, real-time factor 0.27, 4.8 GB peak). Pocket TTS stays the default on p16 and p32 and the fallback.
+- **Second voice engine.** The default is Pocket TTS on p16 and p32, Chatterbox Turbo on MLX on p64 (0.45 s to first audio, real-time factor 0.27, 4.8 GB peak), and VoxCPM2 on p128 since the owner's 2026-11-25 lineup. Pocket TTS stays the fallback.
 
 ## Consequences
 The Mac and the robot run the same speech code at the same version. The runtime version rides the Stack's release, not the engine index. Python and `uv` arrive only as pinned builds, so the first start builds an environment. A crash in the worker takes down one role and nothing else.
