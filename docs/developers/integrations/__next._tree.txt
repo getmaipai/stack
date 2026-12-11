@@ -1,4 +1,4 @@
 :HL["/stack/_next/static/chunks/30ht729phdy20.css","style"]
 :HL["/stack/brand/maipai-stack-logo-light.png","image"]
 :HL["/stack/brand/maipai-stack-logo-dark.png","image"]
-0:{"tree":{"name":"","param":null,"prefetchHints":4176,"slots":{"children":{"name":"docs","param":null,"prefetchHints":4128,"slots":{"children":{"name":"slug","param":{"type":"oc","key":"developers/integrations","siblings":[]},"prefetchHints":4160,"slots":{"children":{"name":"__PAGE__","param":null,"prefetchHints":4256,"slots":null}}}}}}},"staleTime":300,"buildId":"bnLqyFwYIM6iSXwibt9Yl"}
+0:{"tree":{"name":"","param":null,"prefetchHints":4176,"slots":{"children":{"name":"docs","param":null,"prefetchHints":4128,"slots":{"children":{"name":"slug","param":{"type":"oc","key":"developers/integrations","siblings":[]},"prefetchHints":4160,"slots":{"children":{"name":"__PAGE__","param":null,"prefetchHints":4256,"slots":null}}}}}}},"staleTime":300,"buildId":"LzjtptMj0LWrcxyONQT03"}
