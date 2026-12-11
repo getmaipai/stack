@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { withBase } from '@maipai/docs-kit';
 import { Banner, Footer, InfoCards, Kit, Nav, Section, Sponsors, Stats } from '@maipai/docs-kit';
-import { CodeSample, Frame, ILLUS, Pic } from '@/components/visuals';
+import { CodeSample, Frame, ILLUS } from '@/components/visuals';
 import { docUrl, features, featuresBase, homeHref, site } from '@/lib/site';
 
 export const metadata = {
@@ -51,7 +51,10 @@ export default async function Page() {
           </div>
           <div className="stack-hero-r">
             <Frame caption="The admin page Overview: memory, what is running, and what needs attention.">
-              <Pic shot="overview" alt="The Stack admin page Overview: a memory gauge, processor and request cards, and one card per feature showing which model answers." crop />
+              <>
+                <img className="pic crop pic-l" src={withBase('/screens/overview-desktop-light.webp')} alt="The Stack admin page Overview: a memory gauge, processor and request cards, and one card per feature showing which model answers." />
+                <img className="pic crop pic-d" src={withBase('/screens/overview-desktop-dark.webp')} alt="The Stack admin page Overview: a memory gauge, processor and request cards, and one card per feature showing which model answers." />
+              </>
             </Frame>
           </div>
         </div>
