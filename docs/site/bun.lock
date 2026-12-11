@@ -5,7 +5,7 @@
     "": {
       "name": "maipai-stack-site",
       "dependencies": {
-        "@maipai/docs-kit": "file:../../../commons-tags/docs-kit-docs-kit-v0.2.5/docs-kit",
+        "@maipai/docs-kit": "file:../../../commons-tags/docs-kit-docs-kit-v0.2.6/docs-kit",
         "fumadocs-core": "16.17.3",
         "fumadocs-mdx": "15.4.7",
         "fumadocs-ui": "npm:@fumadocs/base-ui@16.17.3",
@@ -203,7 +203,7 @@
 
     "@keyv/serialize": ["@keyv/serialize@1.1.1", "", {}, "sha512-dXn3FZhPv0US+7dtJsIi2R+c7qWYiReoEh5zUntWCf4oSpMNib8FDhSoed6m3QyZdx5hK7iLFkYk3rNxwt8vTA=="],
 
-    "@maipai/docs-kit": ["@maipai/docs-kit@file:../../../commons-tags/docs-kit-docs-kit-v0.2.5/docs-kit", { "devDependencies": { "@types/bun": "^1.4.1", "@types/node": "^26.6.4", "@types/react": "^19.3.0", "@types/react-dom": "^19.3.0", "eslint": "10.10.0", "next": "16.3.8", "next-themes": "^0.4.6", "react": "^19.3.0", "react-dom": "^19.3.0", "typescript": "^5.9.3", "typescript-eslint": "8.69.0" }, "peerDependencies": { "next": ">=16", "next-themes": "^0.4.6", "react": "^19.2.0", "react-dom": "^19.2.0" } }],
+    "@maipai/docs-kit": ["@maipai/docs-kit@file:../../../commons-tags/docs-kit-docs-kit-v0.2.6/docs-kit", { "devDependencies": { "@types/bun": "^1.4.1", "@types/node": "^26.6.4", "@types/react": "^19.3.0", "@types/react-dom": "^19.3.0", "eslint": "10.10.0", "next": "16.3.8", "next-themes": "^0.4.6", "react": "^19.3.0", "react-dom": "^19.3.0", "typescript": "^5.9.3", "typescript-eslint": "8.69.0" }, "peerDependencies": { "next": ">=16", "next-themes": "^0.4.6", "react": "^19.2.0", "react-dom": "^19.2.0" } }],
 
     "@mdx-js/mdx": ["@mdx-js/mdx@3.1.1", "", { "dependencies": { "@types/estree": "^1.0.0", "@types/estree-jsx": "^1.0.0", "@types/hast": "^3.0.0", "@types/mdx": "^2.0.0", "acorn": "^8.0.0", "collapse-white-space": "^2.0.0", "devlop": "^1.0.0", "estree-util-is-identifier-name": "^3.0.0", "estree-util-scope": "^1.0.0", "estree-walker": "^3.0.0", "hast-util-to-jsx-runtime": "^2.0.0", "markdown-extensions": "^2.0.0", "recma-build-jsx": "^1.0.0", "recma-jsx": "^1.0.0", "recma-stringify": "^1.0.0", "rehype-recma": "^1.0.0", "remark-mdx": "^3.0.0", "remark-parse": "^11.0.0", "remark-rehype": "^11.0.0", "source-map": "^0.7.0", "unified": "^11.0.0", "unist-util-position-from-estree": "^2.0.0", "unist-util-stringify-position": "^4.0.0", "unist-util-visit": "^5.0.0", "vfile": "^6.0.0" } }, "sha512-f6ZO2ifpwAQIpzGWaBQT2TXxPv6z3RBzQKpVftEWN78Vl/YweF1uwussDx8ECAXVtr3Rs89fKyG9YlzUs9DyGQ=="],
 
