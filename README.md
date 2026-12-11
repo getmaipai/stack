@@ -11,7 +11,7 @@
 
 <div align="center">
 
-[Documentation](https://getmaipai.github.io/stack/docs) · [Install](#install) · [Releases](https://github.com/getmaipai/stack/releases) · [Sponsor](https://github.com/sponsors/getmaipai) · [Website](https://getmaipai.github.io/stack/) · [MaiPai Home](https://getmaipai.github.io/home/)
+[Documentation](https://getmaipai.github.io/stack/docs) · [Install](#install) · [Releases](https://github.com/getmaipai/stack/releases) · [Sponsor](https://github.com/sponsors/JesseWebDotCom) · [Website](https://getmaipai.github.io/stack/) · [MaiPai Home](https://getmaipai.github.io/home/)
 
 </div>
 
@@ -58,7 +58,7 @@ MaiPai Stack was built with the help of AI. All code is tested and scanned befor
 
 ## Sponsor
 
-MaiPai is free and open source. Sponsorships pay for the hardware and time it takes to build and test it. [Sponsor on GitHub](https://github.com/sponsors/getmaipai).
+MaiPai is free and open source. Sponsorships pay for the hardware and time it takes to build and test it. [Sponsor on GitHub](https://github.com/sponsors/JesseWebDotCom).
 
 <details>
 <summary>Legal notice</summary>

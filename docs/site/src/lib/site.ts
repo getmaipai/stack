@@ -12,7 +12,7 @@ export const site: SiteConfig = {
   docsHref: '/docs',
   featuresHref: '/features',
   getStartedHref: '/docs/user/install',
-  sponsorHref: 'https://github.com/sponsors/getmaipai',
+  sponsorHref: 'https://github.com/sponsors/JesseWebDotCom',
   privacyHref: '/docs/user/privacy',
   legalHref: '/legal',
   aboutHref: '/about',

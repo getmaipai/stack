@@ -50,7 +50,7 @@ interface NavItem extends MenuScreen { Icon: typeof LayoutDashboard; group: stri
 const ICONS: Record<string, typeof LayoutDashboard> = { overview: LayoutDashboard, activity: ActivityIcon, downloads: Download, models: Boxes, styles: PaletteIcon, browser: Globe, modes: ToggleRight, health: HeartPulse, helper: Sparkles, resources: Gauge, engines: Cpu, updates: CircleArrowUp, settings: SlidersHorizontal, tools: Wrench, "stack-version": PackageCheck, hardware: Thermometer, storage: HardDrive, "os-updates": Download, connections: KeyRound, account: UserCog };
 const PRIMARY_IDS = ["overview", "models", "health", "helper"];
 const REPO_URL = "https://github.com/getmaipai/stack";
-const SPONSOR_URL = "https://github.com/sponsors/getmaipai";
+const SPONSOR_URL = "https://github.com/sponsors/JesseWebDotCom";
 const GROUPS = MENU.map((g) => ({ ...g, order: g.screens.map((s) => s.id) }));
 const NAV: NavItem[] = [...MENU.flatMap((g) => g.screens.map((s) => ({ ...s, Icon: ICONS[s.id] ?? LayoutDashboard, group: g.id, more: !PRIMARY_IDS.includes(s.id) })))];
 const groupLabel = (g: string) => GROUPS.find((x) => x.id === g)?.label ?? g;
