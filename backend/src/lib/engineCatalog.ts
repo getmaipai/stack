@@ -49,12 +49,12 @@ export const MLX_SERVE_PIN: EngineBinaryPin = pinRow(data.mlxServe as unknown as
 /** The coding role's fast engine on Apple silicon (CODE-STACK-01 S5a): Inco's Splash, Apache-2.0. The release archive is a Python
  * program with its own bundled interpreter (`python/`), a native engine (`engine/splash`) and the launcher
  * (`install/launcher.py`), wrapped in one top folder that the installer flattens; `engine/splash` proves the install. The url,
- * checksum and size were taken from the vendor's GitHub release 1.7.7 (asset `splash-1.7.7-arm64-macos26.tar.gz`, sha256 matching the release's
- * published `.sha256` asset), verified by download and sha256 on 2026-12-06; 1.6.1's came from the Catalog's `engines/index.json` entry (CODE-STACK-01 C1). The floors and
+ * checksum and size were taken from the vendor's GitHub release 1.8.0 (asset `splash-1.8.0-arm64-macos26.tar.gz`, sha256 matching the release's
+ * published `.sha256` asset), the 1.8.0 size and sha256 read from the release on 2026-12-12 (the 1.7.7 pin was verified by download on 2026-12-06); 1.6.1's came from the Catalog's `engines/index.json` entry (CODE-STACK-01 C1). The floors and
  * defaults Splash needs from the machine are data in `engines/splash/engine.json`, not here. Splash is only ever started offline, from files the Stack pinned and laid out itself (lib/splash.ts). */
 export const SPLASH_PIN: EngineBinaryPin = pinRow(data.splash as unknown as EngineBinaryPin);
 
-/** Chat's opt-in Splash build: vendor 1.7.7, the same archive as the coding `SPLASH_PIN` (chat measured equal to 1.7.5 on 2026-12-06: 198 vs 194 to 198 tok/s), under its own engine name so the chat and coding roles install and report separately. */
+/** Chat's opt-in Splash build: vendor 1.8.0, the same archive as the coding `SPLASH_PIN` (chat measured equal to 1.7.5 on 2026-12-06: 198 vs 194 to 198 tok/s), under its own engine name so the chat and coding roles install and report separately. */
 export const SPLASH_CHAT_PIN: EngineBinaryPin = pinRow(data.splashChat as unknown as EngineBinaryPin);
 
 /** The coding role's engines, one chosen by `stack.engines.coding.engine`. */

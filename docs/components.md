@@ -65,8 +65,8 @@ Every pinned engine build:
 | `llama-server-b11476-linux-cuda-x64` | b11476 | linux x64 (NVIDIA) | pinned, not yet verified |
 | `llama-server-b12589-win-cuda-x64` | b12589 | win32 x64 (NVIDIA) | pinned, not yet verified |
 | `mlx-serve-v26.9.4-macos-arm64` | v26.9.4 | darwin arm64 | pinned, verified |
-| `splash-coding-1.7.7-macos-arm64` | 1.7.7 | darwin arm64 | pinned, verified |
-| `splash-1.7.7-macos-arm64` | 1.7.7 | darwin arm64 | pinned, verified |
+| `splash-coding-1.8.0-macos-arm64` | 1.8.0 | darwin arm64 | pinned, verified |
+| `splash-1.8.0-macos-arm64` | 1.8.0 | darwin arm64 | pinned, verified |
 | `omlx` | 0.7.0 | macOS 15 or later on arm64 (MLX is Apple silicon only; opt-in chat engine (`stack.engines.chat.engine` = `omlx`), never the default: llama-server is the default on every tier, ENGINE-MLX-02; no Linux file) | environment the Stack builds from a hashed requirements file; updates with the Stack |
 
 ## Features in detail

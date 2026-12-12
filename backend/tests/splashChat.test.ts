@@ -52,9 +52,9 @@ test("chat engine selection accepts Splash, keeps auto on llama-server and falls
   expect(chatEngineFailure("splash")?.count).toBe(2);
 });
 
-test("the 1.7.7 chat pin is separate from the coding pin (same vendor archive) and version tags stage cleanly", () => {
-  expect(SPLASH_CHAT_PIN).toMatchObject({ id: "splash-1.7.7-macos-arm64", name: "splash-chat", tag: "1.7.7", tool: "engine/splash", archive: { url: "https://github.com/incoai/splash/releases/download/1.7.7/splash-1.7.7-arm64-macos26.tar.gz", sha256: "22a2dd6e6be1d083ef8f7f3638a2b995109f7291e731ef553ad88020a720c69b", approxBytes: 120_500_736 } });
-  expect(SPLASH_PIN.tag).toBe("1.7.7"); expect(engineNameTag("splash-chat-1.7.7")).toEqual({ name: "splash-chat", tag: "1.7.7" });
+test("the 1.8.0 chat pin is separate from the coding pin (same vendor archive) and version tags stage cleanly", () => {
+  expect(SPLASH_CHAT_PIN).toMatchObject({ id: "splash-1.8.0-macos-arm64", name: "splash-chat", tag: "1.8.0", tool: "engine/splash", archive: { url: "https://github.com/incoai/splash/releases/download/1.8.0/splash-1.8.0-arm64-macos26.tar.gz", sha256: "b7c16546f663a8ba40270951248db0ee7c72ec482f644fa574cac30e80a9255a", approxBytes: 121_100_167 } });
+  expect(SPLASH_PIN.tag).toBe("1.8.0"); expect(engineNameTag("splash-chat-1.8.0")).toEqual({ name: "splash-chat", tag: "1.8.0" });
 });
 
 test("Splash chat launch passes its lane count and reports a per-lane window whose total is lanes x window (CHAT-LANES-01)", () => {
@@ -75,7 +75,7 @@ test("Splash chat launch uses pinned target and draft, offline args, the disk ca
   updateSettings({ "stack.engines.chat.thinking_budget_ceiling": 1500 }); applyPendingSettings();
   const model = getModel(STACK_CHAT_QWEN4_HERETIC_MODEL.id)!;
   const plan = splashLaunchPlan(model, 8812, 65_536, "splash-chat");
-  expect(plan.engine).toBe("splash-chat"); expect(mapsModelWeights(plan.engine)).toBe(true); expect(plan.build).toBe("1.7.7"); expect(plan.identity?.build).toBe("splash-1.7.7"); expect(plan.identity?.model).toBe(modelPath.split("/").pop());
+  expect(plan.engine).toBe("splash-chat"); expect(mapsModelWeights(plan.engine)).toBe(true); expect(plan.build).toBe("1.8.0"); expect(plan.identity?.build).toBe("splash-1.8.0"); expect(plan.identity?.model).toBe(modelPath.split("/").pop());
   expect(plan.command).toContain("--offline"); expect(plan.command).toContain("--max-context"); expect(plan.command).toContain("65536"); expect(plan.command).toContain("--thinking-token-budget"); expect(plan.command).toContain("1500"); expect(plan.command).toContain("--max-cache-disk"); expect(plan.command[plan.command.indexOf("--max-cache-disk") + 1]).toBe("0");
   expect(plan.env).toMatchObject({ HF_HUB_OFFLINE: "1", DO_NOT_TRACK: "1", HF_HUB_CACHE: splashHubDir(), HOME: splashHomeDir(), TMPDIR: splashTmpDir() });
   expect(existsSync(join(cache, "old-prefix"))).toBe(false);
