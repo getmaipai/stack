@@ -93,6 +93,8 @@ export interface GovernorRequest {
   /** Video-only quiet-window controls supplied by Home. */
   quietSeconds?: number;
   quietMaxWaitSeconds?: number | null;
+  /** COACH-PROFILE-01: the coding feature's shared memory hold (lib/codingTier.ts). `max` opens the Max window when it is admitted. */
+  codingLevel?: "boost" | "max";
 }
 
 export interface GovernorHandle {
@@ -248,7 +250,8 @@ function notifyMaxWindow(state: MaxWindowChange["state"], ownerId: string | null
   try {
     if (state === "closed" || !request) { reducedWatch = { ownerId: null, looks: 0, tripped: false, last: null }; maxWindowHook?.({ state, ownerId, needsMoreThanStandard: false, needsReduced: false, basis: liveReadingAvailable() ? "live" : "static" }); return; }
     const look = state === "draining" || !liveReadingAvailable(); // an admitted job already fit the real memory; only a latched shortfall carries to "open"
-    const needsReduced = look ? lookAtReducedNeed(request) : reducedWatch.ownerId === request.id && reducedWatch.tripped;
+    // While the coding feature holds memory, chat keeps its model: its process is the coder's.
+    const needsReduced = !codingModeActive && (look ? lookAtReducedNeed(request) : reducedWatch.ownerId === request.id && reducedWatch.tripped);
     const basis = reducedWatch.last?.basis ?? (liveReadingAvailable() ? "live" : "static");
     maxWindowHook?.({ state, ownerId, needsMoreThanStandard: peakFor(request).bytes > tierCapBytes("standard", tierRoomBytes()), needsReduced, basis });
   } catch { /* the window never fails because of the hook */ }
@@ -311,6 +314,50 @@ function nowIso(): string {
 
 let codingModeActive = false;
 export function setCodingModeActive(active: boolean): void { const wasActive = codingModeActive; codingModeActive = active; if (wasActive && !active) admitFromQueue(); }
+// ---- COACH-PROFILE-01: the coding feature's memory hold ----
+const CODING_HOLD_PREFIX = "coding-tier:";
+/** The id the shared coding hold is admitted under. */
+export const codingHoldId = (n: number): string => `${CODING_HOLD_PREFIX}${n}`;
+export const isCodingHoldId = (id: string): boolean => id.startsWith(CODING_HOLD_PREFIX);
+const codingWindow = (): boolean => maxWindow.ownerId !== null && isCodingHoldId(maxWindow.ownerId);
+/** The working room Boost holds on this computer, from its template row; null where the template has no coding model. */
+export function codingBoostBytes(): number | null { const gb = templateBehavior(activeTier).codingBoostGb; return gb ? gb * GB : null; }
+const opensMaxWindow = (request: GovernorRequest): boolean => request.codingLevel === "max" || (request.tier === "max" && request.caller !== "dev" && request.caller !== "test");
+function openMaxWindow(request: GovernorRequest): void {
+  maxWindow = { state: "open", ownerId: request.id, since: Date.now() };
+  // A coding hold never asks for Reduced chat: chat's process is the coder's.
+  windowEvent({ state: "open", owner: request.id, tier: "max" }, request.codingLevel ? undefined : request);
+}
+/** A household Max job that was waiting behind a coding window gets its own draining window back. */
+function reopenDrain(): void {
+  if (maxWindow.state !== "none") return;
+  const waiting = queue.find((entry) => !entry.settled && entry.request.tier === "max" && entry.request.caller !== "dev" && entry.request.caller !== "test");
+  if (!waiting) return;
+  maxWindow = { state: "draining", ownerId: waiting.request.id, since: Date.now() };
+  notifyMaxWindow("draining", waiting.request.id, waiting.request);
+}
+/** Moves the coding hold between Boost and Max. Max stays Boost sized while another Max job has the window; the next look tries again. */
+export function setCodingLevel(id: string, level: "boost" | "max"): void {
+  const queued = queue.find((entry) => !entry.settled && entry.request.id === id);
+  if (queued) { queued.request.codingLevel = level; return; }
+  const item = loaded.get(id);
+  if (!item) return;
+  if (level === "max" && maxWindow.state === "none") openMaxWindow({ id, kind: "generator", requestedBytes: item.peakBytes, codingLevel: "max" });
+  else if (level === "boost" && maxWindow.ownerId === id) { closeMaxWindow(); admitFromQueue(); reopenDrain(); }
+}
+/** Sizes the coding hold to what can be spared now: at Max everything, at Boost its working room, and never past the OS margin
+ * (the budget side) or the working margin (the free memory side). Returns the bytes held, or null when the hold is not loaded. */
+export function fitCodingHold(id: string): number | null {
+  const item = loaded.get(id);
+  if (!item) return null;
+  const spare = Math.max(0, Math.min(effectiveCapBytes() - (loadedBytes() - item.peakBytes) - overageBytes(), freeMemoryBytes - workingMargin()));
+  const target = maxWindow.ownerId === id ? spare : Math.min(codingBoostBytes() ?? 0, spare);
+  const growth = target - item.peakBytes;
+  if (growth <= 0 || (pressure === "normal" && !memoryReadingDegraded && gateVerdict({ id, kind: "generator", requestedBytes: target }, growth).ok)) item.peakBytes = target;
+  if (growth < 0) admitFromQueue();
+  return item.peakBytes;
+}
+
 const isBoostOrMax = (tier: JobTier | undefined): boolean => tier === "boost" || tier === "max";
 /** True while the large coding mode (the Max chat lease) holds a job back. It holds only Boost and Max generators; a Standard one follows the ordinary memory-fit rules (QUEUE-FIT-01). */
 export function generatorsHeldByMode(tier?: JobTier): boolean { return codingModeActive && isBoostOrMax(tier); }
@@ -656,7 +703,10 @@ export function gateVerdict(request: GovernorRequest, peakBytes: number): { ok: 
 
 /** Whether the Max window keeps this request out. While a Max job is open nothing but the owner and reserved items starts; while it only drains, a generator that is not Boost or Max may still start by fit (QUEUE-FIT-01), and the backfill guard stops that once the Max job has waited too long. */
 function windowHolds(request: GovernorRequest): boolean {
-  if (maxWindow.state === "none" || request.id === maxWindow.ownerId || requestClass(request) === "reserved") return false;
+  if (maxWindow.state === "none" || request.id === maxWindow.ownerId) return false;
+  if (request.codingLevel) return true;
+  // Chat and voice always pass; under a coding window so does the coding engine itself.
+  if (requestClass(request) === "reserved" || (codingWindow() && (request.role ?? request.id) === "coding")) return false;
   if (maxWindow.state === "draining" && request.kind === "generator" && !isBoostOrMax(request.tier)) return false;
   return true;
 }
@@ -683,7 +733,9 @@ function canAdmit(request: GovernorRequest, peakBytes: number): boolean {
   if (!tierRulesHold(request, existing)) return false;
   const cap = effectiveCapBytes();
   const growth = Math.max(0, peakBytes - (existing?.peakBytes ?? 0));
-  if (loadedBytes() + overageBytes() + growth > cap) return false;
+  // Chat and voice come before the coding hold: its bytes are not counted against them (the free memory check below still is).
+  const yielded = requestClass(request) === "reserved" ? [...loaded.values()].filter((item) => isCodingHoldId(item.id)).reduce((sum, item) => sum + item.peakBytes, 0) : 0;
+  if (loadedBytes() - yielded + overageBytes() + growth > cap) return false;
   return freeMemoryBytes - growth >= workingMargin() || usesFlexBand(request, growth);
 }
 
@@ -834,14 +886,16 @@ function ladderHolds(request: GovernorRequest): boolean {
     if (ladder.taken.some((taken) => taken.owned && taken.step.kind !== "reduced" && taken.role === role)) return true;
   }
   if (request.kind === "jit" && request.yieldsToGenerators) {
-    return queue.some((entry) => !entry.settled && entry.request.kind === "generator" && entry.request.id !== request.id && !windowHolds(entry.request) && !heldByCodingMode(entry.request) && ladderCanFit(entry.request));
+    return queue.some((entry) => !entry.settled && mayMakeRoom(entry.request) && entry.request.id !== request.id && !windowHolds(entry.request) && !heldByCodingMode(entry.request) && ladderCanFit(entry.request));
   }
   return false;
 }
+/** A coding hold takes what is spare: nothing is shrunk, unloaded or restarted to make room for it. */
+const mayMakeRoom = (request: GovernorRequest): boolean => request.kind === "generator" && !request.codingLevel;
 /** The first waiting entry the ladder works for: the Max owner while the window drains, otherwise the first entry not held back by the ladder itself. */
 function ladderHead(): QueuedEntry | undefined {
   const maxOwner = maxWindow.state === "draining" ? queue.find((entry) => !entry.settled && entry.request.id === maxWindow.ownerId) : undefined;
-  return maxOwner ?? queue.find((entry) => !entry.settled && !ladderHolds(entry.request));
+  return maxOwner ?? queue.find((entry) => !entry.settled && !entry.request.codingLevel && !ladderHolds(entry.request));
 }
 const LADDER_STEP_TEXT: Record<LadderStep["kind"], (role: string) => string> = {
   reduced: () => "A job was waiting for memory, so chat and voice moved to their smaller Reduced models for the length of the job.",
@@ -858,7 +912,7 @@ function ladderTick(now: number, unloadItem: (id: string) => Promise<boolean | v
   if (ladder.taken.length === 0 && ladder.served.size > 0 && ladderOwnerDone()) clearLadder();
   if (ladder.taken.length > 0 && ladderOwnerDone()) {
     // Another waiting job the shrunk ledger can fit takes the ladder over, so chat is not put back only to be shrunk again.
-    const next = queue.find((entry) => !entry.settled && entry.request.kind === "generator" && !windowHolds(entry.request) && !heldByCodingMode(entry.request) && ladderCanFit(entry.request));
+    const next = queue.find((entry) => !entry.settled && mayMakeRoom(entry.request) && !windowHolds(entry.request) && !heldByCodingMode(entry.request) && ladderCanFit(entry.request));
     if (next) { ladder.ownerId = next.request.id; ladder.served.add(next.request.id); return; }
     // The job's warm worker (kept for a next job that is not coming) goes first, so the roles have their memory back.
     for (const id of ladder.served) {
@@ -901,7 +955,7 @@ function ladderTick(now: number, unloadItem: (id: string) => Promise<boolean | v
   }
   if (!ladderEnabled) return;
   const head = ladderHead();
-  if (!head || head.request.kind !== "generator" || windowHolds(head.request) || heldByCodingMode(head.request) || pressure !== "normal") return;
+  if (!head || !mayMakeRoom(head.request) || windowHolds(head.request) || heldByCodingMode(head.request) || pressure !== "normal") return;
   const peak = peakFor(head.request).bytes;
   if (canAdmit(head.request, peak)) return;
   // A job already running finishes first: its memory comes back on its own, and a Max job runs alone (tierRulesHold).
@@ -1060,7 +1114,7 @@ export async function admit(request: GovernorRequest): Promise<GovernorHandle | 
     existing.yieldsToGenerators = false;
     const handle: GovernorHandle = { id: request.id, kind: request.kind, class: requestClass(request), requestedBytes: peak.bytes, token: existing.token, retainWarm: request.retainWarm, ...(request.tier ? { tier: request.tier } : {}) };
     decide("Admitted", "The current memory budget has room.", request.id, undefined, request.caller);
-    if (request.tier === "max" && request.caller !== "dev" && request.caller !== "test") { maxWindow = { state: "open", ownerId: request.id, since: Date.now() }; windowEvent({ state: "open", owner: request.id, tier: "max" }, request); }
+    if (opensMaxWindow(request)) openMaxWindow(request);
     if (borrowsFlexBand) flexBandBorrowerToken = existing.token;
     return handle;
   }
@@ -1069,7 +1123,7 @@ export async function admit(request: GovernorRequest): Promise<GovernorHandle | 
   if (borrowsFlexBand) flexBandBorrowerToken = item.token;
   decide("Admitted", "The current memory budget has room.", request.id, undefined, request.caller);
   if (passed.length > 0) decide("Admitted", BACKFILL_TEXT, request.id, "backfill", request.caller);
-  if (request.tier === "max" && request.caller !== "dev" && request.caller !== "test") { maxWindow = { state: "open", ownerId: request.id, since: Date.now() }; windowEvent({ state: "open", owner: request.id, tier: "max" }, request); }
+  if (opensMaxWindow(request)) openMaxWindow(request);
   return { id: request.id, kind: request.kind, class: requestClass(request), requestedBytes: peak.bytes, token: item.token, retainWarm: request.retainWarm, ...(request.tier ? { tier: request.tier } : {}) };
 }
 
@@ -1108,7 +1162,7 @@ export async function pauseAll(): Promise<void> {
 export function resumeAll(): void { setRunState("running"); }
 
 function settleAdmission(entry: QueuedEntry): void {
-  if (entry.request.tier === "max" && entry.request.caller !== "dev" && entry.request.caller !== "test") { maxWindow = { state: "open", ownerId: entry.request.id, since: Date.now() }; windowEvent({ state: "open", owner: entry.request.id, tier: "max" }, entry.request); }
+  if (opensMaxWindow(entry.request)) openMaxWindow(entry.request);
   const borrowsFlexBand = usesFlexBand(entry.request, peakFor(entry.request).bytes);
   const existing = loaded.get(entry.request.id);
   if (existing) {
@@ -1402,7 +1456,7 @@ export function startGovernor(options: StartGovernorOptions): () => void {
     if (unloadItem && queue.length > 0) {
       // An entry the shrink ladder holds back (the yielding coding model itself, queued) is not the job it yields to.
       const head = queue.find((entry) => !entry.settled && !ladderHolds(entry.request));
-        if (head && head.request.kind === "generator" && !heldByCodingMode(head.request)) {
+        if (head && mayMakeRoom(head.request) && !heldByCodingMode(head.request)) {
         const yielding = [...loaded.values()].filter((item) => item.kind === "jit" && item.yieldsToGenerators && !item.evicting && !item.pinned);
         const headPeak = peakFor(head.request).bytes;
         if (yielding.length > 0 && !canAdmit(head.request, headPeak) && wouldAdmitAfterFreeing(head.request, headPeak, yielding.reduce((sum, item) => sum + item.peakBytes, 0))) {
@@ -1443,7 +1497,7 @@ export function startGovernor(options: StartGovernorOptions): () => void {
       const reclaimable = reclaim.items;
       // An item inside its pool grace (MEM-SPACE-01) is about to go; the ladder is not empty yet.
       const reclaimPollBusy = (!unloadItem && reclaimable.length > 0) || reclaim.heldForGraceBytes > 0;
-      if (head && head.request.caller !== "dev" && head.request.caller !== "test" && head.request.kind === "generator" && isMemoryHungryRole(head.request.role) && !heldByCodingMode(head.request) && !canAdmit(head.request, peakFor(head.request).bytes) && !options.chatWindowShrunk?.() && !evictionPending && reclaimable.length === 0 && !reclaimPollBusy && (quiet || maxWaitPassed)) {
+      if (head && head.request.caller !== "dev" && head.request.caller !== "test" && head.request.kind === "generator" && isMemoryHungryRole(head.request.role) && !codingModeActive && !canAdmit(head.request, peakFor(head.request).bytes) && !options.chatWindowShrunk?.() && !evictionPending && reclaimable.length === 0 && !reclaimPollBusy && (quiet || maxWaitPassed)) {
         videoShrinkMaxWaitSeconds = maxWait;
         videoQuietSeconds = quietSeconds;
         chatYieldBusy = true;
@@ -1461,7 +1515,7 @@ export function startGovernor(options: StartGovernorOptions): () => void {
     // SPLASH-MEM-01: a picture, video or song job is held, nothing lighter can be freed, and chat has grown past what it
     // was admitted for by enough to let the job in: chat is restarted between turns (its cache is the growth; the fresh
     // process starts at its admitted size). Owner's ruling 2026-11-12: allowed while idle, never mid-turn.
-    if (options.restartChat && !chatYieldBusy && head && head.request.kind === "generator" && !heldByCodingMode(head.request) && !canAdmit(head.request, peakFor(head.request).bytes)) {
+    if (options.restartChat && !chatYieldBusy && head && mayMakeRoom(head.request) && !codingModeActive && !canAdmit(head.request, peakFor(head.request).bytes)) {
       const chatOverage = overageOf(PRIMARY_ROLE);
       const interactiveAt = options.lastInteractiveAt?.() ?? null;
       const quietSeconds = head.request.quietSeconds ?? 60;

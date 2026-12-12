@@ -110,6 +110,7 @@
       "min": 35,
       "max": 220
     },
+    "codingBoostGb": 12,
     "workingMarginGb": 12,
     "matchCeilingGb": 80,
     "smallSpeech": false,
@@ -149,6 +150,7 @@
       "min": 45,
       "max": 320
     },
+    "codingBoostGb": 24,
     "workingMarginGb": 20,
     "matchCeilingGb": 160,
     "smallSpeech": false,

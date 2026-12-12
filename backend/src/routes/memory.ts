@@ -8,24 +8,28 @@ import { readFileSync, readdirSync, statSync } from "@/lib/fs";
 import { join } from "node:path";
 import { dataDir } from "@/lib/paths";
 import { isReducedChat } from "@/lib/reducedChatLease";
-import { admit, getGovernorStatus, getMaxWindow, queuePosition, release, setCodingModeActive, withdraw, type AdmissionCaller, type GovernorHandle } from "@/lib/governor";
+import { admit, getGovernorStatus, getMaxWindow, isCodingHoldId, queuePosition, release, withdraw, type AdmissionCaller, type GovernorHandle } from "@/lib/governor";
+import { __resetCodingTiersForTests, codingAdmitted, codingHoldState, dropCoding, holdCoding, refreshCoding } from "@/lib/codingTier";
 import { dailyResources } from "@/lib/dailyResources";
-export const CODING_MAX_LEASE_BYTES = 40 * 1_073_741_824;
 const leaseHandles = new Map<string, LeaseEntry>();
 let leaseTtlMs = 15 * 60_000;
 /** Tests shorten the lease lifetime; null restores 15 minutes. */
 export function __setLeaseTtlForTests(ms: number | null): void { leaseTtlMs = ms ?? 15 * 60_000; }
-export function __resetLeasesForTests(): void { for (const entry of leaseHandles.values()) clearTimeout(entry.timer); leaseHandles.clear(); setCodingModeActive(false); leaseTtlMs = 15 * 60_000; }
-type LeaseEntry = { handle?: GovernorHandle; timer: ReturnType<typeof setTimeout>; caller: AdmissionCaller; requestId: string; profile?: "coding-max"; bytes: number; expiresAt: string };
-function syncCodingMode(): void { setCodingModeActive([...leaseHandles.values()].some((entry) => entry.profile === "coding-max" && entry.handle !== undefined)); }
+export function __resetLeasesForTests(): void { for (const entry of leaseHandles.values()) clearTimeout(entry.timer); leaseHandles.clear(); __resetCodingTiersForTests(); leaseTtlMs = 15 * 60_000; }
+type CodingTier = "standard" | "boost" | "max";
+/** A lease is either a slot of its own (`requestId`) or a holder of the coding feature's level (`coding`). */
+type LeaseEntry = { handle?: GovernorHandle; timer: ReturnType<typeof setTimeout>; requestId: string; coding?: CodingTier; bytes: number; expiresAt: string };
 /** Gives a lease back: an admitted one is released, a queued one is withdrawn. A queued lease that is admitted later is caught in leaseCreate and released there. */
 function dropLease(lease: string): boolean {
   const entry = leaseHandles.get(lease);
   if (!entry) return false;
   clearTimeout(entry.timer); leaseHandles.delete(lease);
-  if (entry.handle) release(entry.handle); else withdraw(entry.requestId);
-  syncCodingMode();
+  if (entry.coding) dropCoding(lease); else if (entry.handle) release(entry.handle); else withdraw(entry.requestId);
   return true;
+}
+/** Where a coding lease stands: Standard holds nothing; Boost and Max share one hold. */
+function codingState(tier: CodingTier): { admitted: boolean; position: number | null; bytes: number } {
+  return tier === "standard" ? { admitted: true, position: null, bytes: 0 } : codingHoldState();
 }
 function armLeaseTimer(lease: string, entry: LeaseEntry): void { entry.expiresAt = new Date(Date.now() + leaseTtlMs).toISOString(); entry.timer = setTimeout(() => { dropLease(lease); }, leaseTtlMs); entry.timer.unref?.(); }
 
@@ -45,7 +49,7 @@ const MemorySchema = z.object({
   reduced_chat: z.boolean().openapi({ description: "Whether chat is on the smaller Reduced model right now (the Stack's own state, for Home's notice)." }),
   max_window: z.object({ state: z.enum(["none", "draining", "open"]), owner: z.string().nullable(), since: z.string().nullable() }).openapi({ description: "TIER-STATUS-01: the governor's own Max window. `draining`: a Max job waits for running work to finish; `open`: it holds the computer. `owner` is the job id. Home reads this for its Status line and Stop button." }),
   admission_queue: z.array(z.object({ id: z.string(), position: z.number(), kind: z.string(), caller: z.enum(["household", "dev", "test"]) })).openapi({ description: "Requests waiting for memory, including whether each came from the household or development/testing." }),
-  profile_leases: z.array(z.object({ profile: z.literal("coding-max"), bytes: z.number(), admitted: z.boolean(), expires_at: z.string() })).openapi({ description: "Active and queued coding-max memory leases. No lease ids are exposed here." }),
+  profile_leases: z.array(z.object({ profile: z.literal("coding"), tier: z.enum(["standard", "boost", "max"]), bytes: z.number(), admitted: z.boolean(), expires_at: z.string() })).openapi({ description: "Active and queued coding level leases; Boost and Max leases share one reservation, whose bytes each reports. No lease ids are exposed here." }),
   recent_actions: z.array(z.object({ at: z.string(), level: Level, action: z.string(), detail: z.string() })),
   history: z.array(z.object({ at: z.string(), available_bytes: z.number(), swap_used_bytes: z.number(), pressure_level: z.number() })),
 });
@@ -58,40 +62,68 @@ const route = createRoute({
 function maxWindowView() { const w = getMaxWindow(); return { state: w.state, owner: w.ownerId, since: w.since === null ? null : new Date(w.since).toISOString() }; }
 export const memoryRoutes = apiRouter<AppEnv>();
 memoryRoutes.openapi(route, (c) => {
-  const profileRequestIds = new Set([...leaseHandles.values()].filter((entry) => entry.profile).map((entry) => entry.requestId));
-  return c.json({ ...memoryWatchdog().report(), isolation: heavyGate.status(), reduced_chat: isReducedChat(), max_window: maxWindowView(), admission_queue: getGovernorStatus().queue.map(({ id, position, kind, caller }) => ({ id: profileRequestIds.has(id) ? "coding-max-lease" : id, position, kind, caller })), profile_leases: [...leaseHandles.values()].filter((entry) => entry.profile).map((entry) => ({ profile: entry.profile!, bytes: entry.bytes, admitted: entry.handle !== undefined, expires_at: entry.expiresAt })) }, 200);
+  const queue = getGovernorStatus().queue.map(({ id, position, kind, caller }) => ({ id: isCodingHoldId(id) ? "coding-lease" : id, position, kind, caller }));
+  const profileLeases = [...leaseHandles.values()].filter((entry) => entry.coding).map((entry) => { const { admitted, bytes } = codingState(entry.coding!); return { profile: "coding" as const, tier: entry.coding!, bytes, admitted, expires_at: entry.expiresAt }; });
+  return c.json({ ...memoryWatchdog().report(), isolation: heavyGate.status(), reduced_chat: isReducedChat(), max_window: maxWindowView(), admission_queue: queue, profile_leases: profileLeases }, 200);
 });
 
-const leaseCreate = createRoute({ method: "post", path: "/admission-leases", tags: ["Memory"], summary: "Queue for a memory slot", description: "Bench and test scripts must take a lease before starting memory intensive work. Send x-stack-caller: dev or test. Household work always has priority; dev/test leases never trigger Reduced chat. The coding-max profile reserves 40 GiB per request and holds Boost and Max generators while admitted.", request: { body: { content: { "application/json": { schema: z.object({ id: z.string().min(1).max(120), role: z.string().optional(), bytes: z.number().int().positive().optional(), profile: z.enum(["coding-max"]).optional(), tier: z.enum(["standard", "boost", "max"]).optional(), wait: z.boolean().default(false) }).refine((body) => body.bytes !== undefined || body.profile === "coding-max", { message: "bytes is required unless profile is coding-max" }) } } } }, responses: { 200: { content: { "application/json": { schema: z.object({ lease: z.string(), admitted: z.boolean(), position: z.number().nullable(), reason: z.string().optional() }) } }, description: "The lease was admitted." }, 202: { content: { "application/json": { schema: z.object({ lease: z.string(), admitted: z.literal(false), position: z.number().int(), reason: z.string().optional() }) } }, description: "The lease is queued with its current position and reason when available." }, 503: { content: { "application/json": { schema: z.object({ error: z.string() }) } }, description: "The governor refused the lease with a reason." } } });
+const leaseAnswer = z.object({ lease: z.string(), admitted: z.boolean(), position: z.number().nullable(), tier: z.enum(["standard", "boost", "max"]).optional(), bytes: z.number().optional(), reason: z.string().optional() });
+const leaseBody = z.object({ id: z.string().min(1).max(120), role: z.string().optional(), bytes: z.number().int().positive().optional(), profile: z.enum(["coding", "coding-max"]).optional(), tier: z.enum(["standard", "boost", "max"]).optional(), wait: z.boolean().default(false) })
+  .refine((body) => body.profile !== undefined || body.bytes !== undefined, { message: "bytes is required without a profile" })
+  .refine((body) => body.profile !== "coding" || (body.tier !== undefined && body.bytes === undefined && body.role === undefined), { message: "profile coding takes a tier (standard, boost or max) and no bytes or role" });
+const leaseCreate = createRoute({ method: "post", path: "/admission-leases", tags: ["Memory"], summary: "Queue for a memory slot", description: "Bench and test scripts must take a lease before starting memory intensive work. Send x-stack-caller: dev or test. Household work always has priority; dev/test leases never trigger Reduced chat. A coding tool sends profile `coding` with a tier, never a byte count: standard holds nothing; boost holds this computer's working room and Boost and Max picture, video and music jobs wait; max holds all the memory that can be spared, unloads idle models and makes new work wait, never past the memory margins. `coding-max` is the older spelling of the max tier. The level ends when its lease is released or not renewed.", request: { body: { content: { "application/json": { schema: leaseBody } } } }, responses: { 200: { content: { "application/json": { schema: leaseAnswer } }, description: "The lease was admitted." }, 202: { content: { "application/json": { schema: leaseAnswer } }, description: "The lease is queued with its current position and reason when available." }, 503: { content: { "application/json": { schema: z.object({ error: z.string() }) } }, description: "The governor refused the lease with a reason." } } });
 const leaseRelease = createRoute({ method: "delete", path: "/admission-leases/{id}", tags: ["Memory"], summary: "Release a memory slot", request: { params: z.object({ id: z.string() }) }, responses: { 200: { content: { "application/json": { schema: z.object({ released: z.boolean() }) } }, description: "The lease was released." } } });
-const leaseRenew = createRoute({ method: "post", path: "/admission-leases/{id}/renew", tags: ["Memory"], summary: "Renew a memory slot and poll admission", request: { params: z.object({ id: z.string() }) }, responses: { 200: { content: { "application/json": { schema: z.object({ renewed: z.boolean(), admitted: z.boolean(), position: z.number().nullable() }) } }, description: "The lease was renewed; admitted and position report its current governor state." } } });
+const leaseRenew = createRoute({ method: "post", path: "/admission-leases/{id}/renew", tags: ["Memory"], summary: "Renew a memory slot and poll admission", request: { params: z.object({ id: z.string() }) }, responses: { 200: { content: { "application/json": { schema: z.object({ renewed: z.boolean(), admitted: z.boolean(), position: z.number().nullable(), bytes: z.number().optional() }) } }, description: "The lease was renewed; admitted and position report its current governor state." } } });
+const RESERVED_TEXT = "The lease has its memory reservation.";
+const WAITING_TEXT = "Waiting for enough free memory to reserve this lease.";
 memoryRoutes.openapi(leaseCreate, async (c) => {
   const body = c.req.valid("json");
   const header = c.req.header("x-stack-caller");
   const caller: AdmissionCaller = header === "test" ? "test" : "dev";
-  const bytes = body.bytes ?? CODING_MAX_LEASE_BYTES;
   const lease = crypto.randomUUID();
-  const requestId = `script-lease:${lease}`;
-  const answer = await admit({ id: requestId, role: body.role, kind: "generator", requestedBytes: bytes, ...(body.tier ? { tier: body.tier } : {}), caller });
+  const entry: LeaseEntry = { timer: undefined as unknown as ReturnType<typeof setTimeout>, requestId: `script-lease:${lease}`, bytes: body.bytes ?? 0, expiresAt: "" };
+  if (body.profile) {
+    const tier: CodingTier = body.profile === "coding-max" ? "max" : body.tier!;
+    entry.coding = tier;
+    if (tier !== "standard") {
+      const held = await holdCoding(lease, tier, caller);
+      if (!held.ok) return c.json({ error: held.reason }, 503);
+    }
+    leaseHandles.set(lease, entry);
+    armLeaseTimer(lease, entry);
+    if (body.wait && tier !== "standard") await codingAdmitted();
+    const state = codingState(tier);
+    return c.json({ lease, tier, ...state, reason: state.admitted ? RESERVED_TEXT : WAITING_TEXT }, state.admitted ? 200 : 202);
+  }
+  const answer = await admit({ id: entry.requestId, role: body.role, kind: "generator", requestedBytes: entry.bytes, ...(body.tier ? { tier: body.tier } : {}), caller });
   if ("refused" in answer) return c.json({ error: answer.reason }, 503);
-  const entry: LeaseEntry = { ...(!("queued" in answer) ? { handle: answer } : {}), timer: undefined as unknown as ReturnType<typeof setTimeout>, caller, requestId, ...(body.profile ? { profile: body.profile } : {}), bytes, expiresAt: "" };
+  if (!("queued" in answer)) entry.handle = answer;
   leaseHandles.set(lease, entry);
-  syncCodingMode();
   armLeaseTimer(lease, entry);
-  if (!("queued" in answer)) return c.json({ lease, admitted: true, position: null, ...(body.profile ? { reason: "The lease has its memory reservation." } : {}) }, 200);
+  if (!("queued" in answer)) return c.json({ lease, admitted: true, position: null }, 200);
   // A queued lease is admitted later whether or not the script waits: capture that admission, and give it back at once when the lease was released or expired meanwhile (a withdraw does nothing once a request is admitted).
   const settled = answer.admitted.then((result) => {
-    if ("refused" in result) { if (leaseHandles.get(lease) === entry) { clearTimeout(entry.timer); leaseHandles.delete(lease); syncCodingMode(); } return result; }
-    if (leaseHandles.get(lease) === entry) { entry.handle = result; syncCodingMode(); } else release(result);
+    if ("refused" in result) { if (leaseHandles.get(lease) === entry) { clearTimeout(entry.timer); leaseHandles.delete(lease); } return result; }
+    if (leaseHandles.get(lease) === entry) entry.handle = result; else release(result);
     return result;
   });
-  if (!body.wait) return c.json({ lease, admitted: false, position: answer.position, ...(body.profile ? { reason: "Waiting for enough free memory to reserve this lease." } : {}) }, 202);
+  if (!body.wait) return c.json({ lease, admitted: false, position: answer.position }, 202);
   const result = await settled;
   if ("refused" in result) return c.json({ error: result.reason }, 503);
-  return c.json({ lease, admitted: true, position: null, ...(body.profile ? { reason: "The lease has its memory reservation." } : {}) }, 200);
+  return c.json({ lease, admitted: true, position: null }, 200);
 });
 memoryRoutes.openapi(leaseRelease, (c) => c.json({ released: dropLease(c.req.valid("param").id) }, 200));
-memoryRoutes.openapi(leaseRenew, (c) => { const lease = c.req.valid("param").id; const entry = leaseHandles.get(lease); if (!entry) return c.json({ renewed: false, admitted: false, position: null }, 200); clearTimeout(entry.timer); armLeaseTimer(lease, entry); return c.json({ renewed: true, admitted: entry.handle !== undefined, position: entry.handle ? null : queuePosition(entry.requestId) }, 200); });
+memoryRoutes.openapi(leaseRenew, async (c) => {
+  const lease = c.req.valid("param").id;
+  const entry = leaseHandles.get(lease);
+  if (!entry) return c.json({ renewed: false, admitted: false, position: null }, 200);
+  clearTimeout(entry.timer); armLeaseTimer(lease, entry);
+  if (entry.coding) {
+    if (entry.coding !== "standard") await refreshCoding();
+    return c.json({ renewed: true, ...codingState(entry.coding) }, 200);
+  }
+  return c.json({ renewed: true, admitted: entry.handle !== undefined, position: entry.handle ? null : queuePosition(entry.requestId) }, 200);
+});
 
 const DailySchema = z.object({ days: z.array(z.object({
   date: z.string().openapi({ description: "Local calendar date." }),

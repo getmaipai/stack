@@ -15,7 +15,7 @@ export type Level = (typeof LEVELS)[number];
  * A feature without a level simply cannot be pinned to it. Add a level here in the same change that makes it do something. */
 export const FEATURE_LEVELS: Record<Feature, Level[]> = {
   chat: ["reduced", "standard"],
-  coding: ["standard"],
+  coding: ["standard", "boost", "max"],
   pictures: ["standard", "boost"],
   video: ["standard", "boost"],
   image: ["standard"],
@@ -63,7 +63,7 @@ const DEFAULT_GRACE_MS: Record<Feature, number> = {
 // chat and coding share one real swap, so only one of them may hold Max.
 const SHARED_SWAPS: Feature[][] = [["chat", "coding"]];
 
-/** What a level does to the machine besides Max's swap. Today only chat has one: Reduced puts chat on its small model (the Reduced swap, held as the "pin" holder). */
+/** What a level does to the machine besides Max's swap: chat's Reduced puts chat on its small model, coding's Boost holds working room. */
 export interface LevelApplier { apply(): Promise<void> | void; clear(): Promise<void> | void }
 export interface PinStore { load(): Partial<Record<Feature, Pin>>; save(pins: Partial<Record<Feature, Pin>>): void }
 
@@ -72,6 +72,8 @@ interface Config {
   switchers: Partial<Record<Feature, MaxSwitch>>;
   /** Appliers for the Reduced level, per feature. A feature without one cannot be pinned to Reduced. */
   reducers?: Partial<Record<Feature, LevelApplier>>;
+  /** Appliers for the Boost level. A feature without one keeps Boost as a record Home reads. */
+  boosters?: Partial<Record<Feature, LevelApplier>>;
   /** PIN-SAFETY-01: the automation's verdict on a pin, a sentence when the machine cannot hold it. Asked before a pin is saved. */
   checkPin?: (feature: Feature, level: Level, others: Array<{ feature: Feature; level: Level }>) => string | null;
   /** Pins survive a restart: saved after every change, read back at boot. */
@@ -136,10 +138,11 @@ function savePins(): void {
   for (const f of FEATURES) { const pin = states.get(f)?.pin; if (pin) pins[f] = pin; }
   try { config.store.save(pins); } catch { /* a pin that cannot be written is still held this run; the next change tries again */ }
 }
-/** Ends what a Reduced pin applied (chat goes back to its full model unless another holder still keeps it small). */
-async function clearReduced(feature: Feature, st: State): Promise<void> {
-  if (st.pin?.level !== "reduced") return;
-  await config?.reducers?.[feature]?.clear();
+const applierFor = (feature: Feature, level: Level): LevelApplier | undefined =>
+  level === "reduced" ? config?.reducers?.[feature] : level === "boost" ? config?.boosters?.[feature] : undefined;
+/** Ends what a Reduced or Boost pin applied (chat goes back to its full model unless another holder still keeps it small). */
+async function clearApplied(feature: Feature, st: State): Promise<void> {
+  if (st.pin) await applierFor(feature, st.pin.level)?.clear();
 }
 const label = (feature: Feature) => feature.charAt(0).toUpperCase() + feature.slice(1);
 const message = (err: unknown) => (err instanceof Error ? err.message : String(err));
@@ -251,11 +254,11 @@ export async function setFeatureMode(
       if (refusal) throw new Error(refusal);
     }
     const was = st.pin;
-    await clearReduced(feature, st);
+    await clearApplied(feature, st);
     st.pin = options.pinned ? { level: "max", set_by: options.held_by, since: nowMs() } : null;
     try { await goMax(feature, st, options.held_by, options.grace_ms); } catch (err) { st.pin = was; throw err; }
   } else {
-    await clearReduced(feature, st);
+    await clearApplied(feature, st);
     await goNormal(feature, st);
     st.pin = null; st.level = "standard";
   }
@@ -283,12 +286,12 @@ export async function setFeatureLevel(
     const refusal = config?.checkPin?.(feature, level, otherPins(feature));
     if (refusal) throw new Error(refusal);
   }
-  const reducer = config?.reducers?.[feature];
-  if (level === "reduced" && !reducer) throw new Error(`${label(feature)} has no reduced level here yet.`);
-  await clearReduced(feature, st);
+  if (level === "reduced" && !config?.reducers?.[feature]) throw new Error(`${label(feature)} has no reduced level here yet.`);
+  await clearApplied(feature, st);
   await goNormal(feature, st);
-  if (level === "reduced") {
-    try { await reducer!.apply(); } catch (err) { st.pin = null; st.level = "standard"; throw err; }
+  const applier = applierFor(feature, level);
+  if (applier) {
+    try { await applier.apply(); } catch (err) { st.pin = null; st.level = "standard"; throw err; }
   }
   st.level = level;
   st.pin = pin ? { level, set_by: options.held_by, since: nowMs() } : null;
@@ -330,7 +333,7 @@ export async function tickFeatureModes(): Promise<void> {
 export async function releaseFeatureMode(feature: Feature): Promise<FeatureModeRecord> {
   sync();
   const st = resolve(feature);
-  await clearReduced(feature, st);
+  await clearApplied(feature, st);
   await goNormal(feature, st);
   st.pin = null; st.level = "standard";
   savePins();
@@ -355,8 +358,8 @@ export async function restoreFeaturePins(): Promise<void> {
     if (!pin || !FEATURE_LEVELS[feature].includes(pin.level)) continue;
     const st = resolve(feature);
     try {
-      if (pin.level === "reduced") await config?.reducers?.[feature]?.apply();
-      else if (pin.level === "max") { st.pin = pin; await goMax(feature, st, pin.set_by); }
+      if (pin.level === "max") { st.pin = pin; await goMax(feature, st, pin.set_by); }
+      else await applierFor(feature, pin.level)?.apply();
       st.pin = pin; st.level = pin.level; st.since = pin.since;
     } catch (err) {
       st.pin = pin; st.level = pin.level; st.state = "failed"; st.reason = message(err);

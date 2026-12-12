@@ -3,7 +3,6 @@ import { app } from "@/app";
 import { __resetGovernorForTests, __setGovernorTuningForTestsOnly, admit, getGovernorStatus, generatorsHeldByMode, release, type GovernorHandle } from "@/lib/governor";
 
 const GB = 1_000_000_000;
-const GiB = 1_073_741_824;
 const headers = { "content-type": "application/json", "x-stack-caller": "test" };
 const createCodingLease = () => app.request("/stack/v1/memory/admission-leases", { method: "POST", headers, body: JSON.stringify({ id: "coding-lane", profile: "coding-max" }) });
 const renew = (lease: string) => app.request(`/stack/v1/memory/admission-leases/${lease}/renew`, { method: "POST" });
@@ -23,7 +22,7 @@ test("coding-max lease queues behind a running 30 GB image job and is admitted w
   expect(queued.reason.length).toBeGreaterThan(0);
   const queuedMemory = await (await app.request("/stack/v1/memory")).json() as { admission_queue: Array<{ id: string }>; profile_leases: unknown[] };
   expect(JSON.stringify(queuedMemory)).not.toContain(queued.lease);
-  expect(queuedMemory.admission_queue).toMatchObject([{ id: "coding-max-lease" }]);
+  expect(queuedMemory.admission_queue).toMatchObject([{ id: "coding-lease" }]);
   expect(generatorsHeldByMode("boost")).toBe(false);
 
   __setGovernorTuningForTestsOnly({ freeMemoryBytes: 100 * GB });
@@ -55,7 +54,7 @@ test("an unrenewed coding-max lease expires, frees its reservation and turns cod
     expect(generatorsHeldByMode("boost")).toBe(true);
     await Bun.sleep(70);
     expect(generatorsHeldByMode("boost")).toBe(false);
-    expect(getGovernorStatus().loaded.some((item) => item.id === `script-lease:${lease}`)).toBe(false);
+    expect(getGovernorStatus().loaded.some((item) => item.id.startsWith("coding-tier:"))).toBe(false);
   } finally { __setLeaseTtlForTests(null); }
 });
 
@@ -83,7 +82,8 @@ test("memory reports coding-max leases without release ids", async () => {
   const { lease } = await response.json() as { lease: string };
   const memory = await (await app.request("/stack/v1/memory")).json() as { profile_leases: Array<{ profile: string; bytes: number; admitted: boolean; expires_at: string }> };
   expect(memory.profile_leases).toHaveLength(1);
-  expect(memory.profile_leases[0]).toMatchObject({ profile: "coding-max", bytes: 40 * GiB, admitted: true });
+  expect(memory.profile_leases[0]).toMatchObject({ profile: "coding", tier: "max", admitted: true });
+  expect(memory.profile_leases[0]!.bytes).toBeGreaterThan(0);
   expect(memory.profile_leases[0]!.expires_at).toBeString();
   expect(JSON.stringify(memory.profile_leases)).not.toContain(lease);
 });

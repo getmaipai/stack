@@ -5,6 +5,7 @@
 import { existsSync, readFileSync, renameSync, writeFileSync } from "@/lib/fs";
 import { join } from "node:path";
 import { configureFeatureModes, restoreFeaturePins, tickFeatureModes, type PinStore } from "@/lib/featureModes";
+import { codingFeature, refreshCoding } from "@/lib/codingTier";
 import { buildPinCheck } from "@/lib/featurePinCheck";
 import { fitsEverForTier, reducedRoomBytes, tierRoomBytes } from "@/lib/governor";
 import { controlReducedChat } from "@/lib/reducedChatLease";
@@ -43,6 +44,7 @@ const pinStore: PinStore = {
 /** The tiering system's numbers, read live: the tier candidates' peaks for this computer, the governor's caps, and the Max swap's memory plan. */
 const pinCheck = buildPinCheck({
   levelPeak: (feature, level) => {
+    if (feature === "coding") return null; // its levels hold what can be spared, never a model's peak (lib/codingTier.ts)
     const profile = currentMachineTier();
     if (!profile) return null;
     const room = tierRoomBytes(level === "max" ? "max" : "resident");
@@ -57,15 +59,16 @@ const pinCheck = buildPinCheck({
 export function startFeatureModes(): () => void {
   configureFeatureModes({
     now: Date.now,
-    switchers: {},
+    switchers: { coding: codingFeature.max },
     reducers: { chat: reduceChat },
+    boosters: { coding: codingFeature.boost },
     checkPin: pinCheck,
     store: pinStore,
-    realMode: () => "normal",
+    realMode: (feature) => (feature === "coding" ? null : "normal"),
   });
   // Saved pins go back on after a restart (a pin is held until it is undone, not until the Stack restarts).
   void restoreFeaturePins();
-  const timer = setInterval(() => { void tickFeatureModes(); }, TICK_MS);
+  const timer = setInterval(() => { void tickFeatureModes(); void refreshCoding(); }, TICK_MS);
   timer.unref?.();
   return () => { clearInterval(timer); };
 }

@@ -36759,7 +36759,15 @@
                           "profile": {
                             "type": "string",
                             "enum": [
-                              "coding-max"
+                              "coding"
+                            ]
+                          },
+                          "tier": {
+                            "type": "string",
+                            "enum": [
+                              "standard",
+                              "boost",
+                              "max"
                             ]
                           },
                           "bytes": {
@@ -36774,12 +36782,13 @@
                         },
                         "required": [
                           "profile",
+                          "tier",
                           "bytes",
                           "admitted",
                           "expires_at"
                         ]
                       },
-                      "description": "Active and queued coding-max memory leases. No lease ids are exposed here."
+                      "description": "Active and queued coding level leases; Boost and Max leases share one reservation, whose bytes each reports. No lease ids are exposed here."
                     },
                     "recent_actions": {
                       "type": "array",
@@ -36869,7 +36878,7 @@
           "Memory"
         ],
         "summary": "Queue for a memory slot",
-        "description": "Bench and test scripts must take a lease before starting memory intensive work. Send x-stack-caller: dev or test. Household work always has priority; dev/test leases never trigger Reduced chat. The coding-max profile reserves 40 GiB per request and holds Boost and Max generators while admitted.",
+        "description": "Bench and test scripts must take a lease before starting memory intensive work. Send x-stack-caller: dev or test. Household work always has priority; dev/test leases never trigger Reduced chat. A coding tool sends profile `coding` with a tier, never a byte count: standard holds nothing; boost holds this computer's working room and Boost and Max picture, video and music jobs wait; max holds all the memory that can be spared, unloads idle models and makes new work wait, never past the memory margins. `coding-max` is the older spelling of the max tier. The level ends when its lease is released or not renewed.",
         "requestBody": {
           "content": {
             "application/json": {
@@ -36892,6 +36901,7 @@
                   "profile": {
                     "type": "string",
                     "enum": [
+                      "coding",
                       "coding-max"
                     ]
                   },
@@ -36933,6 +36943,17 @@
                       "type": "number",
                       "nullable": true
                     },
+                    "tier": {
+                      "type": "string",
+                      "enum": [
+                        "standard",
+                        "boost",
+                        "max"
+                      ]
+                    },
+                    "bytes": {
+                      "type": "number"
+                    },
                     "reason": {
                       "type": "string"
                     }
@@ -36957,13 +36978,22 @@
                       "type": "string"
                     },
                     "admitted": {
-                      "type": "boolean",
-                      "enum": [
-                        false
-                      ]
+                      "type": "boolean"
                     },
                     "position": {
-                      "type": "integer"
+                      "type": "number",
+                      "nullable": true
+                    },
+                    "tier": {
+                      "type": "string",
+                      "enum": [
+                        "standard",
+                        "boost",
+                        "max"
+                      ]
+                    },
+                    "bytes": {
+                      "type": "number"
                     },
                     "reason": {
                       "type": "string"
@@ -37070,6 +37100,9 @@
                     "position": {
                       "type": "number",
                       "nullable": true
+                    },
+                    "bytes": {
+                      "type": "number"
                     }
                   },
                   "required": [

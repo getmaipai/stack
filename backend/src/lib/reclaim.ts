@@ -9,7 +9,7 @@ export interface ReclaimDeps {
   now?: () => number;
 }
 
-async function defaultDeps(): Promise<ReclaimDeps> {
+export async function reclaimDefaultDeps(): Promise<ReclaimDeps> {
   const supervisor = await import("@/lib/supervisor");
   return {
     busy: (id) => { try { return supervisor.getRoleStatus(id as Parameters<typeof supervisor.getRoleStatus>[0]).state === "busy"; } catch { return false; } },
@@ -18,7 +18,7 @@ async function defaultDeps(): Promise<ReclaimDeps> {
 }
 
 export async function listReclaimable(deps?: ReclaimDeps): Promise<{ items: ReclaimItem[]; total_bytes: number; held_for_grace_bytes: number }> {
-  const d = deps ?? await defaultDeps();
+  const d = deps ?? await reclaimDefaultDeps();
   const { items, heldForGraceBytes } = reclaimableItems(d.busy, d.now?.());
   return { items, total_bytes: items.reduce((sum, item) => sum + item.bytes, 0), held_for_grace_bytes: heldForGraceBytes };
 }
@@ -29,7 +29,7 @@ export async function runReclaim(deps?: ReclaimDeps): Promise<{ unloaded: number
   if (running) return { unloaded: 0, freed_bytes: 0 };
   running = true;
   try {
-    const d = deps ?? await defaultDeps();
+    const d = deps ?? await reclaimDefaultDeps();
     let unloaded = 0, freed = 0;
     for (const item of reclaimableItems(d.busy, d.now?.()).items) {
       if (d.busy(item.id)) continue;

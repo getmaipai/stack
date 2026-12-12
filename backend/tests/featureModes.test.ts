@@ -224,5 +224,5 @@ test("a pin that cannot be re-applied at boot stays on the record with the reaso
 test("each feature offers only the levels something applies: chat has no Max, coding only Standard", async () => {
   const { FEATURE_LEVELS } = await import("@/lib/featureModes");
   expect(FEATURE_LEVELS.chat).toEqual(["reduced", "standard"]);
-  expect(FEATURE_LEVELS.coding).toEqual(["standard"]);
+  expect(FEATURE_LEVELS.coding).toEqual(["standard", "boost", "max"]);
 });

@@ -2998,12 +2998,16 @@ same holder id; it expires after 15 minutes and can be renewed with `POST /stack
 `wait: true` to wait until the governor grants the slot; otherwise the response reports its queue position. `/stack/v1/memory` lists waiting callers in `admission_queue`, and
 `/stack/v1/hardware/budget/decisions` includes the caller on admission decisions.
 
-The per-request `coding-max` profile defaults to a 40 GiB reservation. It reuses this lease and the governor admission queue: while at
-least one such lease is admitted, `setCodingModeActive` holds Boost and Max image, video and music generators. A new request waits for
-reserved memory and running jobs finish naturally; the profile never shrinks, evicts or pauses reserved chat or voice. Renewals report
-whether the lease is admitted and its current queue position. `/stack/v1/memory` lists profile, bytes, admission state and expiry but no
-release ids. The coding lane's lease caller and parallelism changes are out of scope here; the governor does not currently provide an
-estimate for these lease answers.
+A coding tool takes its level of the `coding` feature on the same route, with `{id, profile: "coding", tier: "standard"|"boost"|"max"}`
+and never a byte count (COACH-PROFILE-01; `coding-max` is the older spelling of the max tier). Standard holds nothing. Boost and Max
+share one reservation (`lib/codingTier.ts`), at the highest level any lease or pinned level asks for. Boost holds the template row's
+`codingBoostGb` (24 on p128, 12 on p64; no coding levels on p16 and p32), and Boost and Max image, video and music jobs wait while it
+is held. Max opens the Max window, unloads the idle models the Stack loaded (never the coding engine), and takes all the room that can
+be spared: the smaller of the model budget left (total less the OS margin) and free memory less the working margin. It is admitted once
+at least the Boost room fits, and is sized again on every renewal. Chat and voice stay loaded, are never reduced or paused, and their
+admission does not count the coding reservation against them; the video chat-window shrink and the chat overage restart also wait.
+Releasing lifts the holds; unloaded models load again when next used. A household Max job goes first: a coding Max waits behind it.
+More parallel lanes at a higher level are not built.
 
 Reduced Max fit uses the loaded chat peak from the memory ledger, plus the voice saving. A request is never rejected as `never_fits`
 until Reduced, reclaimable warm memory, and the video chat-window floor have been included. The person-facing refusal has no figures;

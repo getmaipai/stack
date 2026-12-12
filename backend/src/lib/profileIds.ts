@@ -13,6 +13,8 @@ export interface TemplateBehavior {
   id: string;
   workingMarginGb: number;
   matchCeilingGb: number;
+  /** COACH-PROFILE-01: the working room (GiB) the coding feature's Boost level holds. Absent where there is no coding model. */
+  codingBoostGb?: number;
   minUnifiedGb: number;
   /** Speech-to-text uses the small model on this template. */
   smallSpeech: boolean;
