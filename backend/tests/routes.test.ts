@@ -222,7 +222,8 @@ test("a stopped role's current build can be removed; a rollback to a tag that is
     const { writeEngineManifest } = await import("@/lib/store/manifests");
     writeEngineManifest({ kind: "engine", name: "llama-server", tag: "b1", assetUrl: "https://github.com/x/b1.tar.gz", sizeBytes: 1, sha256: "a".repeat(64), extractedAt: new Date().toISOString(), blobs: [] });
     expect((await app.request("/stack/v1/engines/llama-server/install", json({ tag: "b1", url: "https://github.com/x/b1.tar.gz", sha256: "b".repeat(64), size: 1 }))).status).toBe(409);
-    // With its role stopped, the current build may be removed.
+    // With its role stopped, the current build may be removed (a refused rollback no longer stops it by itself).
+    await app.request("/stack/v1/engines/llama-server/stop", { method: "POST" });
     expect((await app.request("/stack/v1/engines/llama-server/builds/b1", { method: "DELETE" })).status).toBe(200);
   } finally { globalThis.fetch = originalFetch; rmSync(root, { recursive: true, force: true }); rmSync(scratch, { recursive: true, force: true }); }
 });

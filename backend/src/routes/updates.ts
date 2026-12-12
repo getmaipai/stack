@@ -1,10 +1,8 @@
 import { createRoute, z } from "@hono/zod-openapi";
-import { PRIMARY_ROLE } from "@/roles";
 import { apiRouter, ErrorSchema } from "@maipai/core/src/openapi";
 import type { AppEnv } from "@/types";
 import { checkCatalog, modelRecommendations, updatesState } from "@/updates/catalog";
 import { applyAvailableEngineUpdate, rollbackEngine } from "@/updates/engines";
-import { restartRole, stopRole } from "@/lib/supervisor";
 import { checkEngineUpdates } from "@/lib/engineUpdates";
 import { PROFILE_IDS } from "@/lib/profileIds";
 
@@ -31,6 +29,6 @@ updatesRoutes.openapi(applyRoute, async (c) => {
 });
 updatesRoutes.openapi(rollbackRoute, async (c) => {
   const { name } = c.req.valid("param"); const { tag } = c.req.valid("json");
-  try { await stopRole(PRIMARY_ROLE, "Draining for a rollback.", "rollback-drain"); await rollbackEngine(name, tag); await restartRole(PRIMARY_ROLE, "rollback-restart"); return c.json({ ok: true as const, tag }, 200); }
+  try { await rollbackEngine(name, tag); return c.json({ ok: true as const, tag }, 200); }
   catch (error) { return c.json({ error: error instanceof Error ? error.message : String(error) }, 400); }
 });

@@ -21,7 +21,7 @@ import { ensureMusicGenEnvironment, musicGen, musicGenEnvironmentReady, musicGen
 import { engineRemovalRefusal } from "@/lib/engineRemoval";
 import { engineDir, engineIsBound, ensureEngine, removeEngine } from "@/lib/engineInstall";
 import { readEngineManifest } from "@/lib/store/manifests";
-import { currentEngine, stagingPin, swapEngine } from "@/updates/engines";
+import { currentEngine, engineSwapOptions, stagingPin, swapEngine } from "@/updates/engines";
 import { deriveEngineVersionState } from "@/lib/engineState";
 import { chatEngine, getProcess, getRoleStatus, restartForNewChatEngine, restartRole, roleCanBeStartedByStack, runningEngine, stopRole, EngineUnavailableError } from "@/lib/supervisor";
 import { readSettings } from "@/settings";
@@ -278,13 +278,7 @@ for (const action of ["start", "stop", "restart"] as const) enginesRoutes.openap
 enginesRoutes.openapi(currentRoute, async (c) => {
   const { name } = c.req.valid("param"); const { tag } = c.req.valid("json");
   try {
-    const role = engineRole(name);
-    // A chat engine the setting has not chosen swaps its link only: no
-    // process to drain, and nothing to restart that would prove the build.
-    if (unchosenChatEngine(name)) await swapEngine(name, tag);
-    // The coding engine is on demand: it is drained, and the next coding request starts the new build (a build that does not start falls back to llama-server) rather than loading 20 GB here.
-    else if (role === HEAVY_ROLE) await swapEngine(name, tag, { drain: () => stopRole(role, "Draining for an engine change.", "engine-swap-drain") });
-    else await swapEngine(name, tag, { drain: () => stopRole(role, "Draining for an engine change.", "engine-swap-drain"), postLoadCheck: async () => { await restartRole(role, "engine-swap-postload"); await getProcess(role); return true; } });
+    await swapEngine(name, tag, engineSwapOptions(name, { reason: "Draining for an engine change.", drain: "engine-swap-drain", restart: "engine-swap-postload" }));
     return c.json({ ok: true as const, tag }, 200);
   } catch (error) { return c.json({ error: error instanceof Error ? error.message : String(error) }, 400); }
 });

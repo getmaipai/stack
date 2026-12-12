@@ -216,7 +216,8 @@ test.skipIf(!APPLE_SILICON)("the engines list names mlx-serve's pin for chat bes
     writeFileSync(join(engineDir(MLX_SERVE_PIN), "..", "v26.9.5", ENGINE_READY_MARKER), "now");
     await swapEngine("mlx-serve", "v26.9.5", updateSwapOptions("mlx-serve"));
     expect(getRoleStatus("chat").state).toBe("ready");
-    expect(updateSwapOptions("llama-server").drain).toBeDefined();
+    // llama-server is not what runs chat yet (mlx-serve is, until the restart), so its swap stops nothing (ENGINE-SWAP-DRAIN-01).
+    expect(updateSwapOptions("llama-server").drain).toBeUndefined();
     expect(updateSwapOptions("mlx-serve").drain).toBeUndefined();
     // A start of the chosen engine while the other still holds the role is a real start, never "already running".
     expect(runningEngine("chat")).toBe("mlx-serve");

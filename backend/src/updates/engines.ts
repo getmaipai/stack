@@ -1,11 +1,11 @@
 import { existsSync, mkdirSync, readdirSync, rmSync, symlinkSync, unlinkSync } from "@/lib/fs";
-import { PRIMARY_ROLE } from "@/roles";
+import { HEAVY_ROLE, PRIMARY_ROLE, type RoleId } from "@/roles";
 import { eq } from "drizzle-orm";
 import { db } from "@/db";
 import { meta } from "@/db/schema";
 import { resolve } from "node:path";
 import { join } from "node:path";
-import { CHAT_ENGINES, ENGINE_BINARIES, ENGINE_READY_MARKER, type ChatEngine } from "@/lib/engineCatalog";
+import { ENGINE_BINARIES, ENGINE_READY_MARKER, engineRole } from "@/lib/engineCatalog";
 import { engineCurrentPath, engineTagRoot } from "@/lib/store/layout";
 import { raise, resolve as resolveHealth } from "@/lib/health";
 import { bumpStackGeneration } from "@/lib/stackGeneration";
@@ -13,7 +13,8 @@ import { emit } from "@/lib/events";
 import { currentEngineTag, ensureEngine } from "@/lib/engineInstall";
 import type { EngineBinaryPin } from "@/lib/engineCatalog";
 import { warmUp } from "@/lib/warmup";
-import { chatEngine, getProcess, restartRole, stopRole } from "@/lib/supervisor";
+import { activeTtsChoice, chatEngine, codingRidesChat, getProcess, restartRole, runningEngine, stopRole, unloadRole, type RetireCause } from "@/lib/supervisor";
+import { TTS_ENGINES } from "@/speech/ttsEngines";
 import { holdSelfHeal } from "@/lib/selfHeal";
 import { pendingEngineUpdate } from "@/updates/catalog";
 
@@ -27,6 +28,8 @@ export function resolveEnginePin(tag: string): string { return tag.match(/b\d+/)
 export interface EngineSwapOptions {
   drain?: () => Promise<void>;
   postLoadCheck?: () => Promise<boolean>;
+  /** Starts what `drain` stopped, once a failed swap has put the previous build back. */
+  restore?: () => Promise<void>;
   emitEvents?: boolean;
 }
 
@@ -73,11 +76,17 @@ export async function swapEngine(name: string, tag: string, options: EngineSwapO
     }
     db.delete(meta).where(eq(meta.key, swapJournalKey(name))).run();
     if (options.emitEvents !== false) failedSwap(error instanceof Error ? error.message : String(error), name);
+    // The swap's own failure is what the caller hears; a role that will not come back raises its own health item.
+    await options.restore?.().catch(() => {});
     throw error;
   } finally { endHold(); }
   } finally { updateCount = Math.max(0, updateCount - 1); }
 }
-export async function rollbackEngine(name: string, tag: string): Promise<void> { await swapEngine(name, tag); }
+/** Going back is not judged by the start: a failed check would put the build being left back again. */
+export async function rollbackEngine(name: string, tag: string): Promise<void> {
+  const { drain, postLoadCheck: start } = engineSwapOptions(name, { reason: "Draining for a rollback.", drain: "rollback-drain", restart: "rollback-restart" });
+  await swapEngine(name, tag, { drain, ...(start ? { postLoadCheck: async () => { await start().catch(() => {}); return true; } } : {}) });
+}
 /** The tag the `current` link names; one read, defined with the store. */
 export const currentEngine = currentEngineTag;
 
@@ -118,15 +127,44 @@ export function stagingPin(name: string, tag: string, target: StagingTarget): En
     verified: true,
   };
 }
-/** How an update's swap treats the chat role: drained and restarted on
- * the new build when the engine is the one the setting chose; a chat
- * engine not chosen is not the chat role's process, so its link moves
- * with nothing drained and nothing restarted that could prove the build
- * (the proof comes when it is chosen). */
+/** The name the supervisor gives a process running this build (oMLX reports itself in its own spelling). */
+const processEngineName = (name: string): string => name === "omlx" ? "oMLX" : name;
+/** The build the role would launch next, for the roles that stay up: a swap of that build is proved by starting it even when the role is idle. */
+function chosenBuild(role: RoleId): string | null {
+  if (role === PRIMARY_ROLE) return chatEngine() === "splash" ? "splash-chat" : chatEngine();
+  if (role === "tts") return TTS_ENGINES[activeTtsChoice().engine].catalogEngine;
+  return null;
+}
+/** The role whose process a swap of this build has to drain, or null when the build serves nothing that runs: then only its
+ * `current` link moves and no other engine is touched (ENGINE-SWAP-DRAIN-01). Coding that rides chat's process has no
+ * process of its own, so the coding build never drains chat. */
+export function roleServedBy(name: string): RoleId | null {
+  const role: RoleId = engineRole(name);
+  if (role === HEAVY_ROLE && codingRidesChat()) return null;
+  const running = runningEngine(role);
+  const chosen = chosenBuild(role);
+  // A build the settings no longer choose moves its link only: a restart would start the chosen one and prove nothing.
+  if (chosen !== null && chosen !== name) return null;
+  if (running !== null) return running === processEngineName(name) ? role : null;
+  return chosen === name ? role : null;
+}
+export interface RoleSwapCauses { reason: string; drain: RetireCause; restart: RetireCause; afterStart?: () => void }
+/** The drain, post-load check and restore of a swap. Every role that is drained is started again, on the new build or,
+ * when that fails, on the previous one. The coding engine is on demand: it is unloaded, not stopped, so the next coding
+ * request starts the new build (a build that does not start falls back to llama-server) rather than loading 20 GB here. */
+export function engineSwapOptions(name: string, causes: RoleSwapCauses): EngineSwapOptions {
+  const role = roleServedBy(name);
+  if (!role) return {};
+  if (role === HEAVY_ROLE) return { drain: async () => { await unloadRole(role, causes.reason, causes.drain); } };
+  const start = async (): Promise<void> => { await restartRole(role, causes.restart); await getProcess(role); };
+  return {
+    drain: () => stopRole(role, causes.reason, causes.drain),
+    postLoadCheck: async () => { await start(); causes.afterStart?.(); return true; },
+    restore: start,
+  };
+}
 export function updateSwapOptions(name: string): EngineSwapOptions {
-  const runsChat = CHAT_ENGINES.includes(name as ChatEngine) ? chatEngine() === name : true;
-  if (!runsChat) return { emitEvents: false };
-  return { drain: () => stopRole(PRIMARY_ROLE, "Draining for an engine update.", "engine-update-drain"), postLoadCheck: async () => { await restartRole(PRIMARY_ROLE, "engine-update-postload"); await getProcess(PRIMARY_ROLE); void warmUp("engine-update").catch(() => {}); return true; }, emitEvents: false };
+  return { ...engineSwapOptions(name, { reason: "Draining for an engine update.", drain: "engine-update-drain", restart: "engine-update-postload", afterStart: () => { void warmUp("engine-update").catch(() => {}); } }), emitEvents: false };
 }
 async function stageAndSwap(name: string, tag: string, target: StagingTarget): Promise<void> {
   await ensureEngine(stagingPin(name, tag, target), undefined, { activate: false });
