@@ -84,8 +84,8 @@ export async function swapEngine(name: string, tag: string, options: EngineSwapO
 }
 /** Going back is not judged by the start: a failed check would put the build being left back again. */
 export async function rollbackEngine(name: string, tag: string): Promise<void> {
-  const { drain, postLoadCheck: start } = engineSwapOptions(name, { reason: "Draining for a rollback.", drain: "rollback-drain", restart: "rollback-restart" });
-  await swapEngine(name, tag, { drain, ...(start ? { postLoadCheck: async () => { await start().catch(() => {}); return true; } } : {}) });
+  const { drain, restore, postLoadCheck: start } = engineSwapOptions(name, { reason: "Draining for a rollback.", drain: "rollback-drain", restart: "rollback-restart" });
+  await swapEngine(name, tag, { drain, restore, ...(start ? { postLoadCheck: async () => { await start().catch(() => {}); return true; } } : {}) });
 }
 /** The tag the `current` link names; one read, defined with the store. */
 export const currentEngine = currentEngineTag;
