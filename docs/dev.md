@@ -2998,6 +2998,13 @@ same holder id; it expires after 15 minutes and can be renewed with `POST /stack
 `wait: true` to wait until the governor grants the slot; otherwise the response reports its queue position. `/stack/v1/memory` lists waiting callers in `admission_queue`, and
 `/stack/v1/hardware/budget/decisions` includes the caller on admission decisions.
 
+The per-request `coding-max` profile defaults to a 40 GiB reservation. It reuses this lease and the governor admission queue: while at
+least one such lease is admitted, `setCodingModeActive` holds Boost and Max image, video and music generators. A new request waits for
+reserved memory and running jobs finish naturally; the profile never shrinks, evicts or pauses reserved chat or voice. Renewals report
+whether the lease is admitted and its current queue position. `/stack/v1/memory` lists profile, bytes, admission state and expiry but no
+release ids. The coding lane's lease caller and parallelism changes are out of scope here; the governor does not currently provide an
+estimate for these lease answers.
+
 Reduced Max fit uses the loaded chat peak from the memory ledger, plus the voice saving. A request is never rejected as `never_fits`
 until Reduced, reclaimable warm memory, and the video chat-window floor have been included. The person-facing refusal has no figures;
 `governor.never_fit` in the Stack log records the request peak, capacity and ledger snapshot. Video Max is catalogued at 51.0 GB for

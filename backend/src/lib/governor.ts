@@ -310,7 +310,7 @@ function nowIso(): string {
 }
 
 let codingModeActive = false;
-export function setCodingModeActive(active: boolean): void { codingModeActive = active; }
+export function setCodingModeActive(active: boolean): void { const wasActive = codingModeActive; codingModeActive = active; if (wasActive && !active) admitFromQueue(); }
 const isBoostOrMax = (tier: JobTier | undefined): boolean => tier === "boost" || tier === "max";
 /** True while the large coding mode (the Max chat lease) holds a job back. It holds only Boost and Max generators; a Standard one follows the ordinary memory-fit rules (QUEUE-FIT-01). */
 export function generatorsHeldByMode(tier?: JobTier): boolean { return codingModeActive && isBoostOrMax(tier); }

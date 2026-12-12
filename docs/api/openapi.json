@@ -36751,6 +36751,36 @@
                       },
                       "description": "Requests waiting for memory, including whether each came from the household or development/testing."
                     },
+                    "profile_leases": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "profile": {
+                            "type": "string",
+                            "enum": [
+                              "coding-max"
+                            ]
+                          },
+                          "bytes": {
+                            "type": "number"
+                          },
+                          "admitted": {
+                            "type": "boolean"
+                          },
+                          "expires_at": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "profile",
+                          "bytes",
+                          "admitted",
+                          "expires_at"
+                        ]
+                      },
+                      "description": "Active and queued coding-max memory leases. No lease ids are exposed here."
+                    },
                     "recent_actions": {
                       "type": "array",
                       "items": {
@@ -36822,6 +36852,7 @@
                     "reduced_chat",
                     "max_window",
                     "admission_queue",
+                    "profile_leases",
                     "recent_actions",
                     "history"
                   ]
@@ -36838,7 +36869,7 @@
           "Memory"
         ],
         "summary": "Queue for a memory slot",
-        "description": "Bench and test scripts must take a lease before starting memory intensive work, then release it when done. Send x-stack-caller: dev or test. Household work always has priority; dev/test leases never trigger Reduced chat.",
+        "description": "Bench and test scripts must take a lease before starting memory intensive work. Send x-stack-caller: dev or test. Household work always has priority; dev/test leases never trigger Reduced chat. The coding-max profile reserves 40 GiB per request and holds Boost and Max generators while admitted.",
         "requestBody": {
           "content": {
             "application/json": {
@@ -36858,6 +36889,12 @@
                     "minimum": 0,
                     "exclusiveMinimum": true
                   },
+                  "profile": {
+                    "type": "string",
+                    "enum": [
+                      "coding-max"
+                    ]
+                  },
                   "tier": {
                     "type": "string",
                     "enum": [
@@ -36872,8 +36909,7 @@
                   }
                 },
                 "required": [
-                  "id",
-                  "bytes"
+                  "id"
                 ]
               }
             }
@@ -36881,7 +36917,7 @@
         },
         "responses": {
           "200": {
-            "description": "The lease was admitted or queued.",
+            "description": "The lease was admitted.",
             "content": {
               "application/json": {
                 "schema": {
@@ -36896,6 +36932,9 @@
                     "position": {
                       "type": "number",
                       "nullable": true
+                    },
+                    "reason": {
+                      "type": "string"
                     }
                   },
                   "required": [
@@ -36908,7 +36947,7 @@
             }
           },
           "202": {
-            "description": "The lease is queued; poll /stack/v1/memory for its queue position.",
+            "description": "The lease is queued with its current position and reason when available.",
             "content": {
               "application/json": {
                 "schema": {
@@ -36925,6 +36964,9 @@
                     },
                     "position": {
                       "type": "integer"
+                    },
+                    "reason": {
+                      "type": "string"
                     }
                   },
                   "required": [
@@ -36937,7 +36979,7 @@
             }
           },
           "503": {
-            "description": "The governor refused the lease.",
+            "description": "The governor refused the lease with a reason.",
             "content": {
               "application/json": {
                 "schema": {
@@ -37000,7 +37042,7 @@
         "tags": [
           "Memory"
         ],
-        "summary": "Renew a memory slot",
+        "summary": "Renew a memory slot and poll admission",
         "parameters": [
           {
             "schema": {
@@ -37013,7 +37055,7 @@
         ],
         "responses": {
           "200": {
-            "description": "The lease was renewed.",
+            "description": "The lease was renewed; admitted and position report its current governor state.",
             "content": {
               "application/json": {
                 "schema": {
@@ -37021,10 +37063,19 @@
                   "properties": {
                     "renewed": {
                       "type": "boolean"
+                    },
+                    "admitted": {
+                      "type": "boolean"
+                    },
+                    "position": {
+                      "type": "number",
+                      "nullable": true
                     }
                   },
                   "required": [
-                    "renewed"
+                    "renewed",
+                    "admitted",
+                    "position"
                   ]
                 }
               }
