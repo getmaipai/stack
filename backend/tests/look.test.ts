@@ -1,10 +1,11 @@
-import { afterEach, expect, test } from "bun:test";
+import { afterEach, expect, spyOn, test } from "bun:test";
 import { existsSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import Ajv2020 from "ajv/dist/2020";
 import { dataDir } from "@/lib/paths";
 import { LOOK_MAX_IMAGE_BYTES, LOOK_RATE_PER_MINUTE, LOOK_TRACK_TTL_S, LookService, type LookDeps, type LookWorker, type WorkerReply } from "@/look/look";
 import { overlap } from "@/look/lookTracker";
+import { heavyGate } from "@/lib/heavyGate";
 import { STACK_IMAGE_TOOL_MODELS } from "@/lib/modelCatalog";
 
 const JPEG = new Uint8Array([0xff, 0xd8, 1, 2, 0xff, 0xd9]);
@@ -83,6 +84,27 @@ test("all vocabulary selects YOLOX-s when present and falls back to nano with a 
   expect(chosen[2]).toBe("/verified/yolox-nano.onnx");
   expect(fallback.status).toContain("using the household detector");
   service.stop();
+});
+
+test("a look never attaches its worker to the heavy gate, so a chat cannot freeze it", async () => {
+  heavyGate.reset();
+  const attached: unknown[] = [];
+  const realAttach = heavyGate.attach.bind(heavyGate);
+  const spy = spyOn(heavyGate, "attach");
+  spy.mockImplementation((info) => { const lease = realAttach(info); attached.push(info); return lease; });
+  const pausable = { pid: null, get paused() { return false; }, pause: () => true, resume: () => true };
+  let end!: (code: number) => void;
+  const exited = new Promise<number>((done) => { end = done; });
+  const { service } = build({ spawn: async (): Promise<LookWorker> => {
+    spawned += 1;
+    return { exited, pausable, kill: () => end(143), request: async () => goodReply() };
+  } });
+  const result = await service.look("robot-a", JPEG);
+  expect(result.objects).toHaveLength(1);
+  expect(attached).toEqual([]);
+  expect(spy).toHaveBeenCalledTimes(0);
+  service.stop();
+  heavyGate.reset();
 });
 
 test("the answer validates against the spec's look-result schema when the pinned spec checkout is present", async () => {

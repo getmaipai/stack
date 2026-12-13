@@ -3,13 +3,13 @@
 // A separate worker process in the managed image-tools environment (onnxruntime, numpy, opencv; no new
 // dependency) runs YOLOX-nano on the picture. The picture goes to it over stdin and the answer comes back over
 // stdout, so no picture is ever written to disk (unlike the image tools' file protocol). The worker holds a small
-// governor admission while it lives, is paused by the heavy gate while chat works, and is stopped after
+// governor admission while it lives, is never paused (a look takes tens of milliseconds) and is stopped after
 // LOOK_IDLE_MS without a request. No log line carries a label, tag, colour or box: counts and milliseconds only.
 // There is no way to fetch a look by id (Robot vision R1): the caller gets the answer to its own request.
 import { writeFileSync } from "@/lib/fs";
 import { join } from "node:path";
 import { admit, release, type GovernorHandle } from "@/lib/governor";
-import { heavyGate, PausableProcess, type Lease, type PausableWorker } from "@/lib/heavyGate";
+import { PausableProcess, type PausableWorker } from "@/lib/heavyGate";
 import { log } from "@/lib/log";
 import { ensureUvEnvironment, managedEnv, uvVenvPython } from "@/lib/uvEnvironment";
 import { imageToolModelPath, imageToolsEnvironmentSpec, imageToolsRequirementsFileFor, imageToolsRoot, LOOK_ALL_MODEL_ID, LOOK_MODEL_ID } from "@/imagetools/imageTools";
@@ -85,8 +85,8 @@ export class LookService {
 
   /**
    * SPATIAL-02: the person boxes of a batch of frames from one clip, in order. For a Stack job, not a camera: no per-minute counter and no
-   * camera memory (the tracker would blend frames of a moving shot), but the same worker, the same memory hold, the same heavy-gate pause and
-   * the same one-at-a-time chain as every other look. Nothing is kept; the log lines carry counts and milliseconds only. SPATIAL-07: with
+   * camera memory (the tracker would blend frames of a moving shot), but the same worker, the same memory hold and the same one-at-a-time
+   * chain as every other look. Nothing is kept; the log lines carry counts and milliseconds only. SPATIAL-07: with
    * vocabulary "all" every COCO class comes back (trains, cars, boats for the sound-source follow), not only people.
    */
   async lookFrames(jpegs: Uint8Array[], signal?: AbortSignal, vocabulary: "household" | "all" = "household"): Promise<LookDetection[][]> {
@@ -168,12 +168,10 @@ export class LookService {
     if (signal?.aborted) throw new LookError("failed", "Cancelled.", 499);
     this.busy += 1;
     if (this.idleTimer) { clearTimeout(this.idleTimer); this.idleTimer = null; }
-    let lease: Lease | undefined;
     try {
       const model = this.deps.modelPath(vocabulary) ?? this.deps.modelPath("household");
       if (!model) throw new LookError("model_missing", MODEL_MISSING, 503);
       const worker = await this.ensureWorker(signal);
-      if (worker.pausable) lease = heavyGate.attach({ role: "look", worker: worker.pausable });
       const reply = await worker.request(model, jpeg, vocabulary);
       if (!reply.ok || !reply.detections || !reply.tags) {
         throw new LookError("failed", reply.code === "not_jpeg" ? "That is not a picture Look can read. Send a complete JPEG." : "Look could not read this picture. Try another one.", reply.code === "not_jpeg" ? 415 : 500);
@@ -192,7 +190,6 @@ export class LookService {
         expires_in_s: LOOK_TRACK_TTL_S,
       };
     } finally {
-      lease?.detach();
       this.busy -= 1;
       if (this.worker && this.busy === 0) this.idleTimer = setTimeout(() => { this.deps.log("look worker stopped after being idle"); this.stop(); }, idleMs());
     }
