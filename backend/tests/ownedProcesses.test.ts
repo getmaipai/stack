@@ -1,4 +1,4 @@
-import { describe, expect, test, beforeEach } from "bun:test";
+import { describe, expect, test, beforeEach, afterEach } from "bun:test";
 import { __setProcessTreeReadersForTests, type ProcessRow, TreeSnapshot } from "@/lib/processTree";
 import { finishedSurvivors, ownedPids, registerOwned } from "@/lib/ownedProcesses";
 
@@ -12,6 +12,8 @@ describe("owned process registry", () => {
     commands = new Map([[10, "root"], [11, "child"], [20, "bare"]]);
     __setProcessTreeReadersForTests({ processTable: () => rows, startTime: (pid) => starts.get(pid) ?? "", commandLine: (pid) => commands.get(pid) ?? "" });
   });
+  // Left in place, these fake readers reach the next test file, which reads the real process table.
+  afterEach(() => __setProcessTreeReadersForTests(null));
   test("keeps registered tree and bare pid identities until gone or expired", () => {
     const tree = registerOwned("test-tree", new TreeSnapshot(10));
     const bare = registerOwned("test-bare", 20);
