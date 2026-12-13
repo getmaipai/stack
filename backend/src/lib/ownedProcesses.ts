@@ -11,9 +11,11 @@ export function registerOwned(kind: string, root: TreeSnapshot | number): OwnedH
   entries.add(entry);
   const refresh = () => {
     const table = listProcessTable();
-    for (const memberPid of [pid, ...descendantsOf(pid, table)]) if (!entry.members.has(memberPid)) {
+    for (const memberPid of [pid, ...descendantsOf(pid, table)]) {
       const command = commandLineOf(memberPid), startTime = startTimeOf(memberPid);
-      if (command && startTime) entry.members.set(memberPid, { pid: memberPid, command, startTime });
+      // A launcher that execs another program (Splash's starts its Python server) keeps its pid and start time and changes its command line, so a later look takes the new one. A different start time is a reused pid and is left alone.
+      const known = entry.members.get(memberPid);
+      if (command && startTime && (!known || known.startTime === startTime)) entry.members.set(memberPid, { pid: memberPid, command, startTime });
     }
   };
   refresh();

@@ -883,6 +883,20 @@ test("unaccounted Stack memory unloads once after two minutes and resolves below
   await dog.tick(); expect(listHealth().map((item) => item.code)).not.toContain("memory-unaccounted");
 });
 
+test("chat filling the Metal budget it was launched with is not unaccounted memory", async () => {
+  __setGovernorTuningForTestsOnly({ totalMemoryBytes: TOTAL, freeMemoryBytes: 80 * GB, tier: "p128" });
+  await admit({ id: "chat", kind: "resident", class: "reserved", measuredPeakBytes: 27 * GB, requestedBytes: 27 * GB });
+  const sampler = fakeSampler([row({ pid: 500, ppid: 1, rssBytes: GB }), row({ pid: 501, ppid: 500, ageSeconds: 120, rssBytes: 49 * GB })]);
+  let clock = 1_000_000;
+  const dog = new MemoryWatchdog({ sampler, actions: fakeActions(), now: () => clock, ownPid: 500, kill: () => {}, commandOf: () => null, processMemoryBytes: () => null, chatGuard: async () => ({ pid: 501, uptimeMs: 20 * 60_000, engine: "splash-chat", activeRequests: 0, kind: "spawned" }), chatCapBytes: () => 50 * GB, canary: async () => null });
+  await dog.tick(); clock += 120_000; await dog.tick(); await dog.tick();
+  expect(listHealth().map((item) => item.code)).not.toContain("memory-unaccounted");
+  // Past the budget, what is above it is still reported.
+  sampler.rows = [row({ pid: 500, ppid: 1, rssBytes: GB }), row({ pid: 501, ppid: 500, ageSeconds: 240, rssBytes: 56 * GB })];
+  for (let i = 0; i < 12; i++) { clock += 120_000; await dog.tick(); }
+  expect(listHealth().map((item) => item.code)).toContain("memory-unaccounted");
+});
+
 test("a memory alert left open by an earlier run closes on the first tick when memory is normal", async () => {
   const { raise } = await import("@/lib/health");
   raise({ code: "memory-low", severity: "warning", title: "Memory is low", text: "Old.", cause: "Old." });

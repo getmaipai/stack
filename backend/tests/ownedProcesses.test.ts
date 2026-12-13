@@ -23,4 +23,16 @@ describe("owned process registry", () => {
     expect(finishedSurvivors(Date.now()).map((member) => member.pid)).toEqual([10]);
     expect(finishedSurvivors(Date.now() + 10 * 60_000 + 1)).toEqual([]);
   });
+  test("a launcher that execs another program is still the same owned process", () => {
+    const handle = registerOwned("test-exec", new TreeSnapshot(10));
+    commands.set(10, "python -m server");
+    handle.refresh();
+    expect(ownedPids().has(10)).toBe(true);
+  });
+  test("a reused pid is not adopted by a refresh", () => {
+    const handle = registerOwned("test-reuse", 20);
+    starts.set(20, "later"); commands.set(20, "stranger");
+    handle.refresh();
+    expect(ownedPids().has(20)).toBe(false);
+  });
 });

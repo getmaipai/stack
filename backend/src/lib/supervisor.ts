@@ -2227,6 +2227,9 @@ export async function getProcess(requested: RoleId, modelId?: string): Promise<R
       emitRoleState(role, "ready");
       // The engine started and passed its post-load identity check: a "needs attention" row left by an older failed start is stale, so close it now instead of waiting for the next manual check.
       resolveHealth(`check-role.${role}`);
+      // Both describe an earlier process of this engine: the shrink ladder could not bring it back, or it had grown since it loaded. A Stack restart forgets why they were raised, so only a new start closes them.
+      resolveHealth(`shrink-ladder-restore-failed.${role}`);
+      resolveHealth(`resident-memory-grew.${role}`);
       return started;
     }).catch((error) => {
       if (generation === current.generation) {
@@ -2368,6 +2371,9 @@ export function roleIsStackOwned(requested: RoleId): boolean {
   const current = runtime(processRoleFor(requested));
   return (current.process?.kind === "spawned" || current.process?.kind === "managed") && current.process.pid !== null;
 }
+
+/** Whether the supervisor has a process of its own to start for this role. Video runs as jobs on a generator's workers, so there is no engine to restart. */
+export function roleIsSpawnable(requested: RoleId): boolean { return SPAWNABLE_ROLES.includes(processRoleFor(requested)); }
 
 export function roleCanBeStartedByStack(requested: RoleId): boolean {
   const role = processRoleFor(requested);

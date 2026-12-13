@@ -4,10 +4,10 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { classifyCrash } from "@/lib/crashClassifier";
 import { __resetEventsForTests } from "@/lib/events";
-import { __resetHealthForTests, list as listHealth } from "@/lib/health";
+import { __resetHealthForTests, list as listHealth, raise } from "@/lib/health";
 import { __resetJobsForTests, createJob, finishJob } from "@/lib/jobs";
 import { __resetMemoryStateForTests, setMemoryLevel } from "@/lib/memoryState";
-import { __resetSelfHealForTests, __setSelfHealForTests, __settledForTests, holdSelfHeal, onEngineCrash, selfHealSummary, startSelfHeal, sweepOffline, type Clock } from "@/lib/selfHeal";
+import { __resetSelfHealForTests, __setSelfHealForTests, __settledForTests, holdSelfHeal, onEngineCrash, requestEngineRestart, selfHealSummary, startSelfHeal, sweepOffline, type Clock } from "@/lib/selfHeal";
 import { getProcess, getRoleStatus, reportEngineExit, resetSupervisorForTests, restartRole, scriptedProcess, setSupervisorFactoryForTests, type EngineExit, type RoleProcess } from "@/lib/supervisor";
 import type { RoleId } from "@/roles";
 
@@ -291,4 +291,23 @@ test("a canary's restart request recycles a live engine, counts as one failure, 
   for (let i = 0; i < 3; i++) { await crash("chat"); await fire(); }
   await crash("chat");
   expect(await requestEngineRestart("chat", "x")).toMatchObject({ accepted: false });
+});
+
+test("a start that succeeds closes the warnings an earlier run left about that engine", async () => {
+  for (const code of ["shrink-ladder-restore-failed.tts", "resident-memory-grew.tts"]) raise({ code, severity: "warning", title: "Old", text: "Old.", cause: "Old." });
+  await getProcess("tts");
+  expect(listHealth().map((item) => item.code)).toEqual([]);
+});
+
+test("a health check cannot ask to restart a role the Stack has no engine to start", async () => {
+  const answer = await requestEngineRestart("video", "the Mac's graphics compiler stopped answering");
+  expect(answer.accepted).toBe(false);
+  expect(crashItem("video")).toBeUndefined();
+  expect(pending()).toHaveLength(0);
+});
+
+test("self-heal drops a crash warning for a role no engine is started for", () => {
+  raise({ code: "engine.crashed.video", severity: "error", title: "Old", text: "Old.", cause: "Old." });
+  startSelfHeal(); timers = [];
+  expect(crashItem("video")).toBeUndefined();
 });

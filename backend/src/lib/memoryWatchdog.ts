@@ -361,6 +361,8 @@ export class MemoryWatchdog {
   private hostFaultRaised = false;
   private metalFaultRaised = false;
   private restartLimitRaised = false;
+  /** The Metal budget the running Splash chat was launched with. */
+  private chatBudget: { pid: number; bytes: number } | null = null;
   private chatStartedObservedAt: number | null = null;
   private quietSince: number | null = null;
 
@@ -462,7 +464,7 @@ export class MemoryWatchdog {
   private async chatGuardTick(): Promise<void> {
     const process = await this.chatGuard();
     if (!process.pid || process.kind !== "spawned" || process.engine !== "splash-chat" || process.uptimeMs === null) {
-      this.overCeilingLooks = 0; this.chatStartedObservedAt = null; this.quietSince = null; return;
+      this.overCeilingLooks = 0; this.chatStartedObservedAt = null; this.quietSince = null; this.chatBudget = null; return;
     }
     const startedAt = this.now() - process.uptimeMs;
     if (this.chatStartedObservedAt !== null && this.chatStartedObservedAt !== startedAt) {
@@ -472,6 +474,7 @@ export class MemoryWatchdog {
     this.chatStartedObservedAt = startedAt;
     const row = this.rows.find((candidate) => candidate.pid === process.pid);
     const cap = await this.chatCapBytes();
+    this.chatBudget = cap ? { pid: process.pid, bytes: cap } : null;
     if (this.metalFaultRaised) {
       const recoveryFault = await this.canary();
       if (recoveryFault) return;
@@ -769,11 +772,18 @@ export class MemoryWatchdog {
     const report = this.report();
     // The Stack's own process (its database, caches and KV bookkeeping) is a standing baseline, not a leak: only memory above it counts.
     const ownBytes = this.rows.find((row) => row.pid === this.ownPid)?.rssBytes ?? 0;
-    const bytes = Math.max(0, report.stack.unaccounted_bytes - ownBytes);
+    const loaded = [...getGovernorStatus().loaded];
+    // Splash fills the budget it was launched with, and the ledger may hold chat at its smaller measured peak (the pinned chat model: 29 GB measured, 50 GB budget). Growth inside that budget is chat's own, not memory nothing accounts for (22.8 GB on the live hub, 2026-11-01 to 2026-12-12).
+    const budget = this.chatBudget;
+    const chatTree = budget ? descendantsOf(this.rows, [budget.pid]) : null;
+    const chatBytes = budget && chatTree ? this.rows.filter((row) => row.pid === budget.pid || chatTree.has(row.pid)).reduce((total, row) => total + row.rssBytes, 0) : 0;
+    const chatPeak = loaded.find((item) => item.id === PRIMARY_ROLE)?.peakBytes;
+    const chatExpected = budget && chatPeak !== undefined ? Math.max(0, Math.min(chatBytes, budget.bytes) - chatPeak) : 0;
+    const bytes = Math.max(0, report.stack.unaccounted_bytes - ownBytes - chatExpected);
     const registered = ownedPids();
     const biggest = report.stack.processes.filter((row) => row.pid !== this.ownPid && !registered.has(row.pid))[0];
     // The ledger already knows which loaded item grew past what it was admitted for; name it first, because that is the usual cause (the coding engine grew 9.5 GB past its estimate on the live hub, 2026-11-30).
-    const grown = [...getGovernorStatus().loaded].map((item) => ({ id: item.id, over: (item.liveBytes ?? 0) - item.peakBytes })).filter((item) => item.over > GB).sort((a, b) => b.over - a.over)[0];
+    const grown = loaded.map((item) => ({ id: item.id, over: (item.liveBytes ?? 0) - item.peakBytes - (item.id === PRIMARY_ROLE ? chatExpected : 0) })).filter((item) => item.over > GB).sort((a, b) => b.over - a.over)[0];
     const now = this.now();
     if (bytes > 4 * GB) {
       this.unaccountedSince ??= now;

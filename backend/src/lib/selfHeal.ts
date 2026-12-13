@@ -14,7 +14,7 @@
 // item, the engine state the chat pause reads, and a short event record
 // (GET /stack/v1/engines/self-heal) Home turns into one Notification and
 // the Status page's crash counts.
-import { HEAVY_ROLE, PICTURE_READER_ROLE } from "@/roles";
+import { HEAVY_ROLE, PICTURE_READER_ROLE, ROLE_IDS } from "@/roles";
 import { eq } from "drizzle-orm";
 import { db } from "@/db";
 import { meta } from "@/db/schema";
@@ -26,7 +26,7 @@ import { isMemoryWaitReason } from "@/lib/admission";
 import { classifyCrash, HOST_FAULT_VERDICT, isHostFault, type CrashVerdict } from "@/lib/crashClassifier";
 import { getRunState } from "@/lib/governor";
 import { settingValues } from "@/settings";
-import { healStart, recycleRole, residentStartBlocker, isStoppingAll, offlineRolesWithoutProcess, roleGeneration, roleHasProcess, roleManuallyStopped, setCrashListener, setRestartListener, type CrashReport } from "@/lib/supervisor";
+import { healStart, recycleRole, residentStartBlocker, isStoppingAll, offlineRolesWithoutProcess, roleGeneration, roleIsSpawnable, roleHasProcess, roleManuallyStopped, setCrashListener, setRestartListener, type CrashReport } from "@/lib/supervisor";
 import type { RoleId } from "@/roles";
 
 export const SELF_HEAL_RULES = {
@@ -284,6 +284,8 @@ async function attempt(role: RoleId): Promise<void> {
  * waits for installs and low memory, and is refused (accepted false) when the circuit is open or self-heal is off. */
 export async function requestEngineRestart(role: RoleId, reason: string): Promise<{ accepted: boolean; why: string | null }> {
   if (!selfHealEnabled()) return { accepted: false, why: "Self-heal is turned off." };
+  // A restart of a role with no process of its own can only fail, and each failure counts toward "keeps stopping" (video, 2026-12-04).
+  if (!roleIsSpawnable(role)) return { accepted: false, why: `The Stack has no engine of its own to restart for ${role}.` };
   const heal = state(role);
   if (heal.open) return { accepted: false, why: "The engine stopped too often and the Stack stopped restarting it; use Restart engine in Repairs." };
   if (heal.cancel || heal.attempting) return { accepted: false, why: "A restart of this engine is already pending." };
@@ -328,6 +330,7 @@ let stopSweep: (() => void) | null = null;
 /** Starts the controller: the crash and restart hooks, a first look at
  * startup, and the sweep. Returns the stop. */
 export function startSelfHeal(): () => void {
+  for (const role of ROLE_IDS) if (!roleIsSpawnable(role)) resolveHealth(itemCode(role));
   setCrashListener(onEngineCrash);
   setRestartListener(onManualRestart);
   const loop = (): void => { sweepOffline(); stopSweep = clock.after(rules.sweepMs, loop); };

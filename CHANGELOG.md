@@ -10,6 +10,8 @@ is published yet. This file tracks what either picks up.
 ## [Unreleased]
 
 ### Next release
+**Warnings that stayed up after the problem was gone (2026-12-13).** Starting an engine now closes its older "did not come back after a big job" and "using more memory than when it loaded" warnings. A health check can no longer ask to restart video, which has no engine of its own, so it stops reporting "keeps stopping". Chat filling the memory budget it was started with is no longer reported as unaccounted memory, and the Stack now recognizes Splash's Python server as its own.
+
 **Qwen4 only (2026-12-08).** Removed the Flash Next 177B, Huihui Qwen3.6 35B, Qwen3.6 35B, Huihui Qwen3.8 27B and Qwen3.8 27B coding models and their drafts and projectors from the catalog (they are in the retired list, so Tidy frees an upgraded machine's copies), and removed the Home coding mode (`/stack/v1/coding/mode`, `stack.engines.coding.home_mode`) and the Max level of chat and coding. Coding rides Qwen4's chat lanes.
 
 
