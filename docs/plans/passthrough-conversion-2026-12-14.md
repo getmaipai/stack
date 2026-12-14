@@ -48,7 +48,7 @@ Each is pinned by revision and checksum, downloaded on demand, never vendored.
 
 | Part | Used for | Licence |
 |---|---|---|
-| Robust Video Matting, ResNet-50 | matte | GPL-3.0 |
+| RVM, ResNet-50 (PeterL1n) | matte | GPL-3.0 |
 | MatAnyone 2 | cleaner matte for 2D sources | NTU S-Lab 1.0, non-commercial only |
 | Depth Anything V2 Large | 2D to 3D | CC-BY-NC-4.0, non-commercial only |
 | Depth Anything V2 Small | lighter option | Apache-2.0 |
