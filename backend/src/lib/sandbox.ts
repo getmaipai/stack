@@ -46,6 +46,40 @@ export type ContainerRunner = (args: string[], options?: { timeoutMs?: number })
 export type ExecChunk = { stream: "stdout" | "stderr"; text: string } | { exit: number };
 /** Runs one `container` call and streams its output; ends with {exit}. Aborting the signal kills the whole process group. Tests pass a fake. */
 export type ContainerStreamer = (args: string[], signal: AbortSignal) => AsyncIterable<ExecChunk>;
+
+/** A spawned process with pipes, as the terminal needs: writable stdin, readable stdout, kill and exit. Tests pass a fake. */
+export interface SpawnedProcess {
+  readonly stdin: { write(data: Uint8Array): void; end(): void };
+  readonly stdout: AsyncIterable<Uint8Array>;
+  kill(signal?: string | number): void;
+  readonly exited: Promise<number>;
+}
+/** Spawns one `container` call as a live process whose stdin stays open. Tests pass a fake. */
+export type ProcessSpawner = (args: string[]) => SpawnedProcess;
+
+export const realSpawner: ProcessSpawner = (args) => {
+  const bin = process.env.STACK_CONTAINER_BIN ?? "/opt/homebrew/bin/container";
+  const child = spawn(bin, args, { stdio: ["pipe", "pipe", "pipe"] });
+  return {
+    stdin: { write: (data) => { if (child.stdin && !child.stdin.destroyed) child.stdin.write(data); }, end: () => { child.stdin?.end(); } },
+    stdout: child.stdout!,
+    kill: (signal) => { try { child.kill((signal ?? "SIGKILL") as unknown as NodeJS.Signals); } catch { /* already gone */ } },
+    exited: new Promise((resolve) => { child.on("close", (code, sig) => resolve(code ?? (sig ? 137 : 1))); }),
+  };
+};
+
+/** The tmux session every terminal attach shares, so a second attach lands in the same shell with its scrollback. */
+export const TERMINAL_SESSION = "maipai-term";
+
+/** One attached terminal. `write` sends raw keystroke bytes; `onData` delivers screen output; `close` kills only the attach process,
+ * so tmux keeps the shell and its scrollback for the next attach. */
+export interface TerminalSession {
+  write(data: Uint8Array): void;
+  resize(cols: number, rows: number): Promise<void>;
+  onData(cb: (data: Uint8Array) => void): void;
+  onExit(cb: (code: number) => void): void;
+  close(): void;
+}
 export interface ExecRequest { argv: string[]; cwd?: string; env?: Record<string, string> }
 export interface SnapshotInfo { id: string; files: number }
 export const LOCK_MARKER = "/run/sandbox-lock-ok";
@@ -100,6 +134,12 @@ export const machineName = (id: string): string => `${MACHINE_PREFIX}${id}`;
 export const clamp = (value: number | undefined, fallback: number, min: number, max: number): number => {
   const n = value === undefined || !Number.isFinite(value) ? fallback : Math.round(value);
   return Math.min(max, Math.max(min, n));
+};
+/** A terminal dimension: a whole number inside the range, or an invalid_request refusal. */
+const checkTermSize = (value: unknown, min: number, max: number, what: string): number => {
+  const n = typeof value === "number" && Number.isFinite(value) ? Math.round(value) : Number.NaN;
+  if (!Number.isInteger(n) || n < min || n > max) throw new SandboxError("invalid_request", `The terminal ${what} must be a whole number from ${min} to ${max}.`);
+  return n;
 };
 
 export const defaultConfig = (codingRoot: string): SandboxConfig => ({
@@ -164,7 +204,7 @@ export class SandboxService {
   private networkReady = false;
   private gateway: string | undefined;
 
-  constructor(private readonly run: ContainerRunner, readonly config: SandboxConfig, private readonly now: () => number = Date.now, private readonly stream: ContainerStreamer = realStreamer) { this.gateway = config.gatewayAddress; }
+  constructor(private readonly run: ContainerRunner, readonly config: SandboxConfig, private readonly now: () => number = Date.now, private readonly stream: ContainerStreamer = realStreamer, private readonly spawnProc: ProcessSpawner = realSpawner) { this.gateway = config.gatewayAddress; }
 
   /** The workspace after every check: absolute, an existing folder, strictly inside the coding root (links resolved), no characters that
    * could add options to the mount. Throws `bad_workspace`. */
@@ -361,6 +401,47 @@ export class SandboxService {
       try { for await (const chunk of stream(args, signal)) { touch(); yield chunk; } }
       finally { if (signal.aborted) await killInMachine(); else await run(["exec", "--user", "agent", machine, "rm", "-f", pidFile]).catch(() => undefined); }
     })();
+  }
+
+  /** Attaches a terminal to the machine's shared tmux session, as the unprivileged user and in the workspace, with the same rules as exec.
+   * The initial size is applied through the runner; `close` kills only the attach process, so tmux keeps the shell for the next attach. */
+  async terminal(id: string, size: { cols: number; rows: number }): Promise<TerminalSession> {
+    const cols = checkTermSize(size?.cols, 20, 500, "columns");
+    const rows = checkTermSize(size?.rows, 5, 200, "rows");
+    const entry = await this.needLocked(id);
+    const machine = entry.machine;
+    const proc = this.spawnProc(["exec", "--interactive", "--tty", "--user", "agent", "--workdir", WORKSPACE_MOUNT, machine, "tmux", "new-session", "-A", "-s", TERMINAL_SESSION]);
+    const dataCallbacks: Array<(data: Uint8Array) => void> = [];
+    const exitCallbacks: Array<(code: number) => void> = [];
+    let buffered: Uint8Array[] = [];
+    let ended = false; let exitCode = 0;
+    void (async () => {
+      try { for await (const chunk of proc.stdout) { if (dataCallbacks.length === 0) { if (buffered.length < 1024) buffered.push(chunk); } else for (const cb of dataCallbacks) cb(chunk); } }
+      catch { /* the stream ended */ }
+      exitCode = await proc.exited.catch(() => 1);
+      ended = true;
+      for (const cb of exitCallbacks) cb(exitCode);
+    })();
+    const run = this.run;
+    // The session may take a moment to exist, so the first resize tries a few times before giving up quietly.
+    const resizeArgs = (c: number, r: number): string[] => ["exec", "--user", "agent", machine, "tmux", "resize-window", "-t", TERMINAL_SESSION, "-x", String(c), "-y", String(r)];
+    for (let attempt = 0; attempt < 10; attempt++) {
+      const result = await run(resizeArgs(cols, rows));
+      if (result.code === 0) break;
+      await Bun.sleep(50);
+    }
+    return {
+      write(data) { if (!ended) proc.stdin.write(data); },
+      async resize(nextCols, nextRows) {
+        const c = checkTermSize(nextCols, 20, 500, "columns");
+        const r = checkTermSize(nextRows, 5, 200, "rows");
+        const result = await run(resizeArgs(c, r));
+        if (result.code !== 0) throw new Error(`The terminal window did not resize (${tail(result.stderr || result.stdout) || "no message"}). Check that the tmux session is running.`);
+      },
+      onData(cb) { dataCallbacks.push(cb); const held = buffered; buffered = []; for (const chunk of held) cb(chunk); },
+      onExit(cb) { exitCallbacks.push(cb); if (ended) cb(exitCode); },
+      close() { proc.kill("SIGKILL"); },
+    };
   }
 
   private snapshotRoot(): string { return this.config.snapshotRoot ?? join(this.config.codingRoot, ".snapshots"); }
