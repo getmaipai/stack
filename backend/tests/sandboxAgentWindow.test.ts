@@ -102,7 +102,7 @@ test("the default window is the plain shell, unchanged", async () => {
   await service.create({ id: "sess-agw01", workspace: work });
   const { socket } = await open("sess-agw01");
   await settle();
-  expect(spawnArgs[0]).toEqual(["exec", "--interactive", "--tty", "--user", "agent", "--workdir", "/workspace", `${MACHINE_PREFIX}sess-agw01`, "tmux", "new-session", "-A", "-s", "maipai-term", ";", "set-option", "-g", "status", "off"]);
+  expect(spawnArgs[0]).toEqual(["exec", "--interactive", "--tty", "--user", "agent", "--workdir", "/workspace", `${MACHINE_PREFIX}sess-agw01`, "tmux", "-u", "new-session", "-A", "-s", "maipai-term", ";", "set-option", "-g", "status", "off"]);
   expect(service.get("sess-agw01").driver).toBe("agent");
   socket.close();
 });

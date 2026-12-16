@@ -96,7 +96,7 @@ test("keystrokes written over the socket come back as binary frames containing t
   await settle();
   expect(frames.some((f) => f.binary && new TextDecoder().decode(f.data).includes("hi"))).toBe(true);
   // The attach runs tmux in the workspace as the unprivileged user, exactly as exec does.
-  expect(spawnArgs[0]).toEqual(["exec", "--interactive", "--tty", "--user", "agent", "--workdir", "/workspace", `${MACHINE_PREFIX}sess-term01`, "tmux", "new-session", "-A", "-s", "maipai-term", ";", "set-option", "-g", "status", "off"]);
+  expect(spawnArgs[0]).toEqual(["exec", "--interactive", "--tty", "--user", "agent", "--workdir", "/workspace", `${MACHINE_PREFIX}sess-term01`, "tmux", "-u", "new-session", "-A", "-s", "maipai-term", ";", "set-option", "-g", "status", "off"]);
   socket.close();
 });
 

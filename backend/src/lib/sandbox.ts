@@ -471,13 +471,13 @@ export class SandboxService {
     const entry = await this.needLocked(id);
     const machine = entry.machine;
     const session = window === "agent" ? AGENT_SESSION : TERMINAL_SESSION;
-    let launch: string[] = ["tmux", "new-session", "-A", "-s", session, ";", "set-option", "-g", "status", "off"];
+    let launch: string[] = ["tmux", "-u", "new-session", "-A", "-s", session, ";", "set-option", "-g", "status", "off"];
     if (window === "agent") {
       // The config was supplied before attaching (POST /agent-window); tmux hands it to the agent by name, so the key rides in no argument.
       // The agent is the window's own command, so the session ends when the agent does.
       const ready = await this.run(["exec", "--user", "agent", machine, "test", "-s", AGENT_CONFIG_PATH]);
       if (ready.code !== 0) throw new SandboxError("invalid_request", "No agent config is in the machine. Post the config to /agent-window first, then open the agent window again.");
-      launch = ["tmux", "new-session", "-A", "-s", session, "-e", `OPENCODE_CONFIG=${AGENT_CONFIG_PATH}`, "opencode", ";", "set-option", "-g", "status", "off"];
+      launch = ["tmux", "-u", "new-session", "-A", "-s", session, "-e", `OPENCODE_CONFIG=${AGENT_CONFIG_PATH}`, "opencode", ";", "set-option", "-g", "status", "off"];
     }
     const proc = this.spawnProc(["exec", "--interactive", "--tty", "--user", "agent", "--workdir", WORKSPACE_MOUNT, machine, ...launch]);
     proc.resize?.(cols, rows);
