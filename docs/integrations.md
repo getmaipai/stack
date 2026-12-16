@@ -151,6 +151,7 @@ OpenAI-shaped, so an existing client library works unchanged.
 | `POST /v1/messages` | `coding` | Anthropic Messages, served natively by the coding engine (llama-server b12589): `stream: true` is the engine's SSE bytes unchanged, with `tool_use` and `tool_result` blocks, thinking blocks, usage and stop reasons. The Stack drops client sampling, bounds `thinking.budget_tokens` by `stack.engines.coding.thinking_budget_ceiling`, and translates nothing. `model` is `coding` or the coding model's id. |
 | `POST /v1/messages/count_tokens` | `coding` | Anthropic token count, the engine's own, unchanged. |
 | `POST /v1/responses` | `coding` | OpenAI Responses, served natively by the coding engine (no `previous_response_id`: the engine refuses it). Same sampling and thinking rules as above. A wire the engine does not serve answers `501` with a sentence saying what to use, without starting the engine. |
+| `POST /v1/classify` | `chat` | one label from a fixed set for a piece of text; see "Classify" below |
 | `POST /v1/embeddings` | `embed` | embeddings |
 | `POST /v1/audio/transcriptions` | `stt` | transcription (multipart audio) |
 | `POST /v1/audio/speaker-embedding` | `stt` | short-clip speaker embedding |
@@ -167,6 +168,18 @@ OpenAI-shaped, so an existing client library works unchanged.
 | `POST /v1/audio/voice-convert` | `music` | the job API with a wait; converts a vocal toward a reference voice |
 | `POST /v1/audio/align` | `music` | the job API with a wait; known lyrics plus a song in, one `{ t, end, text }` per word out (MMS forced aligner); see "Lyric timing" below |
 | `GET /v1/models` | all | role ids plus installed model ids in OpenAI's list shape; `?role=coding` lists only the coding role's served model with `context_length` and `thinking_budget_ceiling` (an empty list when none is installed; never starts the engine) |
+
+**Classify (`POST /v1/classify`).** Send `{ "set": "mail_worth", "text": "..." }`
+(1 to 20000 characters) and get `{ "label": "alert" }` back, where the label is
+one of the set's labels (`alert`, `digest`, `silent` for `mail_worth`). The chat
+role sorts the message into exactly one label: a strict JSON schema constrains
+the answer, sampling sits at temperature 0 with thinking off, and the message is
+passed to the engine as data, never instructions. An unknown set or empty text
+is a 400 before the engine is touched. A bad or unknown model answer, or an
+engine status that is not 200, is a 502 with code `bad_label`; no ready chat
+engine is the usual 503 with `offline_reason`; anything else is a 502 with code
+`classify_failed`. No error carries a `label`, so the caller treats any error as
+`digest` and keeps going.
 
 The request's common fields are spec `RoleRequest`: `model` carries a
 role id (`"chat"`) or an installed model id. An installed model id on a
@@ -219,6 +232,16 @@ curl -s http://127.0.0.1:8770/stack/v1/health | jq '.items[] | {code, severity, 
 ```
 
 Each item has one fix action that Home renders as a button.
+
+## Classification (`POST /v1/classify`, CLASSIFY-ROUTE-01)
+
+Ask the chat role for one label of a fixed set, for background triage of mail the person sent.
+
+```bash
+curl -s http://127.0.0.1:8770/v1/classify -H 'content-type: application/json' -d '{"set":"mail_worth","text":"Pickup moved to Thursday."}'
+```
+
+The body is `{ "set": "mail_worth", "text": string }` (1 to 20000 chars); anything else in the body is refused with 400. The reply is `{ "label": "alert" | "digest" | "silent" }` with the three identity headers, from the engine that answered. Errors never carry a `label`: an unknown set or empty text is 400; a bad or unknown model answer or an engine error status is 502 `bad_label`; no ready chat engine is 503 with `offline_reason`; anything else is 502 `classify_failed`. The caller treats any error as `digest`, so a failed classification still lands in the daily summary instead of being lost.
 
 ## The control API (`/stack/v1/*`)
 
