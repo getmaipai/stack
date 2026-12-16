@@ -48,6 +48,8 @@ export type ImageToolOperation = typeof IMAGE_TOOLS_OPERATIONS[number] | typeof 
 export const IMAGE_TOOL_MODEL_IDS = { isnet: "image-tool-isnet-general", lama: "image-tool-lama-big", esrgan: "image-tool-realesrgan-general-x4v3", depth: "image-tool-depth-anything-v2-small" } as const;
 export const LOOK_MODEL_ID = "image-tool-yolox-nano";
 export const LOOK_ALL_MODEL_ID = "image-tool-yolox-s";
+/** PLACE-01: the place fingerprint model; installed with Look (component tool-look). */
+export const PLACE_MODEL_ID = "image-tool-dinov2-base";
 /** What the worker holds at its largest (IS-Net on CPU peaked at 3.2 GB in the bench, plus the decoded picture), asked of the governor while the worker lives. */
 export const IMAGE_TOOLS_ESTIMATED_BYTES = 4 * 1_073_741_824;
 /** Megapixels each tool accepts; the worker enforces them and says them in words. Mirrored here so the status route and the docs state them once. */

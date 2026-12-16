@@ -257,6 +257,10 @@
       "download_bytes": 4265146304,
       "installed_bytes": 4265146304
     },
+    "image-tool-dinov2-base": {
+      "download_bytes": 346627111,
+      "installed_bytes": 346627111
+    },
     "image-tool-isnet-general": {
       "download_bytes": 176149806,
       "installed_bytes": 176149806

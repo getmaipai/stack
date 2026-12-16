@@ -434,6 +434,9 @@ export const STACK_IMAGE_TOOL_MODELS: CatalogModelLike[] = [
   imageToolPin("image-tool-lama-big", "tool-lama", "Carve/LaMa-ONNX", "c3c0c9e468934d62e79c329e35d82dd09ff8c444", "lama_fp32.onnx", "Apache-2.0", "1faef5301d78db7dda502fe59966957ec4b79dd64e16f03ed96913c7a4eb68d6", 208_044_816, 2_000_000_000),
   imageToolPin("image-tool-realesrgan-general-x4v3", "tool-realesrgan", "Heliosoph/realesrgan-onnx", "488e5dda07333179f229a6205d92135eea4c25e9", "realesr-general-x4v3.onnx", "BSD-3-Clause", "09b757accd747d7e423c1d352b3e8f23e77cc5742d04bae958d4eb8082b76fa4", 4_871_181, 1_500_000_000),
   imageToolPin("image-tool-depth-anything-v2-small", "tool-depth", "onnx-community/depth-anything-v2-small", "4472b7362082ad9968fee890ca0f1e5aca36b93d", "onnx/model.onnx", "Apache-2.0", "afb6a5c28f3b6bf1618c6e43f02073ef9dfdc70e937502d51603e57b0a1df10c", 99_060_839, 1_500_000_000),
+  // PLACE-01: the place fingerprint. DINOv2 base (Meta, Apache-2.0: facebook/dinov2-base) as the ONNX export in onnx-community, exact revision and
+  // checksum measured 2026-12-15. It rides with Look: Look finds the things in a picture, this says whether two pictures show the same place or thing.
+  imageToolPin("image-tool-dinov2-base", "tool-look", "onnx-community/dinov2-base", "31ef06cac16d5d301c5930d147002a058c85a5e4", "onnx/model.onnx", "Apache-2.0", "320d1012a6fc65b101fc85ca30ee7a47b2e4f6a2e8bd78fb9d7036def0e30cb0", 346_627_111, 553_000_000),
 ];
 
 // TALK-06: exact upstream files at the supplied model revision. The model

@@ -6,25 +6,25 @@
   "installer": {
     "p16.required_free_bytes": 49212854796,
     "p16.minimum_required_free_bytes": 12033272637,
-    "p16.everything_required_free_bytes": 68032777039,
+    "p16.everything_required_free_bytes": 68448729572,
     "p16.needed_bytes": 41805018799,
     "p16.home_required_free_bytes": 3176323277,
     "p16.ai_required_free_bytes": 46036531519,
     "p32.required_free_bytes": 52209591103,
     "p32.minimum_required_free_bytes": 15030008945,
-    "p32.everything_required_free_bytes": 82730196254,
+    "p32.everything_required_free_bytes": 83146148787,
     "p32.needed_bytes": 44302299055,
     "p32.home_required_free_bytes": 3176323277,
     "p32.ai_required_free_bytes": 49033267826,
     "p64.required_free_bytes": 171001498367,
     "p64.minimum_required_free_bytes": 37445360338,
-    "p64.everything_required_free_bytes": 267723890297,
+    "p64.everything_required_free_bytes": 268139842830,
     "p64.needed_bytes": 143645471051,
     "p64.home_required_free_bytes": 3176323277,
     "p64.ai_required_free_bytes": 167825175091,
     "p128.required_free_bytes": 221620553158,
     "p128.minimum_required_free_bytes": 89032981518,
-    "p128.everything_required_free_bytes": 648632681838,
+    "p128.everything_required_free_bytes": 649048634372,
     "p128.needed_bytes": 185740224182,
     "p128.home_required_free_bytes": 3176323277,
     "p128.ai_required_free_bytes": 218444229881
@@ -167,16 +167,17 @@
         {
           "id": "tool-look",
           "label": "Look",
-          "note": "Names household objects, wall colour and light in a picture.",
+          "note": "Names household objects, wall colour and light in a picture, and fingerprints a picture so a place can be recognized again.",
           "kind": "model",
           "need": "optional",
           "selectable": true,
-          "download_bytes": 39517409,
-          "installed_bytes": 39517409,
+          "download_bytes": 386144520,
+          "installed_bytes": 386144520,
           "peak_temp_bytes": 0,
           "model_ids": [
             "image-tool-yolox-nano",
-            "image-tool-yolox-s"
+            "image-tool-yolox-s",
+            "image-tool-dinov2-base"
           ],
           "engines": [
             "engine:image-tools",
@@ -563,11 +564,11 @@
         "required_free_bytes": 12033272637
       },
       "everything": {
-        "download_bytes": 43691047178,
-        "installed_bytes": 48864115184,
+        "download_bytes": 44037674289,
+        "installed_bytes": 49210742295,
         "peak_temp_bytes": 9395838818,
-        "needed_bytes": 58259954002,
-        "required_free_bytes": 68032777039
+        "needed_bytes": 58606581113,
+        "required_free_bytes": 68448729572
       },
       "measured_on": "2026-10-17",
       "default_selected": [
@@ -770,16 +771,17 @@
         {
           "id": "tool-look",
           "label": "Look",
-          "note": "Names household objects, wall colour and light in a picture.",
+          "note": "Names household objects, wall colour and light in a picture, and fingerprints a picture so a place can be recognized again.",
           "kind": "model",
           "need": "optional",
           "selectable": true,
-          "download_bytes": 39517409,
-          "installed_bytes": 39517409,
+          "download_bytes": 386144520,
+          "installed_bytes": 386144520,
           "peak_temp_bytes": 0,
           "model_ids": [
             "image-tool-yolox-nano",
-            "image-tool-yolox-s"
+            "image-tool-yolox-s",
+            "image-tool-dinov2-base"
           ],
           "engines": [
             "engine:image-tools",
@@ -1222,11 +1224,11 @@
         "required_free_bytes": 15030008945
       },
       "everything": {
-        "download_bytes": 54948982600,
-        "installed_bytes": 60698794307,
+        "download_bytes": 55295609711,
+        "installed_bytes": 61045421418,
         "peak_temp_bytes": 9891643085,
-        "needed_bytes": 70590437392,
-        "required_free_bytes": 82730196254
+        "needed_bytes": 70937064503,
+        "required_free_bytes": 83146148787
       },
       "measured_on": "2026-10-17",
       "default_selected": [
@@ -1511,16 +1513,17 @@
         {
           "id": "tool-look",
           "label": "Look",
-          "note": "Names household objects, wall colour and light in a picture.",
+          "note": "Names household objects, wall colour and light in a picture, and fingerprints a picture so a place can be recognized again.",
           "kind": "model",
           "need": "optional",
           "selectable": true,
-          "download_bytes": 39517409,
-          "installed_bytes": 39517409,
+          "download_bytes": 386144520,
+          "installed_bytes": 386144520,
           "peak_temp_bytes": 0,
           "model_ids": [
             "image-tool-yolox-nano",
-            "image-tool-yolox-s"
+            "image-tool-yolox-s",
+            "image-tool-dinov2-base"
           ],
           "engines": [
             "engine:image-tools",
@@ -2315,11 +2318,11 @@
         "required_free_bytes": 37445360338
       },
       "everything": {
-        "download_bytes": 204939604116,
-        "installed_bytes": 212248126299,
+        "download_bytes": 205286231227,
+        "installed_bytes": 212594753410,
         "peak_temp_bytes": 13026138738,
-        "needed_bytes": 225274265037,
-        "required_free_bytes": 267723890297
+        "needed_bytes": 225620892148,
+        "required_free_bytes": 268139842830
       },
       "measured_on": "2026-10-17",
       "default_selected": [
@@ -2577,16 +2580,17 @@
         {
           "id": "tool-look",
           "label": "Look",
-          "note": "Names household objects, wall colour and light in a picture.",
+          "note": "Names household objects, wall colour and light in a picture, and fingerprints a picture so a place can be recognized again.",
           "kind": "model",
           "need": "optional",
           "selectable": true,
-          "download_bytes": 39517409,
-          "installed_bytes": 39517409,
+          "download_bytes": 386144520,
+          "installed_bytes": 386144520,
           "peak_temp_bytes": 0,
           "model_ids": [
             "image-tool-yolox-nano",
-            "image-tool-yolox-s"
+            "image-tool-yolox-s",
+            "image-tool-dinov2-base"
           ],
           "engines": [
             "engine:image-tools",
@@ -3654,11 +3658,11 @@
         "required_free_bytes": 89032981518
       },
       "everything": {
-        "download_bytes": 520059834754,
-        "installed_bytes": 528978225215,
+        "download_bytes": 520406461865,
+        "installed_bytes": 529324852326,
         "peak_temp_bytes": 13858811580,
-        "needed_bytes": 542837036795,
-        "required_free_bytes": 648632681838
+        "needed_bytes": 543183663906,
+        "required_free_bytes": 649048634372
       },
       "measured_on": "2026-10-17",
       "default_selected": [

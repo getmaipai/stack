@@ -6696,6 +6696,220 @@
         }
       }
     },
+    "/v1/images/places/fingerprint": {
+      "post": {
+        "tags": [
+          "Roles"
+        ],
+        "summary": "Fingerprint one picture so a place or a thing can be recognized again, in memory only",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "image": {
+                    "type": "string",
+                    "format": "binary"
+                  },
+                  "source": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200,
+                    "description": "Which camera this picture is from (a robot's device id). Only a key for the per minute limit."
+                  },
+                  "box": {
+                    "type": "string",
+                    "description": "One box as [left, top, right, bottom] fractions of the picture, like [0.1,0.2,0.5,0.6]."
+                  },
+                  "masks": {
+                    "type": "string",
+                    "description": "Up to 16 masks, each as [left, top, right, bottom] fractions of the picture."
+                  }
+                },
+                "required": [
+                  "image",
+                  "source"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The fingerprint vector, its length and what it cost. Nothing is stored but counts; ask again for a new fingerprint.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "vector_b64": {
+                      "type": "string"
+                    },
+                    "dims": {
+                      "type": "integer"
+                    },
+                    "model": {
+                      "type": "string"
+                    },
+                    "cost": {
+                      "type": "object",
+                      "properties": {
+                        "ms": {
+                          "type": "number"
+                        }
+                      },
+                      "required": [
+                        "ms"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "vector_b64",
+                    "dims",
+                    "model",
+                    "cost"
+                  ]
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The picture is over 4 MB.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error",
+                    "code"
+                  ]
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Not a complete JPEG.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error",
+                    "code"
+                  ]
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "A box or mask is wrong, or box/masks is not JSON.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error",
+                    "code"
+                  ]
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "More than 60 pictures a minute from one source.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error",
+                    "code"
+                  ]
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Place failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error",
+                    "code"
+                  ]
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The place fingerprint model is not installed, not enough memory, or this computer cannot run it.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error",
+                    "code"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/videos/generations": {
       "post": {
         "tags": [
