@@ -9,10 +9,12 @@ import { serveOptions } from "@/daemon";
 import { MACHINE_PREFIX, SandboxService, setSandboxServiceForTests, type ContainerRunner, type ExecChunk, type ProcessSpawner, type SandboxConfig, type SpawnedProcess } from "@/lib/sandbox";
 import { homeViewToken } from "@/lib/adultView";
 
+let slowAttach = false;
 let root: string; let work: string; let calls: string[][]; let machines: Map<string, string>; let lockOk: boolean; let now: number; let networks: string[];
 
 const fake: ContainerRunner = async (args) => {
   calls.push(args);
+  if (slowAttach && args.includes("resize-window") && args.includes("80")) await Bun.sleep(60);
   const [a, b] = args;
   if (a === "network" && b === "list") return { code: 0, stdout: JSON.stringify(networks.map((id) => ({ id }))), stderr: "" };
   if (a === "network" && b === "create") { networks.push(args.at(-1)!); return { code: 0, stdout: "", stderr: "" }; }
@@ -61,7 +63,7 @@ const make = () => new SandboxService(fake, config(), () => now, undefined, fake
 const servers: Array<{ stop(force?: boolean): void }> = [];
 beforeEach(() => {
   root = mkdtempSync(join(tmpdir(), "sbx-term-")); work = join(root, "person", "session", "work"); mkdirSync(work, { recursive: true });
-  calls = []; machines = new Map(); lockOk = true; now = 1_000_000; networks = []; procs = []; spawnArgs = [];
+  slowAttach = false; calls = []; machines = new Map(); lockOk = true; now = 1_000_000; networks = []; procs = []; spawnArgs = [];
 });
 afterEach(async () => { for (const s of servers.splice(0)) s.stop(true); setSandboxServiceForTests(undefined); rmSync(root, { recursive: true, force: true }); });
 
@@ -105,6 +107,19 @@ test("a resize frame reaches the runner as a tmux resize-window call", async () 
   socket.send(JSON.stringify({ resize: { cols: 120, rows: 40 } }));
   await settle();
   expect(calls).toContainEqual(["exec", "--user", "agent", `${MACHINE_PREFIX}sess-term02`, "tmux", "resize-window", "-t", "maipai-term", "-x", "120", "-y", "40"]);
+  socket.close();
+});
+
+test("a size and keys sent while the attach is still starting are applied, not dropped", async () => {
+  const service = make(); setSandboxServiceForTests(service);
+  await service.create({ id: "sess-term05", workspace: work });
+  slowAttach = true;
+  const { socket } = await open("sess-term05", homeViewToken());
+  socket.send(JSON.stringify({ resize: { cols: 33, rows: 40 } }));
+  socket.send(new TextEncoder().encode("ls\n"));
+  await settle(); await settle();
+  expect(calls).toContainEqual(["exec", "--user", "agent", `${MACHINE_PREFIX}sess-term05`, "tmux", "resize-window", "-t", "maipai-term", "-x", "33", "-y", "40"]);
+  expect(Buffer.concat(procs[0]!.written).toString()).toContain("ls\n");
   socket.close();
 });
 
