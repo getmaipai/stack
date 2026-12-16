@@ -19,6 +19,7 @@ import { setMachineTierFromHardware, stopAllRoles, unloadIdleRoles } from "@/lib
 import { keepWarmEnabled, warmUp, warmedRoles } from "@/lib/warmup";
 import { migrateLegacyEngineTags } from "@/lib/engineInstall";
 import { reconcilePinDeclarations } from "@/lib/modelStore";
+import { completeStartedParts } from "@/lib/components";
 import { resumeMoveJobs } from "@/lib/moveModels";
 import { recoverModelUpdates } from "@/updates/models";
 import { sweepEngineSwaps } from "@/updates/engines";
@@ -159,6 +160,8 @@ async function serve(): Promise<void> {
   void ensureChatEngineAssets().catch(() => {});
   void import("@/lib/readiness").then((module) => module.settleUnprobedRoleChecks()).catch(() => {});
   void warmUp("daemon-start").catch(() => {});
+  // An update may have added a file to a part this computer already has (the place fingerprint joined Look): fetch it now.
+  void completeStartedParts().catch((error) => console.warn(`Could not check for unfinished parts: ${error instanceof Error ? error.message : String(error)}`));
   // MANAGED-PYTHON-01: a shared Python that went missing is downloaded again before the search service and the engines need it.
   const stopManagedPythonWatch = startManagedPythonWatch();
   // The DuckDuckGo search service Home's web search uses: built, started and restarted here; it never fails the Stack.

@@ -97,6 +97,8 @@ export interface EnvDef {
 }
 
 export interface UnitDef {
+  /** True when an update that adds a file to an installed part fetches it on the next start, without anyone pressing Install. */
+  complete?: boolean;
   id: string;
   label: string;
   summary: string;
@@ -344,7 +346,7 @@ export function componentDefs(): UnitDef[] {
     busy: () => { const state = livePortrait.status().state; return state === "running" || state === "building" ? "Talking frames are being made right now." : null; },
   });
   const lookPins = STACK_IMAGE_TOOL_MODELS.filter((pin) => pin.component === "tool-look");
-  if (lookPins.length) units.push({ id: "tool-look", label: partLabel("tool-look"), summary: partDef("tool-look")!.description, ...unitMeta("tool-look"), pins: lookPins, envs: [envTools], usedBy: () => ["Look at a picture"], busy: () => null });
+  if (lookPins.length) units.push({ id: "tool-look", complete: true, label: partLabel("tool-look"), summary: partDef("tool-look")!.description, ...unitMeta("tool-look"), pins: lookPins, envs: [envTools], usedBy: () => ["Look at a picture"], busy: () => null });
   units.push({
     id: STACK_VIDEO_MODELS[0]!.id, label: partLabel(STACK_VIDEO_MODELS[0]!.id), summary: partDef(STACK_VIDEO_MODELS[0]!.id)!.description, ...unitMeta(STACK_VIDEO_MODELS[0]!.id), pins: STACK_VIDEO_MODELS, envs: [envVideo],
     platformBlock: () => videoAvailability().code === "unsupported" ? videoAvailability().reason : null,
@@ -762,6 +764,21 @@ export async function startComponentInstall(id: string, hw?: HardwareInfo, conse
 // ---- uninstall ------------------------------------------------------------
 
 export interface UninstallResult { component: string; freed_bytes: number; removed: boolean; }
+
+/** PLACE-02: a part marked `complete` that is here in part (some of its files, not all) is finished now. A part never installed, or removed, has none of
+ *  its files and is left alone. Answers the ids whose install was started; a refusal (no room, say) is logged and the part's Install button still works. */
+export async function completeStartedParts(hw?: HardwareInfo): Promise<string[]> {
+  const started: string[] = [];
+  for (const unit of componentDefs()) {
+    if (!unit.complete || !unit.pins.some(pinInstalled) || unit.pins.every(pinInstalled)) continue;
+    try {
+      if ((await startComponentInstall(unit.id, hw)).job) started.push(unit.id);
+    } catch (error) {
+      console.warn(`Could not finish installing ${unit.label}: ${error instanceof Error ? error.message : String(error)}`);
+    }
+  }
+  return started;
+}
 
 export async function uninstallComponent(id: string, hw?: HardwareInfo): Promise<UninstallResult> {
   if (id.startsWith("lora.")) return uninstallLora(id);

@@ -12,7 +12,7 @@ import { __resetGatedForTests, listGated } from "@/lib/gatedDownloads";
 import { settingValues } from "@/settings";
 import { diskPlanForTier, diskTotalsFor } from "@/lib/diskPlan";
 import { partDef } from "@/lib/partDefs";
-import { DISK_ROW, ComponentError, __setComponentDepsForTests, __setComponentUnitsForTests, __settleComponentInstallsForTests, componentDefs, forgetSizes, listComponents, startComponentInstall, uninstallComponent, type EnvDef, type UnitDef } from "@/lib/components";
+import { DISK_ROW, ComponentError, __setComponentDepsForTests, __setComponentUnitsForTests, __settleComponentInstallsForTests, completeStartedParts, componentDefs, forgetSizes, listComponents, startComponentInstall, uninstallComponent, type EnvDef, type UnitDef } from "@/lib/components";
 import { noteComponentUse, __forgetUseForTests } from "@/lib/componentUse";
 import { __resetHealthForTests, list as listHealth } from "@/lib/health";
 import { runFix } from "@/routes/health";
@@ -530,4 +530,32 @@ test("a gated download ends as needs_token; saving the token retries the same in
   expect((await listComponents(hw())).components.find((c) => c.id === "tiny-picture")?.state).toBe("installed");
   expect(listGated()).toEqual([]);
   expect(String(settingValues()["stack.updates.hf_token"])).toBe(token);
+});
+
+test("a part that completes itself gets the file an update added, and nothing else is fetched", async () => {
+  // Installed before the update: the part had one pin.
+  __setComponentUnitsForTests([unit({ pins: [unit().pins[0]!], complete: true })]);
+  await startComponentInstall("tiny-picture", hw());
+  await __settleComponentInstallsForTests();
+  // The update adds a second pin.
+  __setComponentUnitsForTests([unit({ complete: true })]);
+  expect(await completeStartedParts(hw())).toEqual(["tiny-picture"]);
+  await __settleComponentInstallsForTests();
+  expect((await listComponents(hw())).components.find((c) => c.id === "tiny-picture")).toMatchObject({ state: "installed" });
+  expect(await completeStartedParts(hw())).toEqual([]);
+});
+
+test("a part never installed, removed, or not marked to complete itself is left alone", async () => {
+  __setComponentUnitsForTests([unit({ complete: true })]);
+  expect(await completeStartedParts(hw())).toEqual([]);
+  __setComponentUnitsForTests([unit({ pins: [unit().pins[0]!] })]);
+  await startComponentInstall("tiny-picture", hw());
+  await __settleComponentInstallsForTests();
+  __setComponentUnitsForTests([unit()]);
+  expect(await completeStartedParts(hw())).toEqual([]);
+});
+
+test("Look completes itself, so a hub that had it gets the place fingerprint model on the next start", () => {
+  __setComponentUnitsForTests(null);
+  expect(componentDefs().find((c) => c.id === "tool-look")?.complete).toBe(true);
 });
