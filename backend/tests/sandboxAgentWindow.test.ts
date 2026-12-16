@@ -20,8 +20,11 @@ const fakeStream: import("@/lib/sandbox").ContainerStreamer = async function* (a
   yield { exit: 0 } as ExecChunk;
 };
 
-const fake: ContainerRunner = async (args) => {
+const piped: string[] = [];
+const fake: ContainerRunner = async (args, options) => {
   calls.push(args);
+  // `container exec` reads stdin only with --interactive, so data counts as delivered only then.
+  if (options?.input !== undefined && args.includes("--interactive")) piped.push(String(options.input));
   const [a, b] = args;
   if (a === "network" && b === "list") return { code: 0, stdout: JSON.stringify(networks.map((id) => ({ id }))), stderr: "" };
   if (a === "network" && b === "create") { networks.push(args.at(-1)!); return { code: 0, stdout: "", stderr: "" }; }
@@ -113,6 +116,8 @@ test("window=agent attaches the maipai-agent session running the pinned opencode
   await settle();
   // The config was piped into a memory-backed path readable only by agent, mode 0600, never as an argument.
   expect(calls.some((c) => c.join(" ").includes(AGENT_CONFIG_PATH) && c.join(" ").includes("chmod 0600"))).toBe(true);
+  expect(piped).toContain('{"provider":{"maipai":{"options":{"apiKey":"sk-attach-1"}}}}');
+  expect(JSON.stringify(calls)).not.toContain("sk-attach-1");
   // The attach starts tmux on its own session and launches opencode there; the config travels by name, so no key rides an argument.
   const launch = spawnArgs[0]!;
   expect(launch).toContain(AGENT_SESSION);

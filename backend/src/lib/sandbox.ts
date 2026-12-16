@@ -385,7 +385,7 @@ export class SandboxService {
   /** Writes the agent's config into the machine through the runtime, as the agent user: piped over stdin (never an argument, never the
    * terminal input), into a memory-backed path readable only by agent, mode 0600. Returns the path. */
   private async writeAgentConfig(machine: string, config: string): Promise<string> {
-    const result = await this.run(["exec", "--user", "agent", machine, "sh", "-c", `mkdir -p $(dirname ${AGENT_CONFIG_PATH}) && cat > ${AGENT_CONFIG_PATH} && chmod 0600 ${AGENT_CONFIG_PATH}`], { timeoutMs: 30_000 });
+    const result = await this.run(["exec", "--interactive", "--user", "agent", machine, "sh", "-c", `mkdir -p $(dirname ${AGENT_CONFIG_PATH}) && cat > ${AGENT_CONFIG_PATH} && chmod 0600 ${AGENT_CONFIG_PATH}`], { timeoutMs: 30_000, input: config });
     if (result.code !== 0) throw new SandboxError("start_failed", `The agent config could not be written into the machine (${tail(result.stderr || result.stdout) || "no message"}). Check that the sandbox is running and try again.`);
     return AGENT_CONFIG_PATH;
   }
