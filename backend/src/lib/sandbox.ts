@@ -53,6 +53,8 @@ export interface SpawnedProcess {
   readonly stdout: AsyncIterable<Uint8Array>;
   kill(signal?: string | number): void;
   readonly exited: Promise<number>;
+  /** Present on a pseudo-terminal: the client size, which tmux follows. */
+  resize?(cols: number, rows: number): void;
 }
 /** Spawns one `container` call as a live process whose stdin stays open. Tests pass a fake. */
 export const usesPty = (args: readonly string[]): boolean => args.includes("--tty");
@@ -67,6 +69,7 @@ export function ptySpawner(bin: string, args: string[]): SpawnedProcess {
     stdout: (async function* () { for (;;) { const next = queue.shift(); if (next) { yield next; continue; } if (done) return; await new Promise<void>((resolve) => { wake = resolve; }); wake = null; } })(),
     kill: (signal) => { try { child.kill((signal ?? "SIGKILL") as NodeJS.Signals); } catch { /* already gone */ } },
     exited,
+    resize: (cols, rows) => { if (!done) child.terminal?.resize(cols, rows); },
   };
 }
 export type ProcessSpawner = (args: string[]) => SpawnedProcess;
@@ -425,7 +428,8 @@ export class SandboxService {
     const rows = checkTermSize(size?.rows, 5, 200, "rows");
     const entry = await this.needLocked(id);
     const machine = entry.machine;
-    const proc = this.spawnProc(["exec", "--interactive", "--tty", "--user", "agent", "--workdir", WORKSPACE_MOUNT, machine, "tmux", "new-session", "-A", "-s", TERMINAL_SESSION]);
+    const proc = this.spawnProc(["exec", "--interactive", "--tty", "--user", "agent", "--workdir", WORKSPACE_MOUNT, machine, "tmux", "new-session", "-A", "-s", TERMINAL_SESSION, ";", "set-option", "-g", "status", "off"]);
+    proc.resize?.(cols, rows);
     const dataCallbacks: Array<(data: Uint8Array) => void> = [];
     const exitCallbacks: Array<(code: number) => void> = [];
     let buffered: Uint8Array[] = [];
@@ -450,6 +454,7 @@ export class SandboxService {
       async resize(nextCols, nextRows) {
         const c = checkTermSize(nextCols, 20, 500, "columns");
         const r = checkTermSize(nextRows, 5, 200, "rows");
+        proc.resize?.(c, r);
         const result = await run(resizeArgs(c, r));
         if (result.code !== 0) throw new Error(`The terminal window did not resize (${tail(result.stderr || result.stdout) || "no message"}). Check that the tmux session is running.`);
       },
