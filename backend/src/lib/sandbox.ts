@@ -55,10 +55,25 @@ export interface SpawnedProcess {
   readonly exited: Promise<number>;
 }
 /** Spawns one `container` call as a live process whose stdin stays open. Tests pass a fake. */
+export const usesPty = (args: readonly string[]): boolean => args.includes("--tty");
+/** `container exec --tty` refuses piped stdin ("Inappropriate ioctl for device"), so a terminal attach gets a real pseudo-terminal of its own. */
+export function ptySpawner(bin: string, args: string[]): SpawnedProcess {
+  const queue: Uint8Array[] = [];
+  let wake: (() => void) | null = null; let done = false;
+  const child = Bun.spawn([bin, ...args], { terminal: { cols: 80, rows: 24, data: (_t: unknown, data: Uint8Array) => { queue.push(data.slice()); wake?.(); } } });
+  const exited = child.exited.then((code) => { done = true; wake?.(); return code; });
+  return {
+    stdin: { write: (data) => { if (!done) child.terminal?.write(data); }, end: () => { child.terminal?.close(); } },
+    stdout: (async function* () { for (;;) { const next = queue.shift(); if (next) { yield next; continue; } if (done) return; await new Promise<void>((resolve) => { wake = resolve; }); wake = null; } })(),
+    kill: (signal) => { try { child.kill((signal ?? "SIGKILL") as NodeJS.Signals); } catch { /* already gone */ } },
+    exited,
+  };
+}
 export type ProcessSpawner = (args: string[]) => SpawnedProcess;
 
 export const realSpawner: ProcessSpawner = (args) => {
   const bin = process.env.STACK_CONTAINER_BIN ?? "/opt/homebrew/bin/container";
+  if (usesPty(args)) return ptySpawner(bin, args);
   const child = spawn(bin, args, { stdio: ["pipe", "pipe", "pipe"] });
   return {
     stdin: { write: (data) => { if (child.stdin && !child.stdin.destroyed) child.stdin.write(data); }, end: () => { child.stdin?.end(); } },

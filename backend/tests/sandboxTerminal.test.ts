@@ -136,3 +136,16 @@ test("closing the socket kills only the attach process and leaves the sandbox ru
   expect(calls.some((c) => c[0] === "stop")).toBe(false);
   expect(service.get("sess-term05").state).toBe("running");
 });
+test("a --tty call gets a real pseudo-terminal: the command sees a terminal, hears keys and reports its exit", async () => {
+  const { ptySpawner, usesPty } = await import("@/lib/sandbox");
+  expect(usesPty(["exec", "--interactive", "--tty", "m"])).toBe(true);
+  expect(usesPty(["exec", "m", "true"])).toBe(false);
+  const proc = ptySpawner("/bin/sh", ["-c", "test -t 0 && echo is-a-terminal; read line; echo got:$line; exit 3"]);
+  let out = "";
+  const reading = (async () => { for await (const chunk of proc.stdout) out += new TextDecoder().decode(chunk); })();
+  proc.stdin.write(new TextEncoder().encode("hello\n"));
+  expect(await proc.exited).toBe(3);
+  await reading;
+  expect(out).toContain("is-a-terminal");
+  expect(out).toContain("got:hello");
+});
