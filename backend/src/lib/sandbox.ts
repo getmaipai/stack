@@ -40,8 +40,9 @@ export interface RunResult { code: number; stdout: string; stderr: string }
 /** Runs the command in its own session, in the background so busybox setsid does not fork (the exit status is the command's), and waits for it. */
 export const SANDBOX_EXEC_WRAPPER = 'p="$1"; shift; setsid sh -c \'echo $$ > "$1"; shift; exec "$@"\' sandbox-exec "$p" "$@" & wait $!';
 
-/** The one place the `container` program is called. Tests pass a fake. */
-export type ContainerRunner = (args: string[], options?: { timeoutMs?: number }) => Promise<RunResult>;
+/** The one place the `container` program is called. Tests pass a fake.
+ * `input` feeds the call's stdin, so data can be piped in instead of riding an argument. */
+export type ContainerRunner = (args: string[], options?: { timeoutMs?: number; input?: string | Uint8Array }) => Promise<RunResult>;
 
 export type ExecChunk = { stream: "stdout" | "stderr"; text: string } | { exit: number };
 /** Runs one `container` call and streams its output; ends with {exit}. Aborting the signal kills the whole process group. Tests pass a fake. */
@@ -88,6 +89,10 @@ export const realSpawner: ProcessSpawner = (args) => {
 
 /** The tmux session every terminal attach shares, so a second attach lands in the same shell with its scrollback. */
 export const TERMINAL_SESSION = "maipai-term";
+/** The tmux session of the agent window: the pinned opencode interface runs here, separate from the shell. */
+export const AGENT_SESSION = "maipai-agent";
+/** Where the agent's config sits inside the machine: memory-backed (/dev/shm), readable only by the agent user, mode 0600. */
+export const AGENT_CONFIG_PATH = "/dev/shm/maipai-agent/opencode.json";
 
 /** One attached terminal. `write` sends raw keystroke bytes; `onData` delivers screen output; `close` kills only the attach process,
  * so tmux keeps the shell and its scrollback for the next attach. */
@@ -139,6 +144,8 @@ export interface SandboxInfo {
   id: string;
   machine: string;
   state: "running" | "stopped";
+  /** Who drives the sandbox right now: "agent" while the agent window has a live process, otherwise "person" (the plain shell). */
+  driver: "agent" | "person";
   workspace: string;
   cpus: number;
   memory_gb: number;
@@ -173,7 +180,7 @@ export const defaultConfig = (codingRoot: string): SandboxConfig => ({
 export const realRunner: ContainerRunner = async (args, options) => {
   const bin = process.env.STACK_CONTAINER_BIN ?? "/opt/homebrew/bin/container";
   try {
-    const child = Bun.spawn([bin, ...args], { stdout: "pipe", stderr: "pipe" });
+    const child = Bun.spawn([bin, ...args], { stdout: "pipe", stderr: "pipe", stdin: options?.input !== undefined ? new Blob([options.input]) : "inherit" });
     const timer = setTimeout(() => child.kill(), options?.timeoutMs ?? 60_000);
     const [stdout, stderr] = await Promise.all([new Response(child.stdout).text(), new Response(child.stderr).text()]);
     const code = await child.exited;
@@ -316,7 +323,7 @@ export class SandboxService {
       throw new SandboxError(failure.locked ? "lock_failed" : "start_failed", failure.message);
     }
     const stamp = new Date(this.now()).toISOString();
-    const entry: Entry = { id: request.id, machine, state: "running", workspace, cpus, memory_gb: memoryGb, created_at: stamp, last_active_at: stamp };
+    const entry: Entry = { id: request.id, machine, state: "running", driver: "agent", workspace, cpus, memory_gb: memoryGb, created_at: stamp, last_active_at: stamp };
     this.entries.set(request.id, entry);
     return { ...entry };
   }
@@ -375,6 +382,34 @@ export class SandboxService {
     return { ...entry };
   }
 
+  /** Writes the agent's config into the machine through the runtime, as the agent user: piped over stdin (never an argument, never the
+   * terminal input), into a memory-backed path readable only by agent, mode 0600. Returns the path. */
+  private async writeAgentConfig(machine: string, config: string): Promise<string> {
+    const result = await this.run(["exec", "--user", "agent", machine, "sh", "-c", `mkdir -p $(dirname ${AGENT_CONFIG_PATH}) && cat > ${AGENT_CONFIG_PATH} && chmod 0600 ${AGENT_CONFIG_PATH}`], { timeoutMs: 30_000 });
+    if (result.code !== 0) throw new SandboxError("start_failed", `The agent config could not be written into the machine (${tail(result.stderr || result.stdout) || "no message"}). Check that the sandbox is running and try again.`);
+    return AGENT_CONFIG_PATH;
+  }
+
+  /** Removes the agent's config from the machine. Quiet: it may already be gone. */
+  private async removeAgentConfig(machine: string): Promise<void> {
+    await this.run(["exec", "--user", "agent", machine, "rm", "-f", AGENT_CONFIG_PATH]).catch(() => undefined);
+  }
+
+  /** POST body for the agent window: supplies the opencode config JSON before the window attaches. */
+  async setAgentWindow(id: string, config: unknown): Promise<{ ok: true }> {
+    if (typeof config !== "string" || config.trim() === "" || config.length > 100_000 || config.includes("\0")) throw new SandboxError("invalid_request", "The body must be {config: text}: the opencode config JSON, up to 100 KB with no NUL character.");
+    const entry = await this.needLocked(id);
+    await this.writeAgentConfig(entry.machine, config);
+    return { ok: true };
+  }
+
+  /** DELETE /agent-window: removes the agent's config from the machine now. */
+  async deleteAgentWindow(id: string): Promise<{ ok: true }> {
+    const entry = await this.needLocked(id);
+    await this.removeAgentConfig(entry.machine);
+    return { ok: true };
+  }
+
   async remove(id: string): Promise<void> {
     const entry = this.need(id);
     await this.discard(entry.machine);
@@ -407,9 +442,14 @@ export class SandboxService {
       cwd = clean.replace(/\/+$/, "") || WORKSPACE_MOUNT;
     }
     const entry = await this.needLocked(id);
+    // The driver lock: while the agent window has a live process the person drives it from the terminal, so a second opencode run is refused.
+    if (entry.driver === "person" && argv.some((a) => /(^|\/)(opencode|oc)$/.test(a))) {
+      throw new SandboxError("exists", "The agent is open in Terminal. Close it there to send from here, or use another sandbox.");
+    }
     // Killing the host's `container exec` client does not end the command inside the machine, so the command starts in its own
     // process group (setsid) whose id is written to a file; an abort then kills that group in the machine too.
     const pidFile = `/tmp/.exec-${randomBytes(8).toString("hex")}.pid`;
+    // The variables ride as this command's own `-e` arguments: they reach only this process, and nothing here stores or logs them.
     const wrapped = ["sh", "-c", SANDBOX_EXEC_WRAPPER, "sandbox-exec", pidFile, ...argv];
     const args = ["exec", "--user", "agent", "--workdir", cwd, ...Object.entries(request.env ?? {}).flatMap(([k, v]) => ["-e", `${k}=${v}`]), entry.machine, ...wrapped];
     const stream = this.stream; const run = this.run; const machine = entry.machine;
@@ -421,14 +461,25 @@ export class SandboxService {
     })();
   }
 
-  /** Attaches a terminal to the machine's shared tmux session, as the unprivileged user and in the workspace, with the same rules as exec.
-   * The initial size is applied through the runner; `close` kills only the attach process, so tmux keeps the shell for the next attach. */
-  async terminal(id: string, size: { cols: number; rows: number }): Promise<TerminalSession> {
+  /** Attaches a terminal to the machine's tmux session, as the unprivileged user and in the workspace, with the same rules as exec.
+   * `window` picks the session: "shell" (the default) is the plain shell, "agent" runs the pinned opencode interface in its own session.
+   * The initial size is applied through the runner; `close` kills only the attach process, so tmux keeps the session for the next attach. */
+  async terminal(id: string, size: { cols: number; rows: number }, window?: string): Promise<TerminalSession> {
     const cols = checkTermSize(size?.cols, 20, 500, "columns");
     const rows = checkTermSize(size?.rows, 5, 200, "rows");
+    if (window !== undefined && window !== "shell" && window !== "agent") throw new SandboxError("invalid_request", "The window must be \"shell\" (the default) or \"agent\". Send window=agent for the coding agent's interface.");
     const entry = await this.needLocked(id);
     const machine = entry.machine;
-    const proc = this.spawnProc(["exec", "--interactive", "--tty", "--user", "agent", "--workdir", WORKSPACE_MOUNT, machine, "tmux", "new-session", "-A", "-s", TERMINAL_SESSION, ";", "set-option", "-g", "status", "off"]);
+    const session = window === "agent" ? AGENT_SESSION : TERMINAL_SESSION;
+    let launch: string[] = ["tmux", "new-session", "-A", "-s", session, ";", "set-option", "-g", "status", "off"];
+    if (window === "agent") {
+      // The config was supplied before attaching (POST /agent-window); tmux hands it to the agent by name, so the key rides in no argument.
+      // The agent is the window's own command, so the session ends when the agent does.
+      const ready = await this.run(["exec", "--user", "agent", machine, "test", "-s", AGENT_CONFIG_PATH]);
+      if (ready.code !== 0) throw new SandboxError("invalid_request", "No agent config is in the machine. Post the config to /agent-window first, then open the agent window again.");
+      launch = ["tmux", "new-session", "-A", "-s", session, "-e", `OPENCODE_CONFIG=${AGENT_CONFIG_PATH}`, "opencode", ";", "set-option", "-g", "status", "off"];
+    }
+    const proc = this.spawnProc(["exec", "--interactive", "--tty", "--user", "agent", "--workdir", WORKSPACE_MOUNT, machine, ...launch]);
     proc.resize?.(cols, rows);
     const dataCallbacks: Array<(data: Uint8Array) => void> = [];
     const exitCallbacks: Array<(code: number) => void> = [];
@@ -443,12 +494,17 @@ export class SandboxService {
     })();
     const run = this.run;
     // The session may take a moment to exist, so the first resize tries a few times before giving up quietly.
-    const resizeArgs = (c: number, r: number): string[] => ["exec", "--user", "agent", machine, "tmux", "resize-window", "-t", TERMINAL_SESSION, "-x", String(c), "-y", String(r)];
+    const resizeArgs = (c: number, r: number): string[] => ["exec", "--user", "agent", machine, "tmux", "resize-window", "-t", session, "-x", String(c), "-y", String(r)];
     for (let attempt = 0; attempt < 10; attempt++) {
       const result = await run(resizeArgs(cols, rows));
       if (result.code === 0) break;
       await Bun.sleep(50);
     }
+    // While the agent window has a live process it holds the driver lock: the sandbox reports "person" and exec refuses an opencode run.
+    if (window === "agent") entry.driver = "person";
+    const releaseDriver = (): void => { if (window === "agent" && entry.driver === "person") entry.driver = "agent"; };
+    // When the agent's process ends, the lock and the config go with it: tmux kills the session when its last window closes.
+    void proc.exited.then(() => { releaseDriver(); if (window === "agent") void this.removeAgentConfig(machine); }).catch(() => undefined);
     return {
       write(data) { if (!ended) proc.stdin.write(data); },
       async resize(nextCols, nextRows) {
@@ -460,7 +516,13 @@ export class SandboxService {
       },
       onData(cb) { dataCallbacks.push(cb); const held = buffered; buffered = []; for (const chunk of held) cb(chunk); },
       onExit(cb) { exitCallbacks.push(cb); if (ended) cb(exitCode); },
-      close() { proc.kill("SIGKILL"); },
+      close() {
+        proc.kill("SIGKILL");
+        if (window !== "agent") return;
+        // Closing the agent window ends the agent too (a detached one would keep working behind the lock's back), then the config goes.
+        void run(["exec", "--user", "agent", machine, "tmux", "kill-session", "-t", AGENT_SESSION]).catch(() => undefined)
+          .then(() => releaseDriver());
+      },
     };
   }
 

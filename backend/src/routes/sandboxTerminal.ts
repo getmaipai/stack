@@ -8,6 +8,12 @@ import { inputAuthorized, originAllowed } from "@/routes/browserStream";
 import { dataDir } from "@/lib/paths";
 import { sandboxService, SandboxError, type TerminalSession } from "@/lib/sandbox";
 
+/** The credential check both the terminal websocket and the agent-window resource use. */
+const needCredential = async (headers: Headers): Promise<Response | null> => {
+  if (!(await inputAuthorized({ get: (name: string) => headers.get(name) }))) return new Response(JSON.stringify({ error: "The terminal needs a credential. Send Home's token or sign in to the admin page, then open it again." }), { status: 401, headers: { "content-type": "application/json" } });
+  return null;
+};
+
 /** The most one input frame carries, in bytes: keystrokes or one resize message. Larger closes 1009. */
 const MAX_INPUT_BYTES = 64 * 1024;
 /** The attach each sandbox currently has, so a second connection can close the first. */
@@ -22,7 +28,8 @@ sandboxTerminalRoutes.get("/:id/terminal", async (c, next) => {
     throw error;
   }
   // A terminal drives a real shell, so it needs a credential like any write: Home's token or a signed-in admin session cookie.
-  if (!(await inputAuthorized({ get: (name: string) => c.req.header(name) }))) return c.json({ error: "The terminal needs a credential. Send Home's token or sign in to the admin page, then open it again." }, 401);
+  const refused = await needCredential(c.req.raw.headers);
+  if (refused) return refused;
   await next();
 }, upgradeWebSocket((c) => {
   const id = c.req.param("id") ?? "";
@@ -46,7 +53,9 @@ sandboxTerminalRoutes.get("/:id/terminal", async (c, next) => {
     async onOpen(_event, client) {
       const previous = attaches.get(id);
       if (previous) previous.close(); // one attach per sandbox: the newest wins
-      try { term = await sandboxService(dataDir).terminal(id, { cols: 80, rows: 24 }); }
+      // window=agent attaches the coding agent's own tmux session; anything else keeps the plain shell, unchanged.
+      const window = c.req.query("window") === "agent" ? "agent" : "shell";
+      try { term = await sandboxService(dataDir).terminal(id, { cols: 80, rows: 24 }, window); }
       catch (error) {
         const message = error instanceof Error ? error.message : "The terminal could not attach.";
         try { client.send(JSON.stringify({ t: "error", error: message })); } catch { /* the caller left */ }
@@ -81,3 +90,28 @@ sandboxTerminalRoutes.get("/:id/terminal", async (c, next) => {
     },
   };
 }));
+
+// POST /:id/agent-window supplies the opencode config before the agent window attaches; DELETE removes it now.
+sandboxTerminalRoutes.post("/:id/agent-window", async (c) => {
+  if (!originAllowed(c.req.header("origin"), c.req.header("host"))) return c.json({ error: "This page may not open the terminal. Open it from the Stack or Home." }, 403);
+  const refused = await needCredential(c.req.raw.headers);
+  if (refused) return refused;
+  const body = await c.req.json().catch(() => undefined);
+  const config = body !== null && typeof body === "object" ? (body as { config?: unknown }).config : undefined;
+  if (typeof config !== "string") return c.json({ error: "The body must be {config: text}: the opencode config JSON. Send it as a JSON object with a config field." }, 400);
+  try { return c.json(await sandboxService(dataDir).setAgentWindow(c.req.param("id"), config), 201); }
+  catch (error) {
+    if (error instanceof SandboxError) return c.json({ error: error.message }, error.status);
+    throw error;
+  }
+});
+sandboxTerminalRoutes.delete("/:id/agent-window", async (c) => {
+  if (!originAllowed(c.req.header("origin"), c.req.header("host"))) return c.json({ error: "This page may not open the terminal. Open it from the Stack or Home." }, 403);
+  const refused = await needCredential(c.req.raw.headers);
+  if (refused) return refused;
+  try { return c.json(await sandboxService(dataDir).deleteAgentWindow(c.req.param("id")), 200); }
+  catch (error) {
+    if (error instanceof SandboxError) return c.json({ error: error.message }, error.status);
+    throw error;
+  }
+});
