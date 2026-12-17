@@ -45900,7 +45900,7 @@
             }
           },
           "503": {
-            "description": "The container system is not running.",
+            "description": "The container system is not running, or the sandbox image is still being built.",
             "content": {
               "application/json": {
                 "schema": {
