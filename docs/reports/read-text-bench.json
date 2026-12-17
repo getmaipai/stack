@@ -1,0 +1,1614 @@
+{
+  "generatedAt": "2026-12-17T11:12:04.772Z",
+  "images": 30,
+  "readers": {
+    "vision_read": {
+      "reader": "vision_read",
+      "wallSeconds": 5.167840417,
+      "secondsPerPicture": 0.17226134723333333,
+      "pictures": [
+        {
+          "file": "01_en_screen_light.png",
+          "language": "en",
+          "kind": "screen",
+          "cer": 0.008130081300813009,
+          "edits": 1,
+          "truthChars": 123,
+          "accentTotal": 0,
+          "accentFound": 0,
+          "accentRecall": null,
+          "truthLines": [
+            "Settings",
+            "Wi-Fi networks",
+            "Connected: casa-de-marlow",
+            "Signal strength: excellent",
+            "Battery level: 82 percent",
+            "Last sync: today at 09:41"
+          ],
+          "matchedLines": [
+            "Settings",
+            "Wi-Fi networks",
+            "Connected: casa-de-mariow",
+            "Signal strength: excellent",
+            "Battery level: 82 percent",
+            "Last sync: today at 09:41"
+          ]
+        },
+        {
+          "file": "02_en_screen_dark.png",
+          "language": "en",
+          "kind": "screen",
+          "cer": 0,
+          "edits": 0,
+          "truthChars": 132,
+          "accentTotal": 0,
+          "accentFound": 0,
+          "accentRecall": null,
+          "truthLines": [
+            "Messages",
+            "Nova: dinner at eight?",
+            "Sage: yes, bring the bread",
+            "Marlow: I will be late again",
+            "Unread conversations: 3",
+            "Draft saved automatically"
+          ],
+          "matchedLines": [
+            "Messages",
+            "Nova: dinner at eight?",
+            "Sage: yes, bring the bread",
+            "Marlow: I will be late again",
+            "Unread conversations: 3",
+            "Draft saved automatically"
+          ]
+        },
+        {
+          "file": "03_en_screen_light.png",
+          "language": "en",
+          "kind": "screen",
+          "cer": 0,
+          "edits": 0,
+          "truthChars": 149,
+          "accentTotal": 0,
+          "accentFound": 0,
+          "accentRecall": null,
+          "truthLines": [
+            "Weather forecast",
+            "Today: sunny, high of 24 degrees",
+            "Tonight: clear, low of 12 degrees",
+            "Humidity: 41 percent",
+            "Wind: northwest, 14 km/h",
+            "Updated five minutes ago"
+          ],
+          "matchedLines": [
+            "Weather forecast",
+            "Today: sunny, high of 24 degrees",
+            "Tonight: clear, low of 12 degrees",
+            "Humidity: 41 percent",
+            "Wind: northwest, 14 km/h",
+            "Updated five minutes ago"
+          ]
+        },
+        {
+          "file": "04_en_screen_dark.png",
+          "language": "en",
+          "kind": "screen",
+          "cer": 0,
+          "edits": 0,
+          "truthChars": 140,
+          "accentTotal": 0,
+          "accentFound": 0,
+          "accentRecall": null,
+          "truthLines": [
+            "Reminders",
+            "Water the plants tonight",
+            "Call the dentist tomorrow",
+            "Renew library card by Friday",
+            "Shopping list: milk, eggs, rice",
+            "Sync status: up to date"
+          ],
+          "matchedLines": [
+            "Reminders",
+            "Water the plants tonight",
+            "Call the dentist tomorrow",
+            "Renew library card by Friday",
+            "Shopping list: milk, eggs, rice",
+            "Sync status: up to date"
+          ]
+        },
+        {
+          "file": "05_en_screen_light.png",
+          "language": "en",
+          "kind": "screen",
+          "cer": 0,
+          "edits": 0,
+          "truthChars": 150,
+          "accentTotal": 0,
+          "accentFound": 0,
+          "accentRecall": null,
+          "truthLines": [
+            "Maps navigation",
+            "Head north on Alder Street",
+            "Turn right at the second corner",
+            "Arriving in 12 minutes",
+            "Distance remaining: 4.6 km",
+            "Traffic: light delays reported"
+          ],
+          "matchedLines": [
+            "Maps navigation",
+            "Head north on Alder Street",
+            "Turn right at the second corner",
+            "Arriving in 12 minutes",
+            "Distance remaining: 4.6 km",
+            "Traffic: light delays reported"
+          ]
+        },
+        {
+          "file": "06_en_label.png",
+          "language": "en",
+          "kind": "label",
+          "cer": 0.20967741935483872,
+          "edits": 26,
+          "truthChars": 124,
+          "accentTotal": 0,
+          "accentFound": 0,
+          "accentRecall": null,
+          "truthLines": [
+            "Oat Drink",
+            "Ingredients: oat base (91 percent),",
+            "sunflower oil, salt,",
+            "calcium, vitamins D and B12.",
+            "Keep refrigerated after opening."
+          ],
+          "matchedLines": [
+            "Oat Drink",
+            "Ingredients: oat base (91 percent),",
+            "sunflower oil, salt,",
+            "calcium, vitamins D and B12.",
+            "Oat Drink"
+          ]
+        },
+        {
+          "file": "07_en_label.png",
+          "language": "en",
+          "kind": "label",
+          "cer": 0.13533834586466165,
+          "edits": 18,
+          "truthChars": 133,
+          "accentTotal": 0,
+          "accentFound": 0,
+          "accentRecall": null,
+          "truthLines": [
+            "Dark Roast Coffee",
+            "Whole bean, medium roast.",
+            "Notes of cocoa and toasted almond.",
+            "Roasted and packed by Nova Roasters.",
+            "Best before: see lid."
+          ],
+          "matchedLines": [
+            "Dark Roast Coffee",
+            "Whole bean, medium roast.",
+            "Notes of cocoa and toasted almond.",
+            "Roasted and packed by Nova Roasters.",
+            "Dark Roast Coffee"
+          ]
+        },
+        {
+          "file": "08_en_label.png",
+          "language": "en",
+          "kind": "label",
+          "cer": 0.1623931623931624,
+          "edits": 19,
+          "truthChars": 117,
+          "accentTotal": 0,
+          "accentFound": 0,
+          "accentRecall": null,
+          "truthLines": [
+            "Sea Salt Crisps",
+            "Potatoes, sunflower oil, sea salt.",
+            "Contains gluten? No.",
+            "Net weight: 150 grams.",
+            "Store in a cool dry place."
+          ],
+          "matchedLines": [
+            "Sea Salt Crisps",
+            "Potatoes, sunflower oil, sea salt.",
+            "Contains gluten? No.",
+            "Net weight: 150 grams.",
+            "Sea Salt Crisps"
+          ]
+        },
+        {
+          "file": "09_en_label.png",
+          "language": "en",
+          "kind": "label",
+          "cer": 0.13385826771653545,
+          "edits": 17,
+          "truthChars": 127,
+          "accentTotal": 0,
+          "accentFound": 0,
+          "accentRecall": null,
+          "truthLines": [
+            "Sparkling Lemonade",
+            "Carbonated water, lemon juice 12 percent,",
+            "cane sugar, natural flavors.",
+            "Chill before serving.",
+            "Recycle the bottle."
+          ],
+          "matchedLines": [
+            "Sparkling Lemonade",
+            "Carbonated water, lemon juice 12 percent,",
+            "cane sugar, natural flavors.",
+            "Chill before serving",
+            "Sparkling Lemonade"
+          ]
+        },
+        {
+          "file": "10_en_label.png",
+          "language": "en",
+          "kind": "label",
+          "cer": 0.1487603305785124,
+          "edits": 18,
+          "truthChars": 121,
+          "accentTotal": 0,
+          "accentFound": 0,
+          "accentRecall": null,
+          "truthLines": [
+            "Almond Biscuits",
+            "Wheat flour, almonds 22 percent,",
+            "butter, cane sugar, sea salt.",
+            "A source of fiber.",
+            "May contain traces of nuts."
+          ],
+          "matchedLines": [
+            "Almond Biscuits",
+            "Wheat flour, almonds 22 percent,",
+            "butter, cane sugar, sea salt.",
+            "A source of fiber.",
+            "A source of fiber."
+          ]
+        },
+        {
+          "file": "11_es_screen_light.png",
+          "language": "es",
+          "kind": "screen",
+          "cer": 0.005780346820809248,
+          "edits": 1,
+          "truthChars": 173,
+          "accentTotal": 5,
+          "accentFound": 5,
+          "accentRecall": 1,
+          "truthLines": [
+            "Ajustes del teléfono",
+            "Red Wi-Fi disponible",
+            "Conectada: cafetería-del-barrio",
+            "Intensidad de la señal: excelente",
+            "Nivel de batería: 67 por ciento",
+            "Última sincronización: hoy a las 09:41"
+          ],
+          "matchedLines": [
+            "Ajustes del teléfono",
+            "Red Wi-Fi disponible",
+            "Conectada: cafetería-del-barrio",
+            "Intensidad de la señal: excelente",
+            "Nivel de batería: 67 por ciento",
+            "Ultima sincronización: hoy a las 09:41"
+          ]
+        },
+        {
+          "file": "12_es_screen_dark.png",
+          "language": "es",
+          "kind": "screen",
+          "cer": 0.006711409395973154,
+          "edits": 1,
+          "truthChars": 149,
+          "accentTotal": 4,
+          "accentFound": 4,
+          "accentRecall": 1,
+          "truthLines": [
+            "Mensajes",
+            "Nova: ¿cena a las ocho?",
+            "Sage: sí, trae el pan también",
+            "Marlow: llegaré tarde otra vez",
+            "Conversaciones sin leer: 3",
+            "Borrador guardado automáticamente"
+          ],
+          "matchedLines": [
+            "Mensajes",
+            "Nova: ¿cena a las ocho?",
+            "Sage: sí, trae el pan también",
+            "Mariow: llegaré tarde otra vez",
+            "Conversaciones sin leer: 3",
+            "Borrador guardado automáticamente"
+          ]
+        },
+        {
+          "file": "13_es_screen_light.png",
+          "language": "es",
+          "kind": "screen",
+          "cer": 0,
+          "edits": 0,
+          "truthChars": 166,
+          "accentTotal": 3,
+          "accentFound": 3,
+          "accentRecall": 1,
+          "truthLines": [
+            "Pronóstico del tiempo",
+            "Hoy: soleado, máxima de 24 grados",
+            "Esta noche: despejado, mínima de 12",
+            "Humedad: 41 por ciento",
+            "Viento: noroeste, 14 km/h",
+            "Actualizado hace cinco minutos"
+          ],
+          "matchedLines": [
+            "Pronóstico del tiempo",
+            "Hoy: soleado, máxima de 24 grados",
+            "Esta noche: despejado, mínima de 12",
+            "Humedad: 41 por ciento",
+            "Viento: noroeste, 14 km/h",
+            "Actualizado hace cinco minutos"
+          ]
+        },
+        {
+          "file": "14_es_screen_dark.png",
+          "language": "es",
+          "kind": "screen",
+          "cer": 0,
+          "edits": 0,
+          "truthChars": 150,
+          "accentTotal": 2,
+          "accentFound": 2,
+          "accentRecall": 1,
+          "truthLines": [
+            "Recordatorios",
+            "Regar las plantas esta noche",
+            "Llamar al dentista mañana",
+            "Renovar el carnet el viernes",
+            "Lista: leche, huevos, arroz",
+            "Estado: todo está actualizado"
+          ],
+          "matchedLines": [
+            "Recordatorios",
+            "Regar las plantas esta noche",
+            "Llamar al dentista mañana",
+            "Renovar el carnet el viernes",
+            "Lista: leche, huevos, arroz",
+            "Estado: todo está actualizado"
+          ]
+        },
+        {
+          "file": "15_es_screen_light.png",
+          "language": "es",
+          "kind": "screen",
+          "cer": 0,
+          "edits": 0,
+          "truthChars": 170,
+          "accentTotal": 5,
+          "accentFound": 5,
+          "accentRecall": 1,
+          "truthLines": [
+            "Navegación mapas",
+            "Gira a la derecha en el semáforo",
+            "Sigue recto dos calles más",
+            "Llegada estimada: 12 minutos",
+            "Distancia restante: 4,6 kilómetros",
+            "Tráfico: retrasos leves reportados"
+          ],
+          "matchedLines": [
+            "Navegación mapas",
+            "Gira a la derecha en el semáforo",
+            "Sigue recto dos calles más",
+            "Llegada estimada: 12 minutos",
+            "Distancia restante: 4,6 kilómetros",
+            "Tráfico: retrasos leves reportados"
+          ]
+        },
+        {
+          "file": "16_es_label.png",
+          "language": "es",
+          "kind": "label",
+          "cer": 0.1702127659574468,
+          "edits": 24,
+          "truthChars": 141,
+          "accentTotal": 0,
+          "accentFound": 0,
+          "accentRecall": null,
+          "truthLines": [
+            "Bebida de Avena",
+            "Ingredientes: base de avena (91 por ciento),",
+            "aceite de girasol, sal,",
+            "calcio, vitaminas D y B12.",
+            "Conservar refrigerado tras abrir."
+          ],
+          "matchedLines": [
+            "Bebida de Avena",
+            "Ingredientes: base de avena (91 por ciento),",
+            "aceite de girasol, sal,",
+            "calcio, vitaminas D y B12.",
+            "aceite de girasol, sal,"
+          ]
+        },
+        {
+          "file": "17_es_label.png",
+          "language": "es",
+          "kind": "label",
+          "cer": 0.17901234567901234,
+          "edits": 29,
+          "truthChars": 162,
+          "accentTotal": 1,
+          "accentFound": 1,
+          "accentRecall": 1,
+          "truthLines": [
+            "Café de Tueste Oscuro",
+            "Grano entero, tueste medio.",
+            "Notas de cacao y almendra tostada.",
+            "Tostado y envasado por Nova Tostadores.",
+            "Consumir preferentemente antes: ver tapa."
+          ],
+          "matchedLines": [
+            "Café de Tueste Oscuro",
+            "Grano entero, tueste medio.",
+            "Notas de cacao y almendra tostada.",
+            "Tostado y envasado por Nova Tostadores.",
+            "Notas de cacao y almendra tostada."
+          ]
+        },
+        {
+          "file": "18_es_label.png",
+          "language": "es",
+          "kind": "label",
+          "cer": 0.16363636363636364,
+          "edits": 27,
+          "truthChars": 165,
+          "accentTotal": 2,
+          "accentFound": 1,
+          "accentRecall": 0.5,
+          "truthLines": [
+            "Patatas con Sal Marina",
+            "Patata, aceite de girasol, sal marina.",
+            "Sin gluten. Peso neto: 150 gramos.",
+            "Consérvese en lugar fresco y seco.",
+            "Fabricado en España para example.com."
+          ],
+          "matchedLines": [
+            "Patatas con Sal Marina",
+            "Patata, aceite de girasol, sal marina.",
+            "Sin gluten. Peso neto: 150 gramos.",
+            "Consérvese en lugar fresco y seco.",
+            "Consérvese en lugar fresco y seco."
+          ]
+        },
+        {
+          "file": "19_es_label.png",
+          "language": "es",
+          "kind": "label",
+          "cer": 0.1527777777777778,
+          "edits": 22,
+          "truthChars": 144,
+          "accentTotal": 5,
+          "accentFound": 5,
+          "accentRecall": 1,
+          "truthLines": [
+            "Limón Refrescante",
+            "Agua carbonatada, zumo de limón 12 por ciento,",
+            "azúcar de caña, sabores naturales.",
+            "Servir bien frío.",
+            "Recicla la botella, por favor."
+          ],
+          "matchedLines": [
+            "Limón Refrescante",
+            "Agua carbonatada, zumo de limón 12 por ciento,",
+            "azúcar de caña, sabores naturales.",
+            "Servir bien frío.",
+            "Servir bien frío."
+          ]
+        },
+        {
+          "file": "20_es_label.png",
+          "language": "es",
+          "kind": "label",
+          "cer": 0.17721518987341772,
+          "edits": 28,
+          "truthChars": 158,
+          "accentTotal": 1,
+          "accentFound": 1,
+          "accentRecall": 1,
+          "truthLines": [
+            "Galletas de Almendra",
+            "Harina de trigo, almendra 22 por ciento,",
+            "mantequilla, azúcar, sal marina.",
+            "Fuente de fibra alimentaria.",
+            "Puede contener trazas de frutos secos."
+          ],
+          "matchedLines": [
+            "Galletas de Almendra",
+            "Harina de trigo, almendra 22 por ciento,",
+            "mantequilla, azúcar, sal marina.",
+            "Fuente de fibra alimentaria.",
+            "Fuente de fibra alimentaria."
+          ]
+        },
+        {
+          "file": "21_pt_br_screen_light.png",
+          "language": "pt_br",
+          "kind": "screen",
+          "cer": 0.005847953216374269,
+          "edits": 1,
+          "truthChars": 171,
+          "accentTotal": 6,
+          "accentFound": 5,
+          "accentRecall": 0.8333333333333334,
+          "truthLines": [
+            "Configurações do telefone",
+            "Rede Wi-Fi disponível",
+            "Conectada: padaria-da-esquina",
+            "Intensidade do sinal: excelente",
+            "Nível da bateria: 74 por cento",
+            "Última sincronização: hoje às 09:41"
+          ],
+          "matchedLines": [
+            "Configurações do telefone",
+            "Rede Wi-Fi disponivel",
+            "Conectada: padaria-da-esquina",
+            "Intensidade do sinal: excelente",
+            "Nível da bateria: 74 por cento",
+            "Última sincronização: hoje às 09:41"
+          ]
+        },
+        {
+          "file": "22_pt_br_screen_dark.png",
+          "language": "pt_br",
+          "kind": "screen",
+          "cer": 0,
+          "edits": 0,
+          "truthChars": 146,
+          "accentTotal": 3,
+          "accentFound": 3,
+          "accentRecall": 1,
+          "truthLines": [
+            "Mensagens",
+            "Nova: jantar às oito?",
+            "Sage: sim, traga o pão também",
+            "Marlow: vou chegar atrasado de novo",
+            "Conversas não lidas: 3",
+            "Rascunho salvo automaticamente"
+          ],
+          "matchedLines": [
+            "Mensagens",
+            "Nova: jantar às oito?",
+            "Sage: sim, traga o pão também",
+            "Marlow: vou chegar atrasado de novo",
+            "Conversas não lidas: 3",
+            "Rascunho salvo automaticamente"
+          ]
+        },
+        {
+          "file": "23_pt_br_screen_light.png",
+          "language": "pt_br",
+          "kind": "screen",
+          "cer": 0,
+          "edits": 0,
+          "truthChars": 159,
+          "accentTotal": 4,
+          "accentFound": 4,
+          "accentRecall": 1,
+          "truthLines": [
+            "Previsão do tempo",
+            "Hoje: ensolarado, máxima de 24 graus",
+            "À noite: limpo, mínima de 12 graus",
+            "Umidade: 41 por cento",
+            "Vento: noroeste, 14 km/h",
+            "Atualizado há cinco minutos"
+          ],
+          "matchedLines": [
+            "Previsão do tempo",
+            "Hoje: ensolarado, máxima de 24 graus",
+            "À noite: limpo, mínima de 12 graus",
+            "Umidade: 41 por cento",
+            "Vento: noroeste, 14 km/h",
+            "Atualizado há cinco minutos"
+          ]
+        },
+        {
+          "file": "24_pt_br_screen_dark.png",
+          "language": "pt_br",
+          "kind": "screen",
+          "cer": 0,
+          "edits": 0,
+          "truthChars": 139,
+          "accentTotal": 1,
+          "accentFound": 1,
+          "accentRecall": 1,
+          "truthLines": [
+            "Lembretes",
+            "Regar as plantas à noite",
+            "Ligar para o dentista amanhã",
+            "Renovar a carteirinha na sexta",
+            "Lista: leite, ovos, arroz",
+            "Status: tudo atualizado"
+          ],
+          "matchedLines": [
+            "Lembretes",
+            "Regar as plantas à noite",
+            "Ligar para o dentista amanhã",
+            "Renovar a carteirinha na sexta",
+            "Lista: leite, ovos, arroz",
+            "Status: tudo atualizado"
+          ]
+        },
+        {
+          "file": "25_pt_br_screen_light.png",
+          "language": "pt_br",
+          "kind": "screen",
+          "cer": 0.005747126436781609,
+          "edits": 1,
+          "truthChars": 174,
+          "accentTotal": 7,
+          "accentFound": 6,
+          "accentRecall": 0.8571428571428571,
+          "truthLines": [
+            "Navegação no mapa",
+            "Siga em frente até o semáforo",
+            "Vire à direita na segunda rua",
+            "Chegada prevista: 12 minutos",
+            "Distância restante: 4,6 quilômetros",
+            "Trânsito: pequenos atrasos relatados"
+          ],
+          "matchedLines": [
+            "Navegação no mapa",
+            "Siga em frente até o semaforo",
+            "Vire à direita na segunda rua",
+            "Chegada prevista: 12 minutos",
+            "Distância restante: 4,6 quilômetros",
+            "Trânsito: pequenos atrasos relatados"
+          ]
+        },
+        {
+          "file": "26_pt_br_label.png",
+          "language": "pt_br",
+          "kind": "label",
+          "cer": 0.16296296296296298,
+          "edits": 22,
+          "truthChars": 135,
+          "accentTotal": 3,
+          "accentFound": 2,
+          "accentRecall": 0.6666666666666666,
+          "truthLines": [
+            "Bebida de Aveia",
+            "Ingredientes: base de aveia (91 por cento),",
+            "óleo de girasol, sal,",
+            "cálcio, vitaminas D e B12.",
+            "Manter refrigerado após abrir."
+          ],
+          "matchedLines": [
+            "Bebida de Aveia",
+            "Ingredientes: base de aveia (91 por cento),",
+            "óleo de girasol, sal,",
+            "calcio, vitaminas D e B12.",
+            "óleo de girasol, sal,"
+          ]
+        },
+        {
+          "file": "27_pt_br_label.png",
+          "language": "pt_br",
+          "kind": "label",
+          "cer": 0.18238993710691823,
+          "edits": 29,
+          "truthChars": 159,
+          "accentTotal": 7,
+          "accentFound": 7,
+          "accentRecall": 1,
+          "truthLines": [
+            "Café de Torra Escura",
+            "Grão inteiro, torra média.",
+            "Notas de cacau e amêndoa tostada.",
+            "Torrado e embalado por Nova Torrefação.",
+            "Consumir de preferência antes: ver tampa."
+          ],
+          "matchedLines": [
+            "Café de Torra Escura",
+            "Grão inteiro, torra média.",
+            "Notas de cacau e amêndoa tostada.",
+            "Torrado e embalado por Nova Torrefação.",
+            "Notas de cacau e amêndoa tostada."
+          ]
+        },
+        {
+          "file": "28_pt_br_label.png",
+          "language": "pt_br",
+          "kind": "label",
+          "cer": 0.1464968152866242,
+          "edits": 23,
+          "truthChars": 157,
+          "accentTotal": 3,
+          "accentFound": 3,
+          "accentRecall": 1,
+          "truthLines": [
+            "Batatas com Sal Marinho",
+            "Batata, óleo de girasol, sal marinho.",
+            "Sem glúten. Peso líquido: 150 gramas.",
+            "Conservar em local fresco e seco.",
+            "Produzido para example.com."
+          ],
+          "matchedLines": [
+            "Batatas com Sal Marinho",
+            "Batata, óleo de girasol, sal marinho.",
+            "Sem glúten. Peso líquido: 150 gramas.",
+            "Conservar em local fresco e seco.",
+            "Batatas com Sal Marinho"
+          ]
+        },
+        {
+          "file": "29_pt_br_label.png",
+          "language": "pt_br",
+          "kind": "label",
+          "cer": 0.15862068965517243,
+          "edits": 23,
+          "truthChars": 145,
+          "accentTotal": 3,
+          "accentFound": 3,
+          "accentRecall": 1,
+          "truthLines": [
+            "Limonada Gaseificada",
+            "Água carbonatada, suco de limão 12 por cento,",
+            "açúcar de cana, sabores naturais.",
+            "Servir bem gelado.",
+            "Recicle a garrafa, por favor."
+          ],
+          "matchedLines": [
+            "Limonada Gaseificada",
+            "Água carbonatada, suco de limão 12 por cento,",
+            "açúcar de cana, sabores naturais.",
+            "Servir bem gelado.",
+            "Servir bem gelado."
+          ]
+        },
+        {
+          "file": "30_pt_br_label.png",
+          "language": "pt_br",
+          "kind": "label",
+          "cer": 0.15894039735099338,
+          "edits": 24,
+          "truthChars": 151,
+          "accentTotal": 5,
+          "accentFound": 4,
+          "accentRecall": 0.8,
+          "truthLines": [
+            "Biscoitos de Amêndoa",
+            "Farinha de trigo, amêndoa 22 por cento,",
+            "manteiga, açúcar, sal marinho.",
+            "Fonte de fibras alimentares.",
+            "Pode conter traços de oleaginosas."
+          ],
+          "matchedLines": [
+            "Biscoitos de Amêndoa",
+            "Farinha de trigo, amêndoa 22 por cento,",
+            "manteiga, açúcar, sal marinho",
+            "Fonte de fibras alimentares.",
+            "Biscoitos de Amêndoa"
+          ]
+        }
+      ],
+      "byLanguage": {
+        "en": {
+          "pictures": 10,
+          "cer": 0.07522796352583587,
+          "accentRecall": null
+        },
+        "es": {
+          "pictures": 10,
+          "cer": 0.08365019011406843,
+          "accentRecall": 0.9642857142857143
+        },
+        "pt_br": {
+          "pictures": 10,
+          "cer": 0.080078125,
+          "accentRecall": 0.9047619047619048
+        }
+      }
+    },
+    "rapidocr": {
+      "reader": "rapidocr",
+      "wallSeconds": 5.497119667000001,
+      "secondsPerPicture": 0.18323732223333336,
+      "pictures": [
+        {
+          "file": "01_en_screen_light.png",
+          "language": "en",
+          "kind": "screen",
+          "cer": 0,
+          "edits": 0,
+          "truthChars": 123,
+          "accentTotal": 0,
+          "accentFound": 0,
+          "accentRecall": null,
+          "truthLines": [
+            "Settings",
+            "Wi-Fi networks",
+            "Connected: casa-de-marlow",
+            "Signal strength: excellent",
+            "Battery level: 82 percent",
+            "Last sync: today at 09:41"
+          ],
+          "matchedLines": [
+            "Settings",
+            "Wi-Fi networks",
+            "Connected: casa-de-marlow",
+            "Signal strength: excellent",
+            "Battery level: 82 percent",
+            "Last sync: today at 09:41"
+          ]
+        },
+        {
+          "file": "02_en_screen_dark.png",
+          "language": "en",
+          "kind": "screen",
+          "cer": 0,
+          "edits": 0,
+          "truthChars": 132,
+          "accentTotal": 0,
+          "accentFound": 0,
+          "accentRecall": null,
+          "truthLines": [
+            "Messages",
+            "Nova: dinner at eight?",
+            "Sage: yes, bring the bread",
+            "Marlow: I will be late again",
+            "Unread conversations: 3",
+            "Draft saved automatically"
+          ],
+          "matchedLines": [
+            "Messages",
+            "Nova: dinner at eight?",
+            "Sage: yes, bring the bread",
+            "Marlow: I will be late again",
+            "Unread conversations: 3",
+            "Draft saved automatically"
+          ]
+        },
+        {
+          "file": "03_en_screen_light.png",
+          "language": "en",
+          "kind": "screen",
+          "cer": 0,
+          "edits": 0,
+          "truthChars": 149,
+          "accentTotal": 0,
+          "accentFound": 0,
+          "accentRecall": null,
+          "truthLines": [
+            "Weather forecast",
+            "Today: sunny, high of 24 degrees",
+            "Tonight: clear, low of 12 degrees",
+            "Humidity: 41 percent",
+            "Wind: northwest, 14 km/h",
+            "Updated five minutes ago"
+          ],
+          "matchedLines": [
+            "Weather forecast",
+            "Today: sunny, high of 24 degrees",
+            "Tonight: clear, low of 12 degrees",
+            "Humidity: 41 percent",
+            "Wind: northwest, 14 km/h",
+            "Updated five minutes ago"
+          ]
+        },
+        {
+          "file": "04_en_screen_dark.png",
+          "language": "en",
+          "kind": "screen",
+          "cer": 0,
+          "edits": 0,
+          "truthChars": 140,
+          "accentTotal": 0,
+          "accentFound": 0,
+          "accentRecall": null,
+          "truthLines": [
+            "Reminders",
+            "Water the plants tonight",
+            "Call the dentist tomorrow",
+            "Renew library card by Friday",
+            "Shopping list: milk, eggs, rice",
+            "Sync status: up to date"
+          ],
+          "matchedLines": [
+            "Reminders",
+            "Water the plants tonight",
+            "Call the dentist tomorrow",
+            "Renew library card by Friday",
+            "Shopping list: milk, eggs, rice",
+            "Sync status: up to date"
+          ]
+        },
+        {
+          "file": "05_en_screen_light.png",
+          "language": "en",
+          "kind": "screen",
+          "cer": 0,
+          "edits": 0,
+          "truthChars": 150,
+          "accentTotal": 0,
+          "accentFound": 0,
+          "accentRecall": null,
+          "truthLines": [
+            "Maps navigation",
+            "Head north on Alder Street",
+            "Turn right at the second corner",
+            "Arriving in 12 minutes",
+            "Distance remaining: 4.6 km",
+            "Traffic: light delays reported"
+          ],
+          "matchedLines": [
+            "Maps navigation",
+            "Head north on Alder Street",
+            "Turn right at the second corner",
+            "Arriving in 12 minutes",
+            "Distance remaining: 4.6 km",
+            "Traffic: light delays reported"
+          ]
+        },
+        {
+          "file": "06_en_label.png",
+          "language": "en",
+          "kind": "label",
+          "cer": 0.20967741935483872,
+          "edits": 26,
+          "truthChars": 124,
+          "accentTotal": 0,
+          "accentFound": 0,
+          "accentRecall": null,
+          "truthLines": [
+            "Oat Drink",
+            "Ingredients: oat base (91 percent),",
+            "sunflower oil, salt,",
+            "calcium, vitamins D and B12.",
+            "Keep refrigerated after opening."
+          ],
+          "matchedLines": [
+            "Oat Drink",
+            "Ingredients: oat base (91 percent),",
+            "sunflower oil, salt,",
+            "calcium, vitamins D and B12.",
+            "Oat Drink"
+          ]
+        },
+        {
+          "file": "07_en_label.png",
+          "language": "en",
+          "kind": "label",
+          "cer": 0.13533834586466165,
+          "edits": 18,
+          "truthChars": 133,
+          "accentTotal": 0,
+          "accentFound": 0,
+          "accentRecall": null,
+          "truthLines": [
+            "Dark Roast Coffee",
+            "Whole bean, medium roast.",
+            "Notes of cocoa and toasted almond.",
+            "Roasted and packed by Nova Roasters.",
+            "Best before: see lid."
+          ],
+          "matchedLines": [
+            "Dark Roast Coffee",
+            "Whole bean, medium roast.",
+            "Notes of cocoa and toasted almond.",
+            "Roasted and packed by Nova Roasters.",
+            "Dark Roast Coffee"
+          ]
+        },
+        {
+          "file": "08_en_label.png",
+          "language": "en",
+          "kind": "label",
+          "cer": 0.1623931623931624,
+          "edits": 19,
+          "truthChars": 117,
+          "accentTotal": 0,
+          "accentFound": 0,
+          "accentRecall": null,
+          "truthLines": [
+            "Sea Salt Crisps",
+            "Potatoes, sunflower oil, sea salt.",
+            "Contains gluten? No.",
+            "Net weight: 150 grams.",
+            "Store in a cool dry place."
+          ],
+          "matchedLines": [
+            "Sea Salt Crisps",
+            "Potatoes, sunflower oil, sea salt.",
+            "Contains gluten? No.",
+            "Net weight: 150 grams.",
+            "Sea Salt Crisps"
+          ]
+        },
+        {
+          "file": "09_en_label.png",
+          "language": "en",
+          "kind": "label",
+          "cer": 0.12598425196850394,
+          "edits": 16,
+          "truthChars": 127,
+          "accentTotal": 0,
+          "accentFound": 0,
+          "accentRecall": null,
+          "truthLines": [
+            "Sparkling Lemonade",
+            "Carbonated water, lemon juice 12 percent,",
+            "cane sugar, natural flavors.",
+            "Chill before serving.",
+            "Recycle the bottle."
+          ],
+          "matchedLines": [
+            "Sparkling Lemonade",
+            "Carbonated water, lemon juice 12 percent,",
+            "cane sugar, natural flavors.",
+            "Chill before serving.",
+            "Sparkling Lemonade"
+          ]
+        },
+        {
+          "file": "10_en_label.png",
+          "language": "en",
+          "kind": "label",
+          "cer": 0.1487603305785124,
+          "edits": 18,
+          "truthChars": 121,
+          "accentTotal": 0,
+          "accentFound": 0,
+          "accentRecall": null,
+          "truthLines": [
+            "Almond Biscuits",
+            "Wheat flour, almonds 22 percent,",
+            "butter, cane sugar, sea salt.",
+            "A source of fiber.",
+            "May contain traces of nuts."
+          ],
+          "matchedLines": [
+            "Almond Biscuits",
+            "Wheat flour, almonds 22 percent,",
+            "butter, cane sugar, sea salt.",
+            "A source of fiber.",
+            "A source of fiber."
+          ]
+        },
+        {
+          "file": "11_es_screen_light.png",
+          "language": "es",
+          "kind": "screen",
+          "cer": 0,
+          "edits": 0,
+          "truthChars": 173,
+          "accentTotal": 5,
+          "accentFound": 5,
+          "accentRecall": 1,
+          "truthLines": [
+            "Ajustes del teléfono",
+            "Red Wi-Fi disponible",
+            "Conectada: cafetería-del-barrio",
+            "Intensidad de la señal: excelente",
+            "Nivel de batería: 67 por ciento",
+            "Última sincronización: hoy a las 09:41"
+          ],
+          "matchedLines": [
+            "Ajustes del teléfono",
+            "Red Wi-Fi disponible",
+            "Conectada: cafetería-del-barrio",
+            "Intensidad de la señal: excelente",
+            "Nivel de batería: 67 por ciento",
+            "Última sincronización: hoy a las 09:41"
+          ]
+        },
+        {
+          "file": "12_es_screen_dark.png",
+          "language": "es",
+          "kind": "screen",
+          "cer": 0,
+          "edits": 0,
+          "truthChars": 149,
+          "accentTotal": 4,
+          "accentFound": 4,
+          "accentRecall": 1,
+          "truthLines": [
+            "Mensajes",
+            "Nova: ¿cena a las ocho?",
+            "Sage: sí, trae el pan también",
+            "Marlow: llegaré tarde otra vez",
+            "Conversaciones sin leer: 3",
+            "Borrador guardado automáticamente"
+          ],
+          "matchedLines": [
+            "Mensajes",
+            "Nova: ¿cena a las ocho?",
+            "Sage: sí, trae el pan también",
+            "Marlow: llegaré tarde otra vez",
+            "Conversaciones sin leer: 3",
+            "Borrador guardado automáticamente"
+          ]
+        },
+        {
+          "file": "13_es_screen_light.png",
+          "language": "es",
+          "kind": "screen",
+          "cer": 0.006024096385542169,
+          "edits": 1,
+          "truthChars": 166,
+          "accentTotal": 3,
+          "accentFound": 2,
+          "accentRecall": 0.6666666666666666,
+          "truthLines": [
+            "Pronóstico del tiempo",
+            "Hoy: soleado, máxima de 24 grados",
+            "Esta noche: despejado, mínima de 12",
+            "Humedad: 41 por ciento",
+            "Viento: noroeste, 14 km/h",
+            "Actualizado hace cinco minutos"
+          ],
+          "matchedLines": [
+            "Pronóstico del tiempo",
+            "Hoy: soleado, máxima de 24 grados",
+            "Esta noche: despejado, minima de 12",
+            "Humedad: 41 por ciento",
+            "Viento: noroeste, 14 km/h",
+            "Actualizado hace cinco minutos"
+          ]
+        },
+        {
+          "file": "14_es_screen_dark.png",
+          "language": "es",
+          "kind": "screen",
+          "cer": 0.006666666666666667,
+          "edits": 1,
+          "truthChars": 150,
+          "accentTotal": 2,
+          "accentFound": 2,
+          "accentRecall": 1,
+          "truthLines": [
+            "Recordatorios",
+            "Regar las plantas esta noche",
+            "Llamar al dentista mañana",
+            "Renovar el carnet el viernes",
+            "Lista: leche, huevos, arroz",
+            "Estado: todo está actualizado"
+          ],
+          "matchedLines": [
+            "Recordatorios",
+            "Regar las plantas esta noche",
+            "Llamar al dentista mañana",
+            "Renovar el carnet el viernes",
+            "Lista: leche, huevos, arroz",
+            "Estado: todo está acfualizado"
+          ]
+        },
+        {
+          "file": "15_es_screen_light.png",
+          "language": "es",
+          "kind": "screen",
+          "cer": 0,
+          "edits": 0,
+          "truthChars": 170,
+          "accentTotal": 5,
+          "accentFound": 5,
+          "accentRecall": 1,
+          "truthLines": [
+            "Navegación mapas",
+            "Gira a la derecha en el semáforo",
+            "Sigue recto dos calles más",
+            "Llegada estimada: 12 minutos",
+            "Distancia restante: 4,6 kilómetros",
+            "Tráfico: retrasos leves reportados"
+          ],
+          "matchedLines": [
+            "Navegación mapas",
+            "Gira a la derecha en el semáforo",
+            "Sigue recto dos calles más",
+            "Llegada estimada: 12 minutos",
+            "Distancia restante: 4,6 kilómetros",
+            "Tráfico: retrasos leves reportados"
+          ]
+        },
+        {
+          "file": "16_es_label.png",
+          "language": "es",
+          "kind": "label",
+          "cer": 0.1702127659574468,
+          "edits": 24,
+          "truthChars": 141,
+          "accentTotal": 0,
+          "accentFound": 0,
+          "accentRecall": null,
+          "truthLines": [
+            "Bebida de Avena",
+            "Ingredientes: base de avena (91 por ciento),",
+            "aceite de girasol, sal,",
+            "calcio, vitaminas D y B12.",
+            "Conservar refrigerado tras abrir."
+          ],
+          "matchedLines": [
+            "Bebida de Avena",
+            "Ingredientes: base de avena (91 por ciento),",
+            "aceite de girasol, sal,",
+            "calcio, vitaminas D y B12.",
+            "aceite de girasol, sal,"
+          ]
+        },
+        {
+          "file": "17_es_label.png",
+          "language": "es",
+          "kind": "label",
+          "cer": 0.17901234567901234,
+          "edits": 29,
+          "truthChars": 162,
+          "accentTotal": 1,
+          "accentFound": 1,
+          "accentRecall": 1,
+          "truthLines": [
+            "Café de Tueste Oscuro",
+            "Grano entero, tueste medio.",
+            "Notas de cacao y almendra tostada.",
+            "Tostado y envasado por Nova Tostadores.",
+            "Consumir preferentemente antes: ver tapa."
+          ],
+          "matchedLines": [
+            "Café de Tueste Oscuro",
+            "Grano entero, tueste medio.",
+            "Notas de cacao y almendra tostada.",
+            "Tostado y envasado por Nova Tostadores.",
+            "Notas de cacao y almendra tostada."
+          ]
+        },
+        {
+          "file": "18_es_label.png",
+          "language": "es",
+          "kind": "label",
+          "cer": 0.16363636363636364,
+          "edits": 27,
+          "truthChars": 165,
+          "accentTotal": 2,
+          "accentFound": 1,
+          "accentRecall": 0.5,
+          "truthLines": [
+            "Patatas con Sal Marina",
+            "Patata, aceite de girasol, sal marina.",
+            "Sin gluten. Peso neto: 150 gramos.",
+            "Consérvese en lugar fresco y seco.",
+            "Fabricado en España para example.com."
+          ],
+          "matchedLines": [
+            "Patatas con Sal Marina",
+            "Patata, aceite de girasol, sal marina.",
+            "Sin gluten. Peso neto: 150 gramos.",
+            "Consérvese en lugar fresco y seco.",
+            "Consérvese en lugar fresco y seco."
+          ]
+        },
+        {
+          "file": "19_es_label.png",
+          "language": "es",
+          "kind": "label",
+          "cer": 0.1527777777777778,
+          "edits": 22,
+          "truthChars": 144,
+          "accentTotal": 5,
+          "accentFound": 5,
+          "accentRecall": 1,
+          "truthLines": [
+            "Limón Refrescante",
+            "Agua carbonatada, zumo de limón 12 por ciento,",
+            "azúcar de caña, sabores naturales.",
+            "Servir bien frío.",
+            "Recicla la botella, por favor."
+          ],
+          "matchedLines": [
+            "Limón Refrescante",
+            "Agua carbonatada, zumo de limón 12 por ciento,",
+            "azúcar de caña, sabores naturales.",
+            "Servir bien frío.",
+            "Servir bien frío."
+          ]
+        },
+        {
+          "file": "20_es_label.png",
+          "language": "es",
+          "kind": "label",
+          "cer": 0.17721518987341772,
+          "edits": 28,
+          "truthChars": 158,
+          "accentTotal": 1,
+          "accentFound": 1,
+          "accentRecall": 1,
+          "truthLines": [
+            "Galletas de Almendra",
+            "Harina de trigo, almendra 22 por ciento,",
+            "mantequilla, azúcar, sal marina.",
+            "Fuente de fibra alimentaria.",
+            "Puede contener trazas de frutos secos."
+          ],
+          "matchedLines": [
+            "Galletas de Almendra",
+            "Harina de trigo, almendra 22 por ciento,",
+            "mantequilla, azúcar, sal marina.",
+            "Fuente de fibra alimentaria.",
+            "Fuente de fibra alimentaria."
+          ]
+        },
+        {
+          "file": "21_pt_br_screen_light.png",
+          "language": "pt_br",
+          "kind": "screen",
+          "cer": 0.005847953216374269,
+          "edits": 1,
+          "truthChars": 171,
+          "accentTotal": 6,
+          "accentFound": 5,
+          "accentRecall": 0.8333333333333334,
+          "truthLines": [
+            "Configurações do telefone",
+            "Rede Wi-Fi disponível",
+            "Conectada: padaria-da-esquina",
+            "Intensidade do sinal: excelente",
+            "Nível da bateria: 74 por cento",
+            "Última sincronização: hoje às 09:41"
+          ],
+          "matchedLines": [
+            "Configurações do telefone",
+            "Rede Wi-Fi disponivel",
+            "Conectada: padaria-da-esquina",
+            "Intensidade do sinal: excelente",
+            "Nível da bateria: 74 por cento",
+            "Última sincronização: hoje às 09:41"
+          ]
+        },
+        {
+          "file": "22_pt_br_screen_dark.png",
+          "language": "pt_br",
+          "kind": "screen",
+          "cer": 0,
+          "edits": 0,
+          "truthChars": 146,
+          "accentTotal": 3,
+          "accentFound": 3,
+          "accentRecall": 1,
+          "truthLines": [
+            "Mensagens",
+            "Nova: jantar às oito?",
+            "Sage: sim, traga o pão também",
+            "Marlow: vou chegar atrasado de novo",
+            "Conversas não lidas: 3",
+            "Rascunho salvo automaticamente"
+          ],
+          "matchedLines": [
+            "Mensagens",
+            "Nova: jantar às oito?",
+            "Sage: sim, traga o pão também",
+            "Marlow: vou chegar atrasado de novo",
+            "Conversas não lidas: 3",
+            "Rascunho salvo automaticamente"
+          ]
+        },
+        {
+          "file": "23_pt_br_screen_light.png",
+          "language": "pt_br",
+          "kind": "screen",
+          "cer": 0,
+          "edits": 0,
+          "truthChars": 159,
+          "accentTotal": 4,
+          "accentFound": 4,
+          "accentRecall": 1,
+          "truthLines": [
+            "Previsão do tempo",
+            "Hoje: ensolarado, máxima de 24 graus",
+            "À noite: limpo, mínima de 12 graus",
+            "Umidade: 41 por cento",
+            "Vento: noroeste, 14 km/h",
+            "Atualizado há cinco minutos"
+          ],
+          "matchedLines": [
+            "Previsão do tempo",
+            "Hoje: ensolarado, máxima de 24 graus",
+            "À noite: limpo, mínima de 12 graus",
+            "Umidade: 41 por cento",
+            "Vento: noroeste, 14 km/h",
+            "Atualizado há cinco minutos"
+          ]
+        },
+        {
+          "file": "24_pt_br_screen_dark.png",
+          "language": "pt_br",
+          "kind": "screen",
+          "cer": 0,
+          "edits": 0,
+          "truthChars": 139,
+          "accentTotal": 1,
+          "accentFound": 1,
+          "accentRecall": 1,
+          "truthLines": [
+            "Lembretes",
+            "Regar as plantas à noite",
+            "Ligar para o dentista amanhã",
+            "Renovar a carteirinha na sexta",
+            "Lista: leite, ovos, arroz",
+            "Status: tudo atualizado"
+          ],
+          "matchedLines": [
+            "Lembretes",
+            "Regar as plantas à noite",
+            "Ligar para o dentista amanhã",
+            "Renovar a carteirinha na sexta",
+            "Lista: leite, ovos, arroz",
+            "Status: tudo atualizado"
+          ]
+        },
+        {
+          "file": "25_pt_br_screen_light.png",
+          "language": "pt_br",
+          "kind": "screen",
+          "cer": 0,
+          "edits": 0,
+          "truthChars": 174,
+          "accentTotal": 7,
+          "accentFound": 7,
+          "accentRecall": 1,
+          "truthLines": [
+            "Navegação no mapa",
+            "Siga em frente até o semáforo",
+            "Vire à direita na segunda rua",
+            "Chegada prevista: 12 minutos",
+            "Distância restante: 4,6 quilômetros",
+            "Trânsito: pequenos atrasos relatados"
+          ],
+          "matchedLines": [
+            "Navegação no mapa",
+            "Siga em frente até o semáforo",
+            "Vire à direita na segunda rua",
+            "Chegada prevista: 12 minutos",
+            "Distância restante: 4,6 quilômetros",
+            "Trânsito: pequenos atrasos relatados"
+          ]
+        },
+        {
+          "file": "26_pt_br_label.png",
+          "language": "pt_br",
+          "kind": "label",
+          "cer": 0.15555555555555556,
+          "edits": 21,
+          "truthChars": 135,
+          "accentTotal": 3,
+          "accentFound": 3,
+          "accentRecall": 1,
+          "truthLines": [
+            "Bebida de Aveia",
+            "Ingredientes: base de aveia (91 por cento),",
+            "óleo de girasol, sal,",
+            "cálcio, vitaminas D e B12.",
+            "Manter refrigerado após abrir."
+          ],
+          "matchedLines": [
+            "Bebida de Aveia",
+            "Ingredientes: base de aveia (91 por cento),",
+            "óleo de girasol, sal,",
+            "cálcio, vitaminas D e B12.",
+            "óleo de girasol, sal,"
+          ]
+        },
+        {
+          "file": "27_pt_br_label.png",
+          "language": "pt_br",
+          "kind": "label",
+          "cer": 0.18238993710691823,
+          "edits": 29,
+          "truthChars": 159,
+          "accentTotal": 7,
+          "accentFound": 7,
+          "accentRecall": 1,
+          "truthLines": [
+            "Café de Torra Escura",
+            "Grão inteiro, torra média.",
+            "Notas de cacau e amêndoa tostada.",
+            "Torrado e embalado por Nova Torrefação.",
+            "Consumir de preferência antes: ver tampa."
+          ],
+          "matchedLines": [
+            "Café de Torra Escura",
+            "Grão inteiro, torra média.",
+            "Notas de cacau e amêndoa tostada.",
+            "Torrado e embalado por Nova Torrefação.",
+            "Notas de cacau e amêndoa tostada."
+          ]
+        },
+        {
+          "file": "28_pt_br_label.png",
+          "language": "pt_br",
+          "kind": "label",
+          "cer": 0.1464968152866242,
+          "edits": 23,
+          "truthChars": 157,
+          "accentTotal": 3,
+          "accentFound": 3,
+          "accentRecall": 1,
+          "truthLines": [
+            "Batatas com Sal Marinho",
+            "Batata, óleo de girasol, sal marinho.",
+            "Sem glúten. Peso líquido: 150 gramas.",
+            "Conservar em local fresco e seco.",
+            "Produzido para example.com."
+          ],
+          "matchedLines": [
+            "Batatas com Sal Marinho",
+            "Batata, óleo de girasol, sal marinho.",
+            "Sem glúten. Peso líquido: 150 gramas.",
+            "Conservar em local fresco e seco.",
+            "Batatas com Sal Marinho"
+          ]
+        },
+        {
+          "file": "29_pt_br_label.png",
+          "language": "pt_br",
+          "kind": "label",
+          "cer": 0.15862068965517243,
+          "edits": 23,
+          "truthChars": 145,
+          "accentTotal": 3,
+          "accentFound": 3,
+          "accentRecall": 1,
+          "truthLines": [
+            "Limonada Gaseificada",
+            "Água carbonatada, suco de limão 12 por cento,",
+            "açúcar de cana, sabores naturais.",
+            "Servir bem gelado.",
+            "Recicle a garrafa, por favor."
+          ],
+          "matchedLines": [
+            "Limonada Gaseificada",
+            "Água carbonatada, suco de limão 12 por cento,",
+            "açúcar de cana, sabores naturais.",
+            "Servir bem gelado.",
+            "Servir bem gelado."
+          ]
+        },
+        {
+          "file": "30_pt_br_label.png",
+          "language": "pt_br",
+          "kind": "label",
+          "cer": 0.152317880794702,
+          "edits": 23,
+          "truthChars": 151,
+          "accentTotal": 5,
+          "accentFound": 4,
+          "accentRecall": 0.8,
+          "truthLines": [
+            "Biscoitos de Amêndoa",
+            "Farinha de trigo, amêndoa 22 por cento,",
+            "manteiga, açúcar, sal marinho.",
+            "Fonte de fibras alimentares.",
+            "Pode conter traços de oleaginosas."
+          ],
+          "matchedLines": [
+            "Biscoitos de Amêndoa",
+            "Farinha de trigo, amêndoa 22 por cento,",
+            "manteiga, açúcar, sal marinho.",
+            "Fonte de fibras alimentares.",
+            "Biscoitos de Amêndoa"
+          ]
+        }
+      ],
+      "byLanguage": {
+        "en": {
+          "pictures": 10,
+          "cer": 0.0737082066869301,
+          "accentRecall": null
+        },
+        "es": {
+          "pictures": 10,
+          "cer": 0.08365019011406843,
+          "accentRecall": 0.9285714285714286
+        },
+        "pt_br": {
+          "pictures": 10,
+          "cer": 0.078125,
+          "accentRecall": 0.9523809523809523
+        }
+      }
+    }
+  }
+}
