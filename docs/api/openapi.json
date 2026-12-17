@@ -6910,6 +6910,143 @@
         }
       }
     },
+    "/v1/video/split": {
+      "post": {
+        "tags": [
+          "Video"
+        ],
+        "summary": "Split a video into its changed frames and its sound track, with no model",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "video": {
+                    "type": "string",
+                    "format": "binary"
+                  }
+                },
+                "required": [
+                  "video"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Up to 16 JPEGs at scene changes, the sound as 16 kHz mono WAV when there is a sound track, and the duration. Nothing is stored.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "frames": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "at_ms": {
+                            "type": "number"
+                          },
+                          "jpeg_b64": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "at_ms",
+                          "jpeg_b64"
+                        ]
+                      }
+                    },
+                    "audio_wav_b64": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "duration_ms": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "frames",
+                    "audio_wav_b64",
+                    "duration_ms"
+                  ]
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The video is over 100 MB.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error",
+                    "code"
+                  ]
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Not a readable video.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error",
+                    "code"
+                  ]
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Split failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error",
+                    "code"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/classify": {
       "post": {
         "tags": [
