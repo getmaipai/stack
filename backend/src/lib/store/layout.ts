@@ -1,13 +1,13 @@
 import { existsSync, mkdirSync } from "@/lib/fs";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
-import { dataDir } from "@/lib/paths";
+import { dataDir, enginesDir, installDataDir, modelsDir } from "@/lib/paths";
 
 export const storeRoot = join(dataDir, "store");
-export const modelsRoot = join(dataDir, "models");
+export const modelsRoot = modelsDir;
 export const hfHubRoot = join(modelsRoot, "hub");
 export const modelManifestRoot = join(modelsRoot, "manifests");
-export const engineRoot = join(dataDir, "engines");
+export const engineRoot = enginesDir;
 
 export function ensureStoreLayout(): void {
   for (const path of [storeRoot, modelsRoot, hfHubRoot, modelManifestRoot, engineRoot]) {
@@ -34,7 +34,11 @@ export function modelManifestPath(id: string): string {
   return join(modelManifestRoot, `${safe}.json`);
 }
 
-function currentEngineRoot(): string { return join(resolve(process.env.STACK_DATA_DIR ?? dataDir), "engines"); }
+// A test may point STACK_DATA_DIR at its own folder after start-up; the install's own folder resolves through its record.
+function currentEngineRoot(): string {
+  const env = resolve(process.env.STACK_DATA_DIR ?? dataDir);
+  return env === installDataDir ? enginesDir : join(env, "engines");
+}
 export function engineTagRoot(name: string, tag: string): string { return join(currentEngineRoot(), name, tag); }
 export function engineManifestPath(name: string, tag: string): string { return join(engineTagRoot(name, tag), "manifest.json"); }
 export function engineCurrentPath(name: string): string { return join(currentEngineRoot(), name, "current"); }

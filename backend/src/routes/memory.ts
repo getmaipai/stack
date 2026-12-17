@@ -6,7 +6,7 @@ import { heavyGate } from "@/lib/heavyGate";
 import { listReclaimable, runReclaim } from "@/lib/reclaim";
 import { readFileSync, readdirSync, statSync } from "@/lib/fs";
 import { join } from "node:path";
-import { dataDir } from "@/lib/paths";
+import { logsDir } from "@/lib/paths";
 import { isReducedChat } from "@/lib/reducedChatLease";
 import { admit, getGovernorStatus, getMaxWindow, isCodingHoldId, queuePosition, release, withdraw, type AdmissionCaller, type GovernorHandle } from "@/lib/governor";
 import { __resetCodingTiersForTests, codingAdmitted, codingHoldState, dropCoding, holdCoding, refreshCoding } from "@/lib/codingTier";
@@ -146,7 +146,7 @@ const dailyRoute = createRoute({
   responses: { 200: { content: { "application/json": { schema: DailySchema } }, description: "Daily counts from available Stack log files, read only." } },
 });
 memoryRoutes.openapi(dailyRoute, (c) => {
-  const logs = join(dataDir, "logs");
+  const logs = logsDir;
   let files: string[] = [];
   try {
     files = readdirSync(logs).filter((name) => name === "stack.log" || /^stack\.log\.\d{4}-/.test(name)).sort().reverse();

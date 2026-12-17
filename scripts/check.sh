@@ -42,7 +42,7 @@ export MAIPAI_STANDARDS_DIR="$STANDARDS_DIR"
 # plain `bun install` does not refresh a file: dependency's snapshot in
 # bun's content-addressed store).
 if [ "$MODE" != docs ]; then
-  CORE_TAG="core-v0.1.0"
+  CORE_TAG="core-v0.1.8"
   SPEC_TAG="spec-v0.1.489"
   COMMONS_DIR="${MAIPAI_COMMONS_DIR:-../commons}"
   if [ ! -d "$COMMONS_DIR" ]; then

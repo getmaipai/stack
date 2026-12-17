@@ -69,6 +69,12 @@ if (!process.env.STACK_DATA_DIR) {
   }
 }
 
+// DATA-LOCATION-STACK: the Stack's location record lives in the account's
+// ~/.maipai/stack/; a test run reads one of its own that never exists, so
+// the live Stack's record is never read, and a test that writes one names
+// its own temp path.
+process.env.STACK_DATA_LOCATION_PATH ??= join(process.env.STACK_DATA_DIR!, ".no-location-record", "data-location.json");
+
 if (!process.env.STACK_SCAN_ROOTS) {
   // The detection scan's roots live in the run's own scratch too.
   const roots = ["huggingface", "ollama", "mlx-serve", "omlx", "lm-studio"]

@@ -2,6 +2,7 @@
 // (one data directory, the database, the models tree) is this product's.
 import { ensureDataDir } from "@maipai/core/src/paths";
 import { dirname, join, resolve } from "node:path";
+import { bootStackClasses, locateStackClass, resolveStackLocations, stackRecordPath } from "@/lib/dataRecord";
 
 // `import.meta.dir` is a real filesystem path under `bun run`, but
 // resolves to `/$bunfs/root`, Bun's virtual in-binary path, once this
@@ -24,10 +25,21 @@ export const isCompiledBinary = import.meta.dir.startsWith("/$bunfs");
 // the fallback sits beside the binary instead, the same convention
 // migrations/ and backend-src/ already use.
 const defaultDataDir = isCompiledBinary ? join(dirname(process.execPath), "data") : resolve(import.meta.dir, "../../..", "data");
-export const dataDir = resolve(process.env.STACK_DATA_DIR ?? defaultDataDir);
-ensureDataDir(dataDir);
+//
+// DATA-LOCATION-STACK: STACK_DATA_DIR names the install; the Stack's own
+// record (lib/dataRecord.ts) says where each class lives now. With a record,
+// a class folder whose marker is missing is never created: a missing
+// `stack-state` stops the Stack here, any other is blocked and reported.
+export const installDataDir = resolve(process.env.STACK_DATA_DIR ?? defaultDataDir);
+export const stackLocations = resolveStackLocations({ defaultRoot: installDataDir, recordPath: stackRecordPath() });
+export const bootClassStatus = bootStackClasses(stackLocations);
+const classPath = (id: string): string => locateStackClass(stackLocations, id).path;
+
+export const dataDir = classPath("stack-state");
+ensureDataDir(dataDir, { create: !stackLocations.record, className: "stack-state" });
 
 export const stackDbPath = join(dataDir, "stack.db");
-export const modelsDir = join(dataDir, "models");
-export const logsDir = join(dataDir, "logs");
+export const modelsDir = classPath("stack-models");
+export const enginesDir = classPath("stack-engines");
+export const logsDir = classPath("stack-logs");
 export const keysDir = join(dataDir, "keys");

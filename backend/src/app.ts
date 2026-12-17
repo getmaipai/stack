@@ -38,6 +38,7 @@ import { settingsRoutes } from "@/routes/settings";
 import { licencesRoutes } from "@/routes/licences";
 import { lorasRoutes } from "@/routes/loras";
 import { declarationRoutes } from "@/routes/declarations";
+import { storageLocationRoutes } from "@/routes/storageLocations";
 import { voicesRoutes } from "@/routes/voices";
 import { featureModesRoutes } from "@/routes/featureModes";
 import { fitPlanRoutes } from "@/routes/fitPlan";
@@ -265,6 +266,7 @@ app.route("/stack/v1/image", imageRoutes);
 app.route("/stack/v1/settings", settingsRoutes);
 app.route("/stack/v1/licences", licencesRoutes);
 app.route("/stack/v1", declarationRoutes);
+app.route("/stack/v1", storageLocationRoutes);
 app.route("/stack/v1/voices", voicesRoutes);
 app.route("/stack/v1", featureModesRoutes);
 

@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from "@/lib/fs";
 import { dirname, join } from "node:path";
 import { engineTagRoot } from "@/lib/store/layout";
-import { dataDir } from "@/lib/paths";
+import { dataDir, modelsDir } from "@/lib/paths";
 import { getModel } from "@/lib/modelStore";
 import { STACK_VOICE_CONVERT_F0, STACK_VOICE_CONVERT_MODEL, STACK_VOICE_CONVERT_WHISPER } from "@/lib/modelCatalog";
 import { ensureUvEnvironment, managedEnv, uvEnvironmentReady, uvVenvPath, uvVenvPython, type UvEnvironmentSpec } from "@/lib/uvEnvironment";
@@ -54,7 +54,7 @@ export const defaultVoiceConvertDeps: VoiceConvertDeps = {
   installed: () => { const p=paths(); return !!p?.ready && uvEnvironmentReady(spec()) && existsSync(join(root(),"source","soulxsinger","models","soulxsinger_svc.py")); },
   ensure: async (_stage, signal) => { if (!paths()?.ready) throw new Error("The voice conversion models are not installed."); const sourceRoot = join(root(), "source"); await extractVoiceConvertSource(soulxSource, VOICE_CONVERT_SOURCE_SHA256, sourceRoot); await ensureUvEnvironment(spec(), _stage, { signal }); },
   runtime: () => { const p = paths(); if (!p?.ready) throw new Error("The voice conversion models are not installed."); return { checkpoint: p.checkpoint, config: p.config, rmvpe: p.rmvpe, whisper: p.whisperModel }; },
-  spawn: async () => { const dir = root(); mkdirSync(join(dir, "run"), { recursive: true }); const script = join(dir, "voice_convert_worker.py"); writeFileSync(script, await Bun.file(workerAsset).text()); const env = voiceConvertWorkerEnv(); env.PYTHONPATH = join(dir, "source"); env.TRANSFORMERS_OFFLINE = "1"; env.HF_HUB_OFFLINE = "1"; env.HF_HOME = paths()?.hfHome ?? join(dataDir,"models"); env.NUMBA_CACHE_DIR = join(dir, "numba-cache"); const child = Bun.spawn([process.env.VOICE_CONVERT_PYTHON ?? uvVenvPython(dir), "-s", script], { cwd: join(dir, "run"), stdin: "pipe", stdout: "pipe", stderr: "pipe", env }); return handle(child); },
+  spawn: async () => { const dir = root(); mkdirSync(join(dir, "run"), { recursive: true }); const script = join(dir, "voice_convert_worker.py"); writeFileSync(script, await Bun.file(workerAsset).text()); const env = voiceConvertWorkerEnv(); env.PYTHONPATH = join(dir, "source"); env.TRANSFORMERS_OFFLINE = "1"; env.HF_HUB_OFFLINE = "1"; env.HF_HOME = paths()?.hfHome ?? modelsDir; env.NUMBA_CACHE_DIR = join(dir, "numba-cache"); const child = Bun.spawn([process.env.VOICE_CONVERT_PYTHON ?? uvVenvPython(dir), "-s", script], { cwd: join(dir, "run"), stdin: "pipe", stdout: "pipe", stderr: "pipe", env }); return handle(child); },
 };
 export function handle(child: { pid?: number; stdin: { write(data: string): unknown; flush?(): unknown }; stdout: ReadableStream<Uint8Array>; stderr: ReadableStream<Uint8Array>; exited: Promise<number>; kill(): void }): VoiceConvertHandle {
   let buffer = "", stderrTail = ""; const logWorkerError = (id: string) => log(JSON.stringify({ event: "voice-convert.worker_error", id, stderr_tail: stderrTail })); const callbacks = new Map<string, { resolve: (v: { ms: number }) => void; reject: (e: Error) => void; stage: (s: string, f: number) => void }>(); let ready!: () => void; const started = new Promise<void>((r) => { ready = r; });

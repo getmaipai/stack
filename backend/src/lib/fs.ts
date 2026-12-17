@@ -11,6 +11,7 @@
 import * as nodeFs from "node:fs";
 import { fileURLToPath } from "node:url";
 import { assertVolumeReady, volumeReadyFor } from "@/lib/volumeGuard";
+import { assertClassFolderReady, blockedClassFor } from "@/lib/classGuard";
 
 // Calls that take no path (an open descriptor, a stream that opens off the main thread) pass through. Listed one by one: `export * from
 // "node:fs"` compiles but fails at run time in a `bun build --compile` binary ("node_fs is not defined", Bun 1.4.3).
@@ -33,7 +34,7 @@ function pathOf(value: unknown): string | null {
   return null; // a file descriptor: the file is open already
 }
 function check(syscall: string, args: unknown[], positions: number[]): void {
-  for (const position of positions) { const path = pathOf(args[position]); if (path) assertVolumeReady(syscall, path); }
+  for (const position of positions) { const path = pathOf(args[position]); if (path) { assertClassFolderReady(syscall, path); assertVolumeReady(syscall, path); } }
 }
 type Fs = typeof nodeFs;
 // The node:fs function is looked up on every call, not captured once, so a test that spies on node:fs still sees the calls made through here.
@@ -42,13 +43,15 @@ function guarded<K extends keyof Fs>(syscall: string, name: K, positions: number
 }
 const quiet = (options: unknown): boolean => typeof options === "object" && options !== null && (options as { throwIfNoEntry?: boolean }).throwIfNoEntry === false;
 
-export const existsSync: typeof nodeFs.existsSync = (path) => { const value = pathOf(path); if (value && !volumeReadyFor(value)) return false; return nodeFs.existsSync(path); };
+export const existsSync: typeof nodeFs.existsSync = (path) => { const value = pathOf(path); if (value && (blockedClassFor(value) || !volumeReadyFor(value))) return false; return nodeFs.existsSync(path); };
 export const statSync = ((path: nodeFs.PathLike, options?: nodeFs.StatSyncOptions) => {
-  const value = pathOf(path); if (value && !volumeReadyFor(value)) { if (quiet(options)) return undefined; assertVolumeReady("stat", value); }
+  const value = pathOf(path); if (value && blockedClassFor(value)) { if (quiet(options)) return undefined; assertClassFolderReady("stat", value); }
+  if (value && !volumeReadyFor(value)) { if (quiet(options)) return undefined; assertVolumeReady("stat", value); }
   return nodeFs.statSync(path, options);
 }) as typeof nodeFs.statSync;
 export const lstatSync = ((path: nodeFs.PathLike, options?: nodeFs.StatSyncOptions) => {
-  const value = pathOf(path); if (value && !volumeReadyFor(value)) { if (quiet(options)) return undefined; assertVolumeReady("lstat", value); }
+  const value = pathOf(path); if (value && blockedClassFor(value)) { if (quiet(options)) return undefined; assertClassFolderReady("lstat", value); }
+  if (value && !volumeReadyFor(value)) { if (quiet(options)) return undefined; assertVolumeReady("lstat", value); }
   return nodeFs.lstatSync(path, options);
 }) as typeof nodeFs.lstatSync;
 export const accessSync = guarded("access", "accessSync");

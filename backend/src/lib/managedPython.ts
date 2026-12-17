@@ -12,7 +12,7 @@ import { join } from "node:path";
 import { installedEnginePin } from "@/lib/engineCatalog";
 import { engineBinaryPath, ensureEngine } from "@/lib/engineInstall";
 import { raise, resolve as resolveHealth } from "@/lib/health";
-import { dataDir } from "@/lib/paths";
+import { enginesDir } from "@/lib/paths";
 import { MANAGED_PYTHON, managedEnv } from "@/lib/uvEnvironment";
 import { registerOwned } from "@/lib/ownedProcesses";
 import { resolveEgress } from "@/egress/resolve";
@@ -22,7 +22,7 @@ import { issueRelayToken, startRelay } from "@/egress/relay";
 export const MANAGED_PYTHON_HEALTH_CODE = "engines.python-missing";
 const RECHECK_MS = 10 * 60_000;
 
-const enginesRoot = (): string => join(dataDir, "engines");
+const enginesRoot = (): string => enginesDir;
 const pythonStore = (): string => join(enginesRoot(), "uv", "python");
 
 /** Environment roots (data/engines/<name>/<version>) whose venv Python is a link that no longer resolves. */

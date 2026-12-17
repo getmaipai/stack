@@ -9,7 +9,7 @@ import { existsSync, mkdirSync, renameSync, rmSync, writeFileSync } from "@/lib/
 import { join } from "node:path";
 import { ENGINE_READY_MARKER, installedEnginePin } from "@/lib/engineCatalog";
 import { engineBinaryPath, ensureEngine } from "@/lib/engineInstall";
-import { dataDir } from "@/lib/paths";
+import { dataDir, enginesDir } from "@/lib/paths";
 import { hfHubRoot } from "@/lib/store/layout";
 import { readEngineManifest, writeEngineManifest } from "@/lib/store/manifests";
 import { bumpStackGeneration } from "@/lib/stackGeneration";
@@ -62,8 +62,8 @@ export function managedEnv(extra: Record<string, string> = {}): Record<string, s
   return {
     ...inherited,
     HOME: join(dataDir, "home"),
-    UV_PYTHON_INSTALL_DIR: join(dataDir, "engines", "uv", "python"),
-    UV_CACHE_DIR: join(dataDir, "engines", "uv", "cache"),
+    UV_PYTHON_INSTALL_DIR: join(enginesDir, "uv", "python"),
+    UV_CACHE_DIR: join(enginesDir, "uv", "cache"),
     HF_HUB_CACHE: hfHubRoot,
     HF_HUB_DISABLE_TELEMETRY: "1",
     ...extra,

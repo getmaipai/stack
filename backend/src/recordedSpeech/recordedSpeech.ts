@@ -1,6 +1,6 @@
 import { existsSync, mkdirSync, writeFileSync } from "@/lib/fs";
 import { join } from "node:path";
-import { dataDir } from "@/lib/paths";
+import { dataDir, modelsDir } from "@/lib/paths";
 import { engineTagRoot } from "@/lib/store/layout";
 import { getModel } from "@/lib/modelStore";
 import { STACK_RECORDED_SPEECH_MODEL_ID } from "@/lib/modelCatalog";
@@ -33,7 +33,7 @@ export interface RecordedSpeechHandle { send(request: RecordedSpeechRequest, cb:
 export interface RecordedSpeechDeps { supported: () => boolean; installed: () => boolean; ensure: (stage: (name: string) => void, signal?: AbortSignal) => Promise<void>; modelPath: () => string; spawn: () => Promise<RecordedSpeechHandle>; }
 
 export function recordedSpeechWorkerEnv(): Record<string, string> {
-  const modelPath = getModelPath(); const hubRoot = modelPath ? modelsRootFor(diskIdOfPath(modelPath)) : join(dataDir, "models");
+  const modelPath = getModelPath(); const hubRoot = modelPath ? modelsRootFor(diskIdOfPath(modelPath)) : modelsDir;
   const env = managedEnv({ PYTHONUNBUFFERED: "1", PYTHONDONTWRITEBYTECODE: "1", HF_HUB_OFFLINE: "1", HF_HUB_DISABLE_TELEMETRY: "1", HF_HUB_DISABLE_PROGRESS_BARS: "1", TQDM_DISABLE: "1", TOKENIZERS_PARALLELISM: "false", HOME: join(dataDir, "home"), HF_HOME: hubRoot });
   for (const key of Object.keys(env)) if (/TOKEN|KEY|SECRET|PROXY|NO_PROXY|HF_/i.test(key)) delete env[key];
   env.HF_HUB_OFFLINE = "1"; env.HF_HUB_DISABLE_TELEMETRY = "1"; env.HF_HOME = hubRoot;

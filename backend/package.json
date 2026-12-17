@@ -24,7 +24,7 @@
     "@hono/zod-openapi": "^1.6.3",
     "@huggingface/gguf": "^0.4.6",
     "@huggingface/hub": "^2.17.3",
-    "@maipai/core": "file:../../commons-tags/core-core-v0.1.0/core",
+    "@maipai/core": "file:../../commons-tags/core-core-v0.1.8/core",
     "@maipai/spec": "file:../../commons-tags/spec-spec-v0.1.536/spec",
     "@scalar/hono-api-reference": "^0.12.0",
     "drizzle-orm": "^0.45.2",

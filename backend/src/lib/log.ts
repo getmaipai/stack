@@ -3,8 +3,23 @@
 import { createLogger } from "@maipai/core/src/log";
 import { format } from "node:util";
 import { logsDir } from "@/lib/paths";
+import { blockedClassFor } from "@/lib/classGuard";
 
 const baseLogger = createLogger(logsDir, "stack");
+
+// DATA-LOCATION-STACK: a recorded logs folder that is missing (its drive
+// unplugged) is never created; lines go to stdout only until it is back.
+function appendIfLogsReady(line: string): void { if (!blockedClassFor(logsDir)) baseLogger.appendLine(line); }
+const MIRROR_KEY = "__stackConsoleMirror";
+function installConsoleMirror(): void {
+  const state = globalThis as typeof globalThis & Record<string, boolean | undefined>;
+  if (state[MIRROR_KEY]) return;
+  state[MIRROR_KEY] = true;
+  for (const method of ["log", "info", "warn", "error", "debug"] as const) {
+    const original = console[method].bind(console) as (...args: unknown[]) => void;
+    console[method] = (...args: unknown[]) => { original(...args); appendIfLogsReady(format(...args)); };
+  }
+}
 
 /** A JSON event line (`{"event":...}`) gets its time appended as `"at":"<ISO>"`, so a day's events can be counted later
  * (`lib/dailyResources.ts`). Appended at the end, so every existing prefix and substring of a line stays as it was. */
@@ -12,7 +27,7 @@ export function stampEventLine(line: string, now: Date = new Date()): string {
   return line.startsWith("{\"event\":") && line.endsWith("}") && !line.includes("\"at\":") ? `${line.slice(0, -1)},"at":"${now.toISOString()}"}` : line;
 }
 
-export const logger = { ...baseLogger, appendLine: (line: string) => baseLogger.appendLine(stampEventLine(line)) };
+export const logger = { ...baseLogger, appendLine: (line: string) => appendIfLogsReady(stampEventLine(line)), installConsoleMirror };
 
 /** Closed event names and fields used for Home mode audit records. These
  * records never carry text, process names or model names. */

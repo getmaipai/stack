@@ -8,7 +8,10 @@ import { adminGuardedFetch } from "@/lib/adminGuard";
 import { pickTailscaleAddress } from "@/lib/adminListener";
 import { recordTailscaleListener } from "@/lib/adminAccess";
 import { createSetupCode, resetAdmin } from "@/lib/adminAuth";
-import { dataDir } from "@/lib/paths";
+import { dataDir, stackLocations } from "@/lib/paths";
+import { adoptStackRecord } from "@/lib/dataRecord";
+import { recheckClasses, startClassWatch } from "@/lib/dataHealth";
+import { recoverStackMove } from "@/lib/dataMove";
 import { homeViewToken } from "@/lib/adultView";
 import { logger } from "@/lib/log";
 import { installLaunchdService, launchdStatus, startLaunchdService, stopLaunchdService, uninstallLaunchdService } from "@/service/launchd";
@@ -106,6 +109,11 @@ async function serve(): Promise<void> {
   const stopVolumeWatch = startVolumeWatch();
   // DRIVE-REMOUNT-01: a registered drive that is attached but never mounted by macOS is mounted here.
   const stopDriveRemount = startDriveRemountWatch();
+  // DATA-LOCATION-STACK: a data move cut off by a stop is settled, an install with no location record records its folders once, and every class folder that is not the recorded one raises a health item (never created). Checked again every 30 seconds.
+  for (const action of recoverStackMove(stackLocations).actions) console.log(`Data move: ${action}.`);
+  try { if (adoptStackRecord(stackLocations)) console.log(`Recorded where the Stack keeps its data in ${stackLocations.recordPath}.`); } catch (error) { console.log(`Could not record where the Stack keeps its data: ${error instanceof Error ? error.message : error}`); }
+  recheckClasses(stackLocations);
+  const stopClassWatch = startClassWatch(stackLocations);
   for (const moved of migrateLegacyEngineTags()) console.log(`Renamed engine ${moved.name} ${moved.from} to ${moved.to}.`);
   // A half-finished engine swap (a link moved, a build staged and never finished) is finished or undone before anything launches.
   for (const settled of sweepEngineSwaps()) console.log(`Engine swap sweep: ${settled.name}: ${settled.action}.`);
@@ -243,6 +251,7 @@ async function serve(): Promise<void> {
     stopSelfHeal();
     stopManagedPythonWatch();
     stopDriveRemount();
+    stopClassWatch();
     // ISOLATION-01: nothing is left stopped; each worker is continued before it is told to quit.
     heavyGate.resumeEverything("shutdown");
     // The watchdog keeps beating through the drain: a stop that takes
