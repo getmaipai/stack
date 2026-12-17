@@ -1,0 +1,1872 @@
+{
+  "generatedAt": "2026-12-17T11:34:46.400Z",
+  "dataset": "FLEURS test, CC BY 4.0, 16 kHz mono",
+  "engines": {
+    "parakeet": {
+      "engine": "parakeet",
+      "model": "mlx-community/parakeet-tdt-0.6b-v3",
+      "wallSeconds": 10.63,
+      "transcribedSeconds": 10.03,
+      "realTimeFactor": 1.06,
+      "secondsPerClip": 0.118,
+      "clips": [
+        {
+          "file": "en_00.wav",
+          "language": "en",
+          "wer": 0.047619047619047616,
+          "edits": 1,
+          "truthWords": 21,
+          "detectedLanguage": null,
+          "languageCorrect": null,
+          "audioSeconds": 0.152
+        },
+        {
+          "file": "en_01.wav",
+          "language": "en",
+          "wer": 0.06666666666666667,
+          "edits": 1,
+          "truthWords": 15,
+          "detectedLanguage": null,
+          "languageCorrect": null,
+          "audioSeconds": 0.077
+        },
+        {
+          "file": "en_02.wav",
+          "language": "en",
+          "wer": 0,
+          "edits": 0,
+          "truthWords": 16,
+          "detectedLanguage": null,
+          "languageCorrect": null,
+          "audioSeconds": 0.083
+        },
+        {
+          "file": "en_03.wav",
+          "language": "en",
+          "wer": 0,
+          "edits": 0,
+          "truthWords": 16,
+          "detectedLanguage": null,
+          "languageCorrect": null,
+          "audioSeconds": 0.077
+        },
+        {
+          "file": "en_04.wav",
+          "language": "en",
+          "wer": 0.08333333333333333,
+          "edits": 1,
+          "truthWords": 12,
+          "detectedLanguage": null,
+          "languageCorrect": null,
+          "audioSeconds": 0.077
+        },
+        {
+          "file": "en_05.wav",
+          "language": "en",
+          "wer": 0.17647058823529413,
+          "edits": 3,
+          "truthWords": 17,
+          "detectedLanguage": null,
+          "languageCorrect": null,
+          "audioSeconds": 0.102
+        },
+        {
+          "file": "en_06.wav",
+          "language": "en",
+          "wer": 0.13333333333333333,
+          "edits": 2,
+          "truthWords": 15,
+          "detectedLanguage": null,
+          "languageCorrect": null,
+          "audioSeconds": 0.081
+        },
+        {
+          "file": "en_07.wav",
+          "language": "en",
+          "wer": 0.16666666666666666,
+          "edits": 2,
+          "truthWords": 12,
+          "detectedLanguage": null,
+          "languageCorrect": null,
+          "audioSeconds": 0.078
+        },
+        {
+          "file": "en_08.wav",
+          "language": "en",
+          "wer": 0,
+          "edits": 0,
+          "truthWords": 16,
+          "detectedLanguage": null,
+          "languageCorrect": null,
+          "audioSeconds": 0.08
+        },
+        {
+          "file": "en_09.wav",
+          "language": "en",
+          "wer": 0.14285714285714285,
+          "edits": 2,
+          "truthWords": 14,
+          "detectedLanguage": null,
+          "languageCorrect": null,
+          "audioSeconds": 0.082
+        },
+        {
+          "file": "en_10.wav",
+          "language": "en",
+          "wer": 0.10526315789473684,
+          "edits": 2,
+          "truthWords": 19,
+          "detectedLanguage": null,
+          "languageCorrect": null,
+          "audioSeconds": 0.117
+        },
+        {
+          "file": "en_11.wav",
+          "language": "en",
+          "wer": 0,
+          "edits": 0,
+          "truthWords": 26,
+          "detectedLanguage": null,
+          "languageCorrect": null,
+          "audioSeconds": 0.1
+        },
+        {
+          "file": "en_12.wav",
+          "language": "en",
+          "wer": 0,
+          "edits": 0,
+          "truthWords": 22,
+          "detectedLanguage": null,
+          "languageCorrect": null,
+          "audioSeconds": 0.089
+        },
+        {
+          "file": "en_13.wav",
+          "language": "en",
+          "wer": 0.038461538461538464,
+          "edits": 1,
+          "truthWords": 26,
+          "detectedLanguage": null,
+          "languageCorrect": null,
+          "audioSeconds": 0.098
+        },
+        {
+          "file": "en_14.wav",
+          "language": "en",
+          "wer": 0.17391304347826086,
+          "edits": 4,
+          "truthWords": 23,
+          "detectedLanguage": null,
+          "languageCorrect": null,
+          "audioSeconds": 0.108
+        },
+        {
+          "file": "en_15.wav",
+          "language": "en",
+          "wer": 0.034482758620689655,
+          "edits": 1,
+          "truthWords": 29,
+          "detectedLanguage": null,
+          "languageCorrect": null,
+          "audioSeconds": 0.136
+        },
+        {
+          "file": "en_16.wav",
+          "language": "en",
+          "wer": 0,
+          "edits": 0,
+          "truthWords": 29,
+          "detectedLanguage": null,
+          "languageCorrect": null,
+          "audioSeconds": 0.102
+        },
+        {
+          "file": "en_17.wav",
+          "language": "en",
+          "wer": 0,
+          "edits": 0,
+          "truthWords": 19,
+          "detectedLanguage": null,
+          "languageCorrect": null,
+          "audioSeconds": 0.115
+        },
+        {
+          "file": "en_18.wav",
+          "language": "en",
+          "wer": 0.10344827586206896,
+          "edits": 3,
+          "truthWords": 29,
+          "detectedLanguage": null,
+          "languageCorrect": null,
+          "audioSeconds": 0.126
+        },
+        {
+          "file": "en_19.wav",
+          "language": "en",
+          "wer": 0,
+          "edits": 0,
+          "truthWords": 16,
+          "detectedLanguage": null,
+          "languageCorrect": null,
+          "audioSeconds": 0.082
+        },
+        {
+          "file": "en_20.wav",
+          "language": "en",
+          "wer": 0,
+          "edits": 0,
+          "truthWords": 29,
+          "detectedLanguage": null,
+          "languageCorrect": null,
+          "audioSeconds": 0.098
+        },
+        {
+          "file": "en_21.wav",
+          "language": "en",
+          "wer": 0.04,
+          "edits": 1,
+          "truthWords": 25,
+          "detectedLanguage": null,
+          "languageCorrect": null,
+          "audioSeconds": 0.101
+        },
+        {
+          "file": "en_22.wav",
+          "language": "en",
+          "wer": 0,
+          "edits": 0,
+          "truthWords": 16,
+          "detectedLanguage": null,
+          "languageCorrect": null,
+          "audioSeconds": 0.079
+        },
+        {
+          "file": "en_23.wav",
+          "language": "en",
+          "wer": 0.08,
+          "edits": 2,
+          "truthWords": 25,
+          "detectedLanguage": null,
+          "languageCorrect": null,
+          "audioSeconds": 0.103
+        },
+        {
+          "file": "en_24.wav",
+          "language": "en",
+          "wer": 0,
+          "edits": 0,
+          "truthWords": 22,
+          "detectedLanguage": null,
+          "languageCorrect": null,
+          "audioSeconds": 0.088
+        },
+        {
+          "file": "en_25.wav",
+          "language": "en",
+          "wer": 0,
+          "edits": 0,
+          "truthWords": 16,
+          "detectedLanguage": null,
+          "languageCorrect": null,
+          "audioSeconds": 0.088
+        },
+        {
+          "file": "en_26.wav",
+          "language": "en",
+          "wer": 0.09523809523809523,
+          "edits": 2,
+          "truthWords": 21,
+          "detectedLanguage": null,
+          "languageCorrect": null,
+          "audioSeconds": 0.084
+        },
+        {
+          "file": "en_27.wav",
+          "language": "en",
+          "wer": 0.21428571428571427,
+          "edits": 3,
+          "truthWords": 14,
+          "detectedLanguage": null,
+          "languageCorrect": null,
+          "audioSeconds": 0.09
+        },
+        {
+          "file": "en_28.wav",
+          "language": "en",
+          "wer": 0.08695652173913043,
+          "edits": 2,
+          "truthWords": 23,
+          "detectedLanguage": null,
+          "languageCorrect": null,
+          "audioSeconds": 0.116
+        },
+        {
+          "file": "en_29.wav",
+          "language": "en",
+          "wer": 0.11764705882352941,
+          "edits": 2,
+          "truthWords": 17,
+          "detectedLanguage": null,
+          "languageCorrect": null,
+          "audioSeconds": 0.096
+        },
+        {
+          "file": "es_00.wav",
+          "language": "es",
+          "wer": 0,
+          "edits": 0,
+          "truthWords": 15,
+          "detectedLanguage": null,
+          "languageCorrect": null,
+          "audioSeconds": 0.094
+        },
+        {
+          "file": "es_01.wav",
+          "language": "es",
+          "wer": 0,
+          "edits": 0,
+          "truthWords": 17,
+          "detectedLanguage": null,
+          "languageCorrect": null,
+          "audioSeconds": 0.091
+        },
+        {
+          "file": "es_02.wav",
+          "language": "es",
+          "wer": 0,
+          "edits": 0,
+          "truthWords": 12,
+          "detectedLanguage": null,
+          "languageCorrect": null,
+          "audioSeconds": 0.083
+        },
+        {
+          "file": "es_03.wav",
+          "language": "es",
+          "wer": 0,
+          "edits": 0,
+          "truthWords": 42,
+          "detectedLanguage": null,
+          "languageCorrect": null,
+          "audioSeconds": 0.155
+        },
+        {
+          "file": "es_04.wav",
+          "language": "es",
+          "wer": 0,
+          "edits": 0,
+          "truthWords": 15,
+          "detectedLanguage": null,
+          "languageCorrect": null,
+          "audioSeconds": 0.156
+        },
+        {
+          "file": "es_05.wav",
+          "language": "es",
+          "wer": 0,
+          "edits": 0,
+          "truthWords": 25,
+          "detectedLanguage": null,
+          "languageCorrect": null,
+          "audioSeconds": 0.118
+        },
+        {
+          "file": "es_06.wav",
+          "language": "es",
+          "wer": 0,
+          "edits": 0,
+          "truthWords": 42,
+          "detectedLanguage": null,
+          "languageCorrect": null,
+          "audioSeconds": 0.15
+        },
+        {
+          "file": "es_07.wav",
+          "language": "es",
+          "wer": 0,
+          "edits": 0,
+          "truthWords": 10,
+          "detectedLanguage": null,
+          "languageCorrect": null,
+          "audioSeconds": 0.079
+        },
+        {
+          "file": "es_08.wav",
+          "language": "es",
+          "wer": 0.0392156862745098,
+          "edits": 2,
+          "truthWords": 51,
+          "detectedLanguage": null,
+          "languageCorrect": null,
+          "audioSeconds": 0.173
+        },
+        {
+          "file": "es_09.wav",
+          "language": "es",
+          "wer": 0,
+          "edits": 0,
+          "truthWords": 15,
+          "detectedLanguage": null,
+          "languageCorrect": null,
+          "audioSeconds": 0.095
+        },
+        {
+          "file": "es_10.wav",
+          "language": "es",
+          "wer": 0.038461538461538464,
+          "edits": 1,
+          "truthWords": 26,
+          "detectedLanguage": null,
+          "languageCorrect": null,
+          "audioSeconds": 0.109
+        },
+        {
+          "file": "es_11.wav",
+          "language": "es",
+          "wer": 0,
+          "edits": 0,
+          "truthWords": 12,
+          "detectedLanguage": null,
+          "languageCorrect": null,
+          "audioSeconds": 0.08
+        },
+        {
+          "file": "es_12.wav",
+          "language": "es",
+          "wer": 0.09803921568627451,
+          "edits": 5,
+          "truthWords": 51,
+          "detectedLanguage": null,
+          "languageCorrect": null,
+          "audioSeconds": 0.179
+        },
+        {
+          "file": "es_13.wav",
+          "language": "es",
+          "wer": 0,
+          "edits": 0,
+          "truthWords": 17,
+          "detectedLanguage": null,
+          "languageCorrect": null,
+          "audioSeconds": 0.084
+        },
+        {
+          "file": "es_14.wav",
+          "language": "es",
+          "wer": 0,
+          "edits": 0,
+          "truthWords": 15,
+          "detectedLanguage": null,
+          "languageCorrect": null,
+          "audioSeconds": 0.084
+        },
+        {
+          "file": "es_15.wav",
+          "language": "es",
+          "wer": 0,
+          "edits": 0,
+          "truthWords": 19,
+          "detectedLanguage": null,
+          "languageCorrect": null,
+          "audioSeconds": 0.092
+        },
+        {
+          "file": "es_16.wav",
+          "language": "es",
+          "wer": 0,
+          "edits": 0,
+          "truthWords": 19,
+          "detectedLanguage": null,
+          "languageCorrect": null,
+          "audioSeconds": 0.085
+        },
+        {
+          "file": "es_17.wav",
+          "language": "es",
+          "wer": 0.0196078431372549,
+          "edits": 1,
+          "truthWords": 51,
+          "detectedLanguage": null,
+          "languageCorrect": null,
+          "audioSeconds": 0.166
+        },
+        {
+          "file": "es_18.wav",
+          "language": "es",
+          "wer": 0,
+          "edits": 0,
+          "truthWords": 29,
+          "detectedLanguage": null,
+          "languageCorrect": null,
+          "audioSeconds": 0.111
+        },
+        {
+          "file": "es_19.wav",
+          "language": "es",
+          "wer": 0,
+          "edits": 0,
+          "truthWords": 19,
+          "detectedLanguage": null,
+          "languageCorrect": null,
+          "audioSeconds": 0.091
+        },
+        {
+          "file": "es_20.wav",
+          "language": "es",
+          "wer": 0,
+          "edits": 0,
+          "truthWords": 12,
+          "detectedLanguage": null,
+          "languageCorrect": null,
+          "audioSeconds": 0.094
+        },
+        {
+          "file": "es_21.wav",
+          "language": "es",
+          "wer": 0,
+          "edits": 0,
+          "truthWords": 42,
+          "detectedLanguage": null,
+          "languageCorrect": null,
+          "audioSeconds": 0.143
+        },
+        {
+          "file": "es_22.wav",
+          "language": "es",
+          "wer": 0,
+          "edits": 0,
+          "truthWords": 15,
+          "detectedLanguage": null,
+          "languageCorrect": null,
+          "audioSeconds": 0.085
+        },
+        {
+          "file": "es_23.wav",
+          "language": "es",
+          "wer": 0,
+          "edits": 0,
+          "truthWords": 25,
+          "detectedLanguage": null,
+          "languageCorrect": null,
+          "audioSeconds": 0.109
+        },
+        {
+          "file": "es_24.wav",
+          "language": "es",
+          "wer": 0,
+          "edits": 0,
+          "truthWords": 10,
+          "detectedLanguage": null,
+          "languageCorrect": null,
+          "audioSeconds": 0.076
+        },
+        {
+          "file": "es_25.wav",
+          "language": "es",
+          "wer": 0,
+          "edits": 0,
+          "truthWords": 15,
+          "detectedLanguage": null,
+          "languageCorrect": null,
+          "audioSeconds": 0.081
+        },
+        {
+          "file": "es_26.wav",
+          "language": "es",
+          "wer": 0,
+          "edits": 0,
+          "truthWords": 17,
+          "detectedLanguage": null,
+          "languageCorrect": null,
+          "audioSeconds": 0.086
+        },
+        {
+          "file": "es_27.wav",
+          "language": "es",
+          "wer": 0,
+          "edits": 0,
+          "truthWords": 10,
+          "detectedLanguage": null,
+          "languageCorrect": null,
+          "audioSeconds": 0.084
+        },
+        {
+          "file": "es_28.wav",
+          "language": "es",
+          "wer": 0,
+          "edits": 0,
+          "truthWords": 25,
+          "detectedLanguage": null,
+          "languageCorrect": null,
+          "audioSeconds": 0.104
+        },
+        {
+          "file": "es_29.wav",
+          "language": "es",
+          "wer": 0,
+          "edits": 0,
+          "truthWords": 29,
+          "detectedLanguage": null,
+          "languageCorrect": null,
+          "audioSeconds": 0.113
+        },
+        {
+          "file": "pt_00.wav",
+          "language": "pt",
+          "wer": 0,
+          "edits": 0,
+          "truthWords": 35,
+          "detectedLanguage": null,
+          "languageCorrect": null,
+          "audioSeconds": 0.135
+        },
+        {
+          "file": "pt_01.wav",
+          "language": "pt",
+          "wer": 0.038461538461538464,
+          "edits": 1,
+          "truthWords": 26,
+          "detectedLanguage": null,
+          "languageCorrect": null,
+          "audioSeconds": 0.11
+        },
+        {
+          "file": "pt_02.wav",
+          "language": "pt",
+          "wer": 0.03125,
+          "edits": 1,
+          "truthWords": 32,
+          "detectedLanguage": null,
+          "languageCorrect": null,
+          "audioSeconds": 0.134
+        },
+        {
+          "file": "pt_03.wav",
+          "language": "pt",
+          "wer": 0,
+          "edits": 0,
+          "truthWords": 60,
+          "detectedLanguage": null,
+          "languageCorrect": null,
+          "audioSeconds": 0.21
+        },
+        {
+          "file": "pt_04.wav",
+          "language": "pt",
+          "wer": 0.03333333333333333,
+          "edits": 2,
+          "truthWords": 60,
+          "detectedLanguage": null,
+          "languageCorrect": null,
+          "audioSeconds": 0.21
+        },
+        {
+          "file": "pt_05.wav",
+          "language": "pt",
+          "wer": 0.045454545454545456,
+          "edits": 1,
+          "truthWords": 22,
+          "detectedLanguage": null,
+          "languageCorrect": null,
+          "audioSeconds": 0.104
+        },
+        {
+          "file": "pt_06.wav",
+          "language": "pt",
+          "wer": 0.02040816326530612,
+          "edits": 1,
+          "truthWords": 49,
+          "detectedLanguage": null,
+          "languageCorrect": null,
+          "audioSeconds": 0.159
+        },
+        {
+          "file": "pt_07.wav",
+          "language": "pt",
+          "wer": 0.2727272727272727,
+          "edits": 6,
+          "truthWords": 22,
+          "detectedLanguage": null,
+          "languageCorrect": null,
+          "audioSeconds": 0.128
+        },
+        {
+          "file": "pt_08.wav",
+          "language": "pt",
+          "wer": 0.11764705882352941,
+          "edits": 2,
+          "truthWords": 17,
+          "detectedLanguage": null,
+          "languageCorrect": null,
+          "audioSeconds": 0.095
+        },
+        {
+          "file": "pt_09.wav",
+          "language": "pt",
+          "wer": 0.11764705882352941,
+          "edits": 2,
+          "truthWords": 17,
+          "detectedLanguage": null,
+          "languageCorrect": null,
+          "audioSeconds": 0.095
+        },
+        {
+          "file": "pt_10.wav",
+          "language": "pt",
+          "wer": 0.0625,
+          "edits": 2,
+          "truthWords": 32,
+          "detectedLanguage": null,
+          "languageCorrect": null,
+          "audioSeconds": 0.136
+        },
+        {
+          "file": "pt_11.wav",
+          "language": "pt",
+          "wer": 0.13636363636363635,
+          "edits": 3,
+          "truthWords": 22,
+          "detectedLanguage": null,
+          "languageCorrect": null,
+          "audioSeconds": 0.122
+        },
+        {
+          "file": "pt_12.wav",
+          "language": "pt",
+          "wer": 0,
+          "edits": 0,
+          "truthWords": 15,
+          "detectedLanguage": null,
+          "languageCorrect": null,
+          "audioSeconds": 0.091
+        },
+        {
+          "file": "pt_13.wav",
+          "language": "pt",
+          "wer": 0.13513513513513514,
+          "edits": 5,
+          "truthWords": 37,
+          "detectedLanguage": null,
+          "languageCorrect": null,
+          "audioSeconds": 0.137
+        },
+        {
+          "file": "pt_14.wav",
+          "language": "pt",
+          "wer": 0.022727272727272728,
+          "edits": 1,
+          "truthWords": 44,
+          "detectedLanguage": null,
+          "languageCorrect": null,
+          "audioSeconds": 0.187
+        },
+        {
+          "file": "pt_15.wav",
+          "language": "pt",
+          "wer": 0.22727272727272727,
+          "edits": 5,
+          "truthWords": 22,
+          "detectedLanguage": null,
+          "languageCorrect": null,
+          "audioSeconds": 0.124
+        },
+        {
+          "file": "pt_16.wav",
+          "language": "pt",
+          "wer": 0,
+          "edits": 0,
+          "truthWords": 27,
+          "detectedLanguage": null,
+          "languageCorrect": null,
+          "audioSeconds": 0.106
+        },
+        {
+          "file": "pt_17.wav",
+          "language": "pt",
+          "wer": 0.13513513513513514,
+          "edits": 5,
+          "truthWords": 37,
+          "detectedLanguage": null,
+          "languageCorrect": null,
+          "audioSeconds": 0.138
+        },
+        {
+          "file": "pt_18.wav",
+          "language": "pt",
+          "wer": 0,
+          "edits": 0,
+          "truthWords": 12,
+          "detectedLanguage": null,
+          "languageCorrect": null,
+          "audioSeconds": 0.085
+        },
+        {
+          "file": "pt_19.wav",
+          "language": "pt",
+          "wer": 0,
+          "edits": 0,
+          "truthWords": 12,
+          "detectedLanguage": null,
+          "languageCorrect": null,
+          "audioSeconds": 0.08
+        },
+        {
+          "file": "pt_20.wav",
+          "language": "pt",
+          "wer": 0,
+          "edits": 0,
+          "truthWords": 12,
+          "detectedLanguage": null,
+          "languageCorrect": null,
+          "audioSeconds": 0.084
+        },
+        {
+          "file": "pt_21.wav",
+          "language": "pt",
+          "wer": 0,
+          "edits": 0,
+          "truthWords": 44,
+          "detectedLanguage": null,
+          "languageCorrect": null,
+          "audioSeconds": 0.165
+        },
+        {
+          "file": "pt_22.wav",
+          "language": "pt",
+          "wer": 0.045454545454545456,
+          "edits": 2,
+          "truthWords": 44,
+          "detectedLanguage": null,
+          "languageCorrect": null,
+          "audioSeconds": 0.167
+        },
+        {
+          "file": "pt_23.wav",
+          "language": "pt",
+          "wer": 0.016666666666666666,
+          "edits": 1,
+          "truthWords": 60,
+          "detectedLanguage": null,
+          "languageCorrect": null,
+          "audioSeconds": 0.22
+        },
+        {
+          "file": "pt_24.wav",
+          "language": "pt",
+          "wer": 0.058823529411764705,
+          "edits": 1,
+          "truthWords": 17,
+          "detectedLanguage": null,
+          "languageCorrect": null,
+          "audioSeconds": 0.098
+        },
+        {
+          "file": "pt_25.wav",
+          "language": "pt",
+          "wer": 0.02040816326530612,
+          "edits": 1,
+          "truthWords": 49,
+          "detectedLanguage": null,
+          "languageCorrect": null,
+          "audioSeconds": 0.163
+        },
+        {
+          "file": "pt_26.wav",
+          "language": "pt",
+          "wer": 0,
+          "edits": 0,
+          "truthWords": 22,
+          "detectedLanguage": null,
+          "languageCorrect": null,
+          "audioSeconds": 0.106
+        },
+        {
+          "file": "pt_27.wav",
+          "language": "pt",
+          "wer": 0,
+          "edits": 0,
+          "truthWords": 15,
+          "detectedLanguage": null,
+          "languageCorrect": null,
+          "audioSeconds": 0.085
+        },
+        {
+          "file": "pt_28.wav",
+          "language": "pt",
+          "wer": 0,
+          "edits": 0,
+          "truthWords": 15,
+          "detectedLanguage": null,
+          "languageCorrect": null,
+          "audioSeconds": 0.089
+        },
+        {
+          "file": "pt_29.wav",
+          "language": "pt",
+          "wer": 0.1111111111111111,
+          "edits": 3,
+          "truthWords": 27,
+          "detectedLanguage": null,
+          "languageCorrect": null,
+          "audioSeconds": 0.114
+        }
+      ],
+      "byLanguage": {
+        "en": {
+          "clips": 30,
+          "wer": 0.058333333333333334,
+          "edits": 35,
+          "truthWords": 600,
+          "languageDetectionAccuracy": null
+        },
+        "es": {
+          "clips": 30,
+          "wer": 0.01282051282051282,
+          "edits": 9,
+          "truthWords": 702,
+          "languageDetectionAccuracy": null
+        },
+        "pt": {
+          "clips": 30,
+          "wer": 0.049723756906077346,
+          "edits": 45,
+          "truthWords": 905,
+          "languageDetectionAccuracy": null
+        }
+      }
+    },
+    "whisper": {
+      "engine": "whisper",
+      "model": "mlx-community/whisper-large-v3-turbo",
+      "wallSeconds": 24.57,
+      "transcribedSeconds": 22.8,
+      "realTimeFactor": 1.077,
+      "secondsPerClip": 0.273,
+      "clips": [
+        {
+          "file": "en_00.wav",
+          "language": "en",
+          "wer": 0.09523809523809523,
+          "edits": 2,
+          "truthWords": 21,
+          "detectedLanguage": "en",
+          "languageCorrect": true,
+          "audioSeconds": 0.477
+        },
+        {
+          "file": "en_01.wav",
+          "language": "en",
+          "wer": 0.06666666666666667,
+          "edits": 1,
+          "truthWords": 15,
+          "detectedLanguage": "en",
+          "languageCorrect": true,
+          "audioSeconds": 0.21
+        },
+        {
+          "file": "en_02.wav",
+          "language": "en",
+          "wer": 0.0625,
+          "edits": 1,
+          "truthWords": 16,
+          "detectedLanguage": "en",
+          "languageCorrect": true,
+          "audioSeconds": 0.208
+        },
+        {
+          "file": "en_03.wav",
+          "language": "en",
+          "wer": 0.125,
+          "edits": 2,
+          "truthWords": 16,
+          "detectedLanguage": "en",
+          "languageCorrect": true,
+          "audioSeconds": 0.208
+        },
+        {
+          "file": "en_04.wav",
+          "language": "en",
+          "wer": 0.08333333333333333,
+          "edits": 1,
+          "truthWords": 12,
+          "detectedLanguage": "en",
+          "languageCorrect": true,
+          "audioSeconds": 0.202
+        },
+        {
+          "file": "en_05.wav",
+          "language": "en",
+          "wer": 0.17647058823529413,
+          "edits": 3,
+          "truthWords": 17,
+          "detectedLanguage": "en",
+          "languageCorrect": true,
+          "audioSeconds": 0.209
+        },
+        {
+          "file": "en_06.wav",
+          "language": "en",
+          "wer": 0.13333333333333333,
+          "edits": 2,
+          "truthWords": 15,
+          "detectedLanguage": "en",
+          "languageCorrect": true,
+          "audioSeconds": 0.211
+        },
+        {
+          "file": "en_07.wav",
+          "language": "en",
+          "wer": 0.16666666666666666,
+          "edits": 2,
+          "truthWords": 12,
+          "detectedLanguage": "en",
+          "languageCorrect": true,
+          "audioSeconds": 0.205
+        },
+        {
+          "file": "en_08.wav",
+          "language": "en",
+          "wer": 0,
+          "edits": 0,
+          "truthWords": 16,
+          "detectedLanguage": "en",
+          "languageCorrect": true,
+          "audioSeconds": 0.211
+        },
+        {
+          "file": "en_09.wav",
+          "language": "en",
+          "wer": 0.14285714285714285,
+          "edits": 2,
+          "truthWords": 14,
+          "detectedLanguage": "en",
+          "languageCorrect": true,
+          "audioSeconds": 0.213
+        },
+        {
+          "file": "en_10.wav",
+          "language": "en",
+          "wer": 0,
+          "edits": 0,
+          "truthWords": 19,
+          "detectedLanguage": "en",
+          "languageCorrect": true,
+          "audioSeconds": 0.232
+        },
+        {
+          "file": "en_11.wav",
+          "language": "en",
+          "wer": 0,
+          "edits": 0,
+          "truthWords": 26,
+          "detectedLanguage": "en",
+          "languageCorrect": true,
+          "audioSeconds": 0.233
+        },
+        {
+          "file": "en_12.wav",
+          "language": "en",
+          "wer": 0,
+          "edits": 0,
+          "truthWords": 22,
+          "detectedLanguage": "en",
+          "languageCorrect": true,
+          "audioSeconds": 0.223
+        },
+        {
+          "file": "en_13.wav",
+          "language": "en",
+          "wer": 0.07692307692307693,
+          "edits": 2,
+          "truthWords": 26,
+          "detectedLanguage": "en",
+          "languageCorrect": true,
+          "audioSeconds": 0.229
+        },
+        {
+          "file": "en_14.wav",
+          "language": "en",
+          "wer": 0.2608695652173913,
+          "edits": 6,
+          "truthWords": 23,
+          "detectedLanguage": "en",
+          "languageCorrect": true,
+          "audioSeconds": 0.226
+        },
+        {
+          "file": "en_15.wav",
+          "language": "en",
+          "wer": 0.06896551724137931,
+          "edits": 2,
+          "truthWords": 29,
+          "detectedLanguage": "en",
+          "languageCorrect": true,
+          "audioSeconds": 0.238
+        },
+        {
+          "file": "en_16.wav",
+          "language": "en",
+          "wer": 0,
+          "edits": 0,
+          "truthWords": 29,
+          "detectedLanguage": "en",
+          "languageCorrect": true,
+          "audioSeconds": 0.228
+        },
+        {
+          "file": "en_17.wav",
+          "language": "en",
+          "wer": 0,
+          "edits": 0,
+          "truthWords": 19,
+          "detectedLanguage": "en",
+          "languageCorrect": true,
+          "audioSeconds": 0.233
+        },
+        {
+          "file": "en_18.wav",
+          "language": "en",
+          "wer": 0,
+          "edits": 0,
+          "truthWords": 29,
+          "detectedLanguage": "en",
+          "languageCorrect": true,
+          "audioSeconds": 0.242
+        },
+        {
+          "file": "en_19.wav",
+          "language": "en",
+          "wer": 0.0625,
+          "edits": 1,
+          "truthWords": 16,
+          "detectedLanguage": "en",
+          "languageCorrect": true,
+          "audioSeconds": 0.208
+        },
+        {
+          "file": "en_20.wav",
+          "language": "en",
+          "wer": 0,
+          "edits": 0,
+          "truthWords": 29,
+          "detectedLanguage": "en",
+          "languageCorrect": true,
+          "audioSeconds": 0.23
+        },
+        {
+          "file": "en_21.wav",
+          "language": "en",
+          "wer": 0.04,
+          "edits": 1,
+          "truthWords": 25,
+          "detectedLanguage": "en",
+          "languageCorrect": true,
+          "audioSeconds": 0.228
+        },
+        {
+          "file": "en_22.wav",
+          "language": "en",
+          "wer": 0,
+          "edits": 0,
+          "truthWords": 16,
+          "detectedLanguage": "en",
+          "languageCorrect": true,
+          "audioSeconds": 0.21
+        },
+        {
+          "file": "en_23.wav",
+          "language": "en",
+          "wer": 0.04,
+          "edits": 1,
+          "truthWords": 25,
+          "detectedLanguage": "en",
+          "languageCorrect": true,
+          "audioSeconds": 0.232
+        },
+        {
+          "file": "en_24.wav",
+          "language": "en",
+          "wer": 0,
+          "edits": 0,
+          "truthWords": 22,
+          "detectedLanguage": "en",
+          "languageCorrect": true,
+          "audioSeconds": 0.221
+        },
+        {
+          "file": "en_25.wav",
+          "language": "en",
+          "wer": 0.0625,
+          "edits": 1,
+          "truthWords": 16,
+          "detectedLanguage": "en",
+          "languageCorrect": true,
+          "audioSeconds": 0.21
+        },
+        {
+          "file": "en_26.wav",
+          "language": "en",
+          "wer": 0.09523809523809523,
+          "edits": 2,
+          "truthWords": 21,
+          "detectedLanguage": "en",
+          "languageCorrect": true,
+          "audioSeconds": 0.214
+        },
+        {
+          "file": "en_27.wav",
+          "language": "en",
+          "wer": 0.21428571428571427,
+          "edits": 3,
+          "truthWords": 14,
+          "detectedLanguage": "en",
+          "languageCorrect": true,
+          "audioSeconds": 0.208
+        },
+        {
+          "file": "en_28.wav",
+          "language": "en",
+          "wer": 0.08695652173913043,
+          "edits": 2,
+          "truthWords": 23,
+          "detectedLanguage": "en",
+          "languageCorrect": true,
+          "audioSeconds": 0.228
+        },
+        {
+          "file": "en_29.wav",
+          "language": "en",
+          "wer": 0.17647058823529413,
+          "edits": 3,
+          "truthWords": 17,
+          "detectedLanguage": "en",
+          "languageCorrect": true,
+          "audioSeconds": 0.21
+        },
+        {
+          "file": "es_00.wav",
+          "language": "es",
+          "wer": 0,
+          "edits": 0,
+          "truthWords": 15,
+          "detectedLanguage": "es",
+          "languageCorrect": true,
+          "audioSeconds": 0.22
+        },
+        {
+          "file": "es_01.wav",
+          "language": "es",
+          "wer": 0,
+          "edits": 0,
+          "truthWords": 17,
+          "detectedLanguage": "es",
+          "languageCorrect": true,
+          "audioSeconds": 0.216
+        },
+        {
+          "file": "es_02.wav",
+          "language": "es",
+          "wer": 0,
+          "edits": 0,
+          "truthWords": 12,
+          "detectedLanguage": "es",
+          "languageCorrect": true,
+          "audioSeconds": 0.207
+        },
+        {
+          "file": "es_03.wav",
+          "language": "es",
+          "wer": 0.023809523809523808,
+          "edits": 1,
+          "truthWords": 42,
+          "detectedLanguage": "es",
+          "languageCorrect": true,
+          "audioSeconds": 0.282
+        },
+        {
+          "file": "es_04.wav",
+          "language": "es",
+          "wer": 0,
+          "edits": 0,
+          "truthWords": 15,
+          "detectedLanguage": "es",
+          "languageCorrect": true,
+          "audioSeconds": 0.223
+        },
+        {
+          "file": "es_05.wav",
+          "language": "es",
+          "wer": 0,
+          "edits": 0,
+          "truthWords": 25,
+          "detectedLanguage": "es",
+          "languageCorrect": true,
+          "audioSeconds": 0.242
+        },
+        {
+          "file": "es_06.wav",
+          "language": "es",
+          "wer": 0.023809523809523808,
+          "edits": 1,
+          "truthWords": 42,
+          "detectedLanguage": "es",
+          "languageCorrect": true,
+          "audioSeconds": 0.277
+        },
+        {
+          "file": "es_07.wav",
+          "language": "es",
+          "wer": 0,
+          "edits": 0,
+          "truthWords": 10,
+          "detectedLanguage": "es",
+          "languageCorrect": true,
+          "audioSeconds": 0.208
+        },
+        {
+          "file": "es_08.wav",
+          "language": "es",
+          "wer": 0.058823529411764705,
+          "edits": 3,
+          "truthWords": 51,
+          "detectedLanguage": "es",
+          "languageCorrect": true,
+          "audioSeconds": 0.293
+        },
+        {
+          "file": "es_09.wav",
+          "language": "es",
+          "wer": 0,
+          "edits": 0,
+          "truthWords": 15,
+          "detectedLanguage": "es",
+          "languageCorrect": true,
+          "audioSeconds": 0.22
+        },
+        {
+          "file": "es_10.wav",
+          "language": "es",
+          "wer": 0.038461538461538464,
+          "edits": 1,
+          "truthWords": 26,
+          "detectedLanguage": "es",
+          "languageCorrect": true,
+          "audioSeconds": 0.237
+        },
+        {
+          "file": "es_11.wav",
+          "language": "es",
+          "wer": 0,
+          "edits": 0,
+          "truthWords": 12,
+          "detectedLanguage": "es",
+          "languageCorrect": true,
+          "audioSeconds": 0.21
+        },
+        {
+          "file": "es_12.wav",
+          "language": "es",
+          "wer": 0.09803921568627451,
+          "edits": 5,
+          "truthWords": 51,
+          "detectedLanguage": "es",
+          "languageCorrect": true,
+          "audioSeconds": 0.379
+        },
+        {
+          "file": "es_13.wav",
+          "language": "es",
+          "wer": 0,
+          "edits": 0,
+          "truthWords": 17,
+          "detectedLanguage": "es",
+          "languageCorrect": true,
+          "audioSeconds": 0.219
+        },
+        {
+          "file": "es_14.wav",
+          "language": "es",
+          "wer": 0,
+          "edits": 0,
+          "truthWords": 15,
+          "detectedLanguage": "es",
+          "languageCorrect": true,
+          "audioSeconds": 0.216
+        },
+        {
+          "file": "es_15.wav",
+          "language": "es",
+          "wer": 0,
+          "edits": 0,
+          "truthWords": 19,
+          "detectedLanguage": "es",
+          "languageCorrect": true,
+          "audioSeconds": 0.233
+        },
+        {
+          "file": "es_16.wav",
+          "language": "es",
+          "wer": 0,
+          "edits": 0,
+          "truthWords": 19,
+          "detectedLanguage": "es",
+          "languageCorrect": true,
+          "audioSeconds": 0.229
+        },
+        {
+          "file": "es_17.wav",
+          "language": "es",
+          "wer": 0.058823529411764705,
+          "edits": 3,
+          "truthWords": 51,
+          "detectedLanguage": "es",
+          "languageCorrect": true,
+          "audioSeconds": 0.389
+        },
+        {
+          "file": "es_18.wav",
+          "language": "es",
+          "wer": 0,
+          "edits": 0,
+          "truthWords": 29,
+          "detectedLanguage": "es",
+          "languageCorrect": true,
+          "audioSeconds": 0.251
+        },
+        {
+          "file": "es_19.wav",
+          "language": "es",
+          "wer": 0,
+          "edits": 0,
+          "truthWords": 19,
+          "detectedLanguage": "es",
+          "languageCorrect": true,
+          "audioSeconds": 0.23
+        },
+        {
+          "file": "es_20.wav",
+          "language": "es",
+          "wer": 0,
+          "edits": 0,
+          "truthWords": 12,
+          "detectedLanguage": "es",
+          "languageCorrect": true,
+          "audioSeconds": 0.212
+        },
+        {
+          "file": "es_21.wav",
+          "language": "es",
+          "wer": 0.023809523809523808,
+          "edits": 1,
+          "truthWords": 42,
+          "detectedLanguage": "es",
+          "languageCorrect": true,
+          "audioSeconds": 0.275
+        },
+        {
+          "file": "es_22.wav",
+          "language": "es",
+          "wer": 0,
+          "edits": 0,
+          "truthWords": 15,
+          "detectedLanguage": "es",
+          "languageCorrect": true,
+          "audioSeconds": 0.222
+        },
+        {
+          "file": "es_23.wav",
+          "language": "es",
+          "wer": 0,
+          "edits": 0,
+          "truthWords": 25,
+          "detectedLanguage": "es",
+          "languageCorrect": true,
+          "audioSeconds": 0.243
+        },
+        {
+          "file": "es_24.wav",
+          "language": "es",
+          "wer": 0,
+          "edits": 0,
+          "truthWords": 10,
+          "detectedLanguage": "es",
+          "languageCorrect": true,
+          "audioSeconds": 0.205
+        },
+        {
+          "file": "es_25.wav",
+          "language": "es",
+          "wer": 0,
+          "edits": 0,
+          "truthWords": 15,
+          "detectedLanguage": "es",
+          "languageCorrect": true,
+          "audioSeconds": 0.216
+        },
+        {
+          "file": "es_26.wav",
+          "language": "es",
+          "wer": 0,
+          "edits": 0,
+          "truthWords": 17,
+          "detectedLanguage": "es",
+          "languageCorrect": true,
+          "audioSeconds": 0.217
+        },
+        {
+          "file": "es_27.wav",
+          "language": "es",
+          "wer": 0,
+          "edits": 0,
+          "truthWords": 10,
+          "detectedLanguage": "es",
+          "languageCorrect": true,
+          "audioSeconds": 0.211
+        },
+        {
+          "file": "es_28.wav",
+          "language": "es",
+          "wer": 0,
+          "edits": 0,
+          "truthWords": 25,
+          "detectedLanguage": "es",
+          "languageCorrect": true,
+          "audioSeconds": 0.243
+        },
+        {
+          "file": "es_29.wav",
+          "language": "es",
+          "wer": 0,
+          "edits": 0,
+          "truthWords": 29,
+          "detectedLanguage": "es",
+          "languageCorrect": true,
+          "audioSeconds": 0.249
+        },
+        {
+          "file": "pt_00.wav",
+          "language": "pt",
+          "wer": 0.02857142857142857,
+          "edits": 1,
+          "truthWords": 35,
+          "detectedLanguage": "pt",
+          "languageCorrect": true,
+          "audioSeconds": 0.273
+        },
+        {
+          "file": "pt_01.wav",
+          "language": "pt",
+          "wer": 0.038461538461538464,
+          "edits": 1,
+          "truthWords": 26,
+          "detectedLanguage": "pt",
+          "languageCorrect": true,
+          "audioSeconds": 0.258
+        },
+        {
+          "file": "pt_02.wav",
+          "language": "pt",
+          "wer": 0.03125,
+          "edits": 1,
+          "truthWords": 32,
+          "detectedLanguage": "pt",
+          "languageCorrect": true,
+          "audioSeconds": 0.266
+        },
+        {
+          "file": "pt_03.wav",
+          "language": "pt",
+          "wer": 0.016666666666666666,
+          "edits": 1,
+          "truthWords": 60,
+          "detectedLanguage": "pt",
+          "languageCorrect": true,
+          "audioSeconds": 0.349
+        },
+        {
+          "file": "pt_04.wav",
+          "language": "pt",
+          "wer": 0.016666666666666666,
+          "edits": 1,
+          "truthWords": 60,
+          "detectedLanguage": "pt",
+          "languageCorrect": true,
+          "audioSeconds": 0.349
+        },
+        {
+          "file": "pt_05.wav",
+          "language": "pt",
+          "wer": 0.13636363636363635,
+          "edits": 3,
+          "truthWords": 22,
+          "detectedLanguage": "pt",
+          "languageCorrect": true,
+          "audioSeconds": 0.239
+        },
+        {
+          "file": "pt_06.wav",
+          "language": "pt",
+          "wer": 0.02040816326530612,
+          "edits": 1,
+          "truthWords": 49,
+          "detectedLanguage": "pt",
+          "languageCorrect": true,
+          "audioSeconds": 0.297
+        },
+        {
+          "file": "pt_07.wav",
+          "language": "pt",
+          "wer": 0.22727272727272727,
+          "edits": 5,
+          "truthWords": 22,
+          "detectedLanguage": "pt",
+          "languageCorrect": true,
+          "audioSeconds": 0.265
+        },
+        {
+          "file": "pt_08.wav",
+          "language": "pt",
+          "wer": 0.11764705882352941,
+          "edits": 2,
+          "truthWords": 17,
+          "detectedLanguage": "pt",
+          "languageCorrect": true,
+          "audioSeconds": 0.226
+        },
+        {
+          "file": "pt_09.wav",
+          "language": "pt",
+          "wer": 0.058823529411764705,
+          "edits": 1,
+          "truthWords": 17,
+          "detectedLanguage": "pt",
+          "languageCorrect": true,
+          "audioSeconds": 0.228
+        },
+        {
+          "file": "pt_10.wav",
+          "language": "pt",
+          "wer": 0.0625,
+          "edits": 2,
+          "truthWords": 32,
+          "detectedLanguage": "pt",
+          "languageCorrect": true,
+          "audioSeconds": 0.272
+        },
+        {
+          "file": "pt_11.wav",
+          "language": "pt",
+          "wer": 0.18181818181818182,
+          "edits": 4,
+          "truthWords": 22,
+          "detectedLanguage": "pt",
+          "languageCorrect": true,
+          "audioSeconds": 0.268
+        },
+        {
+          "file": "pt_12.wav",
+          "language": "pt",
+          "wer": 0,
+          "edits": 0,
+          "truthWords": 15,
+          "detectedLanguage": "pt",
+          "languageCorrect": true,
+          "audioSeconds": 0.223
+        },
+        {
+          "file": "pt_13.wav",
+          "language": "pt",
+          "wer": 0.13513513513513514,
+          "edits": 5,
+          "truthWords": 37,
+          "detectedLanguage": "pt",
+          "languageCorrect": true,
+          "audioSeconds": 0.272
+        },
+        {
+          "file": "pt_14.wav",
+          "language": "pt",
+          "wer": 0.045454545454545456,
+          "edits": 2,
+          "truthWords": 44,
+          "detectedLanguage": "pt",
+          "languageCorrect": true,
+          "audioSeconds": 0.972
+        },
+        {
+          "file": "pt_15.wav",
+          "language": "pt",
+          "wer": 0.22727272727272727,
+          "edits": 5,
+          "truthWords": 22,
+          "detectedLanguage": "pt",
+          "languageCorrect": true,
+          "audioSeconds": 0.266
+        },
+        {
+          "file": "pt_16.wav",
+          "language": "pt",
+          "wer": 0,
+          "edits": 0,
+          "truthWords": 27,
+          "detectedLanguage": "pt",
+          "languageCorrect": true,
+          "audioSeconds": 0.244
+        },
+        {
+          "file": "pt_17.wav",
+          "language": "pt",
+          "wer": 0.13513513513513514,
+          "edits": 5,
+          "truthWords": 37,
+          "detectedLanguage": "pt",
+          "languageCorrect": true,
+          "audioSeconds": 0.271
+        },
+        {
+          "file": "pt_18.wav",
+          "language": "pt",
+          "wer": 0,
+          "edits": 0,
+          "truthWords": 12,
+          "detectedLanguage": "pt",
+          "languageCorrect": true,
+          "audioSeconds": 0.218
+        },
+        {
+          "file": "pt_19.wav",
+          "language": "pt",
+          "wer": 0,
+          "edits": 0,
+          "truthWords": 12,
+          "detectedLanguage": "pt",
+          "languageCorrect": true,
+          "audioSeconds": 0.218
+        },
+        {
+          "file": "pt_20.wav",
+          "language": "pt",
+          "wer": 0,
+          "edits": 0,
+          "truthWords": 12,
+          "detectedLanguage": "pt",
+          "languageCorrect": true,
+          "audioSeconds": 0.217
+        },
+        {
+          "file": "pt_21.wav",
+          "language": "pt",
+          "wer": 0,
+          "edits": 0,
+          "truthWords": 44,
+          "detectedLanguage": "pt",
+          "languageCorrect": true,
+          "audioSeconds": 0.298
+        },
+        {
+          "file": "pt_22.wav",
+          "language": "pt",
+          "wer": 0,
+          "edits": 0,
+          "truthWords": 44,
+          "detectedLanguage": "pt",
+          "languageCorrect": true,
+          "audioSeconds": 0.299
+        },
+        {
+          "file": "pt_23.wav",
+          "language": "pt",
+          "wer": 0.016666666666666666,
+          "edits": 1,
+          "truthWords": 60,
+          "detectedLanguage": "pt",
+          "languageCorrect": true,
+          "audioSeconds": 0.451
+        },
+        {
+          "file": "pt_24.wav",
+          "language": "pt",
+          "wer": 0,
+          "edits": 0,
+          "truthWords": 17,
+          "detectedLanguage": "pt",
+          "languageCorrect": true,
+          "audioSeconds": 0.227
+        },
+        {
+          "file": "pt_25.wav",
+          "language": "pt",
+          "wer": 0,
+          "edits": 0,
+          "truthWords": 49,
+          "detectedLanguage": "pt",
+          "languageCorrect": true,
+          "audioSeconds": 0.29
+        },
+        {
+          "file": "pt_26.wav",
+          "language": "pt",
+          "wer": 0,
+          "edits": 0,
+          "truthWords": 22,
+          "detectedLanguage": "pt",
+          "languageCorrect": true,
+          "audioSeconds": 0.243
+        },
+        {
+          "file": "pt_27.wav",
+          "language": "pt",
+          "wer": 0,
+          "edits": 0,
+          "truthWords": 15,
+          "detectedLanguage": "pt",
+          "languageCorrect": true,
+          "audioSeconds": 0.226
+        },
+        {
+          "file": "pt_28.wav",
+          "language": "pt",
+          "wer": 0,
+          "edits": 0,
+          "truthWords": 15,
+          "detectedLanguage": "pt",
+          "languageCorrect": true,
+          "audioSeconds": 0.223
+        },
+        {
+          "file": "pt_29.wav",
+          "language": "pt",
+          "wer": 0.1111111111111111,
+          "edits": 3,
+          "truthWords": 27,
+          "detectedLanguage": "pt",
+          "languageCorrect": true,
+          "audioSeconds": 0.246
+        }
+      ],
+      "byLanguage": {
+        "en": {
+          "clips": 30,
+          "wer": 0.06666666666666667,
+          "edits": 40,
+          "truthWords": 600,
+          "languageDetectionAccuracy": 1
+        },
+        "es": {
+          "clips": 30,
+          "wer": 0.021367521367521368,
+          "edits": 15,
+          "truthWords": 702,
+          "languageDetectionAccuracy": 1
+        },
+        "pt": {
+          "clips": 30,
+          "wer": 0.04861878453038674,
+          "edits": 44,
+          "truthWords": 905,
+          "languageDetectionAccuracy": 1
+        }
+      }
+    }
+  }
+}
