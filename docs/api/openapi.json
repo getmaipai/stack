@@ -7302,6 +7302,193 @@
         }
       }
     },
+    "/v1/images/body/keypoints": {
+      "post": {
+        "tags": [
+          "Roles"
+        ],
+        "summary": "Find body keypoints and posture in one picture with Apple's Vision framework, in memory only",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "image": {
+                    "type": "string",
+                    "format": "binary"
+                  }
+                },
+                "required": [
+                  "image"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Each person's joints and posture. Nothing is stored.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "people": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "keypoints": {
+                            "type": "object",
+                            "additionalProperties": {
+                              "type": "object",
+                              "properties": {
+                                "x": {
+                                  "type": "number"
+                                },
+                                "y": {
+                                  "type": "number"
+                                },
+                                "confidence": {
+                                  "type": "number"
+                                }
+                              },
+                              "required": [
+                                "x",
+                                "y",
+                                "confidence"
+                              ]
+                            },
+                            "description": "Joints such as left_shoulder, as fractions of the picture, origin at the top left."
+                          },
+                          "posture": {
+                            "type": "string",
+                            "enum": [
+                              "upright",
+                              "lying",
+                              "unknown"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "keypoints",
+                          "posture"
+                        ]
+                      }
+                    },
+                    "cost": {
+                      "type": "object",
+                      "properties": {
+                        "ms": {
+                          "type": "number"
+                        }
+                      },
+                      "required": [
+                        "ms"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "people",
+                    "cost"
+                  ]
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The picture is over 4 MB.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error",
+                    "code"
+                  ]
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Not a complete JPEG.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error",
+                    "code"
+                  ]
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Vision could not read this picture, or it took too long.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error",
+                    "code"
+                  ]
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "This computer cannot run the Vision finder.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error",
+                    "code"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/video/split": {
       "post": {
         "tags": [
