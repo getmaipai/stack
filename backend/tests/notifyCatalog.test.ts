@@ -22,7 +22,7 @@ test("the plan's entries are all present, plus the catch-all", () => {
   const ids = NOTIFICATION_CATALOG.map((entry) => entry.id);
   // The spec catalog id grammar has no hyphen before the first dot, so the
   // plan's `os-updates.security` is declared as `os.updates.security`.
-  expect(ids).toEqual(["disk.full", "engine.down", "engine.healed", "update.available", "update.failed", "browser.needs_person", "memory.critical", "download.failed", "hardware.alert", "os.updates.security", "network.route-down", "notify.notifier-failing", "notify.no-channel", "health.other"]);
+  expect(ids).toEqual(["disk.full", "engine.down", "engine.healed", "update.available", "update.failed", "browser.needs_person", "memory.critical", "download.failed", "hardware.alert", "os.updates.security", "network.route-down", "notify.notifier-failing", "notify.no-channel", "home.down", "home.needs_you", "home.keeper_silent", "health.other"]);
   expect(new Set(ids).size).toBe(ids.length);
   const other = NOTIFICATION_CATALOG.find((entry) => entry.id === "health.other")!;
   expect(other.default_on).toBe(true);

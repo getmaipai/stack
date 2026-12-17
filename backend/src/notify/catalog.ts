@@ -171,6 +171,43 @@ export const NOTIFICATION_CATALOG: StackNotificationCatalogEntry[] = [
     repeat: "never",
     resolves: true,
   },
+  // HOME-KEEPER-01: the Home on this computer, read from the Home keeper's status file (lib/homeKeeperWatch.ts).
+  {
+    id: "home.down",
+    source: { type: "health", match: "home-keeper.down" },
+    level: "immediate",
+    audience: "operator",
+    template: "MaiPai Home stopped answering. The Home keeper is repairing it.",
+    actions: [{ label: "Open Health", kind: "open_screen", screen: "health" }],
+    group: "system",
+    default_on: true,
+    repeat: "never",
+    resolves: true,
+  },
+  {
+    id: "home.needs_you",
+    source: { type: "health", match: "home-keeper.needs-you" },
+    level: "immediate",
+    audience: "operator",
+    template: "MaiPai Home could not be repaired. Nothing was deleted. Open the Health page for the steps.",
+    actions: [{ label: "Open Health", kind: "open_screen", screen: "health" }],
+    group: "system",
+    default_on: true,
+    repeat: "never",
+    resolves: false,
+  },
+  {
+    id: "home.keeper_silent",
+    source: { type: "health", match: "home-keeper.silent" },
+    level: "time_sensitive",
+    audience: "operator",
+    template: "The Home keeper is not running, so nothing is watching whether Home stays up. Run the Home installer again.",
+    actions: [{ label: "Open Health", kind: "open_screen", screen: "health" }],
+    group: "system",
+    default_on: true,
+    repeat: "never",
+    resolves: true,
+  },
   {
     // The catch-all: any open Health item at error or critical that no other
     // entry names. Its own match string never matches a real code; lookup

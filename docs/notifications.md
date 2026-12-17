@@ -24,4 +24,7 @@ Every event this Stack can notify its operator about, drawn from the catalog by 
 | `network.route-down` | health item matching `egress-route.down.` | immediate | yes | never | The route {name} is down, so traffic that uses it is refused on purpose. Check the proxy on the Connections page. |
 | `notify.notifier-failing` | health item matching `notify.notifier-failing.` | time_sensitive | yes | never | Notifier {name} failed three sends in a row. Check its settings on the Notifications page or pause it. |
 | `notify.no-channel` | health item matching `notify.no-channel` | passive | yes | never | Nothing outside this page can reach you yet. Add Telegram, ntfy or a webhook. |
+| `home.down` | health item matching `home-keeper.down` | immediate | yes | never | MaiPai Home stopped answering. The Home keeper is repairing it. |
+| `home.needs_you` | health item matching `home-keeper.needs-you` | immediate | yes | never | MaiPai Home could not be repaired. Nothing was deleted. Open the Health page for the steps. |
+| `home.keeper_silent` | health item matching `home-keeper.silent` | time_sensitive | yes | never | The Home keeper is not running, so nothing is watching whether Home stays up. Run the Home installer again. |
 | `health.other` | health item matching `health.other` | immediate | yes | never | A problem appeared that this Stack has no message for yet. Open the Health page and read the item. |

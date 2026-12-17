@@ -31,6 +31,7 @@ import { startCare } from "@/care/registry";
 import { startFitWatch } from "@/lib/fitWatch";
 import { startAttention } from "@/lib/attention";
 import { startNotify, stopNotify } from "@/notify/engine";
+import { startHomeKeeperWatch } from "@/lib/homeKeeperWatch";
 import { sharedSenders } from "@/notify/runtime";
 import { registerDefaultProviders } from "@/lib/attentionProviders";
 import { checkSelfUpdate } from "@/lib/selfUpdate";
@@ -184,6 +185,8 @@ async function serve(): Promise<void> {
   const stopAttention = startAttention();
   // NOTIFY-01: health changes and feed events become messages for the admin (the admin page inbox, plus any notifier the admin added).
   startNotify({ senders: sharedSenders() });
+  // HOME-KEEPER-01: the Home keeper on this computer says when Home is down; the admin hears it from here.
+  const stopHomeKeeperWatch = startHomeKeeperWatch();
   // Clips an earlier run left half-made are removed and old results swept; the video worker itself starts on the first clip and exits after ten idle minutes.
   // Songs: half-made work removed and old results swept; the music worker starts on the first song and exits after five idle minutes.
   // The same for pictures (IMGGEN-STACK-02): half-made work removed, old results swept; the picture worker starts on the first request and exits after ten idle minutes.
@@ -236,6 +239,7 @@ async function serve(): Promise<void> {
     clearInterval(selfCheck);
     stopFeatureModes();
     stopWatches();
+    stopHomeKeeperWatch();
     stopSelfHeal();
     stopManagedPythonWatch();
     stopDriveRemount();
