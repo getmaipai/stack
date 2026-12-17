@@ -18,6 +18,7 @@ import { modelsRootFor } from "@/lib/disks";
 import { readHfFile } from "@/lib/store/hfCache";
 import { settingValues } from "@/settings";
 import { POCKET_TTS_GATED_REPO, POCKET_TTS_UNGATED_REPO } from "@/speech/pocketTts";
+import { POCKET_TTS_LANGUAGE_PINS } from "@/speech/voiceLanguagePins";
 
 /** The precomputed voice embeddings of Pocket TTS 3.1.0's English
  * config (`languages/english/embeddings/<name>.safetensors` in the
@@ -163,11 +164,16 @@ const HF_PRESET = new RegExp(`^hf://${POCKET_TTS_UNGATED_REPO}/languages/english
 const HF_PATH = /^hf:\/\/([^/@]+\/[^/@]+)\/(.+?)(?:@([^@]+))?$/;
 const COMMIT = /^[0-9a-f]{40}$/;
 
+/** The pin of a language voice named as `<code>/<voice>` (PERCEPT-14: `es/alba`, `pt/alba`), or null when no language declares that voice. */
+export function languageVoicePin(voiceUrl: string): (typeof POCKET_TTS_LANGUAGE_PINS)[number] | null {
+  return POCKET_TTS_LANGUAGE_PINS.find((pin) => `${pin.code}/${pin.voice}` === voiceUrl) ?? null;
+}
+
 /** Whether a voice needs the cloning weights: anything that is not a
  * preset embedding is audio the engine encodes through them. */
 export function voiceNeedsCloning(voiceUrl: string | undefined, presets = POCKET_TTS_PRESET_VOICES): boolean {
   if (!voiceUrl) return false;
-  if (voiceUrl in presets || HF_PRESET.test(voiceUrl)) return false;
+  if (voiceUrl in presets || HF_PRESET.test(voiceUrl) || languageVoicePin(voiceUrl)) return false;
   return true;
 }
 
@@ -191,6 +197,22 @@ export async function prepareVoice(voiceUrl: string | undefined, given: VoiceOpt
   if (!voiceUrl) return undefined;
   const presets = options.presets ?? POCKET_TTS_PRESET_VOICES;
   const download = options.download ?? downloadUrl;
+  const language = languageVoicePin(voiceUrl);
+  if (language) {
+    // PERCEPT-14: a language voice brings its own weights, tokenizer and embedding, each pinned on its own.
+    for (const file of language.files) {
+      const name = file.path.split("/").pop()!;
+      const model: CatalogModelLike = {
+        id: `pocket-tts-${language.code}-${name.replace(/\.[A-Za-z0-9]+$/, "")}`, role: "tts", component: "voice", repo: POCKET_TTS_UNGATED_REPO, license: "CC-BY-4.0", revision: file.revision, engine: "pocket-tts",
+        sizing: { profile: "p16", quantization: "n/a" },
+        download: { url: hfUrl(`${POCKET_TTS_UNGATED_REPO}/resolve/${file.revision}/${file.path}`), sha256: file.sha256, approx_bytes: file.bytes, hub_file: file.path },
+      };
+      if ((await readHfFile(model.repo!, file.revision, file.path))?.digest !== file.sha256) {
+        await installCatalogModel(model, { destination: join(modelsRootFor(options.diskId ?? null), model.id, name), download, signal: options.signal });
+      }
+    }
+    return voiceUrl;
+  }
   const presetName = voiceUrl in presets ? voiceUrl : HF_PRESET.exec(voiceUrl)?.[1] ?? null;
   if (presetName) {
     if (!(presetName in presets)) throw new VoiceRefusedError(`${presetName} is not a preset voice of this engine build.`, 400, "voice-not-pinnable");

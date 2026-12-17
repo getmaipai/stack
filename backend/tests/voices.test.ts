@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { app } from "@/app";
 import { isBuiltInVoice, listVoices, PRESET_GENDER } from "@/speech/voiceList";
 import { POCKET_TTS_PRESET_VOICES } from "@/speech/voices";
+import { POCKET_TTS_LANGUAGE_PINS } from "@/speech/voiceLanguagePins";
  import { Voice } from "@/wire/voice";
  import { resetSupervisorForTests, scriptedProcess, setSupervisorFactoryForTests } from "@/lib/supervisor";
 
@@ -31,7 +32,7 @@ describe("GET /stack/v1/voices (STACK-101a)", () => {
 
   test("every preset voice is present with onDisk from the store", () => {
     const voices = listVoices();
-    expect(voices.length).toBe(Object.keys(POCKET_TTS_PRESET_VOICES).length);
+    expect(voices.length).toBe(Object.keys(POCKET_TTS_PRESET_VOICES).length + POCKET_TTS_LANGUAGE_PINS.length);
     for (const voice of voices) {
       expect(voice.source).toBe("preset");
       expect(typeof voice.onDisk).toBe("boolean");

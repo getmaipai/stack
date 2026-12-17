@@ -71,7 +71,8 @@ voicesRoutes.openapi(previewRoute, async (c) => {
     await fs.mkdir(previewDir, { recursive: true });
     // Every non-Pocket engine (Chatterbox, VoxCPM2) speaks its one built-in voice; only Pocket presets are named files that are pinned.
     const mlxVoice = isBuiltInVoice(voice);
-    const voiceUrl = id.replace(/^pocket-tts-voice-/, "");
+    // A language voice's id is `pocket-tts-voice-<code>-<name>`; the engine asks for it as `<code>/<name>`.
+    const voiceUrl = id.replace(/^pocket-tts-voice-/, "").replace(/^(es|pt)-/, "$1/");
     const prepared = mlxVoice ? undefined : await prepareVoice(voiceUrl, {});
     if (!mlxVoice && voiceNeedsCloning(prepared)) {
       const fetched = await ensureCloningWeights({});

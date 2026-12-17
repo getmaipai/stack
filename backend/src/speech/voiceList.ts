@@ -7,6 +7,7 @@ import { join } from "node:path";
 import { hfBlobsRoot } from "@/lib/store/layout";
 import { POCKET_TTS_PRESET_VOICES, POCKET_TTS_VOICES_REVISION, presetVoiceModel, voiceLicence } from "@/speech/voices";
 import { POCKET_TTS_UNGATED_REPO } from "@/speech/pocketTts";
+import { POCKET_TTS_LANGUAGE_PINS } from "@/speech/voiceLanguagePins";
 import { ttsEngineInEffect, ttsEngineInstalled } from "@/lib/supervisor";
 import { STACK_TTS_CHATTERBOX_MODEL, STACK_TTS_VOXCPM2_MODELS } from "@/lib/modelCatalog";
 import { isVoxcpm2Engine, TTS_ENGINES, type TtsEngineId } from "@/speech/ttsEngines";
@@ -27,6 +28,9 @@ export const PRESET_GENDER: Record<string, { gender: Voice["gender"] }> = {
 /** The four presets that are volunteer readers' recordings, not studio voices. */
 export const RECORDING_PRESETS = new Set(["bill_boerst", "caro_davy", "peter_yearsley", "stuart_bell"]);
 
+/** What each language a Pocket TTS voice speaks is called in the list. */
+const LANGUAGE_NAMES: Record<string, string> = { spanish: "Spanish", portuguese: "Portuguese" };
+
 function presetName(name: string): string {
   return name.split("_").map((word) => word.charAt(0).toUpperCase() + word.slice(1)).join(" ");
 }
@@ -34,6 +38,12 @@ function presetName(name: string): string {
 function presetOnDisk(name: string): boolean {
   const pin = POCKET_TTS_PRESET_VOICES[name]!;
   return existsSync(join(hfBlobsRoot(POCKET_TTS_UNGATED_REPO), pin.sha256));
+}
+
+/** Whether every file one language voice needs is in the hub cache. */
+function languageVoiceOnDisk(pin: (typeof POCKET_TTS_LANGUAGE_PINS)[number]): boolean {
+  const root = hfBlobsRoot(POCKET_TTS_UNGATED_REPO);
+  return pin.files.every((file) => existsSync(join(root, file.sha256)));
 }
 
 /** The voice list for the engine in effect: Pocket TTS's presets, or the
@@ -77,6 +87,27 @@ export function listVoices(engine: TtsEngineId = ttsEngineInEffect()): Voice[] {
       onDisk: presetOnDisk(name),
       licence: voiceLicence(repo, path, model.license ?? null),
       revision: model.revision ?? POCKET_TTS_VOICES_REVISION,
+      engine: TTS_ENGINES.pocket.catalogEngine,
+      tts: { engine: TTS_ENGINES.pocket.catalogEngine, tags: [...TTS_ENGINES.pocket.tags] },
+    });
+  }
+  // PERCEPT-14: the languages beyond English, each pinned to its own files in the ungated repository.
+  for (const pin of POCKET_TTS_LANGUAGE_PINS) {
+    const language = LANGUAGE_NAMES[pin.engine] ?? pin.engine;
+    const name = `${presetName(pin.voice)} (${language})`;
+    voices.push({
+      id: `pocket-tts-voice-${pin.code}-${pin.voice}`,
+      name,
+      description: `A built-in ${language} voice`,
+      language: pin.language,
+      country: "unknown",
+      gender: "unknown",
+      audience: "everyone",
+      group: RECORDING_PRESETS.has(pin.voice) ? "recordings" : "standard",
+      source: "preset",
+      onDisk: languageVoiceOnDisk(pin),
+      licence: "CC-BY-4.0",
+      revision: pin.files[0]!.revision,
       engine: TTS_ENGINES.pocket.catalogEngine,
       tts: { engine: TTS_ENGINES.pocket.catalogEngine, tags: [...TTS_ENGINES.pocket.tags] },
     });
