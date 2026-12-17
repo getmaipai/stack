@@ -10,6 +10,8 @@ is published yet. This file tracks what either picks up.
 ## [Unreleased]
 
 ### Next release
+**Thing fingerprint (2026-12-18).** `POST /v1/images/things/fingerprint` fingerprints one thing or logo with the same DINOv2 model as a place, from an optional box, so it can be recognized again in memory only; its per minute limit is keyed apart from the camera's place pictures.
+
 **Video splitting (2026-12-17).** `POST /v1/video/split` returns up to 16 pictures at scene changes, the sound track and the duration from an mp4, mov or webm clip, with no model. Nothing about the file is kept.
 
 **Warnings that stayed up after the problem was gone (2026-12-13).** Starting an engine now closes its older "did not come back after a big job" and "using more memory than when it loaded" warnings. A health check can no longer ask to restart video, which has no engine of its own, so it stops reporting "keeps stopping". Chat filling the memory budget it was started with is no longer reported as unaccounted memory, and the Stack now recognizes Splash's Python server as its own.
