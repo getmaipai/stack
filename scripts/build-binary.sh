@@ -95,7 +95,7 @@ cp backend/node_modules/onnxruntime-web/dist/ort-wasm-simd-threaded.mjs backend/
 
 echo "== backend-src (vendored, dereferenced - the stt worker's own real bun run target, see this script's own header)"
 mkdir -p "$OUT_DIR/backend-src"
-for entry in src node_modules package.json bunfig.toml tsconfig.json; do
+for entry in src sandbox node_modules package.json bunfig.toml tsconfig.json; do
   [ -e "backend/$entry" ] && cp -RL "backend/$entry" "$OUT_DIR/backend-src/$entry"
 done
 
@@ -112,7 +112,7 @@ echo "== live verify: serve + /healthz on a scratch data directory"
 VERIFY_DATA="$(mktemp -d)"
 VERIFY_LOG="$VERIFY_DATA/serve.log"
 VERIFY_PORT=8799
-STACK_DATA_DIR="$VERIFY_DATA" PORT="$VERIFY_PORT" STACK_BUN_BIN="$BUN_BIN" "$OUT_DIR/$BINARY_NAME" serve >"$VERIFY_LOG" 2>&1 &
+STACK_SANDBOX_AUTOBUILD=0 STACK_DATA_DIR="$VERIFY_DATA" PORT="$VERIFY_PORT" STACK_BUN_BIN="$BUN_BIN" "$OUT_DIR/$BINARY_NAME" serve >"$VERIFY_LOG" 2>&1 &
 VERIFY_PID=$!
 cleanup() { kill "$VERIFY_PID" 2>/dev/null || true; rm -rf "$VERIFY_DATA"; }
 trap cleanup EXIT

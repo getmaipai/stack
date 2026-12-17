@@ -15,7 +15,7 @@ const CreateBody = z.object({
   gateway_ports: z.array(z.number().int().min(1).max(65535)).max(4).optional().describe("TCP ports on the host-only gateway address the machine may reach (Home's own port, for its coding gateway). Added to STACK_SANDBOX_ALLOWED_PORTS."),
   network: z.object({ policy: z.enum(["none", "hosts"]), hosts: z.array(z.string()).default([]) }).optional().describe("Only policy none exists today; hosts waits for the egress proxy (CODE-SANDBOX-02)."),
 });
-const createErrors = errorResponses({ 400: "A field is not allowed.", 409: "The id is taken.", 500: "The machine did not start, or its network lock did not load.", 503: "The container system is not running." });
+const createErrors = errorResponses({ 400: "A field is not allowed.", 409: "The id is taken.", 500: "The machine did not start, or its network lock did not load.", 503: "The container system is not running, or the sandbox image is still being built." });
 const notFound = errorResponses({ 404: "No sandbox with this id." });
 const ExecBody = z.object({ argv: z.array(z.string()).min(1), cwd: z.string().optional(), env: z.record(z.string(), z.string()).optional() });
 const SnapshotBody = z.object({ label: z.string().default("") });

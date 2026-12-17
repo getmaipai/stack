@@ -190,6 +190,8 @@ async function serve(): Promise<void> {
   void runSweeps("start");
   // CODE-SANDBOX-01b: a sandbox machine nobody used for the idle time is stopped (its workspace stays).
   const stopSandboxSweeper = startSandboxSweeper(sandboxService(dataDir));
+  // An image built from older files (or never built) is built now, in the background.
+  void sandboxService(dataDir).prepareImage().catch(() => undefined);
   // BROWSER-02: browser machines a crash left behind are removed at start (only when the switch is on); idle sessions close.
   const stopBrowserSweeper = startBrowserSweeper(browserService(dataDir), () => settingValues()["stack.browser.enabled"] === true);
   const sweeps = setInterval(() => { void runSweeps("timer"); }, 10 * 60_000);

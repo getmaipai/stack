@@ -6,6 +6,7 @@
 // TODO (CODE-SANDBOX-02, egress proxy slice): the allowlist proxy and `network.policy = "hosts"`.
 // TODO (CODE-SANDBOX-01b, later slices): governor memory admission, disk and process limits.
 import { HEAVY_ROLE } from "@/roles";
+import { SandboxImage, autoBuildOff, imageNote, sandboxImageSources } from "@/lib/sandboxImages";
 import { spawn } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, realpathSync, rmSync, statSync } from "@/lib/fs";
 import { isAbsolute, join, posix, sep } from "node:path";
@@ -24,8 +25,8 @@ const ID_PATTERN = /^[a-z0-9][a-z0-9-]{5,39}$/;
 const ENV_NAME = /^[A-Z_][A-Z0-9_]*$/;
 const RESERVED_ENV = /^SANDBOX_/;
 
-export type SandboxErrorCode = "invalid_id" | "invalid_request" | "bad_workspace" | "exists" | "not_found" | "lock_failed" | "start_failed" | "runtime_unavailable" | "network_unavailable" | "not_running" | "snapshot_failed";
-const STATUS: Record<SandboxErrorCode, 400 | 404 | 409 | 500 | 503> = { not_running: 409, snapshot_failed: 500, invalid_id: 400, invalid_request: 400, bad_workspace: 400, exists: 409, not_found: 404, lock_failed: 500, start_failed: 500, runtime_unavailable: 503, network_unavailable: 503 };
+export type SandboxErrorCode = "invalid_id" | "invalid_request" | "bad_workspace" | "exists" | "not_found" | "lock_failed" | "start_failed" | "runtime_unavailable" | "network_unavailable" | "not_running" | "snapshot_failed" | "image_building" | "old_image";
+const STATUS: Record<SandboxErrorCode, 400 | 404 | 409 | 500 | 503> = { image_building: 503, old_image: 409, not_running: 409, snapshot_failed: 500, invalid_id: 400, invalid_request: 400, bad_workspace: 400, exists: 409, not_found: 404, lock_failed: 500, start_failed: 500, runtime_unavailable: 503, network_unavailable: 503 };
 
 /** A typed failure; `message` is plain words that say what went wrong and what to do. */
 /** `container_system` is `stopped` when the container tool does not answer (not started, not installed). */
@@ -229,7 +230,7 @@ export class SandboxService {
   private networkReady = false;
   private gateway: string | undefined;
 
-  constructor(private readonly run: ContainerRunner, readonly config: SandboxConfig, private readonly now: () => number = Date.now, private readonly stream: ContainerStreamer = realStreamer, private readonly spawnProc: ProcessSpawner = realSpawner) { this.gateway = config.gatewayAddress; }
+  constructor(private readonly run: ContainerRunner, readonly config: SandboxConfig, private readonly now: () => number = Date.now, private readonly stream: ContainerStreamer = realStreamer, private readonly spawnProc: ProcessSpawner = realSpawner, private readonly image?: SandboxImage) { this.gateway = config.gatewayAddress; }
 
   /** The workspace after every check: absolute, an existing folder, strictly inside the coding root (links resolved), no characters that
    * could add options to the mount. Throws `bad_workspace`. */
@@ -253,8 +254,12 @@ export class SandboxService {
     const built = names.some((name) => typeof name === "string" && (name === this.config.image || name.endsWith(`/${this.config.image}`)));
     const networks = await this.run(["network", "list", "--format", "json"]);
     const network = networks.code === 0 && JSON.stringify(parseJson(networks.stdout) ?? "").includes(`"${SANDBOX_NETWORK}"`);
-    return { container_system: "running", image: this.config.image, image_built: built, network, detail: "" };
+    const detail = this.image ? imageNote(this.image, await this.image.ensure()) : "";
+    return { container_system: "running", image: this.config.image, image_built: built, network, detail };
   }
+
+  /** Builds the sandbox image in the background when it is missing or old. */
+  async prepareImage(): Promise<void> { await this.image?.ensure(); }
 
   /** Creates the host-only network once; returns its gateway address. */
   async ensureNetwork(): Promise<string> {
@@ -311,6 +316,10 @@ export class SandboxService {
     const memoryGb = clamp(request.memory_gb, DEFAULT_MEMORY_GB, 1, MAX_MEMORY_GB);
     const gateway = await this.ensureNetwork();
     const machine = machineName(request.id);
+    if (this.image) {
+      const state = await this.image.ensure();
+      if (state === "missing") throw new SandboxError("image_building", imageNote(this.image, state));
+    }
 
     const started = await this.run(this.runArgs(request, workspace, gateway, cpus, memoryGb), { timeoutMs: 120_000 });
     if (started.code !== 0) {
@@ -471,6 +480,12 @@ export class SandboxService {
     const entry = await this.needLocked(id);
     const machine = entry.machine;
     const session = window === "agent" ? AGENT_SESSION : TERMINAL_SESSION;
+    const tools = window === "agent" ? "command -v tmux && command -v opencode" : "command -v tmux";
+    if ((await this.run(["exec", "--user", "agent", machine, "sh", "-c", tools])).code !== 0) {
+      const state = await this.image?.ensure();
+      const now = state === "stale" || state === "missing" ? "the image is being rebuilt, which can take several minutes" : "a newer image replaces it";
+      throw new SandboxError("old_image", `This session was started from an older sandbox image that lacks a program the terminal needs, and ${now}. Stop this session and open a new one.`);
+    }
     let launch: string[] = ["tmux", "-u", "new-session", "-A", "-s", session, ";", "set-option", "-g", "status", "off"];
     if (window === "agent") {
       // The config was supplied before attaching (POST /agent-window); tmux hands it to the agent by name, so the key rides in no argument.
@@ -580,7 +595,11 @@ export class SandboxService {
 let shared: SandboxService | undefined;
 /** The daemon's one service. Coding folder: STACK_CODING_ROOT, else `<data>/coding`. */
 export function sandboxService(dataDir: string): SandboxService {
-  shared ??= new SandboxService(realRunner, defaultConfig(process.env.STACK_CODING_ROOT ?? join(dataDir, HEAVY_ROLE)));
+  if (shared) return shared;
+  const config = defaultConfig(process.env.STACK_CODING_ROOT ?? join(dataDir, HEAVY_ROLE));
+  // An image the owner named themselves is theirs to build.
+  const image = autoBuildOff() || process.env.STACK_SANDBOX_IMAGE ? undefined : new SandboxImage(realRunner, { name: config.image, ...sandboxImageSources(), contextDir: join(dataDir, "sandbox-images", "sandbox") });
+  shared = new SandboxService(realRunner, config, Date.now, realStreamer, realSpawner, image);
   return shared;
 }
 export function setSandboxServiceForTests(service: SandboxService | undefined): void { shared = service; }

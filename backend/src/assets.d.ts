@@ -35,3 +35,18 @@ declare module "*.patch" {
   const path: string;
   export default path;
 }
+
+declare module "*.sh" {
+  const text: string;
+  export default text;
+}
+
+declare module "*Containerfile" {
+  const text: string;
+  export default text;
+}
+
+declare module "*Containerfile.browser" {
+  const text: string;
+  export default text;
+}

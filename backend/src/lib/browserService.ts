@@ -5,6 +5,8 @@
 import { createServer } from "node:net";
 import { issueRelayToken, startSessionListener } from "@/egress/relay";
 import { BROWSER_MACHINE_PREFIX, browserMachineName, browserRunArgs } from "@/lib/browserMachine";
+import { join } from "node:path";
+import { SandboxImage, autoBuildOff, browserImageSources, imageNote } from "@/lib/sandboxImages";
 import { SandboxError, clamp, realRunner, sandboxService, type ContainerRunner, type SandboxService } from "@/lib/sandbox";
 
 /** How long a machine may take to come up before the start is a failure. Same budget as a Code machine. */
@@ -76,16 +78,23 @@ export class BrowserService {
   constructor(
     private readonly sandbox: SandboxService,
     private readonly run: ContainerRunner,
-    private readonly opts: { image: string; idleMs: number; now?: () => number; /** Tests only: where the session listener binds when the gateway address is not on this computer. */ listenHost?: string },
+    private readonly opts: { image: string; idleMs: number; now?: () => number; /** Builds the image when it is missing or old. */ images?: SandboxImage; /** Tests only: where the session listener binds when the gateway address is not on this computer. */ listenHost?: string },
   ) {
     this.now = opts.now ?? Date.now;
   }
+
+  /** Builds the browser image in the background when it is missing or old. */
+  async prepareImage(): Promise<void> { await this.opts.images?.ensure(); }
 
   /** Starts one browser machine: its own strict token, its own listener on the gateway, then the machine itself. Nothing is left behind when any step fails. */
   async start(req: BrowserStartRequest): Promise<BrowserSessionInfo> {
     const machine = browserMachineName(req.id);
     if (this.entries.has(req.id)) throw new SandboxError("exists", "A browser session with this id already exists. Stop it first or use another id.");
     const gateway = await this.sandbox.ensureNetwork();
+    if (this.opts.images) {
+      const state = await this.opts.images.ensure();
+      if (state === "missing") throw new SandboxError("image_building", imageNote(this.opts.images, state).replace("sandbox image", "browser image"));
+    }
     const memoryGb = clamp(req.memoryGb, DEFAULT_BROWSER_MEMORY_GB, MIN_BROWSER_MEMORY_GB, MAX_BROWSER_MEMORY_GB);
     const cpus = clamp(req.cpus, DEFAULT_BROWSER_CPUS, MIN_BROWSER_CPUS, MAX_BROWSER_CPUS);
     const token = issueRelayToken({ purpose: BROWSER_PURPOSE, ...(req.egress === undefined ? {} : { egress: req.egress }), strict: true, ...(req.allowHosts === undefined ? {} : { allowHosts: req.allowHosts }), ...(req.denyHosts === undefined ? {} : { denyHosts: req.denyHosts }) });
@@ -198,17 +207,20 @@ const machineOf = (row: unknown): string | undefined => {
 let shared: BrowserService | undefined;
 /** The one browser service for this Stack, on the same sandbox service the Code machines use. */
 export function browserService(dataDir: string): BrowserService {
-  shared ??= new BrowserService(sandboxService(dataDir), realRunner, {
-    image: process.env.STACK_BROWSER_IMAGE ?? "maipai-browser:local",
-    idleMs: Number(process.env.STACK_BROWSER_IDLE_MINUTES ?? 10) * 60_000 || 10 * 60_000,
-  });
+  if (shared) return shared;
+  const image = process.env.STACK_BROWSER_IMAGE ?? "maipai-browser:local";
+  const images = autoBuildOff() || process.env.STACK_BROWSER_IMAGE ? undefined : new SandboxImage(realRunner, { name: image, ...browserImageSources(), contextDir: join(dataDir, "sandbox-images", "browser") });
+  shared = new BrowserService(sandboxService(dataDir), realRunner, { image, images, idleMs: Number(process.env.STACK_BROWSER_IDLE_MINUTES ?? 10) * 60_000 || 10 * 60_000 });
   return shared;
 }
 export function setBrowserServiceForTests(service: BrowserService | undefined): void { shared = service; }
 
 /** Browser sessions run only while the switch is on. Orphans are swept at start; idle sessions close every minute. Returns a stop function. */
 export function startBrowserSweeper(service: BrowserService, enabled: () => boolean, everyMs = 60_000): () => void {
-  if (enabled()) void service.sweepOrphans().catch(() => undefined);
+  if (enabled()) {
+    void service.sweepOrphans().catch(() => undefined);
+    void service.prepareImage().catch(() => undefined);
+  }
   const timer = setInterval(() => { void service.closeIdle().catch(() => undefined); }, everyMs);
   (timer as unknown as { unref?: () => void }).unref?.();
   return () => clearInterval(timer);

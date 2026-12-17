@@ -3063,7 +3063,7 @@ The hosted browser's picture and sound are one capture, not a screencast. The ol
 - **Two ffmpeg runs in the machine since BROWSER-24 (2026-11-30; the sound run only while a viewer has sound on)**: the picture run reads `x11grab`, encodes x264 (zerolatency, 30 pictures a second, 8 Mbit cap); the sound run reads the PipeWire pulse monitor and encodes Opus (20 ms). Each writes MPEG-TS to stdout. Stack demuxes it (`lib/mpegTs.ts`), so picture and sound share one clock. `CaptureFeed` stamps frames with that clock; `AUDIO_ALIGN_MS = 51` is the measured sound-to-picture constant (flash-and-click test: the sound stamps 46 ms ahead of the flash without it).
 - **Wire format unchanged**: `0x56` video frames, `0x41` Opus frames. New JSON states: `{t:"video",state:"restart"}` (the encoder restarted; the page resets its decoder and waits for a key frame) and `{t:"video",state:"unavailable",reason}`.
 - **The page** (`commons/ui`, browser viewer) uses a master clock: the audio context clock while sound plays, the wall clock otherwise. A hidden tab keeps decoding, holds the newest picture and repaints on return.
-- **Image.** `Containerfile.browser` lists `xvfb` and `ffmpeg`; the hub's `maipai-browser` image must be rebuilt at ship.
+- **Image.** `Containerfile.browser` lists `xvfb` and `ffmpeg`. The Stack builds the image itself when its files change (`lib/sandboxImages.ts`).
 
 Measured 2026-11-30 on the Studio (real machine, 2 CPUs, 1600x1000 pane, 58 s each): `clip.webm` 30.0 pictures/s, capture-clock gap p95 33.3 ms (max 33), 8.0 Mbit, guest CPU 25%; `clip60.webm` 30.0 pictures/s, gap p95 33.3 ms, 8.0 Mbit, guest CPU 41%; picture against sound median +2 ms, worst 29 ms over 14 flashes (flash-and-click page). (Real machine, `tests/browserCaptureReal.test.ts`, `STACK_REAL_BROWSER=1`; numbers in BACKLOG BROWSER-16). Take over typing and clicking is covered by the second test in that file. The arrival gap at Stack is bursty (about 85 ms p95, the container exec pipe batches); the page's jitter buffer absorbs it, the capture-clock gap is what the viewer sees.
 
@@ -3131,3 +3131,7 @@ Qwen3.8 27B coding model, Flash Next 177B, the Max chat swap, the Huihui 35B and
 - **Coding has no model of its own.** `coding` is a role that rides the chat engine's lanes (CODER-ON-CHAT-01). No profile binds a coding model.
 - **Gone:** the Home mode transaction (`homeMode.ts`, `homeModeRuntime.ts`, `GET/POST /stack/v1/coding/mode`, the `stack.engines.coding.home_mode` setting), `codingModeHeavy`,
   the Max level of chat and coding (`heavyAt`), and the Splash coding-mode launch branch.
+
+## Sandbox and browser images build themselves
+
+The files under `backend/sandbox/` are embedded in the program. Each built image carries a `maipai.content` label with the hash of its files; a missing or different hash starts a background build, one at a time, at daemon start, on the runtime route and on first use. A failed build waits 10 minutes before the next try. The browser image builds at start only when the hosted browser is on. Naming your own image (`STACK_SANDBOX_IMAGE`, `STACK_BROWSER_IMAGE`) or `STACK_SANDBOX_AUTOBUILD=0` turns the build off.
