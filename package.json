@@ -11,6 +11,7 @@
     "start": "bun --cwd backend start",
     "dev": "bun --cwd backend dev",
     "test": "bun --cwd backend test",
+    "bench:pose": "bun scripts/bench/poseBench.ts",
     "check": "bash scripts/check.sh",
     "build:admin": "cd admin-ui && bun install --silent && bun run build"
   },
