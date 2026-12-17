@@ -1,7 +1,7 @@
 // HOME-KEEPER-01: tells the Stack's admin when the Home on this computer is down. The Home keeper (a root service that Home
 // installs) writes typed values to a status file; this only reads it and keeps one Health item per condition, which the
 // notification engine turns into one message per change. Nothing here restarts or changes Home.
-import { readFileSync } from "node:fs";
+import { readFileSync } from "@/lib/fs";
 import { z } from "zod";
 import { raise, resolve } from "@/lib/health";
 
