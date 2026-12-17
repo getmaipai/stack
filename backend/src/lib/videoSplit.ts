@@ -1,5 +1,5 @@
 // PERCEPT-15: split a video into changed frames and its sound track with ffmpeg, no model. Everything lives in one temp directory that is always removed.
-import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import { mkdtempSync, readdirSync, readFileSync, rmSync } from "@/lib/fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
