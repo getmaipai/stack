@@ -7,8 +7,9 @@ import { getGovernorStatus } from "@/lib/governor";
 import { sha256Hex } from "@/music/provenance";
 import { PAUSED_LABEL } from "@/lib/genProgress";
 import { decode } from "@/routes/stems";
-import { TRANSCRIPTION_JOB_KIND, TRANSCRIPTION_MAX_BYTES, TRANSCRIPTION_MAX_SECONDS, transcriptionFailure, transcriptionMemory, transcriptionOutput, transcriptionStage, transcriptionTracker, stashTranscription, unstashTranscription, forgetTranscriptionOutput, validTranscriptionContainer, transcriptionAvailable } from "@/speech/transcriptionJobs";
+import { TRANSCRIPTION_JOB_KIND, TRANSCRIPTION_MAX_BYTES, TRANSCRIPTION_MAX_SECONDS, transcriptionFailure, transcriptionMemory, transcriptionOutput, transcriptionStage, transcriptionTracker, stashTranscription, unstashTranscription, forgetTranscriptionOutput, validTranscriptionContainer, transcriptionAvailable, multilingualTranscription } from "@/speech/transcriptionJobs";
 import { validateDiarizeOptions } from "@/speech/diarization";
+import { recordingLanguages } from "@/speech/language";
 import { partLabel } from "@/lib/partDefs";
 
 const WAIT = 30_000, MAX_WAIT = 30 * 60_000;
@@ -29,7 +30,7 @@ transcriptionV1Routes.openapi(post, async (c) => {
   if (body.source.length > Math.ceil(TRANSCRIPTION_MAX_BYTES * 4 / 3) + 100) return fail(c, 413, "too_large", "The file is larger than 250 MB.");
   const source = decode(body.source); if (!source || source.length > TRANSCRIPTION_MAX_BYTES || !validTranscriptionContainer(source)) return fail(c, source?.length && source.length > TRANSCRIPTION_MAX_BYTES ? 413 : 422, source?.length && source.length > TRANSCRIPTION_MAX_BYTES ? "too_large" : "bad_request", "Send a supported audio or video file as base64.");
   if (sha256Hex(source) !== body.source_sha256.toLowerCase()) return fail(c, 422, "bad_request", "source_sha256 does not match the file sent.");
-  if (body.language && !["en", "en-US", "en-GB", "English"].includes(body.language)) return fail(c, 422, "language_unavailable", "This model transcribes English only. Send language: en, or install a multilingual speech model when Home offers one.");
+  if (body.language && !recordingLanguages(multilingualTranscription()).includes(body.language)) return fail(c, 422, "language_unavailable", "This model transcribes English only. Send language: en, or install Parakeet v3 from Home's Engines page to record in Spanish or Portuguese.");
   if (body.from_s !== undefined && body.to_s! - body.from_s > TRANSCRIPTION_MAX_SECONDS) return fail(c, 422, "bad_range", "A requested range cannot be longer than 3 hours.");
   if ((body.from_s === undefined) !== (body.to_s === undefined)) return fail(c, 422, "bad_range", "Send from_s and to_s together.");
   if (body.from_s !== undefined && body.to_s! <= body.from_s) return fail(c, 422, "bad_range", "to_s must be after from_s. Pick an end later than the start.");

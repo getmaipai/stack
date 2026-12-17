@@ -10,7 +10,8 @@ import { decodeWave, toRecognizerRate } from "@/speech/audio";
 import { openRoleSession, roleHasEngine, selectedModel } from "@/lib/supervisor";
 import { probeFile } from "@/media/probe";
 import { listModels } from "@/lib/modelStore";
-import { STACK_STT_PARAKEET_V2_MODEL, STACK_VAD_MODEL } from "@/lib/modelCatalog";
+import { STACK_STT_PARAKEET_V2_MODEL, STACK_STT_PARAKEET_V3_MODEL, STACK_VAD_MODEL } from "@/lib/modelCatalog";
+import { languageOfText } from "@/speech/language";
 
 export const TRANSCRIPTION_JOB_KIND = "audio_transcription";
 export const TRANSCRIPTION_MAX_BYTES = 250 * 1024 * 1024;
@@ -121,7 +122,11 @@ async function run(job: Job, signal: AbortSignal, update: JobProgress) {
       };
       await Promise.all(Array.from({ length: Math.min(TRANSCRIBE_CONCURRENCY, Math.max(spans.length, 1)) }, lane));
       const segments = slots.filter((item): item is TranscriptSegment => item !== null);
-      let output: TranscriptionOutput = { language: "en", segments, vocabulary_applied: false };
+      // PERCEPT-13: when the job runs on Parakeet v3 the language comes from
+      // the whole transcript; v2 speaks English only, so its output stays "en".
+      const runsV3 = selectedModel("stt")?.id === STACK_STT_PARAKEET_V3_MODEL.id;
+      const detected = runsV3 ? languageOfText(segments.map((segment) => segment.text).join(" ")) : "und";
+      let output: TranscriptionOutput = { language: detected !== "und" ? detected : runsV3 ? (payload.language?.slice(0, 2).toLowerCase() || "und") : "en", segments, vocabulary_applied: false };
       if (payload.diarize) {
         // A failed or missing speaker detection never fails the transcript.
         const unavailable = { diarization: "unavailable" as const, diarization_note: DIARIZATION_UNAVAILABLE_NOTE };
@@ -146,6 +151,11 @@ async function run(job: Job, signal: AbortSignal, update: JobProgress) {
   finally { rmSync(work, { recursive: true, force: true }); }
 }
 export function registerTranscriptionJobs(): void { registerJobRunner(TRANSCRIPTION_JOB_KIND, run, { generator: { role: "stt", queueBehind: ["image", "video"], memory: transcriptionMemory } }); }
+/** True when the stt engine will run Parakeet v3, the multilingual recognizer. */
+export function multilingualTranscription(): boolean {
+  return selectedModel("stt")?.id === STACK_STT_PARAKEET_V3_MODEL.id;
+}
+
 export function transcriptionAvailable(): boolean {
   if (availabilityOverride) return availabilityOverride();
   const records = listModels();
