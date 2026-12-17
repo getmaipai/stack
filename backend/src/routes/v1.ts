@@ -2,6 +2,9 @@ import { admissionCaller } from "@/lib/admissionCaller";
 // The role routes: OpenAI-shaped, `model` is a role id or an installed
 // model id, every reply carries the identity headers. A known role with
 // no ready engine is a 503 with the reason, never a 404.
+import { languageOfText } from "@/speech/language";
+import { STACK_STT_PARAKEET_V3_MODEL } from "@/lib/modelCatalog";
+import { selectedModel } from "@/lib/supervisor";
 import { createRoute, z } from "@hono/zod-openapi";
 import type { Context } from "hono";
 import { apiRouter } from "@maipai/core/src/openapi";
@@ -48,7 +51,8 @@ const TranscriptionFormSchema = z.object({
   model: z.string().min(1).optional().openapi({ example: "stt" }),
   timeout_ms: z.coerce.number().int().positive().optional(),
 });
-const TranscriptionResponseSchema = z.object({ text: z.string() });
+// PERCEPT-13: `detected_language` is read from the words when the multilingual speech model heard them; absent otherwise.
+const TranscriptionResponseSchema = z.object({ text: z.string(), detected_language: z.enum(["en", "es", "pt", "und"]).optional() });
 const SpeakerEmbeddingResponseSchema = z.object({ model_id: z.string(), dim: z.number().int().positive(), embedding: z.array(z.number()) });
 const SoundEventsResponseSchema = z.object({ events: z.array(z.object({ class: z.string(), score: z.number() })) });
 // The speech form is spec/voice's (`text`, an optional `voice_url`
@@ -332,10 +336,21 @@ v1Routes.openapi(rerankRoute, (async (c: Context) => {
   return new Response(JSON.stringify({ ...payload, results }), { status: 200, headers: answered.headers });
 }) as never);
 v1Routes.openapi(embeddingsRoute, (c) => reply(c, "embeddings", c.req.valid("json")) as never);
+/** The same reply with the language of its words added. Anything but a successful text reply goes through untouched. */
+export async function withDetectedLanguage(response: Response, multilingual: boolean): Promise<Response> {
+  if (!multilingual || response.status !== 200) return response;
+  const body = await response.clone().json().catch(() => null) as { text?: unknown } | null;
+  if (!body || typeof body.text !== "string") return response;
+  const headers = new Headers(response.headers);
+  headers.delete("content-length");
+  return new Response(JSON.stringify({ ...body, detected_language: languageOfText(body.text) }), { status: 200, headers });
+}
+
 v1Routes.openapi(transcriptionsRoute, async (c) => {
   const form = c.req.valid("form");
   const audio_base64 = Buffer.from(await form.file.arrayBuffer()).toString("base64");
-  return reply(c, "transcription", { model: form.model ?? "stt", timeout_ms: form.timeout_ms, audio_base64 }) as never;
+  const response = await reply(c, "transcription", { model: form.model ?? "stt", timeout_ms: form.timeout_ms, audio_base64 }) as unknown as Response;
+  return withDetectedLanguage(response, selectedModel("stt")?.id === STACK_STT_PARAKEET_V3_MODEL.id) as never;
 });
 v1Routes.openapi(speakerEmbeddingRoute, async (c) => {
   let audio_base64: string;
