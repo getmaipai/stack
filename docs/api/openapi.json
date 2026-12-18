@@ -4049,6 +4049,11 @@
                         "pt",
                         "und"
                       ]
+                    },
+                    "language_confidence": {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 1
                     }
                   },
                   "required": [

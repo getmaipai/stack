@@ -2,7 +2,7 @@ import { admissionCaller } from "@/lib/admissionCaller";
 // The role routes: OpenAI-shaped, `model` is a role id or an installed
 // model id, every reply carries the identity headers. A known role with
 // no ready engine is a 503 with the reason, never a 404.
-import { languageOfText } from "@/speech/language";
+import { languageConfidenceOfText, languageOfText } from "@/speech/language";
 import { STACK_STT_PARAKEET_V3_MODEL } from "@/lib/modelCatalog";
 import { selectedModel } from "@/lib/supervisor";
 import { createRoute, z } from "@hono/zod-openapi";
@@ -52,7 +52,7 @@ const TranscriptionFormSchema = z.object({
   timeout_ms: z.coerce.number().int().positive().optional(),
 });
 // PERCEPT-13: `detected_language` is read from the words when the multilingual speech model heard them; absent otherwise.
-const TranscriptionResponseSchema = z.object({ text: z.string(), detected_language: z.enum(["en", "es", "pt", "und"]).optional() });
+const TranscriptionResponseSchema = z.object({ text: z.string(), detected_language: z.enum(["en", "es", "pt", "und"]).optional(), language_confidence: z.number().min(0).max(1).optional() });
 const SpeakerEmbeddingResponseSchema = z.object({ model_id: z.string(), dim: z.number().int().positive(), embedding: z.array(z.number()) });
 const SoundEventsResponseSchema = z.object({ events: z.array(z.object({ class: z.string(), score: z.number() })) });
 // The speech form is spec/voice's (`text`, an optional `voice_url`
@@ -343,7 +343,7 @@ export async function withDetectedLanguage(response: Response, multilingual: boo
   if (!body || typeof body.text !== "string") return response;
   const headers = new Headers(response.headers);
   headers.delete("content-length");
-  return new Response(JSON.stringify({ ...body, detected_language: languageOfText(body.text) }), { status: 200, headers });
+  return new Response(JSON.stringify({ ...body, detected_language: languageOfText(body.text), language_confidence: languageConfidenceOfText(body.text) }), { status: 200, headers });
 }
 
 v1Routes.openapi(transcriptionsRoute, async (c) => {

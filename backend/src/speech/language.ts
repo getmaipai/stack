@@ -47,6 +47,30 @@ export function languageOfText(text: string): DetectedLanguage {
   return best;
 }
 
+/** How sure the reading of `languageOfText` is, from 0 to 1: the share of the matched evidence that points at the winner, times how much
+ * evidence there is (four distinct words or letters is full weight). A score from word counts, not a calibrated probability; 0 when "und". */
+export function languageConfidenceOfText(text: string): number {
+  const language = languageOfText(text);
+  if (language === "und") return 0;
+  const lowered = text.toLowerCase();
+  const scores: Record<"en" | "es" | "pt", number> = { en: 0, es: 0, pt: 0 };
+  const seen = new Set<string>();
+  for (const token of lowered.match(/[a-záéíóúñüãõçàâêôíú]+/g) ?? []) {
+    if (seen.has(token)) continue;
+    seen.add(token);
+    if (EN_WORDS.has(token)) scores.en += 1;
+    if (ES_WORDS.has(token)) scores.es += 1;
+    if (PT_WORDS.has(token)) scores.pt += 1;
+  }
+  for (const letter of lowered) {
+    if (ES_LETTERS.has(letter)) scores.es += 1;
+    if (PT_LETTERS.has(letter)) scores.pt += 1;
+  }
+  const best = scores[language];
+  const total = scores.en + scores.es + scores.pt;
+  return Math.round((best / total) * Math.min(1, best / 4) * 100) / 100;
+}
+
 /** The language tags a recording may ask for. Parakeet v2 speaks English
  * only; v3 adds Spanish and Portuguese, including their regional tags. */
 export function recordingLanguages(multilingual: boolean): string[] {
