@@ -344,8 +344,8 @@ test("Containerfile pins and verifies the shared Pi agent package and installs N
   const text = readFileSync(join(import.meta.dir, "..", "sandbox", "Containerfile"), "utf8");
   expect(text).toContain("nodejs");
   expect(text).toContain("22.19");
-  expect(text).toContain("5c95c222eecac042d7ef885dd262340f2ea28c39.tar.gz");
-  expect(text).toContain("4ba9851ada68e849c6d801ea8685abfa59979a8d3ad325cee13d71e2e658f8b9");
+  expect(text).toContain("bb2650058f7c0fbee36aa7eb8b1fa33a52d726b7.tar.gz");
+  expect(text).toContain("1fb9025be5e32be27e6dfa5e681011373271e55fefdf4131d9ed139f2453547d");
   expect(text).toContain("/opt/maipai-code");
   expect(text).toContain("bun install --frozen-lockfile");
   expect(text).toContain("--frozen-lockfile");
