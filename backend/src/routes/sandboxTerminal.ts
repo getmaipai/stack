@@ -91,14 +91,14 @@ sandboxTerminalRoutes.get("/:id/terminal", async (c, next) => {
   };
 }));
 
-// POST /:id/agent-window supplies the opencode config before the agent window attaches; DELETE removes it now.
+// POST /:id/agent-window supplies Pi's models.json before the agent window attaches; DELETE removes it now.
 sandboxTerminalRoutes.post("/:id/agent-window", async (c) => {
   if (!originAllowed(c.req.header("origin"), c.req.header("host"))) return c.json({ error: "This page may not open the terminal. Open it from the Stack or Home." }, 403);
   const refused = await needCredential(c.req.raw.headers);
   if (refused) return refused;
   const body = await c.req.json().catch(() => undefined);
   const config = body !== null && typeof body === "object" ? (body as { config?: unknown }).config : undefined;
-  if (typeof config !== "string") return c.json({ error: "The body must be {config: text}: the opencode config JSON. Send it as a JSON object with a config field." }, 400);
+  if (typeof config !== "string") return c.json({ error: "The body must be {config: text}: Pi's models.json content. Send it as a JSON object with a config field." }, 400);
   try { return c.json(await sandboxService(dataDir).setAgentWindow(c.req.param("id"), config), 201); }
   catch (error) {
     if (error instanceof SandboxError) return c.json({ error: error.message }, error.status);

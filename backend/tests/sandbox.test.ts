@@ -339,3 +339,16 @@ test("Containerfile: a failed apk add fails the build (no `|| true` masking, exp
   // The only allowed mask is the final setuid strip (find), never joined to apk by &&.
   expect(joined).not.toMatch(/apk add[^;]*&&[^;]*\|\|\s*true/);
 });
+
+test("Containerfile pins and verifies the shared Pi agent package and installs Node 22", () => {
+  const text = readFileSync(join(import.meta.dir, "..", "sandbox", "Containerfile"), "utf8");
+  expect(text).toContain("nodejs");
+  expect(text).toContain("22.19");
+  expect(text).toContain("f1d7d55ef49db0b7910bc90bfa423c2f1757d9f5.tar.gz");
+  expect(text).toContain("cf3ffbf0a306ab1277d42bd7f1896078b58da9adb0fbef21e111d8301a03e088");
+  expect(text).toContain("/opt/maipai-code");
+  expect(text).toContain("bun install --frozen-lockfile");
+  expect(text).toContain("--frozen-lockfile");
+  expect(text).toContain("--ignore-scripts");
+  expect(text).not.toContain("opencode");
+});

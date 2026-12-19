@@ -1,7 +1,5 @@
-// T5: the agent window. GET /terminal?window=agent attaches a separate tmux session (maipai-agent) that runs the pinned opencode
-// interface; POST /agent-window supplies the opencode config before attaching; DELETE removes it. The driver lock holds both ways:
-// while the agent window has a live process, GET reports driver "person" is refused for an opencode exec (409), and the sandbox
-// reports driver "agent". The shell window stays exactly as T1 built it. Driven through the real routes with fake container tools.
+// T5: the agent window attaches Pi in its own tmux session; POST supplies models.json before attaching; DELETE removes it. While
+// the agent window is live, a Pi exec is refused. The shell window stays exactly as T1 built it. Driven through fake container tools.
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -107,7 +105,7 @@ test("the default window is the plain shell, unchanged", async () => {
   socket.close();
 });
 
-test("window=agent attaches the maipai-agent session running the pinned opencode interface in the workspace", async () => {
+test("window=agent attaches Pi with only the approved extensions", async () => {
   const service = make(); setSandboxServiceForTests(service);
   await service.create({ id: "sess-agw02", workspace: work });
   const posted = await api("/sess-agw02/agent-window", "POST", { config: '{"provider":{"maipai":{"options":{"apiKey":"sk-attach-1"}}}}' });
@@ -118,16 +116,19 @@ test("window=agent attaches the maipai-agent session running the pinned opencode
   expect(calls.some((c) => c.join(" ").includes(AGENT_CONFIG_PATH) && c.join(" ").includes("chmod 0600"))).toBe(true);
   expect(piped).toContain('{"provider":{"maipai":{"options":{"apiKey":"sk-attach-1"}}}}');
   expect(JSON.stringify(calls)).not.toContain("sk-attach-1");
-  // The attach starts tmux on its own session and launches opencode there; the config travels by name, so no key rides an argument.
+  // The attach starts tmux on its own session; the config travels by name, so no key rides an argument.
   const launch = spawnArgs[0]!;
   expect(launch).toContain(AGENT_SESSION);
-  expect(launch.join(" ")).toContain("opencode");
-  expect(launch.join(" ")).toContain(AGENT_CONFIG_PATH);
+  expect(launch.join(" ")).toContain(" PI_CODING_AGENT_DIR=/dev/shm/maipai-agent pi ");
+  for (const flag of ["--no-extensions", "--no-skills", "--no-prompt-templates", "--no-mcp", "--no-context-files"]) expect(launch).toContain(flag);
+  expect(launch).toContain("/opt/maipai-code/extensions/guards.mjs");
+  expect(launch).toContain("/opt/maipai-code/extensions/approval.mjs");
+  expect(launch).toContain("/opt/maipai-code/extensions/todo.mjs");
   expect(JSON.stringify(launch)).not.toContain("sk-attach-1");
   socket.close();
 });
 
-test("the driver lock: while the agent window lives, GET reports agent and an opencode exec is refused with 409", async () => {
+test("the driver lock: while the agent window lives, Pi exec is refused with 409", async () => {
   const service = make(); setSandboxServiceForTests(service);
   await service.create({ id: "sess-agw03", workspace: work });
   await api("/sess-agw03/agent-window", "POST", { config: '{"limit":{"context":131072}}' });
@@ -136,14 +137,14 @@ test("the driver lock: while the agent window lives, GET reports agent and an op
   expect(service.get("sess-agw03").driver).toBe("person");
   const info = (await (await api("/sess-agw03", "GET")).json()) as { driver: string };
   expect(info.driver).toBe("person");
-  const refused = await api("/sess-agw03/exec", "POST", { argv: ["opencode", "run", "hello"] });
+  const refused = await api("/sess-agw03/exec", "POST", { argv: ["pi", "hello"] });
   expect(refused.status).toBe(409);
   expect(((await refused.json()) as { error: string }).error).toContain("agent is open in Terminal");
   socket.close();
   await settle();
   // Once the window ends the lock lifts and the sandbox reads agent again.
   expect(service.get("sess-agw03").driver).toBe("agent");
-  const allowed = await api("/sess-agw03/exec", "POST", { argv: ["opencode", "run", "hello"] });
+  const allowed = await api("/sess-agw03/exec", "POST", { argv: ["pi", "hello"] });
   expect(allowed.status).toBe(200);
 });
 
@@ -152,7 +153,8 @@ test("closing the agent window ends the agent's tmux session before the lock is 
   await service.create({ id: "sess-agw09", workspace: work });
   await service.setAgentWindow("sess-agw09", "{}");
   const term = await service.terminal("sess-agw09", { cols: 80, rows: 24 }, "agent");
-  expect(spawnArgs.at(-1)!.join(" ")).toContain("new-session -A -s maipai-agent -e OPENCODE_CONFIG=" + AGENT_CONFIG_PATH + " opencode");
+  expect(spawnArgs.at(-1)!.join(" ")).toContain("new-session -A -s maipai-agent -e PI_CODING_AGENT_DIR=");
+  expect(spawnArgs.at(-1)).toContain("pi");
   term.close();
   await Bun.sleep(20);
   expect(calls).toContainEqual(["exec", "--user", "agent", `${MACHINE_PREFIX}sess-agw09`, "tmux", "kill-session", "-t", "maipai-agent"]);

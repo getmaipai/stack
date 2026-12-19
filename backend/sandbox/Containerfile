@@ -1,33 +1,36 @@
 # The Code sandbox image (CODE-SANDBOX-01b). One small Linux machine per session.
 # Built with: container build -t maipai-sandbox:local -f backend/sandbox/Containerfile backend/sandbox
-# TODO-PIN: replace the tag with the base image's sha256 digest before this image is released (pins are exact; see docs/dev.md).
 FROM alpine:3.22
-# libstdc++ and libgcc: the musl OpenCode binary links them dynamically (without them exec exits 127, found in the Home Code end-to-end run).
-# What the lock needs: nftables to load the rules, capsh (libcap-utils) to drop the rights for good, bash for capsh's shell,
-# netcat and curl for the gate probe, git for the agent's work, tmux for the terminal websocket (W3-E). TODO (CODE-SANDBOX-01b, later slices): ripgrep, jq, Python, Node, Go, Rust.
+# Node is installed from Alpine; the pinned Pi package runs on Node 22.19 or newer.
 RUN set -eu; \
-    apk add --no-cache nftables libcap libcap-utils bash netcat-openbsd curl git tmux libstdc++ libgcc; \
+    apk add --no-cache nftables libcap libcap-utils bash netcat-openbsd curl git tmux nodejs npm libstdc++ libgcc; \
     adduser -D -u 1000 agent; \
     missing=""; \
-    for t in nft capsh bash nc curl git tmux; do command -v "$t" >/dev/null 2>&1 || missing="$missing $t"; done; \
-    for l in libstdc++.so.6 libgcc_s.so.1; do [ -e "/usr/lib/$l" ] || missing="$missing $l"; done; \
+    for t in nft capsh bash nc curl git tmux node npm; do command -v "$t" >/dev/null 2>&1 || missing="$missing $t"; done; \
+    node -e 'const [major, minor] = process.versions.node.split(".").map(Number); if (major < 22 || (major === 22 && minor < 19)) process.exit(1)' || { echo "image build failed: Alpine Node must be 22.19 or newer" >&2; exit 1; }; \
     if [ -n "$missing" ]; then echo "image build failed: these tools are missing after apk add:$missing. Check the package names and the Alpine mirror, then rebuild." >&2; exit 1; fi; \
     find / -xdev -perm /6000 -type f -exec chmod a-s {} + 2>/dev/null || true
-# OpenCode, pinned to one release and checked against its published sha256 (the build fails on a mismatch). The musl build matches Alpine.
-ARG TARGETARCH
-ARG OPENCODE_VERSION=1.19.6
-ARG OPENCODE_SHA256_ARM64=45407388777dfc1894591c9727c169f202ad92c75757038950630a0fbb12ca97
-ARG OPENCODE_SHA256_AMD64=bc6b0d702163d859161ee8e43ea3f16d1bd43b305ac7ce17742eb01ba72489f3
+# Verify the pinned commons archive before extracting only the shared code-agent folder.
+ARG CODE_AGENT_URL=https://github.com/getmaipai/commons/archive/f1d7d55ef49db0b7910bc90bfa423c2f1757d9f5.tar.gz
+ARG CODE_AGENT_SHA256=cf3ffbf0a306ab1277d42bd7f1896078b58da9adb0fbef21e111d8301a03e088
 RUN set -eu; \
-    case "${TARGETARCH:-$(uname -m)}" in \
-      arm64|aarch64) asset=opencode-linux-arm64-musl.tar.gz; sum="$OPENCODE_SHA256_ARM64" ;; \
-      amd64|x86_64) asset=opencode-linux-x64-baseline-musl.tar.gz; sum="$OPENCODE_SHA256_AMD64" ;; \
-      *) echo "unsupported architecture" >&2; exit 1 ;; \
-    esac; \
-    curl -fsSL -o /tmp/opencode.tgz "https://github.com/sst/opencode/releases/download/v${OPENCODE_VERSION}/${asset}"; \
-    echo "${sum}  /tmp/opencode.tgz" | sha256sum -c -; \
-    tar -xzf /tmp/opencode.tgz -C /usr/local/bin opencode; \
-    chmod 0755 /usr/local/bin/opencode; rm -f /tmp/opencode.tgz
+    curl -fsSL "$CODE_AGENT_URL" -o /tmp/commons.tar.gz; \
+    echo "$CODE_AGENT_SHA256  /tmp/commons.tar.gz" | sha256sum -c -; \
+    mkdir -p /opt/maipai-code; \
+    tar -xzf /tmp/commons.tar.gz --strip-components=2 -C /opt/maipai-code commons-f1d7d55ef49db0b7910bc90bfa423c2f1757d9f5/code-agent; \
+    rm /tmp/commons.tar.gz; \
+    npm install --global bun@1.2.5 --ignore-scripts --no-audit --no-fund; \
+    cd /opt/maipai-code; bun install --frozen-lockfile --ignore-scripts --no-save; \
+    mkdir -p /opt/maipai-code/node_modules/@earendil-works/pi-coding-agent; \
+    curl -fsSL https://registry.npmjs.org/@earendil-works%2fpi-coding-agent/-/pi-coding-agent-1.6.0.tgz -o /tmp/pi-agent.tgz; \
+    echo "cd7d41544b2c871ec0d8c46e43a8dfaf7449196c385a7faf2eae597e696f4b546c9214660726926555c7ff373046b5873bba8f82cf7ca4d09b3ce12d8bfb747d  /tmp/pi-agent.tgz" | sha512sum -c -; \
+    tar -xzf /tmp/pi-agent.tgz --strip-components=1 -C /opt/maipai-code/node_modules/@earendil-works/pi-coding-agent; \
+    mkdir -p /opt/maipai-code/node_modules/.bin; \
+    ln -s ../@earendil-works/pi-coding-agent/dist/bundle/cli.js /opt/maipai-code/node_modules/.bin/pi; \
+    rm /tmp/pi-agent.tgz; \
+    chown -R root:root /opt/maipai-code; chmod -R a-w /opt/maipai-code; \
+    ln -s /opt/maipai-code/node_modules/.bin/pi /usr/local/bin/pi; \
+    pi --version
 COPY sandbox-entry.sh /usr/local/sbin/sandbox-entry
 COPY gate-probe.sh /usr/local/sbin/gate-probe
 RUN chmod 0755 /usr/local/sbin/sandbox-entry /usr/local/sbin/gate-probe
