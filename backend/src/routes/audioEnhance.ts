@@ -18,7 +18,7 @@ audioEnhanceRoutes.openapi(route, async (c) => {
   let bytes: Uint8Array;
   const ct = c.req.header("content-type") ?? "";
   if (ct.includes("application/json")) { const body = await c.req.json().catch(() => null) as any; try { bytes = Buffer.from(body?.audio_base64 ?? "", "base64"); } catch { bytes = new Uint8Array(); } }
-  else if (ct.includes("multipart/form-data")) { const form = await c.req.formData().catch(() => null); const file = form?.get("file"); bytes = file instanceof Blob ? new Uint8Array(await file.arrayBuffer()) : new Uint8Array(); }
+  else if (ct.includes("multipart/form-data")) { let form: FormData | null = null; try { form = await c.req.formData(); } catch { form = null; } const file = form?.get("file"); bytes = file instanceof Blob ? new Uint8Array(await file.arrayBuffer()) : new Uint8Array(); }
   else bytes = new Uint8Array(await c.req.arrayBuffer());
   if (!bytes.length || bytes.length > 20 * 1024 * 1024) return c.json({ error: "Send a WAV clip no larger than 20 MB." }, bytes.length ? 413 : 400);
   if (String.fromCharCode(...bytes.slice(0, 4)) !== "RIFF" || String.fromCharCode(...bytes.slice(8, 12)) !== "WAVE") return c.json({ error: "The audio is not a WAV file. Send a PCM WAV clip." }, 400);

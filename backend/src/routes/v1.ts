@@ -359,7 +359,9 @@ v1Routes.openapi(speakerEmbeddingRoute, async (c) => {
     if (typeof body?.audio_base64 !== "string") return jsonReply(c, { error: "Send audio_base64 containing a WAV, or raw 16 kHz mono float or int16 PCM with its content type." }, 400, identityHeaders(null)) as never;
     audio_base64 = body.audio_base64;
   } else {
-    const form = await c.req.formData().catch(() => null);
+    // Awaited inside try, not `.catch()`: after the validator has read the form, formData() hands back the value itself, not a promise.
+    let form: FormData | null = null;
+    try { form = await c.req.formData(); } catch { form = null; }
     const file = form?.get("file");
     if (!(file instanceof Blob)) return jsonReply(c, { error: "Send a WAV file in the multipart field `file`." }, 400, identityHeaders(null)) as never;
     audio_base64 = Buffer.from(await file.arrayBuffer()).toString("base64");

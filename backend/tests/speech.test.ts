@@ -289,6 +289,11 @@ test("POST /v1/audio/transcriptions takes the spec's form and answers the transc
   const embedding = await app.request("/v1/audio/speaker-embedding", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ audio_base64: Buffer.from(readFileSync(clipPath)).toString("base64") }) });
   expect(embedding.status).toBe(200);
   expect(await embedding.json()).toEqual({ model_id: "nemo-titanet-small-v1", dim: 3, embedding: [0.1, 0.2, 0.3] });
+  // Home sends the clip as a multipart file, not JSON: the route's validator has already read the form by then.
+  const upload = new FormData();
+  upload.append("file", new File([readFileSync(clipPath)], "speech.wav", { type: "audio/wav" }));
+  const uploaded = await app.request("/v1/audio/speaker-embedding", { method: "POST", body: upload });
+  expect(uploaded.status).toBe(200);
   const empty = new FormData();
   empty.append("model", "stt");
   expect((await app.request("/v1/audio/transcriptions", { method: "POST", body: empty })).status).toBe(400);
