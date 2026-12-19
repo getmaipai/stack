@@ -124,6 +124,7 @@ test("window=agent attaches Pi with only the approved extensions", async () => {
   expect(launch).toContain("/opt/maipai-code/extensions/guards.mjs");
   expect(launch).toContain("/opt/maipai-code/extensions/approval.mjs");
   expect(launch).toContain("/opt/maipai-code/extensions/todo.mjs");
+  expect(launch).toContain("/opt/maipai-code/extensions/subagent.mjs");
   expect(JSON.stringify(launch)).not.toContain("sk-attach-1");
   socket.close();
 });
