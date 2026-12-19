@@ -1,5 +1,6 @@
 # The Code sandbox image (CODE-SANDBOX-01b). One small Linux machine per session.
 # Built with: container build -t maipai-sandbox:local -f backend/sandbox/Containerfile backend/sandbox
+# TODO-PIN: replace the tag with the base image's sha256 digest before this image is released (pins are exact; see docs/dev.md).
 FROM alpine:3.22
 # Node is installed from Alpine; the pinned Pi package runs on Node 22.19 or newer.
 RUN set -eu; \

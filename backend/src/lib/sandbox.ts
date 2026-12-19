@@ -493,7 +493,7 @@ export class SandboxService {
       const ready = await this.run(["exec", "--user", "agent", machine, "test", "-s", AGENT_CONFIG_PATH]);
       if (ready.code !== 0) throw new SandboxError("invalid_request", "No agent config is in the machine. Post the config to /agent-window first, then open the agent window again.");
       const extensions = ["/opt/maipai-code/extensions/guards.mjs", "/opt/maipai-code/extensions/approval.mjs", "/opt/maipai-code/extensions/todo.mjs"];
-      launch = ["tmux", "-u", "new-session", "-A", "-s", session, "-e", `PI_CODING_AGENT_DIR=/dev/shm/maipai-agent`, "pi", "-e", ...extensions.flatMap((path) => ["-e", path]), "--no-extensions", "--no-skills", "--no-prompt-templates", "--no-mcp", "--no-context-files", ";", "set-option", "-g", "status", "off"];
+      launch = ["tmux", "-u", "new-session", "-A", "-s", session, "-e", `PI_CODING_AGENT_DIR=/dev/shm/maipai-agent`, "pi", ...extensions.flatMap((path) => ["-e", path]), "--no-extensions", "--no-skills", "--no-prompt-templates", "--no-mcp", "--no-context-files", ";", "set-option", "-g", "status", "off"];
     }
     const proc = this.spawnProc(["exec", "--interactive", "--tty", "--user", "agent", "--workdir", WORKSPACE_MOUNT, machine, ...launch]);
     proc.resize?.(cols, rows);

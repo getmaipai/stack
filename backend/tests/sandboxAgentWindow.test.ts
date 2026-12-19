@@ -155,6 +155,9 @@ test("closing the agent window ends the agent's tmux session before the lock is 
   const term = await service.terminal("sess-agw09", { cols: 80, rows: 24 }, "agent");
   expect(spawnArgs.at(-1)!.join(" ")).toContain("new-session -A -s maipai-agent -e PI_CODING_AGENT_DIR=");
   expect(spawnArgs.at(-1)).toContain("pi");
+  const launch = spawnArgs.at(-1)!;
+  // Pi's own flags follow the binary: a stray "-e" there would take the next "-e" as an extension path.
+  expect(launch.slice(launch.indexOf("pi") + 1, launch.indexOf("pi") + 3)).toEqual(["-e", "/opt/maipai-code/extensions/guards.mjs"]);
   term.close();
   await Bun.sleep(20);
   expect(calls).toContainEqual(["exec", "--user", "agent", `${MACHINE_PREFIX}sess-agw09`, "tmux", "kill-session", "-t", "maipai-agent"]);
