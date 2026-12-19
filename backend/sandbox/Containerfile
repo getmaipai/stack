@@ -4,34 +4,38 @@
 FROM alpine:3.22
 # Node is installed from Alpine; the pinned Pi package runs on Node 22.19 or newer.
 RUN set -eu; \
-    apk add --no-cache nftables libcap libcap-utils bash netcat-openbsd curl git tmux nodejs npm libstdc++ libgcc; \
+    apk add --no-cache nftables libcap libcap-utils bash netcat-openbsd curl git tmux nodejs npm libstdc++ libgcc ripgrep fd; \
     adduser -D -u 1000 agent; \
     missing=""; \
-    for t in nft capsh bash nc curl git tmux node npm; do command -v "$t" >/dev/null 2>&1 || missing="$missing $t"; done; \
+    for t in nft capsh bash nc curl git tmux node npm rg fd; do command -v "$t" >/dev/null 2>&1 || missing="$missing $t"; done; \
     node -e 'const [major, minor] = process.versions.node.split(".").map(Number); if (major < 22 || (major === 22 && minor < 19)) process.exit(1)' || { echo "image build failed: Alpine Node must be 22.19 or newer" >&2; exit 1; }; \
     if [ -n "$missing" ]; then echo "image build failed: these tools are missing after apk add:$missing. Check the package names and the Alpine mirror, then rebuild." >&2; exit 1; fi; \
     find / -xdev -perm /6000 -type f -exec chmod a-s {} + 2>/dev/null || true
 # Verify the pinned commons archive before extracting only the shared code-agent folder.
-ARG CODE_AGENT_URL=https://github.com/getmaipai/commons/archive/bb2650058f7c0fbee36aa7eb8b1fa33a52d726b7.tar.gz
-ARG CODE_AGENT_SHA256=1fb9025be5e32be27e6dfa5e681011373271e55fefdf4131d9ed139f2453547d
+ARG CODE_AGENT_URL=https://github.com/getmaipai/commons/archive/d48d96a7e8c280bb5919a75d06ed9754fd73ae69.tar.gz
+ARG CODE_AGENT_SHA256=c643de2f66a3553ffa5e2f5b2104d918dbc9df4271757cb11df2416fc666f64b
 RUN set -eu; \
     curl -fsSL "$CODE_AGENT_URL" -o /tmp/commons.tar.gz; \
     echo "$CODE_AGENT_SHA256  /tmp/commons.tar.gz" | sha256sum -c -; \
     mkdir -p /opt/maipai-code; \
-    tar -xzf /tmp/commons.tar.gz --strip-components=2 -C /opt/maipai-code commons-bb2650058f7c0fbee36aa7eb8b1fa33a52d726b7/code-agent; \
+    tar -xzf /tmp/commons.tar.gz --strip-components=2 -C /opt/maipai-code commons-d48d96a7e8c280bb5919a75d06ed9754fd73ae69/code-agent; \
     rm /tmp/commons.tar.gz; \
-    npm install --global bun@1.2.5 --ignore-scripts --no-audit --no-fund; \
-    cd /opt/maipai-code; bun install --frozen-lockfile --ignore-scripts --no-save; \
-    mkdir -p /opt/maipai-code/node_modules/@earendil-works/pi-coding-agent; \
-    curl -fsSL https://registry.npmjs.org/@earendil-works%2fpi-coding-agent/-/pi-coding-agent-1.6.0.tgz -o /tmp/pi-agent.tgz; \
-    echo "cd7d41544b2c871ec0d8c46e43a8dfaf7449196c385a7faf2eae597e696f4b546c9214660726926555c7ff373046b5873bba8f82cf7ca4d09b3ce12d8bfb747d  /tmp/pi-agent.tgz" | sha512sum -c -; \
-    tar -xzf /tmp/pi-agent.tgz --strip-components=1 -C /opt/maipai-code/node_modules/@earendil-works/pi-coding-agent; \
-    mkdir -p /opt/maipai-code/node_modules/.bin; \
-    ln -s ../@earendil-works/pi-coding-agent/dist/bundle/cli.js /opt/maipai-code/node_modules/.bin/pi; \
-    rm /tmp/pi-agent.tgz; \
+    case "$(uname -m)" in \
+      aarch64) bunpkg=bun-linux-aarch64-musl; bunsum=e4e2486dc56ca59c4837fcd0b6b158c0bb8981a3a572219cca79b00adc0aca0d2b9971c9a0d1b4432b298a22e70d40e855348663f9eb9f44046d62a1bb441b11 ;; \
+      x86_64) bunpkg=bun-linux-x64-musl-baseline; bunsum=de7131c4ddd1bd0a514933b84d6a29ce3b58ba068a59e532915b947a7542d06c91bb17e8cdf5d0c77de31cbe98a6997a3f0e8a65dcb4ba5c1256a6eb091118d6 ;; \
+      *) echo "image build failed: no pinned bun for this processor" >&2; exit 1 ;; \
+    esac; \
+    curl -fsSL "https://registry.npmjs.org/@oven/$bunpkg/-/$bunpkg-1.4.3.tgz" -o /tmp/bun.tgz; \
+    echo "$bunsum  /tmp/bun.tgz" | sha512sum -c -; \
+    mkdir /tmp/bun; tar -xzf /tmp/bun.tgz -C /tmp/bun; install -m 0755 /tmp/bun/package/bin/bun /usr/local/bin/bun; rm -rf /tmp/bun /tmp/bun.tgz; \
+    test "$(bun --version)" = 1.4.3 || { echo "image build failed: bun did not install. Check the npm mirror, then rebuild." >&2; exit 1; }; \
+    cd /opt/maipai-code; bun install --frozen-lockfile --ignore-scripts --production --no-save; \
+    test -f node_modules/jiti/package.json || { echo "image build failed: Pi's dependencies are missing after bun install. Check the npm mirror, then rebuild." >&2; exit 1; }; \
     chown -R root:root /opt/maipai-code; chmod -R a-w /opt/maipai-code; \
     ln -s /opt/maipai-code/node_modules/.bin/pi /usr/local/bin/pi; \
-    pi --version
+    pi --version; \
+    errs="$(cd /tmp && PI_OFFLINE=1 pi --no-session --no-extensions $(for x in /opt/maipai-code/extensions/*.mjs; do printf ' -e %s' "$x"; done) --list-models 2>&1 || true)"; \
+    case "$errs" in *"Failed to load extension"*) echo "image build failed: an extension does not load: $errs" >&2; exit 1;; esac
 COPY sandbox-entry.sh /usr/local/sbin/sandbox-entry
 COPY gate-probe.sh /usr/local/sbin/gate-probe
 RUN chmod 0755 /usr/local/sbin/sandbox-entry /usr/local/sbin/gate-probe

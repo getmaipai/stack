@@ -119,13 +119,26 @@ test("window=agent attaches Pi with only the approved extensions", async () => {
   // The attach starts tmux on its own session; the config travels by name, so no key rides an argument.
   const launch = spawnArgs[0]!;
   expect(launch).toContain(AGENT_SESSION);
-  expect(launch.join(" ")).toContain(" PI_CODING_AGENT_DIR=/dev/shm/maipai-agent pi ");
+  expect(launch).toContain("PI_CODING_AGENT_DIR=/dev/shm/maipai-agent");
+  // Without this the approval guard is off and the terminal would run writes and commands unasked.
+  expect(launch).toContain('MAIPAI_APPROVAL={"mode":"ask","interactive":true,"allowWrites":false,"allowCommands":false,"grants":[]}');
   for (const flag of ["--no-extensions", "--no-skills", "--no-prompt-templates", "--no-mcp", "--no-context-files"]) expect(launch).toContain(flag);
   expect(launch).toContain("/opt/maipai-code/extensions/guards.mjs");
   expect(launch).toContain("/opt/maipai-code/extensions/approval.mjs");
   expect(launch).toContain("/opt/maipai-code/extensions/todo.mjs");
   expect(launch).toContain("/opt/maipai-code/extensions/subagent.mjs");
   expect(JSON.stringify(launch)).not.toContain("sk-attach-1");
+  socket.close();
+});
+
+test("the agent window follows the session's mode, and an unknown mode is refused", async () => {
+  const service = make(); setSandboxServiceForTests(service);
+  await service.create({ id: "sess-agw10", workspace: work });
+  expect((await api("/sess-agw10/agent-window", "POST", { config: "{}", mode: "root" })).status).toBe(400);
+  expect((await api("/sess-agw10/agent-window", "POST", { config: "{}", mode: "plan" })).status).toBe(201);
+  const { socket } = await open("sess-agw10", "?window=agent");
+  await settle();
+  expect(spawnArgs.at(-1)!.join(" ")).toContain('"mode":"plan","interactive":true,"allowWrites":false');
   socket.close();
 });
 

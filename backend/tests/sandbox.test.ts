@@ -344,11 +344,18 @@ test("Containerfile pins and verifies the shared Pi agent package and installs N
   const text = readFileSync(join(import.meta.dir, "..", "sandbox", "Containerfile"), "utf8");
   expect(text).toContain("nodejs");
   expect(text).toContain("22.19");
-  expect(text).toContain("bb2650058f7c0fbee36aa7eb8b1fa33a52d726b7.tar.gz");
-  expect(text).toContain("1fb9025be5e32be27e6dfa5e681011373271e55fefdf4131d9ed139f2453547d");
+  expect(text).toContain("d48d96a7e8c280bb5919a75d06ed9754fd73ae69.tar.gz");
+  expect(text).toContain("c643de2f66a3553ffa5e2f5b2104d918dbc9df4271757cb11df2416fc666f64b");
   expect(text).toContain("/opt/maipai-code");
   expect(text).toContain("bun install --frozen-lockfile");
   expect(text).toContain("--frozen-lockfile");
   expect(text).toContain("--ignore-scripts");
   expect(text).not.toContain("opencode");
+  // A stubbed bun once installed nothing and no extension could load: the build itself now proves both.
+  expect(text).toContain('test "$(bun --version)" = 1.4.3');
+  expect(text).toContain("test -f node_modules/jiti/package.json");
+  expect(text).toContain("Failed to load extension");
+  expect(text).not.toContain("npm install --global bun");
+  // Pi's search tools run these; with no network in the sandbox it cannot fetch them itself.
+  expect(text).toContain("ripgrep fd;");
 });

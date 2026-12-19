@@ -154,7 +154,9 @@ export interface SandboxInfo {
   last_active_at: string;
 }
 
-interface Entry extends SandboxInfo { }
+/** How the agent window treats writes and commands: the session's own mode. */
+export type AgentMode = "ask" | "auto_edit" | "plan";
+interface Entry extends SandboxInfo { agentMode?: AgentMode }
 
 export const machineName = (id: string): string => `${MACHINE_PREFIX}${id}`;
 export const clamp = (value: number | undefined, fallback: number, min: number, max: number): number => {
@@ -405,10 +407,12 @@ export class SandboxService {
   }
 
   /** POST body for the agent window: supplies Pi's models.json before the window attaches. */
-  async setAgentWindow(id: string, config: unknown): Promise<{ ok: true }> {
+  async setAgentWindow(id: string, config: unknown, mode: unknown = "ask"): Promise<{ ok: true }> {
+    if (mode !== "ask" && mode !== "auto_edit" && mode !== "plan") throw new SandboxError("invalid_request", "The mode must be ask, auto_edit or plan.");
     if (typeof config !== "string" || config.trim() === "" || config.length > 100_000 || config.includes("\0")) throw new SandboxError("invalid_request", "The body must be {config: text}: Pi's models.json content, up to 100 KB with no NUL character.");
     const entry = await this.needLocked(id);
     await this.writeAgentConfig(entry.machine, config);
+    entry.agentMode = mode;
     return { ok: true };
   }
 
@@ -492,8 +496,11 @@ export class SandboxService {
       // The agent is the window's own command, so the session ends when the agent does.
       const ready = await this.run(["exec", "--user", "agent", machine, "test", "-s", AGENT_CONFIG_PATH]);
       if (ready.code !== 0) throw new SandboxError("invalid_request", "No agent config is in the machine. Post the config to /agent-window first, then open the agent window again.");
+      // The person drives this window, so the approval guard asks them on screen; with no setting it would let everything through.
+      const mode = (await this.needLocked(id)).agentMode ?? "ask";
+      const approval = JSON.stringify({ mode, interactive: true, allowWrites: mode === "auto_edit", allowCommands: false, grants: [] });
       const extensions = ["/opt/maipai-code/extensions/guards.mjs", "/opt/maipai-code/extensions/approval.mjs", "/opt/maipai-code/extensions/todo.mjs", "/opt/maipai-code/extensions/subagent.mjs"];
-      launch = ["tmux", "-u", "new-session", "-A", "-s", session, "-e", `PI_CODING_AGENT_DIR=/dev/shm/maipai-agent`, "pi", ...extensions.flatMap((path) => ["-e", path]), "--no-extensions", "--no-skills", "--no-prompt-templates", "--no-mcp", "--no-context-files", ";", "set-option", "-g", "status", "off"];
+      launch = ["tmux", "-u", "new-session", "-A", "-s", session, "-e", `PI_CODING_AGENT_DIR=/dev/shm/maipai-agent`, "-e", `MAIPAI_APPROVAL=${approval}`, "pi", ...extensions.flatMap((path) => ["-e", path]), "--no-extensions", "--no-skills", "--no-prompt-templates", "--no-mcp", "--no-context-files", ";", "set-option", "-g", "status", "off"];
     }
     const proc = this.spawnProc(["exec", "--interactive", "--tty", "--user", "agent", "--workdir", WORKSPACE_MOUNT, machine, ...launch]);
     proc.resize?.(cols, rows);
