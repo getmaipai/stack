@@ -1,0 +1,123 @@
+{
+  "posture": {
+    "apple": {
+      "standing": {
+        "frames": 20,
+        "right": 20
+      },
+      "sitting": {
+        "frames": 16,
+        "right": 9
+      },
+      "lying": {
+        "frames": 10,
+        "right": 5
+      },
+      "fall": {
+        "frames": 12,
+        "right": 3
+      }
+    },
+    "movenet": {
+      "standing": {
+        "frames": 20,
+        "right": 20
+      },
+      "sitting": {
+        "frames": 16,
+        "right": 11
+      },
+      "lying": {
+        "frames": 10,
+        "right": 0
+      },
+      "fall": {
+        "frames": 12,
+        "right": 4
+      }
+    },
+    "vitpose": {
+      "standing": {
+        "frames": 20,
+        "right": 9
+      },
+      "sitting": {
+        "frames": 16,
+        "right": 14
+      },
+      "lying": {
+        "frames": 10,
+        "right": 0
+      },
+      "fall": {
+        "frames": 12,
+        "right": 9
+      }
+    }
+  },
+  "actions": [
+    {
+      "pair": "pick-vs-sit",
+      "clips": 8,
+      "landmarks": 1,
+      "vision": 7
+    },
+    {
+      "pair": "brush_hair-vs-smoke",
+      "clips": 8,
+      "landmarks": 0,
+      "vision": 8
+    },
+    {
+      "pair": "drink-vs-smoke",
+      "clips": 8,
+      "landmarks": 0,
+      "vision": 8
+    },
+    {
+      "pair": "chew-vs-talk",
+      "clips": 8,
+      "landmarks": 0,
+      "vision": 7
+    },
+    {
+      "pair": "smile-vs-laugh",
+      "clips": 8,
+      "landmarks": 3,
+      "vision": 6
+    },
+    {
+      "pair": "clap-vs-wave",
+      "clips": 8,
+      "landmarks": 2,
+      "vision": 8
+    },
+    {
+      "pair": "throw-vs-catch",
+      "clips": 8,
+      "landmarks": 6,
+      "vision": 5
+    },
+    {
+      "pair": "punch-vs-push",
+      "clips": 8,
+      "landmarks": 3,
+      "vision": 4
+    },
+    {
+      "pair": "drink-vs-eat",
+      "clips": 8,
+      "landmarks": 0,
+      "vision": 7
+    },
+    {
+      "pair": "walk-vs-run",
+      "clips": 8,
+      "landmarks": 2,
+      "vision": 4
+    }
+  ],
+  "kept": "apple",
+  "actionMethod": "vision",
+  "sources": "Public stand-ins, not acted at home: posture frames from the UR Fall Detection dataset (small 320x240 views), actions from HMDB51 clips; 10 pairs of 8 clips; the vision column is qwen3-vl-4b. Apple reads lying 5 of 10 and falls 3 of 12, so a fall is not detected reliably from one picture."
+}
