@@ -14,6 +14,8 @@ import { SttSession, VoiceDetectorMissingError, type SttSessionConfig, type Tran
 import type { SttWireEvent } from "@maipai/spec/stack/ts/stt-wire-event.js";
 import { tagSounds, type AudioTagger } from "@/speech/soundTagging";
 import { mapTagsToEvents } from "@/speech/soundEvents";
+import { mapTagsToVoiceTone } from "@/speech/voiceTone";
+import { vocalEffort } from "@/speech/vocalEffort";
 
 export const SESSION_PATH = "/v1/audio/transcriptions/stream";
 export const TRANSCRIBE_PATH = "/v1/audio/transcriptions";
@@ -25,6 +27,7 @@ export const DIARIZE_PATH = "/v1/audio/transcriptions/diarize";
 export const SPEAKER_EMBEDDING_PATH = "/v1/audio/speaker-embedding";
 export const SOUND_TAGS_PATH = "/v1/audio/tags";
 export const SOUND_EVENTS_PATH = "/v1/audio/events";
+export const VOICE_TONE_PATH = "/v1/audio/voice-tone";
 export const SOUND_EVENTS_MAX_DURATION_SECONDS = 4;
 export const SOUND_TAGS_MAX_DURATION_SECONDS = 10;
 export const SOUND_TAGS_MIN_SAMPLE_RATE = 8_000;
@@ -163,13 +166,14 @@ export function startSpeechServer(options: SpeechServerOptions) {
           return jsonResponse({ error: "Speakers could not be detected in this audio." }, 500);
         }
       }
-      if (request.method === "POST" && (url.pathname === SOUND_TAGS_PATH || url.pathname === SOUND_EVENTS_PATH)) {
+      if (request.method === "POST" && (url.pathname === SOUND_TAGS_PATH || url.pathname === SOUND_EVENTS_PATH || url.pathname === VOICE_TONE_PATH)) {
+        const isVoiceTone = url.pathname === VOICE_TONE_PATH;
         const isEvents = url.pathname === SOUND_EVENTS_PATH;
-        const maxDuration = isEvents ? SOUND_EVENTS_MAX_DURATION_SECONDS : SOUND_TAGS_MAX_DURATION_SECONDS;
+        const maxDuration = isVoiceTone ? 15 : isEvents ? SOUND_EVENTS_MAX_DURATION_SECONDS : SOUND_TAGS_MAX_DURATION_SECONDS;
         let sampleRate = Number(url.searchParams.get("sampleRate"));
         const type = request.headers.get("content-type") ?? "";
         let bytes: Uint8Array;
-        if (type.startsWith("application/json") && isEvents) {
+        if (type.startsWith("application/json") && (isEvents || isVoiceTone)) {
           const body = await request.json().catch(() => null) as { audio_base64?: unknown; sampleRate?: unknown } | null;
           // The Stack forwards the rate inside the JSON body; a caller that sends it in the query keeps working.
           if (typeof body?.sampleRate === "number") sampleRate = body.sampleRate;
@@ -191,6 +195,7 @@ export function startSpeechServer(options: SpeechServerOptions) {
         for (let i = 0; i < samples.length; i++) samples[i] = view.getInt16(i * 2, true) / 32768;
         const tags = tagSounds(samples, sampleRate, tagger);
         if (isEvents) return jsonResponse({ events: mapTagsToEvents(tags) });
+        if (isVoiceTone) return jsonResponse(mapTagsToVoiceTone(tags, vocalEffort(samples, sampleRate)));
         return jsonResponse({ tags });
       }
       if (request.method === "POST" && url.pathname === SPEAKER_EMBEDDING_PATH) {

@@ -7,7 +7,8 @@ import { resampleLinear, rms } from "@/speech/audio";
 export const SOUND_TAGGING_COMPONENT = "sound-tagging";
 export const SOUND_TAGGING_FILES = { model: "model.int8.onnx", labels: "class_labels_indices.csv" } as const;
 export interface SoundTaggingFiles { model: string; labels: string; }
-export interface SoundTag { label: string; score: number; }
+export interface AudioTag { label: string; score: number; }
+export type SoundTag = AudioTag;
 export interface AudioTagger { sampleRate: number; compute(samples: Float32Array, sampleRate: number): Array<{ label: string; score: number }>; }
 export function soundTaggingFilesFor(records: ReadonlyArray<{ modelPath: string | null; engineRequirements: { component?: unknown } }>): SoundTaggingFiles | null {
   const override = process.env.MAIPAI_SOUND_TAGGING_DIR;

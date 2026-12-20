@@ -4495,6 +4495,170 @@
         }
       }
     },
+    "/v1/audio/voice-tone": {
+      "post": {
+        "tags": [
+          "Roles"
+        ],
+        "summary": "Classify vocal tone and effort in one utterance",
+        "parameters": [
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 8000,
+              "maximum": 48000
+            },
+            "required": true,
+            "name": "sampleRate",
+            "in": "query"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "audio/pcm": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "VoiceTone for the utterance; audio and labels remain in memory.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "cues": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "cue": {
+                            "type": "string",
+                            "enum": [
+                              "laugh",
+                              "whisper",
+                              "crying",
+                              "sigh",
+                              "raised_voice"
+                            ]
+                          },
+                          "score": {
+                            "type": "number",
+                            "minimum": 0,
+                            "maximum": 1
+                          }
+                        },
+                        "required": [
+                          "cue",
+                          "score"
+                        ]
+                      }
+                    },
+                    "effort": {
+                      "type": "string",
+                      "enum": [
+                        "whisper",
+                        "raised",
+                        "soft",
+                        "normal",
+                        "unknown"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "cues",
+                    "effort"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid PCM16 mono audio or sample rate.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Install the sound model on the Engines page.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "component_not_ready"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error",
+                    "code"
+                  ]
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Audio exceeds 15 seconds.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The speech worker is busy or unavailable.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/audio/endpoint": {
       "post": {
         "tags": [
