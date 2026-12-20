@@ -30,14 +30,15 @@ import { TRANSCRIBE_PATH } from "@/speech/server";
 import { loadedWeightsRepo, materializeLauncher as materializePocketLauncher, pocketTtsCommand, pocketTtsEnv, pocketTtsInstalled, POCKET_TTS_VERSION } from "@/speech/pocketTts";
 import { ensureCloningWeights, POCKET_TTS_PRESET_VOICES, voiceCloningOn } from "@/speech/voices";
 import { materializeServerScript, mlxAudioCommand, mlxAudioEnv, mlxAudioInstalled, MLX_AUDIO_VERSION } from "@/speech/mlxAudio";
+import { higgs3Command, higgs3Installed, materializeHiggs3Server, HIGGS3_RUNTIME_VERSION } from "@/speech/higgs3";
 import { materializeVoxcpm2Server, voxcpm2Command, voxcpm2Installed, VOXCPM2_RUNTIME_VERSION } from "@/speech/voxcpm2";
 import { ENGINE_KEY_ENV } from "@/lib/loopbackGuard";
 import { newLaunchKey, omlxCommand, omlxEnv, omlxInstalled, omlxSupportedHere, OMLX_VERSION, prepareModelFolder, resetState as resetOmlxState } from "@/chat/omlx";
 import { OmlxEngineClient } from "@/chat/omlxClient";
 import { CHAT_ENGINE_SETTING, clearChatEngineFailures, FALLBACK_AFTER_FAILURES, markChatEngineFailed, resolveChatEngine, type ChatEngineChoice, type ChatEngineId } from "@/lib/chatEngines";
-import { clearTtsEngineFailures, isVoxcpm2Engine, markTtsEngineFailed, resolveTtsEngine, TTS_ENGINE_SETTING, TTS_ENGINES, type TtsEngineChoice, type TtsEngineId } from "@/speech/ttsEngines";
+import { clearTtsEngineFailures, isHiggs3Engine, isVoxcpm2Engine, markTtsEngineFailed, resolveTtsEngine, TTS_ENGINE_SETTING, TTS_ENGINES, type TtsEngineChoice, type TtsEngineId } from "@/speech/ttsEngines";
 import { HELPER_CONTEXT_TOKENS } from "@/lib/helperTools";
-import { STACK_HELPER_MODEL_ID, voxcpm2PackFor, STACK_CHAT_QWEN4_HERETIC_MODEL, SPLASH_LOCAL_CHAT_MODELS, STACK_TTS_CHATTERBOX_MODEL, STACK_TTS_CHATTERBOX_PARTS } from "@/lib/modelCatalog";
+import { STACK_HELPER_MODEL_ID, higgs3Pack, voxcpm2PackFor, STACK_CHAT_QWEN4_HERETIC_MODEL, SPLASH_LOCAL_CHAT_MODELS, STACK_TTS_CHATTERBOX_MODEL, STACK_TTS_CHATTERBOX_PARTS } from "@/lib/modelCatalog";
 import { clearCodingEngineFailures, codingEngineFailure, CODING_ENGINE_SETTING, markCodingEngineFailed, resolveCodingEngine, splashChatMemoryPlan, splashCodingMemoryPlan, splashEnv, splashFitChatWindowTokens, splashFootprintEstimateBytes, splashLanePlan, requestedLanes, CHAT_LANES_SETTING, type SplashLanePlan, type CodingEngineChoice, type SplashFacts } from "@/lib/splash";
 import { layOutSplashCache, SplashLayoutError, splashDirs, splashLocalModelFor, splashPairFor, splashResidentWeightsBytes, splashMeasuredPeakBytes } from "@/lib/splashStore";
 import { TreeSnapshot, treeMemoryBytes } from "@/lib/processTree";
@@ -841,6 +842,11 @@ export function ttsEngineInstalled(id: TtsEngineId): boolean {
     const have = new Set(listModels().filter((model) => model.roles.includes("tts") && isModelSelectable(model) && !!model.modelPath).map((model) => model.id));
     return voxcpm2PackFor(TTS_ENGINES[id].catalogEngine).every((pin) => have.has(pin.id));
   }
+  if (isHiggs3Engine(id)) {
+    if (!higgs3Installed()) return false;
+    const have = new Set(listModels().filter((model) => model.roles.includes("tts") && isModelSelectable(model) && !!model.modelPath).map((model) => model.id));
+    return higgs3Pack().every((pin) => have.has(pin.id));
+  }
   return false;
 }
 
@@ -1603,6 +1609,12 @@ export async function launchPlan(role: RoleId, model: ModelRecord, port: number,
     // The same offline, quiet environment the Chatterbox engine gets; the Python in the command is the VoxCPM2 environment's own.
     return { command: voxcpm2Command(script, port, choice.repo!), engine: choice.catalogEngine, build: VOXCPM2_RUNTIME_VERSION, stdin: "ignore", contextLength: 0, kind: "managed", env: mlxAudioEnv(), apiKey: newLaunchKey() };
   }
+  if (role === "tts" && isHiggs3Engine(activeTtsChoice().engine)) {
+    const choice = TTS_ENGINES[activeTtsChoice().engine];
+    if (!higgs3Installed()) throw new EngineUnavailableError("The Higgs voice environment is not built on this machine.");
+    const script = await materializeHiggs3Server();
+    return { command: higgs3Command(script, port, choice.repo!), engine: choice.catalogEngine, build: HIGGS3_RUNTIME_VERSION, stdin: "ignore", contextLength: 0, kind: "managed", env: mlxAudioEnv(), apiKey: newLaunchKey() };
+  }
   if (role === "tts") {
     if (!pocketTtsInstalled()) throw new EngineUnavailableError("The Pocket TTS environment is not built on this machine.");
     // Offline always; the token never travels (STACK-94d).
@@ -1842,7 +1854,7 @@ async function startSpawnedProcessOnce(role: RoleId, modelId: string | undefined
       : engineForRole(role) === "mlx-serve" ? "No installed mlx-serve build is available for this machine."
       : engineForRole(role) === "omlx" ? "The oMLX environment or its model is not installed on this machine."
       : engineForRole(role) === "splash" ? "Splash or its draft model is not installed on this machine."
-      : role === "tts" ? (activeTtsChoice().engine === "chatterbox-turbo" ? "The Chatterbox Turbo files are not all installed." : isVoxcpm2Engine(activeTtsChoice().engine) ? "The VoxCPM2 files are not all installed (the voice, its listening helper and its environment)." : pocketTtsInstalled() ? "The tts tokenizer or default voice is not installed." : "The Pocket TTS environment is not built on this machine.")
+      : role === "tts" ? (activeTtsChoice().engine === "chatterbox-turbo" ? "The Chatterbox Turbo files are not all installed." : isVoxcpm2Engine(activeTtsChoice().engine) ? "The VoxCPM2 files are not all installed (the voice, its listening helper and its environment)." : isHiggs3Engine(activeTtsChoice().engine) ? "The Higgs voice files are not all installed (the voice, its audio codec and its environment)." : pocketTtsInstalled() ? "The tts tokenizer or default voice is not installed." : "The Pocket TTS environment is not built on this machine.")
       : "No installed llama-server build is available for this machine.";
     throw new EngineUnavailableError(reason);
   }

@@ -8,13 +8,13 @@
 // the Stack. Pure except for the failure memory, which a restart of the
 // voice engine clears.
 import type { GovernorTier } from "@/lib/governor";
-import { CHATTERBOX_ENGINE, VOXCPM2_ENGINE, VOXCPM2_REDUCED_ENGINE } from "@/lib/modelCatalog";
+import { CHATTERBOX_ENGINE, HIGGS3_ENGINE, VOXCPM2_ENGINE, VOXCPM2_REDUCED_ENGINE } from "@/lib/modelCatalog";
 import { partLabel } from "@/lib/partDefs";
 import { PROFILE_IDS, templateBehavior, SMALLEST_PROFILE } from "@/lib/profileIds";
 
 const pocketLabel = partLabel("pocket-tts-english");
 
-export type TtsEngineId = "chatterbox-turbo" | "orpheus" | "pocket" | "voxcpm2" | "voxcpm2-reduced";
+export type TtsEngineId = "chatterbox-turbo" | "orpheus" | "pocket" | "voxcpm2" | "voxcpm2-reduced" | "higgs-v3";
 export const TTS_ENGINE_SETTING = "stack.voice.engine";
 
 export interface TtsEngineDefinition {
@@ -23,7 +23,7 @@ export interface TtsEngineDefinition {
   /** The `engine` field on this engine's catalog records (what `selectedModel` filters by). */
   catalogEngine: string;
   /** The managed runtime whose environment runs it. */
-  runtime: "pocket-tts" | "mlx-audio" | "voxcpm2";
+  runtime: "pocket-tts" | "mlx-audio" | "voxcpm2" | "higgs3";
   /** Built in this Stack; an engine that is only a slot (Orpheus) is not offered. */
   built: boolean;
   /** The tags the engine renders as sounds, measured; written into `reply.speech` by Home's composer (REG-02). */
@@ -56,10 +56,19 @@ export const TTS_ENGINES: Record<TtsEngineId, TtsEngineDefinition> = {
     id: "voxcpm2-reduced", label: partLabel("voxcpm2-4bit"), catalogEngine: VOXCPM2_REDUCED_ENGINE, runtime: "voxcpm2", built: true, tags: [],
     estimatedFootprintBytes: 4_500_000_000, repo: "mlx-community/VoxCPM2-4bit",
   },
+  // Higgs Audio v3 TTS 4B (torch on the Apple GPU): chosen only by name in `stack.voice.engine`, never a default. It copies a clip voice
+  // from the recording and the words spoken in it (the request's `voice_text`, required), about 10 GB resident, 2 to 5 s per short line.
+  "higgs-v3": {
+    id: "higgs-v3", label: partLabel("higgs-v3-tts"), catalogEngine: HIGGS3_ENGINE, runtime: "higgs3", built: true, tags: [],
+    estimatedFootprintBytes: 10_500_000_000, repo: "multimodalart/higgs-audio-v3-tts-4b-transformers",
+  },
   // The slot for the alternate (Orpheus 3B, MLX 4-bit, 0.75 s to first audio,
   // 3.2 GB): a class in mlx_tts_server.py, its pins in the catalog, then `built: true`.
   orpheus: { id: "orpheus", label: "Orpheus 3B", catalogEngine: "orpheus", runtime: "mlx-audio", built: false, tags: [], estimatedFootprintBytes: 3_600_000_000, repo: null },
 };
+
+/** Engines that take the words spoken in the reference recording (`voice_text`). */
+export function takesClipWords(id: TtsEngineId): boolean { return id === "higgs-v3" || TTS_ENGINES[id].runtime === "voxcpm2"; }
 
 /** The engines a person can choose today. */
 export const TTS_ENGINE_CHOICES: TtsEngineId[] = (Object.keys(TTS_ENGINES) as TtsEngineId[]).filter((id) => TTS_ENGINES[id].built);
@@ -71,6 +80,9 @@ export const TTS_ENGINE_CHOICES: TtsEngineId[] = (Object.keys(TTS_ENGINES) as Tt
  * voice can still be chosen by hand there; the governor refuses a load
  * that does not fit and the voice falls back to Pocket. */
 export const TTS_DEFAULT_BY_TIER: Record<GovernorTier, TtsEngineId> = Object.fromEntries(PROFILE_IDS.map((id) => [id, templateBehavior(id).defaultTts as TtsEngineId]));
+
+/** The Higgs Audio v3 engine (its own torch environment; it needs the recording's words with every clip). */
+export function isHiggs3Engine(id: TtsEngineId): boolean { return TTS_ENGINES[id].runtime === "higgs3"; }
 
 /** Engines run by the VoxCPM2 runtime (a clip's words and the 300 ms pause are its own; no tokenizer helper is fetched for a clip). */
 export function isVoxcpm2Engine(id: TtsEngineId): boolean { return TTS_ENGINES[id].runtime === "voxcpm2"; }

@@ -1,6 +1,7 @@
 {
   "voice-voxcpm2": { "minTier": "p64" },
   "voice-voxcpm2-reduced": { "minTier": "p32" },
+  "voice-higgs-v3": { "minTier": "p64" },
   "pictures-zimage": { "minTier": "p128" },
   "pictures-qwen": { "minTier": "p128" },
   "pictures-clearer": { "minTier": "p64", "feature": "image" },

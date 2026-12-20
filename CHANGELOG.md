@@ -10,6 +10,8 @@ is published yet. This file tracks what either picks up.
 ## [Unreleased]
 
 ### Next release
+**Higgs voice engine (2026-12-20).** `stack.voice.engine` accepts `higgs-v3`: Higgs Audio v3 TTS 4B copies a voice from a recording and its words (`voice_text`, required), in its own torch environment, installed from an optional disk row (about 10 GB). The built-in voice entry gains an additive `clips` flag so Home offers recording voices beside any engine that can speak them. See docs/dev/higgs-voice.md.
+
 **Language confidence (2026-12-18).** A live speech reply from the multilingual model now carries `language_confidence`, a number from 0 to 1 next to `detected_language`. It is the share of matched word evidence that points at the winning language, times how much evidence there is, so a one-word reply is low and a full sentence is high. Home switches the reply voice only on a confident read.
 
 **Thing fingerprint (2026-12-18).** `POST /v1/images/things/fingerprint` fingerprints one thing or logo with the same DINOv2 model as a place, from an optional box, so it can be recognized again in memory only; its per minute limit is keyed apart from the camera's place pictures.

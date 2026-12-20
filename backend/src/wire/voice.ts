@@ -21,6 +21,8 @@ export const Voice = z.object({
   group: z.enum(["standard", "recordings"]).optional(),
   /** The engine that renders this voice (`pocket-tts`, `chatterbox-turbo`); Home's StackVoice reads it. */
   engine: z.string().min(1).optional(),
+  /** Additive: true on an engine's built-in voice when that engine can also speak a voice copied from a recording, so Home offers recording voices beside it without knowing the engine's name. */
+  clips: z.boolean().optional(),
   /** The tts capability flag (VOICE-STUDIO-01): the tags this voice's engine renders as sounds, written by
    * Home's composer into `reply.speech`. An engine with none gives an empty array. */
   tts: z.object({ engine: z.string().min(1), tags: z.array(z.string()) }).strict().optional(),

@@ -550,6 +550,75 @@ class OfflineTest(unittest.TestCase):
         server.offline_for(server.VoxCPM2.id, env)
         self.assertEqual(env["HF_HUB_OFFLINE"], "1")
 
+class HiggsV3Tests(unittest.TestCase):
+    class FakeTorch:
+        class _NoGrad:
+            def __enter__(self):
+                return None
+
+            def __exit__(self, *_):
+                return False
+
+        def no_grad(self):
+            return self._NoGrad()
+
+    class FakeModel:
+        def __init__(self):
+            self.calls = []
+
+        def generate_speech(self, text, tokenizer, **kwargs):
+            self.calls.append((text, kwargs))
+            return type("T", (), {"float": lambda s: s, "cpu": lambda s: s, "numpy": lambda s: np.array([0.1, -0.1, 0.2], dtype=np.float32)})()
+
+    def setUp(self):
+        self.engine = server.HiggsV3.__new__(server.HiggsV3)
+        self.engine.torch = self.FakeTorch()
+        self.engine.model = self.FakeModel()
+        self.engine.tokenizer = object()
+        self.engine.clips = __import__("collections").OrderedDict()
+        self.engine.fetch_clip = lambda _address: b"RIFF\0\0\0\0WAVEclip"
+        self.engine.read_clip = lambda _data: (type("W", (), {"shape": (1, int(10 * 24000))})(), 24000)
+
+    def test_a_clip_without_its_words_is_refused_with_what_to_do(self):
+        with self.assertRaises(server.ClipError) as caught:
+            list(self.engine.stream("Hello.", "http://home/clip", voice_text="  "))
+        self.assertIn("words", str(caught.exception))
+        self.assertEqual(self.engine.model.calls, [])
+
+    def test_the_clip_and_its_words_reach_the_model_with_the_chosen_sampling(self):
+        out = list(self.engine.stream("Hello there. How are you?", "http://home/clip", temperature=1.4, voice_text="the  words\nspoken"))
+        self.assertEqual(len(out), 1)  # two short sentences are spoken as one piece
+        kwargs = self.engine.model.calls[0][1]
+        self.assertEqual(kwargs["reference_text"], "the words spoken")
+        self.assertEqual(kwargs["reference_sample_rate"], 24000)
+        self.assertEqual((kwargs["temperature"], kwargs["top_p"]), (0.6, 0.95))  # the request's own temperature is ignored
+
+    def test_no_clip_speaks_zero_shot(self):
+        list(self.engine.stream("Hello.", None))
+        self.assertNotIn("reference_audio", self.engine.model.calls[0][1])
+
+    def test_clip_length_limits(self):
+        for seconds in (5.0, 31.0):
+            self.engine.read_clip = lambda _d, s=seconds: (type("W", (), {"shape": (1, int(s * 24000))})(), 24000)
+            with self.assertRaises(server.ClipError) as caught:
+                list(self.engine.stream("Hi.", "http://home/clip", voice_text="words"))
+            self.assertIn("6 to 30 seconds", str(caught.exception))
+
+    def test_sentences_are_grouped_under_the_limit(self):
+        self.assertEqual(server.split_sentences("One. Two! Three?"), ["One. Two! Three?"])
+        long = " ".join(["A sentence of about forty characters."] * 12)
+        pieces = server.split_sentences(long, limit=100)
+        self.assertTrue(all(len(piece) <= 100 for piece in pieces))
+        self.assertEqual(" ".join(pieces), long)
+        self.assertEqual(server.split_sentences("  "), [])
+
+    def test_the_engine_is_registered_and_runs_offline(self):
+        self.assertIs(server.ENGINES["higgs-v3"], server.HiggsV3)
+        env = {}
+        server.offline_for("higgs-v3", env)
+        self.assertEqual(env["HF_HUB_OFFLINE"], "1")
+
+
 
 if __name__ == "__main__":
     unittest.main()

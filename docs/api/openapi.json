@@ -4783,7 +4783,7 @@
                   "voice_text": {
                     "type": "string",
                     "maxLength": 2000,
-                    "description": "The words spoken in the recording named by `voice_url` (VoxCPM2 only; other engines ignore it). Optional: without it the engine reads the words from the recording itself, once per recording."
+                    "description": "The words spoken in the recording named by `voice_url` (VoxCPM2 and Higgs v3; other engines ignore it; Higgs v3 refuses a clip without it). Optional: without it the engine reads the words from the recording itself, once per recording."
                   },
                   "model": {
                     "type": "string",
@@ -62698,6 +62698,9 @@
                           "engine": {
                             "type": "string",
                             "minLength": 1
+                          },
+                          "clips": {
+                            "type": "boolean"
                           },
                           "tts": {
                             "type": "object",

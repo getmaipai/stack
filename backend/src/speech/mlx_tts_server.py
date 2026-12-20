@@ -642,7 +642,92 @@ class VoxCPM2:
             generator.close()
 
 
-ENGINES = {ChatterboxTurbo.id: ChatterboxTurbo, VoxCPM2.id: VoxCPM2}
+class HiggsV3:
+    """Higgs Audio v3 TTS 4B (Boson AI) through the transformers port (torch on the Apple GPU, bf16). It copies a voice from a
+    reference clip PLUS the words spoken in it (`voice_text`, required here: the clone is markedly worse without them). Output is
+    24 kHz mono and is sent a sentence at a time. Sampling is temperature 0.6 and top_p 0.95 (what the blind listening test
+    chose); the request's own temperature is ignored because other engines read it on a different scale. With no clip the model
+    speaks zero-shot in a voice of its own choosing."""
+    id = "higgs-v3"
+    tags: list[str] = []
+    min_clip_seconds, max_clip_seconds = 6.0, 30.0
+    temperature, top_p = 0.6, 0.95
+
+    def load(self, repo: str) -> None:
+        import torch
+        from transformers import AutoModelForCausalLM, AutoTokenizer
+        self.torch = torch
+        self.device = "mps" if torch.backends.mps.is_available() else "cpu"
+        self.tokenizer = AutoTokenizer.from_pretrained(repo)
+        self.model = AutoModelForCausalLM.from_pretrained(repo, trust_remote_code=True, dtype=torch.bfloat16).to(self.device).eval()
+        self.sample_rate = SAMPLE_RATE
+        self.clips = collections.OrderedDict()
+        self.cloner_ready = True  # the clip is encoded by the model's own codec, already in the hub cache
+
+    fetch_clip = ChatterboxTurbo.fetch_clip
+
+    def read_clip(self, data: bytes):
+        """The clip as (mono float32 tensor, sample rate); WAV, MP3 or FLAC."""
+        import io
+        import soundfile
+        audio, rate = soundfile.read(io.BytesIO(data), dtype="float32", always_2d=True)
+        return self.torch.from_numpy(audio.mean(axis=1)).unsqueeze(0), int(rate)
+
+    def prepared_for(self, voice: str | None, voice_text: str | None):
+        if not (voice and (voice.startswith("http://") or voice.startswith("https://"))):
+            return None
+        words = " ".join((voice_text or "").split())
+        if not words:
+            raise ClipError("This voice needs the words spoken in its recording. Add them to the voice, then try it again.")
+        data = self.fetch_clip(voice)
+        key = hashlib.sha256(data + b"\0" + words.encode()).hexdigest()
+        if key in self.clips:
+            self.clips.move_to_end(key)
+            return self.clips[key]
+        if clip_extension(data) is None:
+            raise ClipError("This recording is not a WAV, MP3 or FLAC file. Save it as one of those and choose it again.")
+        try:
+            wave, rate = self.read_clip(data)
+        except Exception as error:
+            raise ClipError("This recording could not be read. Save it as a WAV, MP3 or FLAC file and choose it again.") from error
+        seconds = wave.shape[-1] / rate
+        if seconds < self.min_clip_seconds or seconds > self.max_clip_seconds:
+            raise ClipError(f"The reference recording must be 6 to 30 seconds long; this one is {seconds:.1f} seconds.")
+        prepared = (wave, rate, words)
+        self.clips[key] = prepared
+        if len(self.clips) > 8:
+            self.clips.popitem(last=False)
+        return prepared
+
+    def stream(self, text: str, voice: str | None, temperature: float | None = None, pitch: float = 0.0, voice_text: str | None = None):
+        prepared = self.prepared_for(voice, voice_text)
+        for sentence in split_sentences(text):
+            kwargs = {"temperature": self.temperature, "top_p": self.top_p}
+            if prepared is not None:
+                kwargs.update(reference_audio=prepared[0], reference_sample_rate=prepared[1], reference_text=prepared[2])
+            with self.torch.no_grad():
+                out = self.model.generate_speech(sentence, self.tokenizer, **kwargs)
+            audio = np.asarray(out.float().cpu().numpy(), dtype=np.float32).reshape(-1)
+            if abs(pitch) >= 0.001:
+                audio = pitch_shift(audio, SAMPLE_RATE, pitch)
+            if len(audio):
+                yield audio
+
+
+def split_sentences(text: str, limit: int = 220) -> list[str]:
+    """The text in pieces the model speaks well: whole sentences, joined while a piece stays under `limit` characters."""
+    import re
+    parts = [part.strip() for part in re.split(r"(?<=[.!?])\s+", text.strip()) if part.strip()]
+    pieces: list[str] = []
+    for part in parts:
+        if pieces and len(pieces[-1]) + 1 + len(part) <= limit:
+            pieces[-1] += " " + part
+        else:
+            pieces.append(part)
+    return pieces or ([text.strip()] if text.strip() else [])
+
+
+ENGINES = {ChatterboxTurbo.id: ChatterboxTurbo, VoxCPM2.id: VoxCPM2, HiggsV3.id: HiggsV3}
 
 
 class Job:
@@ -666,6 +751,12 @@ def release_cache() -> None:
     try:
         import mlx.core as mx
         mx.clear_cache()
+    except Exception:
+        pass
+    try:
+        import torch
+        if torch.backends.mps.is_available():
+            torch.mps.empty_cache()
     except Exception:
         pass
 
@@ -833,7 +924,7 @@ def offline_for(engine: str, env=None) -> None:
     """VoxCPM2 never reaches Hugging Face: a file missing from the hub cache is an error, not a download (zero
     phone-home). Set before the first huggingface_hub import, which reads it once. Chatterbox keeps the environment
     the Stack gave it."""
-    if engine == VoxCPM2.id:
+    if engine in (VoxCPM2.id, HiggsV3.id):
         (os.environ if env is None else env)["HF_HUB_OFFLINE"] = "1"
 
 

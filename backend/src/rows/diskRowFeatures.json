@@ -36,6 +36,7 @@
   "voice-better": "voice",
   "voice-voxcpm2": "voice",
   "voice-voxcpm2-reduced": "voice",
+  "voice-higgs-v3": "voice",
   "recorded-speech": "voice",
   "vision": "vision",
   "stt": "stt",

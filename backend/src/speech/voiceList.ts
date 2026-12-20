@@ -9,8 +9,8 @@ import { POCKET_TTS_PRESET_VOICES, POCKET_TTS_VOICES_REVISION, presetVoiceModel,
 import { POCKET_TTS_UNGATED_REPO } from "@/speech/pocketTts";
 import { POCKET_TTS_LANGUAGE_PINS } from "@/speech/voiceLanguagePins";
 import { ttsEngineInEffect, ttsEngineInstalled } from "@/lib/supervisor";
-import { STACK_TTS_CHATTERBOX_MODEL, STACK_TTS_VOXCPM2_MODELS } from "@/lib/modelCatalog";
-import { isVoxcpm2Engine, TTS_ENGINES, type TtsEngineId } from "@/speech/ttsEngines";
+import { STACK_TTS_CHATTERBOX_MODEL, STACK_TTS_HIGGS3_MODELS, STACK_TTS_VOXCPM2_MODELS } from "@/lib/modelCatalog";
+import { isHiggs3Engine, isVoxcpm2Engine, TTS_ENGINES, type TtsEngineId } from "@/speech/ttsEngines";
 import { listStarterVoices } from "@/speech/starterVoices";
 import type { Voice } from "@/wire/voice";
 
@@ -56,7 +56,7 @@ export function listVoices(engine: TtsEngineId = ttsEngineInEffect()): Voice[] {
     return [{
       id: CHATTERBOX_DEFAULT_VOICE_ID, name: "Chatterbox default", description: "unknown", language: "en", country: "unknown", gender: "unknown", audience: "everyone", group: "standard", source: "preset",
       onDisk: ttsEngineInstalled(engine), licence: pin.license ?? null, revision: pin.revision ?? "unknown",
-      engine: definition.catalogEngine, tts: { engine: definition.catalogEngine, tags: [...definition.tags] },
+      engine: definition.catalogEngine, clips: true, tts: { engine: definition.catalogEngine, tags: [...definition.tags] },
     }];
   }
   if (isVoxcpm2Engine(engine)) {
@@ -66,8 +66,18 @@ export function listVoices(engine: TtsEngineId = ttsEngineInEffect()): Voice[] {
     return [{
       id: `${engine}-voice-default`, name: "VoxCPM2 default", description: "unknown", language: "en", country: "unknown", gender: "unknown", audience: "everyone", group: "standard", source: "preset",
       onDisk: ttsEngineInstalled(engine), licence: pin?.license ?? null, revision: pin?.revision ?? "unknown",
-      engine: definition.catalogEngine, tts: { engine: definition.catalogEngine, tags: [...definition.tags] },
+      engine: definition.catalogEngine, clips: true, tts: { engine: definition.catalogEngine, tags: [...definition.tags] },
     }, ...listStarterVoices(undefined, engine)];
+  }
+  if (isHiggs3Engine(engine)) {
+    // The Higgs engine speaks one built-in voice and copies any clip together with its words; Home reads the engine name to offer clip voices.
+    const definition = TTS_ENGINES[engine];
+    const pin = STACK_TTS_HIGGS3_MODELS.find((model) => model.engine === engine);
+    return [{
+      id: `${engine}-voice-default`, name: "Higgs default", description: "unknown", language: "en", country: "unknown", gender: "unknown", audience: "everyone", group: "standard", source: "preset",
+      onDisk: ttsEngineInstalled(engine), licence: pin?.license ?? null, revision: pin?.revision ?? "unknown",
+      engine: definition.catalogEngine, clips: true, tts: { engine: definition.catalogEngine, tags: [...definition.tags] },
+    }];  // no starter voices: their clips carry no words, and this engine needs the words of every clip
   }
   const voices: Voice[] = [];
   for (const name of Object.keys(POCKET_TTS_PRESET_VOICES)) {

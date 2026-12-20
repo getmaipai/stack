@@ -578,6 +578,39 @@ export const STACK_TTS_VOXCPM2_MODELS: CatalogModelLike[] = VOXCPM2_FILES.flatMa
   engine: model.engine,
   download: { url: hfUrl(`${model.repo}/resolve/${model.revision}/${part.file}`), sha256: part.sha256, approx_bytes: part.bytes, hub_file: part.file },
 })));
+/** Higgs Audio v3 TTS 4B (Boson AI) as the community transformers port, plus the audio codec it loads. Selected only by the setting
+ * `stack.voice.engine` (`higgs-v3`); in STACK_MODELS so the disk plan can offer it, never in a tier's first-run plan. The port ships two
+ * small Python files its loader runs (`trust_remote_code`): they were read in full (no network, no process calls) and are pinned here by
+ * sha256 at the revision read, so a changed file fails the install. Read offline from the hub cache by `mlx_tts_server.py --engine higgs-v3`. */
+export const HIGGS3_ENGINE = "higgs-v3";
+const HIGGS3_FILES: Array<{ id: string; repo: string; revision: string; files: Array<{ file: string; sha256: string; bytes: number }> }> = [
+  { id: "higgs-v3-tts", repo: "multimodalart/higgs-audio-v3-tts-4b-transformers", revision: "30f01593ee6a12efa586c92455afe4b76e45095d", files: [
+    { file: "model.safetensors", sha256: "2f7965264c360b38180885006944aa16bd1de20f4e6cff79f6473bfcf8ae3d5a", bytes: 9_309_834_930 },
+    { file: "config.json", sha256: "04915260f0e671aeadb51950ade8d43878cbde5bcb91dd8974019c2bac9415b4", bytes: 1_732 },
+    { file: "tokenizer.json", sha256: "eb883de2de5adc5113f1f02b54830a0ea7cd6ef191cde65c41aceb3737d4d1c1", bytes: 11_433_924 },
+    { file: "tokenizer_config.json", sha256: "b4d632e1239569fb1829bf0bfa3c674fa54f22c42e9cb2669d77c438d4b4e02c", bytes: 1_937 },
+    { file: "chat_template.jinja", sha256: "44d5f08f3f72b837eaad09f13a54c1f9f4eb58d75240334548b7fd52a5437fa5", bytes: 2_427 },
+    { file: "configuration_higgs_multimodal_qwen3.py", sha256: "052000d1db58f1cb045220e20a4fc2a1bcc5a12c804f045d99783bdea2726d7f", bytes: 3_253 },
+    { file: "modeling_higgs_multimodal_qwen3.py", sha256: "5eab2e3f17a865ef0ebc8c13fcb71d8ee1707af8b0e31f7cc91bfecdd49c5666", bytes: 16_119 },
+  ] },
+  { id: "higgs-v3-codec", repo: "bosonai/higgs-audio-v2-tokenizer", revision: "815a03f1b57dcb5ae918db415f22cd0c8a6f0f54", files: [
+    { file: "model.safetensors", sha256: "fe7c5e8785e0a05833e1bfc3e002ec7f55af21e306b2e7154a448c1f54ccfb0d", bytes: 805_665_628 },
+    { file: "config.json", sha256: "eefb20806f7104e77c9a5277c9df0f9bb8826b08eb1d4e8ab2b9829b6ef9fac1", bytes: 2_531 },
+  ] },
+];
+export const STACK_TTS_HIGGS3_MODELS: CatalogModelLike[] = HIGGS3_FILES.flatMap((model) => model.files.map((part, index) => ({
+  id: index === 0 && model.id === "higgs-v3-tts" ? model.id : `${model.id}-${part.file.replace(/\.[^.]+$/, "").replace(/[._]/g, "-")}`,
+  role: "tts" as const,
+  ...(index === 0 && model.id === "higgs-v3-tts" ? {} : { component: `${model.id}-${part.file.replace(/\.[^.]+$/, "").replace(/[._]/g, "-")}` }),
+  repo: model.repo,
+  license: "see model card",
+  revision: model.revision,
+  engine: HIGGS3_ENGINE,
+  download: { url: hfUrl(`${model.repo}/resolve/${model.revision}/${part.file}`), sha256: part.sha256, approx_bytes: part.bytes, hub_file: part.file },
+})));
+/** Every file the Higgs voice needs: the model, its loader code and the audio codec. */
+export function higgs3Pack(): CatalogModelLike[] { return STACK_TTS_HIGGS3_MODELS; }
+
 /** The pinned speech-to-text the VoxCPM2 engine uses to read the words of a reference clip when the request brings none (NVIDIA Parakeet TDT 0.6B v2,
  * CC-BY-4.0, the mlx-community conversion). It is a companion of both VoxCPM2 sizes and installs only with them; the engine loads it offline from the
  * hub cache (`STT_REPO` in `mlx_tts_server.py`) and a missing file is a clear error, never a download. Not the Stack's `stt` role model (that is a sherpa
@@ -1211,7 +1244,7 @@ export const STACK_WAKEWORD_MODELS: CatalogModelLike[] = [
 
 // Every pinned model this build ships, by role. The Catalog's signed
 // index replaces this list as the source at STACK-97's model half.
-export const STACK_MODELS: CatalogModelLike[] = [STACK_CHAT_8B_MODEL, STACK_CHAT_QWEN4_HERETIC_MODEL, STACK_CHAT_QWEN4_HERETIC_DRAFT, STACK_RERANK_MODEL, STACK_JUDGE_MODEL, STACK_STT_MODEL, STACK_STT_PARAKEET_V2_MODEL, STACK_STT_PARAKEET_V3_MODEL, STACK_VAD_MODEL, STACK_DIARIZATION_SEGMENTATION_MODEL, STACK_DIARIZATION_EMBEDDING_MODEL, STACK_SOUND_TAGGING_MODEL, STACK_ENDPOINT_MODEL, STACK_TTS_MODEL, STACK_TTS_TOKENIZER, STACK_TTS_VOICE, STACK_TTS_CHATTERBOX_MODEL, ...STACK_TTS_CHATTERBOX_PARTS, STACK_RECORDED_SPEECH_MODEL, STACK_DEREVERB_MODEL, STACK_IMAGE_MODEL, ...STACK_IMAGE_TOOL_MODELS, ...STACK_LIVEPORTRAIT_MODELS, ...STACK_IMAGE_ENGINE_MODELS, ...STACK_IMAGE_H3_MODELS, ...STACK_IMAGE_RESTORE_MODELS, ...STACK_VIDEO_MODELS, ...STACK_VIDEO_MASK_MODELS, ...STACK_VIDEO_LTX25_MODELS, ...STACK_VIDEO_LTX25_MAX_MODELS, ...STACK_MUSIC_MODELS, ...STACK_MUSIC_YUE2_MODELS, STACK_MUSIC_WHISPER, ...STACK_MUSIC_XL_MODELS, ...STACK_MUSIC_MAX_MODELS, ...STACK_STEMS_MODELS, ...STACK_ALIGN_MODELS, ...STACK_SFX_MODELS, ...STACK_VOICE_CONVERT_MODELS, STACK_EMBED_MODEL, STACK_VISION_MODEL, STACK_VISION_PROJECTOR, STACK_CHAT_VL_8B_MODEL, STACK_CHAT_VL_8B_PROJECTOR, ...STACK_WAKEWORD_MODELS, ...STACK_TTS_VOXCPM2_MODELS, ...STACK_TTS_VOXCPM2_STT_MODELS, STACK_SPONSORSIEVE_MODEL];
+export const STACK_MODELS: CatalogModelLike[] = [STACK_CHAT_8B_MODEL, STACK_CHAT_QWEN4_HERETIC_MODEL, STACK_CHAT_QWEN4_HERETIC_DRAFT, STACK_RERANK_MODEL, STACK_JUDGE_MODEL, STACK_STT_MODEL, STACK_STT_PARAKEET_V2_MODEL, STACK_STT_PARAKEET_V3_MODEL, STACK_VAD_MODEL, STACK_DIARIZATION_SEGMENTATION_MODEL, STACK_DIARIZATION_EMBEDDING_MODEL, STACK_SOUND_TAGGING_MODEL, STACK_ENDPOINT_MODEL, STACK_TTS_MODEL, STACK_TTS_TOKENIZER, STACK_TTS_VOICE, STACK_TTS_CHATTERBOX_MODEL, ...STACK_TTS_CHATTERBOX_PARTS, STACK_RECORDED_SPEECH_MODEL, STACK_DEREVERB_MODEL, STACK_IMAGE_MODEL, ...STACK_IMAGE_TOOL_MODELS, ...STACK_LIVEPORTRAIT_MODELS, ...STACK_IMAGE_ENGINE_MODELS, ...STACK_IMAGE_H3_MODELS, ...STACK_IMAGE_RESTORE_MODELS, ...STACK_VIDEO_MODELS, ...STACK_VIDEO_MASK_MODELS, ...STACK_VIDEO_LTX25_MODELS, ...STACK_VIDEO_LTX25_MAX_MODELS, ...STACK_MUSIC_MODELS, ...STACK_MUSIC_YUE2_MODELS, STACK_MUSIC_WHISPER, ...STACK_MUSIC_XL_MODELS, ...STACK_MUSIC_MAX_MODELS, ...STACK_STEMS_MODELS, ...STACK_ALIGN_MODELS, ...STACK_SFX_MODELS, ...STACK_VOICE_CONVERT_MODELS, STACK_EMBED_MODEL, STACK_VISION_MODEL, STACK_VISION_PROJECTOR, STACK_CHAT_VL_8B_MODEL, STACK_CHAT_VL_8B_PROJECTOR, ...STACK_WAKEWORD_MODELS, ...STACK_TTS_VOXCPM2_MODELS, ...STACK_TTS_HIGGS3_MODELS, ...STACK_TTS_VOXCPM2_STT_MODELS, STACK_SPONSORSIEVE_MODEL];
 
 // Engines and models named in dev.md or the backlog for a role but not
 // pinned yet: the components inventory lists them as candidates, so a

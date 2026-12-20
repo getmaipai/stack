@@ -18,13 +18,13 @@
     "p32.ai_required_free_bytes": 49033267826,
     "p64.required_free_bytes": 171001498367,
     "p64.minimum_required_free_bytes": 37445360338,
-    "p64.everything_required_free_bytes": 268139842830,
+    "p64.everything_required_free_bytes": 283152197808,
     "p64.needed_bytes": 143645471051,
     "p64.home_required_free_bytes": 3176323277,
     "p64.ai_required_free_bytes": 167825175091,
     "p128.required_free_bytes": 221620553158,
     "p128.minimum_required_free_bytes": 89032981518,
-    "p128.everything_required_free_bytes": 649048634372,
+    "p128.everything_required_free_bytes": 664060989349,
     "p128.needed_bytes": 185740224182,
     "p128.home_required_free_bytes": 3176323277,
     "p128.ai_required_free_bytes": 218444229881
@@ -1486,6 +1486,36 @@
           "minors_only": false
         },
         {
+          "id": "voice-higgs-v3",
+          "label": "Higgs Audio v3",
+          "note": "An optional speaking voice that copies a voice from a short recording and its words. Closest to the original voice in listening tests; needs about 10 GB of memory. Install it, then choose it in Settings, Voice engine.",
+          "kind": "model",
+          "need": "optional",
+          "selectable": true,
+          "download_bytes": 10126962481,
+          "installed_bytes": 10126962481,
+          "peak_temp_bytes": 0,
+          "model_ids": [
+            "higgs-v3-tts",
+            "higgs-v3-tts-config",
+            "higgs-v3-tts-tokenizer",
+            "higgs-v3-tts-tokenizer-config",
+            "higgs-v3-tts-chat-template",
+            "higgs-v3-tts-configuration-higgs-multimodal-qwen3",
+            "higgs-v3-tts-modeling-higgs-multimodal-qwen3",
+            "higgs-v3-codec-model",
+            "higgs-v3-codec-config"
+          ],
+          "engines": [
+            "engine:voice-higgs3",
+            "engine:python"
+          ],
+          "installed": false,
+          "basis": "pins",
+          "feature": "voice",
+          "minors_only": false
+        },
+        {
           "id": "image-tools",
           "label": "Image editor",
           "note": "Remove a background, erase an object, upscale, resize or make a depth map for a picture.",
@@ -2099,6 +2129,23 @@
           "minors_only": false
         },
         {
+          "id": "engine:voice-higgs3",
+          "label": "Optional voice engine tools (Higgs)",
+          "note": "What the optional recording-copying voice runs on.",
+          "kind": "engine",
+          "need": "required",
+          "selectable": false,
+          "download_bytes": 700000000,
+          "installed_bytes": 1800000000,
+          "peak_temp_bytes": 700000000,
+          "model_ids": [],
+          "engines": [],
+          "installed": false,
+          "basis": "estimate",
+          "feature": null,
+          "minors_only": false
+        },
+        {
           "id": "engine:pictures",
           "label": "Picture engine tools",
           "note": "What making pictures runs on.",
@@ -2318,11 +2365,11 @@
         "required_free_bytes": 37445360338
       },
       "everything": {
-        "download_bytes": 205286231227,
-        "installed_bytes": 212594753410,
-        "peak_temp_bytes": 13026138738,
-        "needed_bytes": 225620892148,
-        "required_free_bytes": 268139842830
+        "download_bytes": 216113193708,
+        "installed_bytes": 224521715891,
+        "peak_temp_bytes": 13726138738,
+        "needed_bytes": 238247854629,
+        "required_free_bytes": 283152197808
       },
       "measured_on": "2026-10-17",
       "default_selected": [
@@ -2545,6 +2592,36 @@
           ],
           "engines": [
             "engine:voice-voxcpm2",
+            "engine:python"
+          ],
+          "installed": false,
+          "basis": "pins",
+          "feature": "voice",
+          "minors_only": false
+        },
+        {
+          "id": "voice-higgs-v3",
+          "label": "Higgs Audio v3",
+          "note": "An optional speaking voice that copies a voice from a short recording and its words. Closest to the original voice in listening tests; needs about 10 GB of memory. Install it, then choose it in Settings, Voice engine.",
+          "kind": "model",
+          "need": "optional",
+          "selectable": true,
+          "download_bytes": 10126962481,
+          "installed_bytes": 10126962481,
+          "peak_temp_bytes": 0,
+          "model_ids": [
+            "higgs-v3-tts",
+            "higgs-v3-tts-config",
+            "higgs-v3-tts-tokenizer",
+            "higgs-v3-tts-tokenizer-config",
+            "higgs-v3-tts-chat-template",
+            "higgs-v3-tts-configuration-higgs-multimodal-qwen3",
+            "higgs-v3-tts-modeling-higgs-multimodal-qwen3",
+            "higgs-v3-codec-model",
+            "higgs-v3-codec-config"
+          ],
+          "engines": [
+            "engine:voice-higgs3",
             "engine:python"
           ],
           "installed": false,
@@ -3337,6 +3414,23 @@
           "minors_only": false
         },
         {
+          "id": "engine:voice-higgs3",
+          "label": "Optional voice engine tools (Higgs)",
+          "note": "What the optional recording-copying voice runs on.",
+          "kind": "engine",
+          "need": "required",
+          "selectable": false,
+          "download_bytes": 700000000,
+          "installed_bytes": 1800000000,
+          "peak_temp_bytes": 700000000,
+          "model_ids": [],
+          "engines": [],
+          "installed": false,
+          "basis": "estimate",
+          "feature": null,
+          "minors_only": false
+        },
+        {
           "id": "engine:pictures",
           "label": "Picture engine tools",
           "note": "What making pictures runs on.",
@@ -3658,11 +3752,11 @@
         "required_free_bytes": 89032981518
       },
       "everything": {
-        "download_bytes": 520406461865,
-        "installed_bytes": 529324852326,
-        "peak_temp_bytes": 13858811580,
-        "needed_bytes": 543183663906,
-        "required_free_bytes": 649048634372
+        "download_bytes": 531233424346,
+        "installed_bytes": 541251814807,
+        "peak_temp_bytes": 14558811580,
+        "needed_bytes": 555810626387,
+        "required_free_bytes": 664060989349
       },
       "measured_on": "2026-10-17",
       "default_selected": [
