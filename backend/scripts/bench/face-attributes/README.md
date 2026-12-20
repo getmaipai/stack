@@ -1,0 +1,7 @@
+# Face attribute bench
+
+Run `python3 backend/scripts/bench/face-attributes/run.py` from the Stack root after installing `requirements.txt`. Model and dataset assets belong under `~/scratch/maipai-weights/face-attributes/` (never in the checkout); do not exceed 150 GB. The intended inputs are MiVOLO v2 (`iitolstykh/mivolo_v2`, `trust_remote_code`), FairFace ResNet-34 seven-race weights and validation set, UTKFace, FER2013 test, and EmotiEffLib `enet_b0_8_va_mtl`.
+
+The bench must score resized crops at 32, 48, 64, 96, and 160 pixels. Acceptance criteria from H5 section 2: age flags true minors estimated 25+ at most 3% and adults over 30 estimated under 25 at most 10%; gender accuracy at least 93%; race accuracy at least 70% overall and each group is printed, plus the highest coverage threshold achieving 85% precision; expression smiling-vs-not F1 at least 0.85 on FER2013 test (48-pixel input). Speed target is 150 ms per face.
+
+`--verify` reads `data-scratch/face-attributes/RESULTS.json` and exits zero only if all four attributes pass at the same width. Normal mode writes the human-readable table and verdict lines to `data-scratch/face-attributes/RESULTS.md` and the machine-readable metrics alongside it. Model/dataset adapters must be configured locally; no dataset credentials or benchmark data are checked in. The runner intentionally reports unavailable adapters rather than fabricating measurements.

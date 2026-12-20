@@ -1,0 +1,7 @@
+numpy>=1.26
+Pillow>=10.0
+torch>=2.2
+transformers>=4.40
+datasets>=2.19
+scikit-learn>=1.4
+emotiefflib>=1.0
