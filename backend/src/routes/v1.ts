@@ -34,6 +34,7 @@ import { TokenCountRequest, TokenCountResponse } from "@maipai/spec/stack/ts/tok
 import { SttEndpointResponse } from "@maipai/spec/stack/ts/stt-endpoint-response.js";
 import { EndpointModelMissingError, scoreEndpoint } from "@/speech/endpoint";
 import { deliverSpeech } from "@/lib/ttsDelivery";
+import { readClipWords } from "@/speech/clipWords";
 import { convertSpeech, logConversionFallback, voiceConversionInstalled } from "@/speech/voiceConversion";
 import { privateHost } from "@/speech/voices";
 import { ttsDelivery, ttsDeliveryConfig } from "@/lib/ttsDeliveryState";
@@ -73,7 +74,7 @@ const SpeechFormSchema = z.object({
   temperature: z.coerce.number().optional(),
   pitch_semitones: z.coerce.number().optional(),
   /** VOICE-VOXCPM2-01: the words spoken in the voice's reference recording, for the VoxCPM2 engine; with none, the Stack reads them from the clip with its pinned listening model once per clip. Ignored by the other engines. Additive: not yet in spec/voice. */
-  voice_text: z.string().max(2000).optional().openapi({ description: "The words spoken in the recording named by `voice_url` (VoxCPM2 and Higgs v3; other engines ignore it; Higgs v3 refuses a clip without it). Optional: without it the engine reads the words from the recording itself, once per recording." }),
+  voice_text: z.string().max(2000).optional().openapi({ description: "The words spoken in the recording named by `voice_url` (VoxCPM2 and Higgs v3; other engines ignore it). Optional: without it the words are read from the recording (VoxCPM2 inside its engine, Higgs v3 by the Stack with its speech-to-text role), once per recording." }),
   model: z.string().min(1).optional().openapi({ example: "tts" }),
   timeout_ms: z.coerce.number().int().positive().optional(),
 });
@@ -461,10 +462,20 @@ v1Routes.openapi(speechRoute, async (c) => {
     if (refusal) return jsonReply(c, { error: refusal, reason: "voice-setting-out-of-range" }, 400, identityHeaders(null));
     const voice = pocket ? await prepareVoice(form.voice_url, { signal: controller.signal }) : await prepareChatterboxVoice(form.voice_url, { signal: controller.signal, needsTokenizer: !clipWords });
     if (pocket && voiceNeedsCloning(voice)) await ensureCloningLoaded(resolution.role, controller.signal);
+    // Higgs copies a voice from its recording plus the words in it; a voice saved without them has the Stack read them.
+    // (VoxCPM2 reads them inside its own engine.)
+    let voiceText = form.voice_text?.trim() ? form.voice_text : undefined;
+    if (!voiceText && voice && isHiggs3Engine(engineInEffect)) {
+      voiceText = (await readClipWords(voice, async (audio_base64) => {
+        const heard = await requestRole("stt", WIRE_PATHS.transcription, { model: "stt", audio_base64 }, controller.signal);
+        const text = (heard.body as { text?: unknown } | null)?.text;
+        return heard.status === 200 && typeof text === "string" ? text : "";
+      }, controller.signal)) || undefined;
+    }
     // ISOLATION-01: speech is interactive from the ask until the last audio is sent (a heavy job is paused meanwhile).
     const end = heavyGate.begin(resolution.role);
     let spoken: Awaited<ReturnType<typeof speakRole>>;
-    try { spoken = await speakRole(resolution.role, speechForm(form.text, voice, pocket || !voice ? {} : { temperature: form.temperature, pitch_semitones: form.pitch_semitones, ...(clipWords && form.voice_text ? { voice_text: form.voice_text } : {}) }), controller.signal); } catch (error) { end(); throw error; }
+    try { spoken = await speakRole(resolution.role, speechForm(form.text, voice, pocket || !voice ? {} : { temperature: form.temperature, pitch_semitones: form.pitch_semitones, ...(clipWords && voiceText ? { voice_text: voiceText } : {}) }), controller.signal); } catch (error) { end(); throw error; }
     for (const [name, value] of Object.entries(spoken.headers)) c.header(name, value);
     if (!spoken.body) { end(); return new Response(JSON.stringify({ error: spoken.status === 499 ? "Request cancelled" : spoken.status === 504 ? "The engine timed out." : "The engine did not answer." }), { status: spoken.status, headers: { ...spoken.headers, "content-type": "application/json" } }); }
     let conversionStatus: "applied" | "failed" | "unavailable" | undefined;
