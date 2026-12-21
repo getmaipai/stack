@@ -11,6 +11,13 @@ export class WaveFormatError extends Error {
   constructor(message: string) { super(message); this.name = "WaveFormatError"; }
 }
 
+/** The sample format of a `fmt ` chunk. The extensible header (0xFFFE, what converters write above 48 kHz) names the real
+ * format in its sub-format field. */
+function waveFormatCode(view: DataView, body: number, size: number): number {
+  const code = view.getUint16(body, true);
+  return code === 0xfffe && size >= 40 && body + 26 <= view.byteLength ? view.getUint16(body + 24, true) : code;
+}
+
 /** Decodes a RIFF WAV with 16-bit PCM samples into mono float samples
  * in -1..1. Chunks are walked, not assumed at fixed offsets, because a
  * WAV written by a browser or a converter often carries LIST or fact
@@ -26,7 +33,7 @@ export function decodeWave(bytes: Uint8Array): DecodedWave {
     const size = view.getUint32(offset + 4, true);
     const body = offset + 8;
     if (id === "fmt ") {
-      format = { audioFormat: view.getUint16(body, true), channels: view.getUint16(body + 2, true), sampleRate: view.getUint32(body + 4, true), bits: view.getUint16(body + 14, true) };
+      format = { audioFormat: waveFormatCode(view, body, size), channels: view.getUint16(body + 2, true), sampleRate: view.getUint32(body + 4, true), bits: view.getUint16(body + 14, true) };
     } else if (id === "data") {
       if (!format) throw new WaveFormatError("The WAV data chunk comes before its format chunk.");
       if (format.audioFormat !== 1 || format.bits !== 16) throw new WaveFormatError(`Only 16-bit PCM WAV is accepted (got format ${format.audioFormat}, ${format.bits} bits).`);
