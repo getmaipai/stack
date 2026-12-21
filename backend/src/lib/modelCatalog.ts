@@ -264,16 +264,16 @@ export const STACK_ENDPOINT_MODEL: CatalogModelLike = {
 const FACE_REV = "e8bdd8aec21ae468cbfe73b41f52550105ad8fbf";
 const FACE_HF = "https://huggingface.co/iitolstykh/mivolo_v2/resolve/" + FACE_REV + "/";
 export const STACK_FACE_ATTRIBUTES_MODELS: CatalogModelLike[] = [
-  { id: "mivolo-src", role: "image", component: "faceAttributes", repo: "WildChlamydia/MiVOLO", license: "Apache-2.0", revision: "37475e3f8818b5f22448003feec3e64b01bfb188", engine: "face-attributes", sizing: { profile: "p16", quantization: "fp32" }, download: { url: "https://github.com/WildChlamydia/MiVOLO/archive/37475e3f8818b5f22448003feec3e64b01bfb188.tar.gz", sha256: "d39bc225d347ef8e6c6211d87afc638a10bbba25a00bb33c04587768a34a96ff", approx_bytes: 506309, archive: true } },
-  { id: "mivolo-v2", role: "image", component: "faceAttributes", repo: "iitolstykh/mivolo_v2", license: "Apache-2.0", revision: FACE_REV, engine: "face-attributes", sizing: { profile: "p16", quantization: "fp32" }, download: { url: FACE_HF + "model.safetensors", sha256: "96efb47051c038ebeec74b73b4253c5fd000433e5afcab7deee0bd8f3fa7bf18", approx_bytes: 115078528, hub_file: "model.safetensors" } },
+  { id: "mivolo-src", role: "image", component: "face-attributes", repo: "WildChlamydia/MiVOLO", license: "Apache-2.0", revision: "37475e3f8818b5f22448003feec3e64b01bfb188", engine: "face-attributes", sizing: { profile: "p16", quantization: "fp32" }, download: { url: "https://github.com/WildChlamydia/MiVOLO/archive/37475e3f8818b5f22448003feec3e64b01bfb188.tar.gz", sha256: "d39bc225d347ef8e6c6211d87afc638a10bbba25a00bb33c04587768a34a96ff", approx_bytes: 506309, archive: true } },
+  { id: "mivolo-v2", role: "image", component: "face-attributes", repo: "iitolstykh/mivolo_v2", license: "Apache-2.0", revision: FACE_REV, engine: "face-attributes", sizing: { profile: "p16", quantization: "fp32" }, download: { url: FACE_HF + "model.safetensors", sha256: "96efb47051c038ebeec74b73b4253c5fd000433e5afcab7deee0bd8f3fa7bf18", approx_bytes: 115078528, hub_file: "model.safetensors" } },
   ...[
     ["config.json", "aa273722873361e4e77b0cea20d02311eb5bf39e521d8a09c66a5365d4ec4e9c", 924],
     ["configuration_mivolo.py", "57f3d4192625d1d1d73c60ba8777de24a1a868455e90e889e68eeb84c4b14ff9", 1462],
     ["modeling_mivolo.py", "051b3b83cc1829d1d646dde2a0d65b73847afb34841c27cf61dfbdd79c7c8f4b", 5255],
     ["mivolo_image_processor.py", "2e553f2b7f80223061f957e6d0ad6df009d5c5904b81836777701dce622d6311", 1513],
     ["preprocessor_config.json", "e89b04cf5516faf28a434f5ee098281ef5d0e52c942b5d85b240bf89be32c567", 96],
-  ].map(([file, sha, bytes]) => ({ id: `mivolo-v2-${String(file).replaceAll(".", "-")}`, role: "image" as const, component: "faceAttributes", repo: "iitolstykh/mivolo_v2", license: "Apache-2.0", revision: FACE_REV, engine: "face-attributes", sizing: { profile: "p16", quantization: "fp32" }, download: { url: FACE_HF + file, sha256: sha as string, approx_bytes: bytes as number, hub_file: file as string } })),
-  { id: "fairface-resnet34", role: "image", component: "faceAttributes", repo: "FairFace", license: "MIT", revision: "11y0Wi3YQf21a_VcspUV4FwqzhMcfaVAB", engine: "face-attributes", sizing: { profile: "p16", quantization: "fp32" }, download: { url: "https://drive.google.com/uc?id=11y0Wi3YQf21a_VcspUV4FwqzhMcfaVAB", sha256: "37f2e74c0e7da196f8edd7dae0c88cffdbef7923beebebcc27381f0ad0fdb2c1", approx_bytes: 85283042 } },
+  ].map(([file, sha, bytes]) => ({ id: `mivolo-v2-${String(file).replaceAll(".", "-")}`, role: "image" as const, component: "face-attributes", repo: "iitolstykh/mivolo_v2", license: "Apache-2.0", revision: FACE_REV, engine: "face-attributes", sizing: { profile: "p16", quantization: "fp32" }, download: { url: FACE_HF + file, sha256: sha as string, approx_bytes: bytes as number, hub_file: file as string } })),
+  { id: "fairface-resnet34", role: "image", component: "face-attributes", repo: "FairFace", license: "MIT", revision: "11y0Wi3YQf21a_VcspUV4FwqzhMcfaVAB", engine: "face-attributes", sizing: { profile: "p16", quantization: "fp32" }, download: { url: "https://drive.google.com/uc?id=11y0Wi3YQf21a_VcspUV4FwqzhMcfaVAB", sha256: "37f2e74c0e7da196f8edd7dae0c88cffdbef7923beebebcc27381f0ad0fdb2c1", approx_bytes: 85283042 } },
 ];
 
 // The `tts` pins (STACK-94c): Pocket TTS's own files at the revisions
@@ -437,7 +437,7 @@ export const STACK_IMAGE_MODEL: CatalogModelLike = {
 // bytes are accepted.
 const IMAGE_TOOL_ENGINE = "image-tools";
 export const STACK_HAND_LANDMARKS_MODELS: CatalogModelLike[] = [
-  { id: "hand-landmarker", role: "image", component: "handLandmarks", repo: "MediaPipe", license: "Apache-2.0", revision: "float16/1", engine: "hand-landmarks", sizing: { profile: "p16", quantization: "fp16" }, download: { url: "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task", sha256: "fbc2a30080c3c557093b5ddfc334698132eb341044ccee322ccf8bcf3607cde1", approx_bytes: 7819105 }, measured: { footprintBytes: 600_000_000, contextLength: 0, hardware: "Apple silicon" } },
+  { id: "hand-landmarker", role: "image", component: "hand-landmarks", repo: "MediaPipe", license: "Apache-2.0", revision: "float16/1", engine: "hand-landmarks", sizing: { profile: "p16", quantization: "fp16" }, download: { url: "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task", sha256: "fbc2a30080c3c557093b5ddfc334698132eb341044ccee322ccf8bcf3607cde1", approx_bytes: 7819105 }, measured: { footprintBytes: 600_000_000, contextLength: 0, hardware: "Apple silicon" } },
 ];
 function imageToolPin(id: string, component: string, repo: string, revision: string, file: string, license: string, sha256: string, bytes: number, peak: number): CatalogModelLike {
   return {

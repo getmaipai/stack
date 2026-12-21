@@ -164,7 +164,7 @@
           "minors_only": false
         },
         {
-          "id": "handLandmarks",
+          "id": "hand-landmarks",
           "label": "Hand landmarks",
           "note": "Optional hand landmark inference, installed only when requested.",
           "kind": "model",
@@ -186,7 +186,7 @@
           "minors_only": false
         },
         {
-          "id": "faceAttributes",
+          "id": "face-attributes",
           "label": "Face attributes",
           "note": "Optional face estimates, installed only when requested.",
           "kind": "model",
@@ -894,7 +894,7 @@
           "minors_only": false
         },
         {
-          "id": "handLandmarks",
+          "id": "hand-landmarks",
           "label": "Hand landmarks",
           "note": "Optional hand landmark inference, installed only when requested.",
           "kind": "model",
@@ -916,7 +916,7 @@
           "minors_only": false
         },
         {
-          "id": "faceAttributes",
+          "id": "face-attributes",
           "label": "Face attributes",
           "note": "Optional face estimates, installed only when requested.",
           "kind": "model",
@@ -1792,7 +1792,7 @@
           "minors_only": false
         },
         {
-          "id": "handLandmarks",
+          "id": "hand-landmarks",
           "label": "Hand landmarks",
           "note": "Optional hand landmark inference, installed only when requested.",
           "kind": "model",
@@ -1814,7 +1814,7 @@
           "minors_only": false
         },
         {
-          "id": "faceAttributes",
+          "id": "face-attributes",
           "label": "Face attributes",
           "note": "Optional face estimates, installed only when requested.",
           "kind": "model",
@@ -3032,7 +3032,7 @@
           "minors_only": false
         },
         {
-          "id": "handLandmarks",
+          "id": "hand-landmarks",
           "label": "Hand landmarks",
           "note": "Optional hand landmark inference, installed only when requested.",
           "kind": "model",
@@ -3054,7 +3054,7 @@
           "minors_only": false
         },
         {
-          "id": "faceAttributes",
+          "id": "face-attributes",
           "label": "Face attributes",
           "note": "Optional face estimates, installed only when requested.",
           "kind": "model",

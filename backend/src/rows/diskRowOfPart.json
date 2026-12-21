@@ -36,9 +36,9 @@
   "ltx-2-5-bf16-distilled-mlx-max": "video-ltx25-max",
   "stable-audio-3-small-sfx": "sound-effects",
   "score-gen": "score-transcription",
-  "hand-landmarker": "handLandmarks",
-  "mivolo-src": "faceAttributes",
-  "mivolo-v2": "faceAttributes",
-  "fairface-resnet34": "faceAttributes",
-  "faceAttributes": "vision"
+  "hand-landmarker": "hand-landmarks",
+  "mivolo-src": "face-attributes",
+  "mivolo-v2": "face-attributes",
+  "fairface-resnet34": "face-attributes",
+  "face-attributes": "vision"
 }

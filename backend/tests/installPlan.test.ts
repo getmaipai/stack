@@ -184,10 +184,10 @@ test("the install plan route lists the Talking pictures weights as pull bodies b
 
 test("faceAttributes is optional and ships only checksummed files, never first-run", async () => {
   const { componentDefs } = await import("@/lib/components");
-  const unit = componentDefs().find((entry) => entry.id === "faceAttributes");
+  const unit = componentDefs().find((entry) => entry.id === "face-attributes");
   expect(unit?.pins.filter((pin) => pin.id === "mivolo-v2" || pin.id === "fairface-resnet34")).toHaveLength(2);
   expect(unit?.pins.some((pin) => pin.id.includes("emotieff"))).toBe(false);
   expect(unit?.pins.length).toBeGreaterThanOrEqual(7);
   for (const pin of unit!.pins) expect(pin.download).toMatchObject({ sha256: expect.stringMatching(/^[a-f0-9]{64}$/), approx_bytes: expect.any(Number), url: expect.stringContaining("https://") });
-  expect(buildInstallPlan(hw({ unifiedMemoryGb: 64, totalRamGb: 64 })).models.some((model) => model.component === "faceAttributes")).toBe(false);
+  expect(buildInstallPlan(hw({ unifiedMemoryGb: 64, totalRamGb: 64 })).models.some((model) => model.component === "face-attributes")).toBe(false);
 });

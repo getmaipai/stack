@@ -46,7 +46,7 @@
   "judge": null,
   "ffmpeg": null,
   "search": null,
-  "faceAttributes": "vision",
-  "handLandmarks": "vision",
+  "face-attributes": "vision",
+  "hand-landmarks": "vision",
   "voice-conversion": "voice"
 }

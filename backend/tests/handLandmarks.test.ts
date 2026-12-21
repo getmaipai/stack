@@ -7,7 +7,7 @@ const JPEG = new Uint8Array([0xff, 0xd8, 1, 2, 0xff, 0xd9]);
 
 test("hand landmarker pin is optional and exact", () => {
   expect(STACK_HAND_LANDMARKS_MODELS).toHaveLength(1);
-  expect(STACK_HAND_LANDMARKS_MODELS[0]).toMatchObject({ id: "hand-landmarker", role: "image", component: "handLandmarks", license: "Apache-2.0", revision: "float16/1", download: { url: "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task", sha256: "fbc2a30080c3c557093b5ddfc334698132eb341044ccee322ccf8bcf3607cde1", approx_bytes: 7819105 } });
+  expect(STACK_HAND_LANDMARKS_MODELS[0]).toMatchObject({ id: "hand-landmarker", role: "image", component: "hand-landmarks", license: "Apache-2.0", revision: "float16/1", download: { url: "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task", sha256: "fbc2a30080c3c557093b5ddfc334698132eb341044ccee322ccf8bcf3607cde1", approx_bytes: 7819105 } });
 });
 
 test("service returns at most two normalized 21 point hands and logs only counts and time", async () => {

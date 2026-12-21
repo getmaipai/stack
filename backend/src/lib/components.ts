@@ -260,8 +260,8 @@ export function componentDefs(): UnitDef[] {
   if (unitsOverride) return unitsOverride;
   const projectorIds = new Set(STACK_MODELS.flatMap((pin) => pin.imageInput ? [pin.imageInput.projector] : []));
   const units: UnitDef[] = [];
-  units.push({ id: "handLandmarks", label: "Hand landmarks", summary: "Returns normalized points for up to two hands in a picture.", group: "pictures", role: "image", pins: STACK_HAND_LANDMARKS_MODELS, envs: [], usedBy: () => [], busy: () => null });
-  units.push({ id: "faceAttributes", label: "Face attributes", summary: "Age, gender presentation, and race estimates from a face; expression remains unavailable.", group: "pictures", role: "image", pins: STACK_FACE_ATTRIBUTES_MODELS, envs: [], usedBy: () => [], busy: () => null });
+  units.push({ id: "hand-landmarks", label: partLabel("hand-landmarks"), summary: "Returns normalized points for up to two hands in a picture.", group: "pictures", role: "image", pins: STACK_HAND_LANDMARKS_MODELS, envs: [], usedBy: () => [], busy: () => null });
+  units.push({ id: "face-attributes", label: partLabel("face-attributes"), summary: "Age, gender presentation, and race estimates from a face; expression remains unavailable.", group: "pictures", role: "image", pins: STACK_FACE_ATTRIBUTES_MODELS, envs: [], usedBy: () => [], busy: () => null });
   const generic = (primary: CatalogModelLike, group: ComponentGroup, serves: string, usedBy: string[], env?: EnvDef): UnitDef => {
     const projector = primary.imageInput ? STACK_MODELS.find((pin) => pin.id === primary.imageInput!.projector) : undefined;
     // Parts of the same engine, and companions the model names (Splash drafts; speech end-of-turn model), install and remove together.
