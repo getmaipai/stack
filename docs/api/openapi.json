@@ -6896,6 +6896,112 @@
         }
       }
     },
+    "/v1/images/faces/attributes": {
+      "post": {
+        "tags": [
+          "Roles"
+        ],
+        "summary": "Estimate face attributes from supplied face boxes",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "image": {
+                    "type": "string",
+                    "format": "binary"
+                  },
+                  "boxes": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "image",
+                  "boxes"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "FaceAttributes; expression is unavailable and always null.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "faces": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "box": {
+                            "type": "array",
+                            "items": {
+                              "type": "number"
+                            }
+                          },
+                          "face_px": {
+                            "type": "integer"
+                          },
+                          "quality": {
+                            "type": "string",
+                            "enum": [
+                              "ok",
+                              "small",
+                              "blurred"
+                            ]
+                          },
+                          "age": {
+                            "nullable": true
+                          },
+                          "gender": {
+                            "nullable": true
+                          },
+                          "race": {
+                            "nullable": true
+                          },
+                          "expression": {
+                            "nullable": true
+                          }
+                        },
+                        "required": [
+                          "box",
+                          "face_px",
+                          "quality"
+                        ]
+                      }
+                    },
+                    "model_ids": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "required": [
+                    "faces",
+                    "model_ids"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid image or boxes."
+          },
+          "422": {
+            "description": "At most eight boxes are accepted."
+          },
+          "503": {
+            "description": "The optional faceAttributes component is not installed."
+          }
+        }
+      }
+    },
     "/v1/images/places/fingerprint": {
       "post": {
         "tags": [

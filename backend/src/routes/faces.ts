@@ -1,0 +1,9 @@
+import { createRoute, z } from "@hono/zod-openapi";
+import { apiRouter } from "@maipai/core/src/openapi";
+import type { AppEnv } from "@/types";
+import { FaceAttributesError, faceAttributesService } from "@/faces/faceAttributes";
+const Form = z.object({ image: z.custom<File>((v) => v instanceof File).openapi({ type: "string", format: "binary" }), boxes: z.string() });
+const Face = z.object({ box: z.array(z.number()).length(4), face_px: z.number().int(), quality: z.enum(["ok","small","blurred"]), age: z.any().nullable(), gender: z.any().nullable(), race: z.any().nullable(), expression: z.any().nullable() });
+const route = createRoute({ method: "post", path: "/images/faces/attributes", tags: ["Roles"], summary: "Estimate face attributes from supplied face boxes", request: { body: { required: true, content: { "multipart/form-data": { schema: Form } } } }, responses: { 200: { content: { "application/json": { schema: z.object({ faces: z.array(Face), model_ids: z.array(z.string()) }) } }, description: "FaceAttributes; expression is unavailable and always null." }, 400: { description: "Invalid image or boxes." }, 422: { description: "At most eight boxes are accepted." }, 503: { description: "The optional faceAttributes component is not installed." } } });
+export const faceRoutes = apiRouter<AppEnv>();
+faceRoutes.openapi(route, async (c) => { const f = c.req.valid("form"); try { const boxes = JSON.parse(f.boxes); if (!Array.isArray(boxes) || boxes.some((b) => !Array.isArray(b) || b.length !== 4 || b.some((n) => typeof n !== "number" || n < 0))) return c.json({ error: "Send boxes as an array of [x, y, width, height] numbers." }, 400); return c.json(await faceAttributesService.attributes(new Uint8Array(await f.image.arrayBuffer()), boxes), 200); } catch (e) { if (e instanceof FaceAttributesError) return c.json({ error: e.message, code: e.code }, e.status as 422); return c.json({ error: "Face attributes could not read the picture." }, 500); } });

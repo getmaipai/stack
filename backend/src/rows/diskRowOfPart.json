@@ -32,5 +32,7 @@
   "ltx-2-5-q8-distilled-mlx": "video-ltx25",
   "ltx-2-5-bf16-distilled-mlx-max": "video-ltx25-max",
   "stable-audio-3-small-sfx": "sound-effects",
-  "score-gen": "score-transcription"
+  "score-gen": "score-transcription",
+  "mivolo-v2": "faceAttributes",
+  "fairface-resnet34": "faceAttributes"
 }

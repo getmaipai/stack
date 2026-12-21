@@ -259,6 +259,22 @@ export const STACK_ENDPOINT_MODEL: CatalogModelLike = {
   },
 };
 
+// HUM-51: pinned at the face-attributes benchmark revisions. Expression is
+// deliberately absent because its smiling F1 missed the accepted bar.
+const FACE_REV = "e8bdd8aec21ae468cbfe73b41f52550105ad8fbf";
+const FACE_HF = "https://huggingface.co/iitolstykh/mivolo_v2/resolve/" + FACE_REV + "/";
+export const STACK_FACE_ATTRIBUTES_MODELS: CatalogModelLike[] = [
+  { id: "mivolo-v2", role: "image", component: "faceAttributes", repo: "iitolstykh/mivolo_v2", license: "Apache-2.0", revision: FACE_REV, engine: "face-attributes", sizing: { profile: "p16", quantization: "fp32" }, download: { url: FACE_HF + "model.safetensors", sha256: "96efb47051c038ebeec74b73b4253c5fd000433e5afcab7deee0bd8f3fa7bf18", approx_bytes: 115078528, hub_file: "mivolo_v2/model.safetensors" } },
+  ...[
+    ["config.json", "aa273722873361e4e77b0cea20d02311eb5bf39e521d8a09c66a5365d4ec4e9c", 924],
+    ["configuration_mivolo.py", "57f3d4192625d1d1d73c60ba8777de24a1a868455e90e889e68eeb84c4b14ff9", 1462],
+    ["modeling_mivolo.py", "051b3b83cc1829d1d646dde2a0d65b73847afb34841c27cf61dfbdd79c7c8f4b", 5255],
+    ["mivolo_image_processor.py", "2e553f2b7f80223061f957e6d0ad6df009d5c5904b81836777701dce622d6311", 1513],
+    ["preprocessor_config.json", "e89b04cf5516faf28a434f5ee098281ef5d0e52c942b5d85b240bf89be32c567", 96],
+  ].map(([file, sha, bytes]) => ({ id: `mivolo-v2-${String(file).replaceAll(".", "-")}`, role: "image" as const, component: "faceAttributes", repo: "iitolstykh/mivolo_v2", license: "Apache-2.0", revision: FACE_REV, engine: "face-attributes", sizing: { profile: "p16", quantization: "fp32" }, download: { url: FACE_HF + file, sha256: sha as string, approx_bytes: bytes as number, hub_file: `mivolo_v2/${file}` } })),
+  { id: "fairface-resnet34", role: "image", component: "faceAttributes", repo: "FairFace", license: "MIT", revision: "11y0Wi3YQf21a_VcspUV4FwqzhMcfaVAB", engine: "face-attributes", sizing: { profile: "p16", quantization: "fp32" }, download: { url: "https://drive.google.com/uc?id=11y0Wi3YQf21a_VcspUV4FwqzhMcfaVAB", sha256: "37f2e74c0e7da196f8edd7dae0c88cffdbef7923beebebcc27381f0ad0fdb2c1", approx_bytes: 85283042 } },
+];
+
 // The `tts` pins (STACK-94c): Pocket TTS's own files at the revisions
 // its config names, the ungated repository (the gated twin is fetched
 // by the engine itself when a token is set). Each is placed in the
@@ -1244,7 +1260,7 @@ export const STACK_WAKEWORD_MODELS: CatalogModelLike[] = [
 
 // Every pinned model this build ships, by role. The Catalog's signed
 // index replaces this list as the source at STACK-97's model half.
-export const STACK_MODELS: CatalogModelLike[] = [STACK_CHAT_8B_MODEL, STACK_CHAT_QWEN4_HERETIC_MODEL, STACK_CHAT_QWEN4_HERETIC_DRAFT, STACK_RERANK_MODEL, STACK_JUDGE_MODEL, STACK_STT_MODEL, STACK_STT_PARAKEET_V2_MODEL, STACK_STT_PARAKEET_V3_MODEL, STACK_VAD_MODEL, STACK_DIARIZATION_SEGMENTATION_MODEL, STACK_DIARIZATION_EMBEDDING_MODEL, STACK_SOUND_TAGGING_MODEL, STACK_ENDPOINT_MODEL, STACK_TTS_MODEL, STACK_TTS_TOKENIZER, STACK_TTS_VOICE, STACK_TTS_CHATTERBOX_MODEL, ...STACK_TTS_CHATTERBOX_PARTS, STACK_RECORDED_SPEECH_MODEL, STACK_DEREVERB_MODEL, STACK_IMAGE_MODEL, ...STACK_IMAGE_TOOL_MODELS, ...STACK_LIVEPORTRAIT_MODELS, ...STACK_IMAGE_ENGINE_MODELS, ...STACK_IMAGE_H3_MODELS, ...STACK_IMAGE_RESTORE_MODELS, ...STACK_VIDEO_MODELS, ...STACK_VIDEO_MASK_MODELS, ...STACK_VIDEO_LTX25_MODELS, ...STACK_VIDEO_LTX25_MAX_MODELS, ...STACK_MUSIC_MODELS, ...STACK_MUSIC_YUE2_MODELS, STACK_MUSIC_WHISPER, ...STACK_MUSIC_XL_MODELS, ...STACK_MUSIC_MAX_MODELS, ...STACK_STEMS_MODELS, ...STACK_ALIGN_MODELS, ...STACK_SFX_MODELS, ...STACK_VOICE_CONVERT_MODELS, STACK_EMBED_MODEL, STACK_VISION_MODEL, STACK_VISION_PROJECTOR, STACK_CHAT_VL_8B_MODEL, STACK_CHAT_VL_8B_PROJECTOR, ...STACK_WAKEWORD_MODELS, ...STACK_TTS_VOXCPM2_MODELS, ...STACK_TTS_HIGGS3_MODELS, ...STACK_TTS_VOXCPM2_STT_MODELS, STACK_SPONSORSIEVE_MODEL];
+export const STACK_MODELS: CatalogModelLike[] = [STACK_CHAT_8B_MODEL, STACK_CHAT_QWEN4_HERETIC_MODEL, STACK_CHAT_QWEN4_HERETIC_DRAFT, STACK_RERANK_MODEL, STACK_JUDGE_MODEL, STACK_STT_MODEL, STACK_STT_PARAKEET_V2_MODEL, STACK_STT_PARAKEET_V3_MODEL, STACK_VAD_MODEL, STACK_DIARIZATION_SEGMENTATION_MODEL, STACK_DIARIZATION_EMBEDDING_MODEL, STACK_SOUND_TAGGING_MODEL, STACK_ENDPOINT_MODEL, ...STACK_FACE_ATTRIBUTES_MODELS, STACK_TTS_MODEL, STACK_TTS_TOKENIZER, STACK_TTS_VOICE, STACK_TTS_CHATTERBOX_MODEL, ...STACK_TTS_CHATTERBOX_PARTS, STACK_RECORDED_SPEECH_MODEL, STACK_DEREVERB_MODEL, STACK_IMAGE_MODEL, ...STACK_IMAGE_TOOL_MODELS, ...STACK_LIVEPORTRAIT_MODELS, ...STACK_IMAGE_ENGINE_MODELS, ...STACK_IMAGE_H3_MODELS, ...STACK_IMAGE_RESTORE_MODELS, ...STACK_VIDEO_MODELS, ...STACK_VIDEO_MASK_MODELS, ...STACK_VIDEO_LTX25_MODELS, ...STACK_VIDEO_LTX25_MAX_MODELS, ...STACK_MUSIC_MODELS, ...STACK_MUSIC_YUE2_MODELS, STACK_MUSIC_WHISPER, ...STACK_MUSIC_XL_MODELS, ...STACK_MUSIC_MAX_MODELS, ...STACK_STEMS_MODELS, ...STACK_ALIGN_MODELS, ...STACK_SFX_MODELS, ...STACK_VOICE_CONVERT_MODELS, STACK_EMBED_MODEL, STACK_VISION_MODEL, STACK_VISION_PROJECTOR, STACK_CHAT_VL_8B_MODEL, STACK_CHAT_VL_8B_PROJECTOR, ...STACK_WAKEWORD_MODELS, ...STACK_TTS_VOXCPM2_MODELS, ...STACK_TTS_HIGGS3_MODELS, ...STACK_TTS_VOXCPM2_STT_MODELS, STACK_SPONSORSIEVE_MODEL];
 
 // Engines and models named in dev.md or the backlog for a role but not
 // pinned yet: the components inventory lists them as candidates, so a
