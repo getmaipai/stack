@@ -576,7 +576,7 @@ are never copied. Nothing migrates Home until STACK-16.
   under the data directory. Kept.
 - [x] **STACK-95 (S): the systemd user unit.**
   `backend/src/service/systemd.ts` (the `Type=notify` unit with
-  `Restart=on-failure`, `WatchdogSec=30`, `StartLimitBurst=5`, logs
+  `Restart=always`, `WatchdogSec=30`, `StartLimitBurst=5`, logs
   under the data directory; install, start, stop, status, uninstall
   through `systemctl --user`), `service/notify.ts` (`READY=1`,
   `WATCHDOG=1`, `STOPPING=1` to `$NOTIFY_SOCKET` over an `AF_UNIX`

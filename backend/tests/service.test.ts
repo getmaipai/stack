@@ -29,7 +29,7 @@ test("renders the launchd settings and starts the temporary agent", () => {
   const plist = renderLaunchdPlist(binary, data);
   expect(plist).toContain("<key>Program</key><string>/Users/test/.maipai/stack/bin/maipai-stack</string>");
   expect(plist).toContain("<key>RunAtLoad</key><true/>");
-  expect(plist).toContain("<key>KeepAlive</key><dict><key>SuccessfulExit</key><false/></dict>");
+  expect(plist).toContain("<key>KeepAlive</key><true/>");
   expect(plist).toContain("<key>ThrottleInterval</key><integer>30</integer>");
   expect(plist).toContain(`<key>StandardOutPath</key><string>${data}/logs/stack.log</string>`);
   expect(plist).toContain(`<key>StandardErrorPath</key><string>${data}/logs/stack.error.log</string>`);

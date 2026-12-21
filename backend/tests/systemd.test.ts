@@ -27,7 +27,7 @@ afterAll(() => {
 test("renders the unit the services standard names and drives systemctl --user through install, start, stop and uninstall", () => {
   const binary = "/home/marlow/.maipai/stack/bin/maipai-stack";
   const unit = renderSystemdUnit(binary, data);
-  for (const line of ["Type=notify", `ExecStart="${binary}" serve`, "Restart=on-failure", "WatchdogSec=30", "StartLimitBurst=5", "StartLimitIntervalSec=300", `Environment="STACK_DATA_DIR=${data}"`, "Environment=PORT=8771", `StandardOutput=append:${data}/logs/stack.log`, `StandardError=append:${data}/logs/stack.error.log`, "WantedBy=default.target"]) expect(unit).toContain(line);
+  for (const line of ["Type=notify", `ExecStart="${binary}" serve`, "Restart=always", "WatchdogSec=30", "StartLimitBurst=5", "StartLimitIntervalSec=300", `Environment="STACK_DATA_DIR=${data}"`, "Environment=PORT=8771", `StandardOutput=append:${data}/logs/stack.log`, `StandardError=append:${data}/logs/stack.error.log`, "WantedBy=default.target"]) expect(unit).toContain(line);
   expect(installSystemdService(binary)).toBe(join(home, ".config/systemd/user/maipai-stack-test.service"));
   expect(readFileSync(systemdUnitPath(), "utf8")).toBe(unit);
   expect(existsSync(join(data, "logs"))).toBe(true);

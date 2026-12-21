@@ -53,10 +53,12 @@ export function descendantsOf(root: number, table: ProcessRow[]): number[] {
 
 /** `root` first, then its descendants. */
 export function processTree(root: number, table: ProcessRow[] = listProcessTable()): number[] {
+  if (!Number.isInteger(root) || root <= 1) return [];
   return [root, ...descendantsOf(root, table)];
 }
 
 export function isAlive(pid: number): boolean {
+  if (!Number.isInteger(pid) || pid <= 1) return false;
   try { process.kill(pid, 0); return true; } catch (error) { return (error as NodeJS.ErrnoException).code === "EPERM"; }
 }
 
@@ -73,7 +75,7 @@ export function startTimeOf(pid: number): string {
 }
 
 export function signalAll(pids: readonly number[], signal: NodeJS.Signals): void {
-  for (const pid of pids) { try { process.kill(pid, signal); } catch { /* gone */ } }
+  for (const pid of pids) { if (!Number.isInteger(pid) || pid <= 1) continue; try { process.kill(pid, signal); } catch { /* gone */ } }
 }
 
 /** A snapshot of a tree that remembers each member's command, so a later cleanup signals only processes that are still the ones it saw (a reused pid is left alone). */
@@ -84,6 +86,7 @@ export class TreeSnapshot {
 
   /** Adds every member of the tree as it is now; members that are gone stay remembered until cleaned. */
   refresh(table: ProcessRow[] = listProcessTable()): number[] {
+    if (!Number.isInteger(this.root) || this.root <= 1) return [];
     const pids = processTree(this.root, table);
     for (const pid of pids) if (!this.members.has(pid)) this.members.set(pid, commandLineOf(pid));
     return pids;
@@ -91,6 +94,7 @@ export class TreeSnapshot {
 
   /** Every remembered member that is still the same process, children before the root. */
   alive(): number[] {
+    if (!Number.isInteger(this.root) || this.root <= 1) return [];
     return [...this.members].filter(([pid, command]) => command !== "" && isAlive(pid) && commandLineOf(pid) === command).map(([pid]) => pid).reverse();
   }
 

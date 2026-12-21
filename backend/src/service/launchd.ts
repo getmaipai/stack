@@ -37,7 +37,7 @@ export function renderLaunchdPlist(binaryPath: string, dataDirectory = serviceDa
   <key>ProgramArguments</key>
   <array><string>${xml(binaryPath)}</string><string>serve</string></array>
   <key>RunAtLoad</key><true/>
-  <key>KeepAlive</key><dict><key>SuccessfulExit</key><false/></dict>
+  <key>KeepAlive</key><true/>
   <key>ThrottleInterval</key><integer>30</integer>
   <!-- Interactive: the system never throttles the engines like a background agent (App Nap, timer coalescing). -->
   <key>ProcessType</key><string>Interactive</string>

@@ -57,6 +57,7 @@ describe("adaptive voice delivery", () => {
     const { g, load } = make();
     load.v = 0.9;
     const header = new Uint8Array(44);
+    header.set(new TextEncoder().encode("RIFF"), 0); header.set(new TextEncoder().encode("WAVE"), 8); header.set(new TextEncoder().encode("fmt "), 12);
     const view = new DataView(header.buffer);
     view.setUint16(22, 1, true); view.setUint32(24, 1000, true); view.setUint16(34, 16, true);
     const audio = new Uint8Array(2000).fill(7);
@@ -65,5 +66,12 @@ describe("adaptive voice delivery", () => {
     expect(out.byteLength).toBe(44 + 600 + 2000);
     expect(out[44]).toBe(0);
     expect(out[644]).toBe(7);
+  });
+  test("malformed WAV metadata passes through without allocating pre-roll", async () => {
+    const { g, load } = make(); load.v = 0.9;
+    const body = new Uint8Array(44); new DataView(body.buffer).setUint32(24, 0xffff_ffff, true);
+    const src = new ReadableStream<Uint8Array>({ start(c) { c.enqueue(body); c.close(); } });
+    const out = new Uint8Array(await new Response(deliverSpeech(src, g, 300)).arrayBuffer());
+    expect(out).toEqual(body);
   });
 });

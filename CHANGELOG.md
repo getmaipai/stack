@@ -9,6 +9,9 @@ is published yet. This file tracks what either picks up.
 
 ## [Unreleased]
 
+### Fixed
+- Keep the Stack service running after a clean exit with launchd `KeepAlive` and systemd `Restart=always`; intentional stops still use the service manager's stop operation. Guarded invalid process IDs so missing child PIDs cannot signal a process group or the whole user session. Log daemon termination signals and pass through malformed WAV bodies without allocating oversized silence. This also repairs the 2026-12-21 test-run incident where `process.kill(-1, "SIGTERM")` stopped the engine service and desktop.
+
 ### Next release
 **Higgs voice engine (2026-12-20).** `stack.voice.engine` accepts `higgs-v3`: Higgs Audio v3 TTS 4B copies a voice from a recording and its words (`voice_text`, required), in its own torch environment, installed from an optional disk row (about 10 GB). The built-in voice entry gains an additive `clips` flag so Home offers recording voices beside any engine that can speak them. See docs/dev/higgs-voice.md.
 

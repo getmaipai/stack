@@ -78,8 +78,10 @@ export class DeliveryGovernor {
 /** Format of a streamed WAV: its header is 44 bytes with a placeholder data size. */
 export function wavFormat(header: Uint8Array): { bytesPerSecond: number } | null {
   if (header.byteLength < 44) return null;
+  if (String.fromCharCode(...header.subarray(0, 4)) !== "RIFF" || String.fromCharCode(...header.subarray(8, 12)) !== "WAVE" || String.fromCharCode(...header.subarray(12, 16)) !== "fmt ") return null;
   const view = new DataView(header.buffer, header.byteOffset, header.byteLength);
   const rate = view.getUint32(24, true), channels = view.getUint16(22, true), bits = view.getUint16(34, true);
+  if (rate < 1 || rate > 384_000 || channels < 1 || channels > 32 || ![8, 16, 24, 32].includes(bits)) return null;
   const bytesPerSecond = rate * channels * (bits / 8);
   return bytesPerSecond > 0 ? { bytesPerSecond } : null;
 }

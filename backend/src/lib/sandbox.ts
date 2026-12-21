@@ -204,7 +204,7 @@ export const realStreamer: ContainerStreamer = async function* (args, signal) {
   child.stdout.on("data", decoder("stdout")); child.stderr.on("data", decoder("stderr"));
   child.on("error", (error) => { push({ stream: "stderr", text: error.message }); push({ exit: 127 }); done = true; });
   child.on("close", (code, sig) => { if (!done) { push({ exit: code ?? (sig ? 137 : 1) }); done = true; } });
-  const kill = () => { try { if (child.pid) process.kill(-child.pid, "SIGKILL"); } catch { try { child.kill("SIGKILL"); } catch { /* already gone */ } } };
+  const kill = () => { try { if (Number.isInteger(child.pid) && child.pid! > 1) process.kill(-child.pid!, "SIGKILL"); } catch { try { child.kill("SIGKILL"); } catch { /* already gone */ } } };
   if (signal.aborted) kill(); else signal.addEventListener("abort", kill, { once: true });
   try {
     for (;;) {

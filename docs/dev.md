@@ -160,9 +160,9 @@ serving the API on one loopback port (default 8770, configurable
 through the settings declaration). Loopback is the only authentication:
 `Bun.serve` binds `127.0.0.1` and nothing else; there is no LAN
 setting. It runs under launchd on macOS (`com.maipai.stack`:
-`RunAtLoad`, `KeepAlive { SuccessfulExit: false }`, `ThrottleInterval
+`RunAtLoad`, `KeepAlive true`, `ThrottleInterval
 30`) and under `systemd --user` on Linux (`maipai-stack.service`:
-`Type=notify`, `Restart=on-failure`, `WatchdogSec=30`,
+`Type=notify`, `Restart=always`, `WatchdogSec=30`,
 `StartLimitBurst=5` in 300 s, the daemon sending `READY=1`,
 `WATCHDOG=1` at half the announced interval and `STOPPING=1` to
 `$NOTIFY_SOCKET` itself over an `AF_UNIX` datagram through `bun:ffi`,

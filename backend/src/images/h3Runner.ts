@@ -166,7 +166,7 @@ export const defaultH3Deps: H3Deps = {
     let text: Promise<string> | null = null;
     return { pid: child.pid, exited: child.exited, stderr: () => text ??= (async () => { let out = ""; for await (const chunk of child.stderr as unknown as AsyncIterable<Uint8Array>) { if (out.length < STDERR_LIMIT) out += new TextDecoder().decode(chunk); } return out; })().catch(() => "") };
   },
-  killGroup: (pid, signal) => { try { process.kill(-pid, signal); } catch { /* gone */ } },
+  killGroup: (pid, signal) => { if (!Number.isInteger(pid) || pid <= 1) return; try { process.kill(-pid, signal); } catch { /* gone */ } },
   sampleBytes: (pid) => treeMemoryBytes(pid, (member) => getMemoryReader().processMemoryBytes(member)),
   track: (pid) => { const owned = registerOwned("image-h3", new TreeSnapshot(pid)); return { finished: () => owned.finished() }; },
   deadlineMs: () => Number(process.env.H3_IMAGE_DEADLINE_MS ?? 4 * 60_000),

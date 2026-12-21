@@ -274,8 +274,8 @@ async function serve(): Promise<void> {
     process.exitCode = exitCode;
   };
   logger.installFatalErrorHandlers(() => stop(1));
-  process.once("SIGTERM", () => { void stop(0); });
-  process.once("SIGINT", () => { void stop(0); });
+  process.once("SIGTERM", () => { logger.appendLine(JSON.stringify({ event: "stack.stopping", signal: "SIGTERM", at: new Date().toISOString() })); void stop(0); });
+  process.once("SIGINT", () => { logger.appendLine(JSON.stringify({ event: "stack.stopping", signal: "SIGINT", at: new Date().toISOString() })); void stop(0); });
   console.log(`MaiPai Stack listening on http://127.0.0.1:${options.port} (liveness /healthz, explorer /api/docs)`);
   await new Promise<void>((resolve) => {
     const check = setInterval(() => { if (stopping) { clearInterval(check); resolve(); } }, 25);

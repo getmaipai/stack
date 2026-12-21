@@ -104,9 +104,8 @@ remove, ranged downloads), a design section in `dev.md` first.
   versions, release notes, backup-before-update and progress.
 - **Ollama**'s updater polls the vendor hourly with a device id and a
   signed header: the one pattern here not to copy.
-- **Service managers**: launchd `KeepAlive {SuccessfulExit: false}`
-  restarts only on failure and `ThrottleInterval` (default 10 s)
-  stops a spin; systemd `Restart=on-failure`, `WatchdogSec` with
+- **Service managers**: launchd `KeepAlive true` keeps the service up and `ThrottleInterval` (default 10 s)
+  stops a spin; systemd `Restart=always`, `WatchdogSec` with
   `WATCHDOG=1` pings, and `StartLimitBurst` cap a crash loop; the
   readiness and watchdog protocol is a plain datagram to
   `$NOTIFY_SOCKET`, implementable without libsystemd (sd_notify(3),
@@ -139,9 +138,9 @@ remove, ranged downloads), a design section in `dev.md` first.
    count, one card per item, plain title, why, one Fix or Learn more,
    Ignore as the only other control.
 3. **Three watchdog layers, none of them a second daemon.** The
-   service manager restarts on failure only, throttled (launchd
-   `KeepAlive {SuccessfulExit: false}`, `ThrottleInterval 30`; systemd
-   `Restart=on-failure`, `WatchdogSec=30`, `StartLimitBurst=5`; Windows
+   service manager keeps the service up, throttled (launchd
+   `KeepAlive true`, `ThrottleInterval 30`; systemd
+   `Restart=always`, `WatchdogSec=30`, `StartLimitBurst=5`; Windows
    restart twice then stop, reset after an hour). The daemon exits 0
    on a deliberate stop and non-zero on failure, pings `WATCHDOG=1`
    itself over `NOTIFY_SOCKET`, restarts engine children with backoff,

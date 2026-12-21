@@ -1,5 +1,5 @@
 // The Linux service: a `systemd --user` unit with the restart policy the
-// org SERVICES.md table names (Restart=on-failure, WatchdogSec=30,
+// org SERVICES.md table names (Restart=always, WatchdogSec=30,
 // StartLimitBurst=5), logs under the data directory, the same commands
 // as launchd.ts. The daemon answers the watchdog itself (notify.ts).
 import { existsSync, mkdirSync, unlinkSync, writeFileSync } from "@/lib/fs";
@@ -44,7 +44,7 @@ Type=notify
 NotifyAccess=main
 ExecStart=${quote(binaryPath)} serve
 Environment=${quote(`STACK_DATA_DIR=${dataDirectory}`)}
-${port}${bunBin}Restart=on-failure
+${port}${bunBin}Restart=always
 RestartSec=5
 WatchdogSec=30
 StandardOutput=append:${join(logs, "stack.log").replaceAll("%", "%%")}
