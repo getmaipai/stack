@@ -5,9 +5,11 @@ import json
 import sys
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
 WIDTHS = (32, 48, 64, 96, 160)
 ATTRIBUTES = ("age", "gender", "race", "expression")
-RESULTS = Path(__file__).resolve().parents[5] / "data-scratch/face-attributes/RESULTS.md"
+RESULTS = Path(__file__).resolve().parents[4] / "data-scratch/face-attributes/RESULTS.md"
 WEIGHTS = Path.home() / "scratch/maipai-weights/face-attributes"
 
 
@@ -29,13 +31,14 @@ def race_threshold(scores, labels, target_precision=0.85):
     """Highest coverage threshold meeting target precision; returns threshold and coverage."""
     if len(scores) != len(labels) or not scores:
         return None, 0.0
-    best = (None, 0.0)
-    for threshold in sorted(set(scores)):
-        selected = [label for score, label in zip(scores, labels) if score >= threshold]
-        coverage = len(selected) / len(labels)
-        precision = sum(bool(label) for label in selected) / len(selected)
-        if precision >= target_precision and coverage > best[1]:
-            best = (threshold, coverage)
+    ordered = sorted(zip(scores, labels), key=lambda pair: -pair[0])
+    best, correct = (None, 0.0), 0
+    for count, (score, label) in enumerate(ordered, 1):
+        correct += bool(label)
+        if count < len(ordered) and ordered[count][0] == score:
+            continue
+        if correct / count >= target_precision:
+            best = (score, count / len(ordered))
     return best
 
 
@@ -63,16 +66,23 @@ def verdicts(metrics):
 
 
 def verify_results(results):
-    return any(all(bool(results.get(attr, {}).get(width, False)) for attr in ATTRIBUTES)
-               for width in WIDTHS)
+    def passed(attr, width):
+        row = results.get(attr, {})
+        return bool(row.get(width, row.get(str(width), False)))  # JSON keys are strings
+
+    return any(all(passed(attr, width) for attr in ATTRIBUTES) for width in WIDTHS)
 
 
 def download_models():
-    raise RuntimeError("needs network and models: run on the Studio")
+    """Fetch every pinned model and dataset file and check its sha256."""
+    import assets
+    return assets.fetch_all(WEIGHTS)
 
 
 def score_datasets(models):
-    raise RuntimeError("needs network and models: run on the Studio")
+    """Return (verdicts, report text, extra JSON) for the fetched assets."""
+    import adapters
+    return adapters.score(WEIGHTS, models, sys.modules[__name__])
 
 
 def run_benchmark():
@@ -103,14 +113,14 @@ def main(argv=None):
             return 1
         return 0 if verify_results(data) else 1
     try:
-        scores = run_benchmark()
+        scores, details, extra = run_benchmark()
     except Exception as exc:
         print(f"Benchmark stopped: {exc}", file=sys.stderr)
         return 2
-    text = render(scores)
+    text = render(scores, details)
     args.results.parent.mkdir(parents=True, exist_ok=True)
     args.results.write_text(text)
-    args.results.with_suffix(".json").write_text(json.dumps(scores, indent=2) + "\n")
+    args.results.with_suffix(".json").write_text(json.dumps({**scores, **extra}, indent=2) + "\n")
     print(text, end="")
     return 0 if verify_results(scores) else 1
 

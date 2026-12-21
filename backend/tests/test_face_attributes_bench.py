@@ -1,4 +1,5 @@
 import importlib.util
+import json
 import tempfile
 import unittest
 from pathlib import Path
@@ -46,6 +47,15 @@ class VerifyResultsTest(unittest.TestCase):
         for name, width in zip(module.ATTRIBUTES, module.WIDTHS):
             rows[name][width] = True
         self.assertFalse(module.verify_results(rows))
+
+    def test_recorded_json_with_string_widths_passes(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "RESULTS.md"
+            path.with_suffix(".json").write_text(json.dumps({name: {64: True} for name in module.ATTRIBUTES}))
+            self.assertEqual(module.main(["--verify", "--results", str(path)]), 0)
+
+    def test_default_results_are_in_the_stack_checkout(self):
+        self.assertEqual(module.RESULTS.parents[2], Path(__file__).parents[2])
 
     def test_missing_file_exits_one(self):
         with tempfile.TemporaryDirectory() as directory:

@@ -1,7 +1,14 @@
+# Python 3.12. The MiVOLO library itself is cloned at a pinned commit by run.py, not installed.
 numpy>=1.26
-Pillow>=10.0
-torch>=2.2
-transformers>=4.40
-datasets>=2.19
-scikit-learn>=1.4
-emotiefflib>=1.0
+pillow>=10.0
+torch==2.5.1
+torchvision==0.20.1
+transformers==4.51.0
+accelerate==1.8.1
+timm==0.8.13.dev0
+scipy>=1.11
+opencv-python-headless>=4.10
+onnxruntime>=1.17
+pyarrow>=16
+huggingface_hub
+gdown>=5
