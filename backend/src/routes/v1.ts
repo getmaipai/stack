@@ -34,6 +34,8 @@ import { TokenCountRequest, TokenCountResponse } from "@maipai/spec/stack/ts/tok
 import { SttEndpointResponse } from "@maipai/spec/stack/ts/stt-endpoint-response.js";
 import { EndpointModelMissingError, scoreEndpoint } from "@/speech/endpoint";
 import { deliverSpeech } from "@/lib/ttsDelivery";
+import { convertSpeech, logConversionFallback, voiceConversionInstalled } from "@/speech/voiceConversion";
+import { privateHost } from "@/speech/voices";
 import { ttsDelivery, ttsDeliveryConfig } from "@/lib/ttsDeliveryState";
 import { WaveFormatError } from "@/speech/audio";
 import { SOUND_EVENTS_MAX_DURATION_SECONDS, SOUND_EVENTS_PATH, SPEAKER_EMBEDDING_PATH, VOICE_TONE_PATH } from "@/speech/server";
@@ -62,6 +64,11 @@ const VoiceToneResponseSchema = z.object({ cues: z.array(z.object({ cue: z.enum(
 const SpeechFormSchema = z.object({
   text: z.string().min(1),
   voice_url: z.string().min(1).optional(),
+  conversion_url: z.string().min(1).optional().openapi({ description: "Household-hosted trained voice model (.pth) for conversion after the selected TTS engine speaks." }),
+  conversion_index_url: z.string().min(1).optional().openapi({ description: "Optional household-hosted RVC index file." }),
+  conversion_index_rate: z.coerce.number().min(0).max(1).default(0.5),
+  conversion_protect: z.coerce.number().min(0).max(0.5).default(0.33),
+  conversion_pitch: z.coerce.number().int().min(-24).max(24).default(0),
   /** VOICES-02: the voice's own sampling temperature (0.1 to 2.0) and pitch offset in semitones (-12 to 12); the Chatterbox engine only. */
   temperature: z.coerce.number().optional(),
   pitch_semitones: z.coerce.number().optional(),
@@ -460,8 +467,27 @@ v1Routes.openapi(speechRoute, async (c) => {
     try { spoken = await speakRole(resolution.role, speechForm(form.text, voice, pocket || !voice ? {} : { temperature: form.temperature, pitch_semitones: form.pitch_semitones, ...(clipWords && form.voice_text ? { voice_text: form.voice_text } : {}) }), controller.signal); } catch (error) { end(); throw error; }
     for (const [name, value] of Object.entries(spoken.headers)) c.header(name, value);
     if (!spoken.body) { end(); return new Response(JSON.stringify({ error: spoken.status === 499 ? "Request cancelled" : spoken.status === 504 ? "The engine timed out." : "The engine did not answer." }), { status: spoken.status, headers: { ...spoken.headers, "content-type": "application/json" } }); }
-    const delivered = deliverSpeech(spoken.body, ttsDelivery, ttsDeliveryConfig().prerollMs);
-    return new Response(endWithStream(delivered, end), { status: spoken.status, headers: { ...spoken.headers, "content-type": spoken.contentType ?? "audio/wav", "cache-control": "no-cache" } });
+    let conversionStatus: "applied" | "failed" | "unavailable" | undefined;
+    let fallbackAudio: Uint8Array | null = null;
+    if (form.conversion_url) {
+      const validLocal = (value: string): boolean => { try { const url = new URL(value); return /^https?:$/.test(url.protocol) && privateHost(url.hostname); } catch { return false; } };
+      if (!voiceConversionInstalled() || !validLocal(form.conversion_url) || (form.conversion_index_url && !validLocal(form.conversion_index_url))) {
+        conversionStatus = "unavailable"; logConversionFallback("unavailable");
+      } else {
+        try {
+          const audio = new Uint8Array(await new Response(spoken.body).arrayBuffer());
+          fallbackAudio = audio;
+          const converted = await convertSpeech(audio, form.conversion_url, { indexUrl: form.conversion_index_url, indexRate: form.conversion_index_rate, protect: form.conversion_protect, pitch: form.conversion_pitch }, controller.signal);
+          end();
+          return new Response(converted, { status: spoken.status, headers: { ...spoken.headers, "x-maipai-conversion": "applied", "content-type": spoken.contentType ?? "audio/wav", "cache-control": "no-cache" } });
+        } catch {
+          conversionStatus = "failed"; logConversionFallback("failed");
+        }
+      }
+    }
+    const fallbackBody = fallbackAudio ? new Response(fallbackAudio).body! : spoken.body;
+    const delivered = deliverSpeech(fallbackBody, ttsDelivery, ttsDeliveryConfig().prerollMs);
+    return new Response(endWithStream(delivered, end), { status: spoken.status, headers: { ...spoken.headers, ...(conversionStatus ? { "x-maipai-conversion": conversionStatus } : {}), "content-type": spoken.contentType ?? "audio/wav", "cache-control": "no-cache" } });
   } catch (error) {
     if (error instanceof EngineUnavailableError) { const result = noEngineResponse("tts", error.reason); return jsonReply(c, result.body, result.status, result.headers); }
     if (error instanceof UnverifiedModelError) return jsonReply(c, { error: error.message, model: error.modelId, reason: "unverified", missing: error.missing }, 409, identityHeaders(null));

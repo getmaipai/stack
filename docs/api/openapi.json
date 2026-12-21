@@ -4772,6 +4772,37 @@
                     "type": "string",
                     "minLength": 1
                   },
+                  "conversion_url": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "Household-hosted trained voice model (.pth) for conversion after the selected TTS engine speaks."
+                  },
+                  "conversion_index_url": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "Optional household-hosted RVC index file."
+                  },
+                  "conversion_index_rate": {
+                    "type": "number",
+                    "nullable": true,
+                    "minimum": 0,
+                    "maximum": 1,
+                    "default": 0.5
+                  },
+                  "conversion_protect": {
+                    "type": "number",
+                    "nullable": true,
+                    "minimum": 0,
+                    "maximum": 0.5,
+                    "default": 0.33
+                  },
+                  "conversion_pitch": {
+                    "type": "integer",
+                    "nullable": true,
+                    "minimum": -24,
+                    "maximum": 24,
+                    "default": 0
+                  },
                   "temperature": {
                     "type": "number",
                     "nullable": true
@@ -62915,6 +62946,9 @@
                             "minLength": 1
                           },
                           "clips": {
+                            "type": "boolean"
+                          },
+                          "converts": {
                             "type": "boolean"
                           },
                           "tts": {

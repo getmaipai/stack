@@ -6,25 +6,25 @@
   "installer": {
     "p16.required_free_bytes": 49212854796,
     "p16.minimum_required_free_bytes": 12033272637,
-    "p16.everything_required_free_bytes": 69684873393,
+    "p16.everything_required_free_bytes": 71574887282,
     "p16.needed_bytes": 41805018799,
     "p16.home_required_free_bytes": 3176323277,
     "p16.ai_required_free_bytes": 46036531519,
     "p32.required_free_bytes": 52209591103,
     "p32.minimum_required_free_bytes": 15030008945,
-    "p32.everything_required_free_bytes": 84382292608,
+    "p32.everything_required_free_bytes": 86272306497,
     "p32.needed_bytes": 44302299055,
     "p32.home_required_free_bytes": 3176323277,
     "p32.ai_required_free_bytes": 49033267826,
     "p64.required_free_bytes": 171001498367,
     "p64.minimum_required_free_bytes": 37445360338,
-    "p64.everything_required_free_bytes": 284388341628,
+    "p64.everything_required_free_bytes": 286278355517,
     "p64.needed_bytes": 143645471051,
     "p64.home_required_free_bytes": 3176323277,
     "p64.ai_required_free_bytes": 167825175091,
     "p128.required_free_bytes": 221620553158,
     "p128.minimum_required_free_bytes": 89032981518,
-    "p128.everything_required_free_bytes": 665297133170,
+    "p128.everything_required_free_bytes": 667187147059,
     "p128.needed_bytes": 185740224182,
     "p128.home_required_free_bytes": 3176323277,
     "p128.ai_required_free_bytes": 218444229881
@@ -132,6 +132,30 @@
           ],
           "engines": [
             "engine:voice",
+            "engine:python"
+          ],
+          "installed": false,
+          "basis": "pins",
+          "feature": "voice",
+          "minors_only": false
+        },
+        {
+          "id": "voice-conversion",
+          "label": "Speech converter",
+          "note": "Changes rendered speech into a trained voice after any TTS engine speaks.",
+          "kind": "model",
+          "need": "optional",
+          "selectable": true,
+          "download_bytes": 559528605,
+          "installed_bytes": 559528605,
+          "peak_temp_bytes": 0,
+          "model_ids": [
+            "voice-conversion",
+            "voice-conversion-contentvec",
+            "voice-conversion-contentvec-config"
+          ],
+          "engines": [
+            "engine:voice-conversion",
             "engine:python"
           ],
           "installed": false,
@@ -532,6 +556,23 @@
           "minors_only": false
         },
         {
+          "id": "engine:voice-conversion",
+          "label": "Speech conversion tools",
+          "note": "What speech conversion runs on.",
+          "kind": "engine",
+          "need": "required",
+          "selectable": false,
+          "download_bytes": 18579563,
+          "installed_bytes": 1000000000,
+          "peak_temp_bytes": 18579563,
+          "model_ids": [],
+          "engines": [],
+          "installed": false,
+          "basis": "estimated from pinned uv environment",
+          "feature": null,
+          "minors_only": false
+        },
+        {
           "id": "engine:image-tools",
           "label": "Picture editing engine tools",
           "note": "What removing a background, erasing and enlarging run on.",
@@ -649,11 +690,11 @@
         "required_free_bytes": 12033272637
       },
       "everything": {
-        "download_bytes": 44454189628,
-        "installed_bytes": 50067257634,
-        "peak_temp_bytes": 9604164232,
-        "needed_bytes": 59671421866,
-        "required_free_bytes": 69684873393
+        "download_bytes": 45032297796,
+        "installed_bytes": 51626786239,
+        "peak_temp_bytes": 9622743795,
+        "needed_bytes": 61249530034,
+        "required_free_bytes": 71574887282
       },
       "measured_on": "2026-10-17",
       "default_selected": [
@@ -821,6 +862,30 @@
           ],
           "engines": [
             "engine:voice-voxcpm2",
+            "engine:python"
+          ],
+          "installed": false,
+          "basis": "pins",
+          "feature": "voice",
+          "minors_only": false
+        },
+        {
+          "id": "voice-conversion",
+          "label": "Speech converter",
+          "note": "Changes rendered speech into a trained voice after any TTS engine speaks.",
+          "kind": "model",
+          "need": "optional",
+          "selectable": true,
+          "download_bytes": 559528605,
+          "installed_bytes": 559528605,
+          "peak_temp_bytes": 0,
+          "model_ids": [
+            "voice-conversion",
+            "voice-conversion-contentvec",
+            "voice-conversion-contentvec-config"
+          ],
+          "engines": [
+            "engine:voice-conversion",
             "engine:python"
           ],
           "installed": false,
@@ -1260,6 +1325,23 @@
           "minors_only": false
         },
         {
+          "id": "engine:voice-conversion",
+          "label": "Speech conversion tools",
+          "note": "What speech conversion runs on.",
+          "kind": "engine",
+          "need": "required",
+          "selectable": false,
+          "download_bytes": 18579563,
+          "installed_bytes": 1000000000,
+          "peak_temp_bytes": 18579563,
+          "model_ids": [],
+          "engines": [],
+          "installed": false,
+          "basis": "estimated from pinned uv environment",
+          "feature": null,
+          "minors_only": false
+        },
+        {
           "id": "engine:image-tools",
           "label": "Picture editing engine tools",
           "note": "What removing a background, erasing and enlarging run on.",
@@ -1394,11 +1476,11 @@
         "required_free_bytes": 15030008945
       },
       "everything": {
-        "download_bytes": 55712125050,
-        "installed_bytes": 61901936757,
-        "peak_temp_bytes": 10099968499,
-        "needed_bytes": 72001905256,
-        "required_free_bytes": 84382292608
+        "download_bytes": 56290233218,
+        "installed_bytes": 63461465362,
+        "peak_temp_bytes": 10118548062,
+        "needed_bytes": 73580013424,
+        "required_free_bytes": 86272306497
       },
       "measured_on": "2026-10-17",
       "default_selected": [
@@ -1678,6 +1760,30 @@
           ],
           "engines": [
             "engine:voice-higgs3",
+            "engine:python"
+          ],
+          "installed": false,
+          "basis": "pins",
+          "feature": "voice",
+          "minors_only": false
+        },
+        {
+          "id": "voice-conversion",
+          "label": "Speech converter",
+          "note": "Changes rendered speech into a trained voice after any TTS engine speaks.",
+          "kind": "model",
+          "need": "optional",
+          "selectable": true,
+          "download_bytes": 559528605,
+          "installed_bytes": 559528605,
+          "peak_temp_bytes": 0,
+          "model_ids": [
+            "voice-conversion",
+            "voice-conversion-contentvec",
+            "voice-conversion-contentvec-config"
+          ],
+          "engines": [
+            "engine:voice-conversion",
             "engine:python"
           ],
           "installed": false,
@@ -2401,6 +2507,23 @@
           "minors_only": false
         },
         {
+          "id": "engine:voice-conversion",
+          "label": "Speech conversion tools",
+          "note": "What speech conversion runs on.",
+          "kind": "engine",
+          "need": "required",
+          "selectable": false,
+          "download_bytes": 18579563,
+          "installed_bytes": 1000000000,
+          "peak_temp_bytes": 18579563,
+          "model_ids": [],
+          "engines": [],
+          "installed": false,
+          "basis": "estimated from pinned uv environment",
+          "feature": null,
+          "minors_only": false
+        },
+        {
           "id": "engine:pictures",
           "label": "Picture engine tools",
           "note": "What making pictures runs on.",
@@ -2620,11 +2743,11 @@
         "required_free_bytes": 37445360338
       },
       "everything": {
-        "download_bytes": 216529709047,
-        "installed_bytes": 225378231230,
-        "peak_temp_bytes": 13934464152,
-        "needed_bytes": 239312695382,
-        "required_free_bytes": 284388341628
+        "download_bytes": 217107817215,
+        "installed_bytes": 226937759835,
+        "peak_temp_bytes": 13953043715,
+        "needed_bytes": 240890803550,
+        "required_free_bytes": 286278355517
       },
       "measured_on": "2026-10-17",
       "default_selected": [
@@ -2877,6 +3000,30 @@
           ],
           "engines": [
             "engine:voice-higgs3",
+            "engine:python"
+          ],
+          "installed": false,
+          "basis": "pins",
+          "feature": "voice",
+          "minors_only": false
+        },
+        {
+          "id": "voice-conversion",
+          "label": "Speech converter",
+          "note": "Changes rendered speech into a trained voice after any TTS engine speaks.",
+          "kind": "model",
+          "need": "optional",
+          "selectable": true,
+          "download_bytes": 559528605,
+          "installed_bytes": 559528605,
+          "peak_temp_bytes": 0,
+          "model_ids": [
+            "voice-conversion",
+            "voice-conversion-contentvec",
+            "voice-conversion-contentvec-config"
+          ],
+          "engines": [
+            "engine:voice-conversion",
             "engine:python"
           ],
           "installed": false,
@@ -3771,6 +3918,23 @@
           "minors_only": false
         },
         {
+          "id": "engine:voice-conversion",
+          "label": "Speech conversion tools",
+          "note": "What speech conversion runs on.",
+          "kind": "engine",
+          "need": "required",
+          "selectable": false,
+          "download_bytes": 18579563,
+          "installed_bytes": 1000000000,
+          "peak_temp_bytes": 18579563,
+          "model_ids": [],
+          "engines": [],
+          "installed": false,
+          "basis": "estimated from pinned uv environment",
+          "feature": null,
+          "minors_only": false
+        },
+        {
           "id": "engine:pictures",
           "label": "Picture engine tools",
           "note": "What making pictures runs on.",
@@ -4092,11 +4256,11 @@
         "required_free_bytes": 89032981518
       },
       "everything": {
-        "download_bytes": 531649939685,
-        "installed_bytes": 542108330146,
-        "peak_temp_bytes": 14767136994,
-        "needed_bytes": 556875467140,
-        "required_free_bytes": 665297133170
+        "download_bytes": 532228047853,
+        "installed_bytes": 543667858751,
+        "peak_temp_bytes": 14785716557,
+        "needed_bytes": 558453575308,
+        "required_free_bytes": 667187147059
       },
       "measured_on": "2026-10-17",
       "default_selected": [

@@ -47,5 +47,6 @@
   "ffmpeg": null,
   "search": null,
   "faceAttributes": "vision",
-  "handLandmarks": "vision"
+  "handLandmarks": "vision",
+  "voice-conversion": "voice"
 }

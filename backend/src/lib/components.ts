@@ -32,6 +32,7 @@ import { modelsRootFor } from "@/lib/disks";
 import { bumpStackGeneration } from "@/lib/stackGeneration";
 import { releaseHfFile } from "@/lib/store/hfCache";
 import { engineCurrentPath, engineTagRoot } from "@/lib/store/layout";
+import { STACK_VOICE_CONVERSION_MODELS } from "@/lib/modelCatalog";
 import { selectEngineBinary } from "@/lib/engineCatalog";
 import { splashDraftPossible } from "@/lib/splash";
 import { ensureEngine, engineDir, engineToolPath } from "@/lib/engineInstall";
@@ -62,6 +63,7 @@ import { livePortrait, livePortraitEnvironmentReady, livePortraitRoot } from "@/
 import { ensurePocketTtsEnvironment, pocketTtsInstalled, pocketTtsRoot } from "@/speech/pocketTts";
 import { ensureMlxAudioEnvironment, mlxAudioInstalled, mlxAudioRoot } from "@/speech/mlxAudio";
 import { ensureHiggs3Environment, higgs3Installed, higgs3Root, HIGGS3_RUNTIME_NAME } from "@/speech/higgs3";
+import { ensureVoiceConversionEnvironment, voiceConversionInstalled, VOICE_CONVERSION_NAME } from "@/speech/voiceConversion";
 import { ensureVoxcpm2Environment, voxcpm2Installed, voxcpm2Root, VOXCPM2_RUNTIME_NAME } from "@/speech/voxcpm2";
 import { RECORDED_SPEECH_NAME, ensureRecordedSpeechEnvironment, recordedSpeech, recordedSpeechEnvironmentReady, recordedSpeechRoot } from "@/recordedSpeech/recordedSpeech";
 import { profileRank, templateBehavior } from "@/lib/profileIds";
@@ -239,6 +241,7 @@ const envPocket: EnvDef = { name: "pocket-tts", approxBytes: ENV_BYTES.pocket, r
 const envMlxAudio: EnvDef = { name: "mlx-audio", approxBytes: ENV_BYTES.mlxAudio, root: mlxAudioRoot, ready: mlxAudioInstalled, build: (onPhase, signal) => ensureMlxAudioEnvironment(onPhase, { signal }) };
 const envVoxcpm2: EnvDef = { name: VOXCPM2_RUNTIME_NAME, approxBytes: ENV_BYTES.voxcpm2, root: voxcpm2Root, ready: voxcpm2Installed, build: (onPhase, signal) => ensureVoxcpm2Environment(onPhase, { signal }) };
 const envHiggs3: EnvDef = { name: HIGGS3_RUNTIME_NAME, approxBytes: ENV_BYTES.higgs3, root: higgs3Root, ready: higgs3Installed, build: (onPhase, signal) => ensureHiggs3Environment(onPhase, { signal }) };
+const envVoiceConversion: EnvDef = { name: VOICE_CONVERSION_NAME, approxBytes: engineDownloadBytes(VOICE_CONVERSION_NAME) ?? 1_000_000_000, root: () => engineTagRoot(VOICE_CONVERSION_NAME, "1.0.0"), ready: voiceConversionInstalled, build: (onPhase, signal) => ensureVoiceConversionEnvironment(onPhase, signal) };
 const envRecordedSpeech: EnvDef = { name: RECORDED_SPEECH_NAME, approxBytes: ENV_BYTES.recordedSpeech, root: recordedSpeechRoot, ready: recordedSpeechEnvironmentReady, build: (onPhase, signal) => ensureRecordedSpeechEnvironment(onPhase, signal), stop: () => recordedSpeech.stop() };
 
 function dedupe<T>(items: T[], key: (item: T) => string): T[] { const seen = new Set<string>(); return items.filter((item) => { const k = key(item); if (seen.has(k)) return false; seen.add(k); return true; }); }
@@ -281,6 +284,7 @@ export function componentDefs(): UnitDef[] {
       units.push(unit);
     }
   }
+  units.push({ id: "voice-conversion", label: partLabel("voice-conversion"), summary: partDef("voice-conversion")!.description, ...unitMeta("voice-conversion"), pins: STACK_VOICE_CONVERSION_MODELS, envs: [envVoiceConversion], usedBy: () => ["Converted TTS speech"], busy: () => null });
   // The wake word is three small assets that only work together.
   const wake = STACK_MODELS.filter((pin) => pin.role === "wakeword");
   if (wake.length) units.push({ id: "wakeword", label: partLabel("wakeword"), summary: partDef("wakeword")!.description, ...unitMeta("wakeword"), pins: wake, envs: [], usedBy: () => ["Wake activation on speakers and robots"], busy: () => null });

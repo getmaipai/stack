@@ -28,5 +28,6 @@
   "beats-analysis": { "group": "stems", "role": "music" },
   "soulx-singer-svc": { "group": "stems", "role": "music" },
   "mossformer2-se-48k": { "group": "voice", "role": "tts" },
-  "fish-audio-drama-3-4bit": { "group": "voice", "role": "tts", "tiers": ["p64", "p128"] }
+  "fish-audio-drama-3-4bit": { "group": "voice", "role": "tts", "tiers": ["p64", "p128"] },
+  "voice-conversion": { "group": "voice", "role": "tts" }
 }

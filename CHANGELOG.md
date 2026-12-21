@@ -13,6 +13,8 @@ is published yet. This file tracks what either picks up.
 - Keep the Stack service running after a clean exit with launchd `KeepAlive` and systemd `Restart=always`; intentional stops still use the service manager's stop operation. Guarded invalid process IDs so missing child PIDs cannot signal a process group or the whole user session. Log daemon termination signals and pass through malformed WAV bodies without allocating oversized silence. This also repairs the 2026-12-21 test-run incident where `process.kill(-1, "SIGTERM")` stopped the engine service and desktop.
 
 ### Next release
+**Voice conversion after speech (2026-12-20).** `POST /v1/audio/speech` can apply an optional pinned Applio RVC converter after any TTS engine renders, with safe fallback to the original audio. The Voice conversion component is optional. See docs/dev/voice-conversion.md.
+
 **Higgs voice engine (2026-12-20).** `stack.voice.engine` accepts `higgs-v3`: Higgs Audio v3 TTS 4B copies a voice from a recording and its words (`voice_text`, required), in its own torch environment, installed from an optional disk row (about 10 GB). The built-in voice entry gains an additive `clips` flag so Home offers recording voices beside any engine that can speak them. See docs/dev/higgs-voice.md.
 
 **Language confidence (2026-12-18).** A live speech reply from the multilingual model now carries `language_confidence`, a number from 0 to 1 next to `detected_language`. It is the share of matched word evidence that points at the winning language, times how much evidence there is, so a one-word reply is low and a full sentence is high. Home switches the reply voice only on a confident read.

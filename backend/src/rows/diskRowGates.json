@@ -10,5 +10,6 @@
   "video-ltx25": { "minTier": "p128", "feature": "video" },
   "video-ltx25-max": { "minTier": "p128", "feature": "video" },
   "video-mask": { "minTier": "p64", "feature": "video" },
-  "sound-effects": { "minTier": "p32" }
+  "sound-effects": { "minTier": "p32" },
+  "voice-conversion": { "minTier": "p16" }
 }

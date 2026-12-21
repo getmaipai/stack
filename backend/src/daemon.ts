@@ -46,6 +46,7 @@ import { lookService } from "@/look/look";
 import { packs } from "@/packs/loader";
 import { splashSpec } from "@/engines/splash/spec";
 import { heavyGate, recoverPausedWorkers } from "@/lib/heavyGate";
+import { stopVoiceConversionWorker } from "@/speech/voiceConversion";
 import { hostLimiter } from "@/media/hosts";
 import { videoGen } from "@/video/videoGen";
 import { musicGen } from "@/music/musicGen";
@@ -250,6 +251,7 @@ async function serve(): Promise<void> {
     stopHomeKeeperWatch();
     stopSelfHeal();
     stopManagedPythonWatch();
+    stopVoiceConversionWorker();
     stopDriveRemount();
     stopClassWatch();
     // ISOLATION-01: nothing is left stopped; each worker is continued before it is told to quit.

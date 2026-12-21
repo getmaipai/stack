@@ -13,6 +13,7 @@ import { STACK_TTS_CHATTERBOX_MODEL, STACK_TTS_HIGGS3_MODELS, STACK_TTS_VOXCPM2_
 import { isHiggs3Engine, isVoxcpm2Engine, TTS_ENGINES, type TtsEngineId } from "@/speech/ttsEngines";
 import { listStarterVoices } from "@/speech/starterVoices";
 import type { Voice } from "@/wire/voice";
+import { voiceConversionInstalled } from "@/speech/voiceConversion";
 
 export const CHATTERBOX_DEFAULT_VOICE_ID = "chatterbox-turbo-voice-default";
 
@@ -50,13 +51,14 @@ function languageVoiceOnDisk(pin: (typeof POCKET_TTS_LANGUAGE_PINS)[number]): bo
  * MLX engine's one built-in voice (reference-clip voices come with the
  * cloning slice). Each entry carries the engine's tag capability. */
 export function listVoices(engine: TtsEngineId = ttsEngineInEffect()): Voice[] {
+  const converts = voiceConversionInstalled();
   if (engine === "chatterbox-turbo") {
     const definition = TTS_ENGINES[engine];
     const pin = STACK_TTS_CHATTERBOX_MODEL;
     return [{
       id: CHATTERBOX_DEFAULT_VOICE_ID, name: "Chatterbox default", description: "unknown", language: "en", country: "unknown", gender: "unknown", audience: "everyone", group: "standard", source: "preset",
       onDisk: ttsEngineInstalled(engine), licence: pin.license ?? null, revision: pin.revision ?? "unknown",
-      engine: definition.catalogEngine, clips: true, tts: { engine: definition.catalogEngine, tags: [...definition.tags] },
+      engine: definition.catalogEngine, clips: true, ...(converts ? { converts: true } : {}), tts: { engine: definition.catalogEngine, tags: [...definition.tags] },
     }];
   }
   if (isVoxcpm2Engine(engine)) {
@@ -66,7 +68,7 @@ export function listVoices(engine: TtsEngineId = ttsEngineInEffect()): Voice[] {
     return [{
       id: `${engine}-voice-default`, name: "VoxCPM2 default", description: "unknown", language: "en", country: "unknown", gender: "unknown", audience: "everyone", group: "standard", source: "preset",
       onDisk: ttsEngineInstalled(engine), licence: pin?.license ?? null, revision: pin?.revision ?? "unknown",
-      engine: definition.catalogEngine, clips: true, tts: { engine: definition.catalogEngine, tags: [...definition.tags] },
+      engine: definition.catalogEngine, clips: true, ...(converts ? { converts: true } : {}), tts: { engine: definition.catalogEngine, tags: [...definition.tags] },
     }, ...listStarterVoices(undefined, engine)];
   }
   if (isHiggs3Engine(engine)) {
@@ -76,7 +78,7 @@ export function listVoices(engine: TtsEngineId = ttsEngineInEffect()): Voice[] {
     return [{
       id: `${engine}-voice-default`, name: "Higgs default", description: "unknown", language: "en", country: "unknown", gender: "unknown", audience: "everyone", group: "standard", source: "preset",
       onDisk: ttsEngineInstalled(engine), licence: pin?.license ?? null, revision: pin?.revision ?? "unknown",
-      engine: definition.catalogEngine, clips: true, tts: { engine: definition.catalogEngine, tags: [...definition.tags] },
+      engine: definition.catalogEngine, clips: true, ...(converts ? { converts: true } : {}), tts: { engine: definition.catalogEngine, tags: [...definition.tags] },
     }];  // no starter voices: their clips carry no words, and this engine needs the words of every clip
   }
   const voices: Voice[] = [];

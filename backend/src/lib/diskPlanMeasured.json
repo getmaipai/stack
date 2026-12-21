@@ -184,6 +184,12 @@
       "download_bytes": 7819105,
       "peak_temp_bytes": 7819105,
       "basis": "pinned model bytes"
+    },
+    "voice-conversion": {
+      "installed_bytes": 1000000000,
+      "download_bytes": 18579563,
+      "peak_temp_bytes": 18579563,
+      "basis": "estimated from pinned uv environment"
     }
   },
   "pins": {
@@ -906,6 +912,18 @@
     "voxcpm2-clip-stt-vocab": {
       "download_bytes": 5066,
       "installed_bytes": 5066
+    },
+    "voice-conversion": {
+      "download_bytes": 181184272,
+      "installed_bytes": 181184272
+    },
+    "voice-conversion-contentvec": {
+      "download_bytes": 378342945,
+      "installed_bytes": 378342945
+    },
+    "voice-conversion-contentvec-config": {
+      "download_bytes": 1388,
+      "installed_bytes": 1388
     },
     "higgs-v3-tts": {
       "download_bytes": 9309834930,
