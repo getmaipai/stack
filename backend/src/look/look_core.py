@@ -177,3 +177,77 @@ def scene(frame):
         colours = [f"{wall} wall"]
         tags.append({"label": colours[0], "score": 1.0})
     return light, colours, tags
+
+
+# HUM-95: a screen's picture over time, and framed wall art. Both are opt-in per request and in memory only.
+SCREEN_LABELS = ("tv", "laptop", "cell phone")
+SIGNATURE_SIDE = 8
+ART_MIN_AREA, ART_MAX_AREA = 0.01, 0.35  # share of the picture a framed piece fills
+ART_PLAIN_STD = 18.0  # a patch flatter than this is wall, not art
+ART_PERSON_SHARE = 0.35  # a person smaller than this share of the frame is a person in the picture
+ART_FURNITURE = ("tv", "laptop", "cell phone", "couch", "bed", "chair", "dining table", "potted plant")
+
+
+def screen_signature(frame, box):
+    """An 8 by 8 grey thumbnail (64 numbers) of a box [x, y, width, height] (0 to 1), or None for an empty box."""
+    height, width = frame.shape[:2]
+    x0, y0 = int(box[0] * width), int(box[1] * height)
+    x1, y1 = int((box[0] + box[2]) * width), int((box[1] + box[3]) * height)
+    if x1 - x0 < 4 or y1 - y0 < 4:
+        return None
+    crop = cv2.cvtColor(frame[y0:y1, x0:x1], cv2.COLOR_BGR2GRAY)
+    small = cv2.resize(crop, (SIGNATURE_SIDE, SIGNATURE_SIDE), interpolation=cv2.INTER_AREA)
+    return [int(v) for v in small.reshape(-1)]
+
+
+def signature_motion(a, b):
+    """How much two thumbnails differ, 0 to 1 (mean absolute difference over 255)."""
+    if not a or not b or len(a) != len(b):
+        return 0.0
+    return float(np.mean(np.abs(np.asarray(a, dtype=np.float32) - np.asarray(b, dtype=np.float32))) / 255.0)
+
+
+def _share_inside(inner, outer):
+    """The share of box `inner` [x, y, w, h] that lies inside `outer`."""
+    ix = max(0.0, min(inner[0] + inner[2], outer[0] + outer[2]) - max(inner[0], outer[0]))
+    iy = max(0.0, min(inner[1] + inner[3], outer[1] + outer[3]) - max(inner[1], outer[1]))
+    return (ix * iy) / max(inner[2] * inner[3], 1e-8)
+
+
+def wall_art(frame, detections):
+    """Framed rectangles on the wall as painting (no person in it) or family photo (a small person inside it).
+
+    Heuristic and UNMEASURED: a flat patch is not art, a rectangle that is a detected screen or furniture is not art,
+    and nested outlines of one frame count once. Scores are low (0.4, 0.35) so the gaze treats it as a glance."""
+    height, width = frame.shape[:2]
+    gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
+    edges = cv2.dilate(cv2.Canny(cv2.GaussianBlur(gray, (5, 5), 0), 40, 120), None, iterations=1)
+    contours, _ = cv2.findContours(edges, cv2.RETR_LIST, cv2.CHAIN_APPROX_SIMPLE)
+    found = []
+    for contour in contours:
+        approx = cv2.approxPolyDP(contour, 0.03 * cv2.arcLength(contour, True), True)
+        if len(approx) != 4 or not cv2.isContourConvex(approx):
+            continue
+        x, y, bw, bh = cv2.boundingRect(approx)
+        if bw < 8 or bh < 8 or not ART_MIN_AREA <= (bw * bh) / (width * height) <= ART_MAX_AREA:
+            continue
+        if not 0.4 <= bw / bh <= 2.5 or cv2.contourArea(approx) / (bw * bh) < 0.85:
+            continue
+        margin = max(2, int(0.12 * min(bw, bh)))
+        inner = gray[y + margin:y + bh - margin, x + margin:x + bw - margin]
+        if inner.size == 0 or float(inner.std()) < ART_PLAIN_STD:
+            continue
+        box = [x / width, y / height, bw / width, bh / height]
+        if any(d["label"] in ART_FURNITURE and _share_inside(box, d["box"]) > 0.4 for d in detections):
+            continue
+        if any(_share_inside(box, kept) > 0.5 or _share_inside(kept, box) > 0.5 for kept in found):
+            continue
+        found.append(box)
+    art = []
+    for box in found:
+        photo = any(
+            d["label"] == "person" and _share_inside(d["box"], box) > 0.8 and d["box"][2] * d["box"][3] < ART_PERSON_SHARE * box[2] * box[3]
+            for d in detections
+        )
+        art.append({"label": "family photo" if photo else "painting", "score": 0.35 if photo else 0.4, "box": box})
+    return art

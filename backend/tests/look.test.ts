@@ -225,3 +225,42 @@ test("the real worker answers over the framing with the pinned model", async () 
   expect(reply.colours).toEqual(["blue wall"]);
   worker.kill();
 });
+
+test("HUM-95: a screen whose picture keeps changing is playing with an engagement; a still one is not; the thumbnail never leaves", async () => {
+  const frames: number[][] = [];
+  const grid = (value: number) => Array.from({ length: 64 }, (_, i) => (i * 3 + value) % 256);
+  const tv = (signature: number[]) => ({ label: "tv", score: 0.9, box: [0.2, 0.2, 0.3, 0.2], signature });
+  const options: unknown[] = [];
+  const { service } = build({ spawn: async () => {
+    let end!: (code: number) => void;
+    const exited = new Promise<number>((done) => { end = done; });
+    return { exited, kill: () => end(143), request: async (_m, _j, _v, extra) => { options.push(extra); return goodReply([tv(frames.shift() ?? grid(0))]); } };
+  } });
+  const ask = async (signature: number[]) => { frames.push(signature); now += 5000; return service.look("room", JPEG, "fast", undefined, "household", false, { screens: true }); };
+  const first = await ask(grid(0));
+  expect(first.objects[0]!.playing).toBeUndefined(); // one picture says nothing about change
+  const second = await ask(grid(90));
+  expect(second.objects[0]!.playing).toBe(true);
+  expect(second.objects[0]!.engagement).toBeGreaterThan(0.12);
+  expect(JSON.stringify(second)).not.toContain("signature");
+  const still = build({}, () => goodReply([tv(grid(7))]));
+  await still.service.look("room", JPEG, "fast", undefined, "household", false, { screens: true });
+  const again = await still.service.look("room", JPEG, "fast", undefined, "household", false, { screens: true });
+  expect(again.objects[0]!.playing).toBe(false);
+  expect(again.objects[0]!.engagement).toBeUndefined();
+  expect(options[0]).toEqual({ screens: true });
+  service.stop();
+  still.service.stop();
+});
+
+test("HUM-95: the screen and art options are off unless asked for", async () => {
+  const seen: unknown[] = [];
+  const { service } = build({ spawn: async () => {
+    let end!: (code: number) => void;
+    const exited = new Promise<number>((done) => { end = done; });
+    return { exited, kill: () => end(143), request: async (_m, _j, _v, extra) => { seen.push(extra); return goodReply(); } };
+  } });
+  await service.look("a", JPEG);
+  expect(seen[0]).toBeUndefined();
+  service.stop();
+});

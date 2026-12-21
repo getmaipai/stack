@@ -19,7 +19,7 @@ import onnxruntime as ort
 
 # The Stack starts the worker with -I (isolated), which leaves its own folder off the path.
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from look_core import decode, letterbox, scene  # noqa: E402
+from look_core import SCREEN_LABELS, decode, letterbox, scene, screen_signature, wall_art  # noqa: E402
 
 _session = None
 _session_path = None
@@ -68,9 +68,16 @@ def look(header, jpeg):
     if raw.ndim != 2 or raw.shape[1] != 85:
         raise ValueError(f"Unsupported YOLOX output layout {raw.shape}")
     light, colours, tags = scene(frame)
+    detections = decode(raw, scale, width, height, header.get("vocabulary", "household"), input_size)
+    if header.get("screens"):  # HUM-95, opt in: a thumbnail of each screen so the tracker can see the picture change
+        for detection in detections:
+            if detection["label"] in SCREEN_LABELS:
+                detection["signature"] = screen_signature(frame, detection["box"])
+    if header.get("art"):  # HUM-95, opt in: framed wall art, as painting or family photo
+        detections = detections + wall_art(frame, detections)
     return {
         "ok": True,
-        "detections": decode(raw, scale, width, height, header.get("vocabulary", "household"), input_size),
+        "detections": detections,
         "light": light,
         "colours": colours,
         "tags": tags,

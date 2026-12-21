@@ -10,11 +10,22 @@
 
 export const LOOK_TRACK_TTL_S = 90;
 const MIN_OVERLAP = 0.3;
+// HUM-95: a screen counts as playing when its picture changes this much between looks (smoothed), and engagement is that change.
+export const PLAYING_ACTIVITY = 0.12;
+const MOTION_GAIN = 8;
 
-export interface LookDetection { label: string; score: number; box: number[] }
-export interface LookObject { label: string; count: number; score: number; box: number[]; uncertain: false; stale?: true }
+/** How much two 8 by 8 thumbnails differ, 0 to 1. */
+export function signatureMotion(a: number[], b: number[]): number {
+  if (a.length === 0 || a.length !== b.length) return 0;
+  let total = 0;
+  for (let i = 0; i < a.length; i += 1) total += Math.abs((a[i] ?? 0) - (b[i] ?? 0));
+  return total / a.length / 255;
+}
 
-interface Track { label: string; box: number[]; score: number; lastSeen: number; seenFrame: number }
+export interface LookDetection { label: string; score: number; box: number[]; signature?: number[] | null }
+export interface LookObject { label: string; count: number; score: number; box: number[]; uncertain: false; stale?: true; playing?: boolean; engagement?: number }
+
+interface Track { label: string; box: number[]; score: number; lastSeen: number; seenFrame: number; sig?: number[]; activity: number; samples: number }
 interface Source { tracks: Track[]; frame: number; lastFrameAt: number }
 
 /** Intersection over union of two [x, y, width, height] boxes. */
@@ -58,10 +69,16 @@ export class LookTracker {
       pair.track.score = Math.max(pair.track.score, pair.detection.score);
       pair.track.lastSeen = nowMs;
       pair.track.seenFrame = source.frame;
+      if (pair.detection.signature && pair.track.sig) {
+        const change = Math.min(1, signatureMotion(pair.track.sig, pair.detection.signature) * MOTION_GAIN);
+        pair.track.activity = pair.track.samples > 0 ? 0.5 * pair.track.activity + 0.5 * change : change;
+        pair.track.samples += 1;
+      }
+      if (pair.detection.signature) pair.track.sig = pair.detection.signature;
     }
     for (const detection of detections) {
       if (usedDetections.has(detection)) continue;
-      source.tracks.push({ label: detection.label, box: detection.box, score: detection.score, lastSeen: nowMs, seenFrame: source.frame });
+      source.tracks.push({ label: detection.label, box: detection.box, score: detection.score, lastSeen: nowMs, seenFrame: source.frame, ...(detection.signature ? { sig: detection.signature } : {}), activity: 0, samples: 0 });
     }
     this.forgetIdleSources(nowMs);
 
@@ -70,7 +87,8 @@ export class LookTracker {
     return [...byLabel].map(([label, tracks]) => {
       const best = tracks.reduce((a, b) => (b.score > a.score ? b : a));
       const seenNow = tracks.some((track) => track.seenFrame === source.frame);
-      return { label, count: tracks.length, score: best.score, box: best.box, uncertain: false as const, ...(seenNow ? {} : { stale: true as const }) };
+      const motion = best.samples > 0 ? { playing: best.activity >= PLAYING_ACTIVITY, ...(best.activity >= PLAYING_ACTIVITY ? { engagement: Math.round(best.activity * 100) / 100 } : {}) } : {};
+      return { label, count: tracks.length, score: best.score, box: best.box, uncertain: false as const, ...motion, ...(seenNow ? {} : { stale: true as const }) };
     }).sort((a, b) => b.score - a.score);
   }
 
