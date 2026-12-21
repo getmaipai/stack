@@ -8,7 +8,7 @@ import { clearModelsForTests, upsertModel } from "@/lib/modelStore";
 import { HIGGS3_ENGINE, STACK_MODELS } from "@/lib/modelCatalog";
 import { resetSupervisorForTests, scriptedProcess, scriptedSpeechLog, setMachineTier, setSupervisorFactoryForTests } from "@/lib/supervisor";
 import { ENV_READY_MARKER } from "@/lib/uvEnvironment";
-import { __setClipFetchForTests } from "@/speech/clipWords";
+import { __setClipConvertForTests, __setClipFetchForTests } from "@/speech/clipWords";
 import { higgs3Proof, higgs3Python, higgs3Root } from "@/speech/higgs3";
 import { clearTtsEngineFailures } from "@/speech/ttsEngines";
 import { __resetSettingsForTests, applyPendingSettings, updateSettings } from "@/settings";
@@ -16,7 +16,9 @@ import { __resetSettingsForTests, applyPendingSettings, updateSettings } from "@
 const verified = { source: "catalog" as const, provenance: { repo: "example/repo" }, revision: "r", sha256: "c".repeat(64), licence: "MIT", verifiedAt: new Date().toISOString(), modelPath: "/tmp/never/x" };
 const CLIP = "http://127.0.0.1:8787/api/voice/cloned/voice-abc123def456/file";
 let fetches = 0;
+let converted = 0;
 beforeEach(() => {
+  converted = 0; __setClipConvertForTests(async (bytes) => { converted += 1; return bytes; });
   __resetHealthForTests(); __resetSettingsForTests(); clearModelsForTests(); clearTtsEngineFailures(); setMachineTier("p128");
   setSupervisorFactoryForTests(async (role) => scriptedProcess(role)); scriptedSpeechLog.length = 0; fetches = 0;
   __setClipFetchForTests(async () => { fetches += 1; return new TextEncoder().encode("RIFF synthetic clip"); });
@@ -30,7 +32,7 @@ beforeEach(() => {
   updateSettings({ "stack.voice.engine": "higgs-v3" }); applyPendingSettings();
 });
 afterEach(() => {
-  __setClipFetchForTests(null); setSupervisorFactoryForTests(null); resetSupervisorForTests(); clearModelsForTests(); __resetSettingsForTests(); clearTtsEngineFailures(); setMachineTier(undefined);
+  __setClipFetchForTests(null); __setClipConvertForTests(null); setSupervisorFactoryForTests(null); resetSupervisorForTests(); clearModelsForTests(); __resetSettingsForTests(); clearTtsEngineFailures(); setMachineTier(undefined);
   rmSync(higgs3Root(), { recursive: true, force: true });
 });
 async function speak(fields: Record<string, string>): Promise<number> {
@@ -46,6 +48,11 @@ test("a clip sent without words reaches Higgs with the words the Stack read, onc
   expect(scriptedSpeechLog.at(-1)).toMatchObject({ voice_url: CLIP, voice_text: "Clover, the kitchen light is on." });
   expect(await speak({ text: "Again.", voice_url: CLIP })).toBe(200);
   expect(scriptedSpeechLog.at(-1)!.voice_text).toBe("Clover, the kitchen light is on.");
+});
+
+test("a recording the recognizer cannot read as it is gets converted first", async () => {
+  expect(await speak({ text: "Hello.", voice_url: CLIP })).toBe(200);
+  expect(converted).toBe(1);
 });
 
 test("words that came with the request are used as they are and the clip is not read", async () => {
