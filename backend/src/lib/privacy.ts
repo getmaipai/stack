@@ -106,6 +106,15 @@ export const PRIVACY_ROWS: PrivacyRow[] = [
     hosts: ["huggingface.co", "github.com"],
   },
   {
+    id: "vision-part-downloads",
+    what: "Downloading the optional hand landmark or face estimate model files",
+    when: "Only when an admin installs the Hand landmarks or Face attributes part",
+    carries: "A GET for one pinned file address; no picture and nothing about the household",
+    receiver: "Google (storage.googleapis.com for the hand model, drive.google.com for the face model), straight from this computer",
+    setting: null,
+    hosts: ["storage.googleapis.com", "drive.google.com"],
+  },
+  {
     id: "score-environment",
     what: "Building the offline score transcription environment",
     when: "Only when Home installs Score transcription or its first request builds the environment",
