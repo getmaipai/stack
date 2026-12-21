@@ -172,6 +172,7 @@ const ENGINE_ROWS: Record<string, () => DiskRow> = {
   "engine:song": () => engineRow("engine:song", "song-gen", "Song engine tools", "What making songs with words runs on."),
   "engine:sound-effects": () => engineRow("engine:sound-effects", "sfx-gen", "Sound effects engine tools", "What making sound effects runs on."),
   "engine:swap-composite": () => engineRow("engine:swap-composite", "composite-swap", "Swap composite tools", "What putting a new head into a clip and keeping the rest runs on."),
+  "engine:face-attributes": () => engineRow("engine:face-attributes", "face-attributes", "Face estimate tools", "What the optional face estimates run on."),
   "engine:score": () => engineRow("engine:score", "score-gen", "Score engine tools", "What turning audio into notes runs on."),
   "engine:stems": () => engineRow("engine:stems", "stems", "Stem splitting tools", "What separating song stems runs on."),
   "engine:align": () => engineRow("engine:align", "align", "Lyric timing tools", "What timing a song's words runs on."),
@@ -180,7 +181,7 @@ const ENGINE_ROWS: Record<string, () => DiskRow> = {
   "engine:recorded-speech": () => engineRow("engine:recorded-speech", "recorded-speech", "Recorded speech tools", "What recorded speech rendering runs on."),
   "engine:chat-mlx": () => engineRow("engine:chat-mlx", "omlx", "Faster chat engine tools (oMLX)", "What the faster chat engine runs on. llama.cpp stays as the fallback."),
 };
-const PYTHON_ENGINES = ["engine:chat-mlx", "engine:voice", "engine:voice-better", "engine:voice-voxcpm2", "engine:voice-higgs3", "engine:pictures", "engine:pictures-h3", "engine:image-tools", "engine:liveportrait", "engine:video", "engine:video-ltx25", "engine:video-ltx25-max", "engine:minimax-h3-video-gen", "engine:video-mask", "engine:music", "engine:song", "engine:sound-effects", "engine:score", "engine:swap-composite", "engine:stems", "engine:align", "engine:beats", "engine:voice-convert", "engine:recorded-speech"];
+const PYTHON_ENGINES = ["engine:face-attributes", "engine:chat-mlx", "engine:voice", "engine:voice-better", "engine:voice-voxcpm2", "engine:voice-higgs3", "engine:pictures", "engine:pictures-h3", "engine:image-tools", "engine:liveportrait", "engine:video", "engine:video-ltx25", "engine:video-ltx25-max", "engine:minimax-h3-video-gen", "engine:video-mask", "engine:music", "engine:song", "engine:sound-effects", "engine:score", "engine:swap-composite", "engine:stems", "engine:align", "engine:beats", "engine:voice-convert", "engine:recorded-speech"];
 
 function totals(rows: DiskRow[], selected: Set<string>, only?: "home" | "ai"): DiskTotals {
   const chosen = rows.filter((row) => selected.has(row.id));

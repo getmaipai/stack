@@ -6,25 +6,25 @@
   "installer": {
     "p16.required_free_bytes": 49212854796,
     "p16.minimum_required_free_bytes": 12033272637,
-    "p16.everything_required_free_bytes": 68689174556,
+    "p16.everything_required_free_bytes": 69658288436,
     "p16.needed_bytes": 41805018799,
     "p16.home_required_free_bytes": 3176323277,
     "p16.ai_required_free_bytes": 46036531519,
     "p32.required_free_bytes": 52209591103,
     "p32.minimum_required_free_bytes": 15030008945,
-    "p32.everything_required_free_bytes": 83386593771,
+    "p32.everything_required_free_bytes": 84355707651,
     "p32.needed_bytes": 44302299055,
     "p32.home_required_free_bytes": 3176323277,
     "p32.ai_required_free_bytes": 49033267826,
     "p64.required_free_bytes": 171001498367,
     "p64.minimum_required_free_bytes": 37445360338,
-    "p64.everything_required_free_bytes": 283392642792,
+    "p64.everything_required_free_bytes": 284361756671,
     "p64.needed_bytes": 143645471051,
     "p64.home_required_free_bytes": 3176323277,
     "p64.ai_required_free_bytes": 167825175091,
     "p128.required_free_bytes": 221620553158,
     "p128.minimum_required_free_bytes": 89032981518,
-    "p128.everything_required_free_bytes": 664301434333,
+    "p128.everything_required_free_bytes": 665270548213,
     "p128.needed_bytes": 185740224182,
     "p128.home_required_free_bytes": 3176323277,
     "p128.ai_required_free_bytes": 218444229881
@@ -146,10 +146,11 @@
           "kind": "model",
           "need": "optional",
           "selectable": true,
-          "download_bytes": 200370820,
-          "installed_bytes": 200370820,
-          "peak_temp_bytes": 0,
+          "download_bytes": 200877129,
+          "installed_bytes": 200877129,
+          "peak_temp_bytes": 506309,
           "model_ids": [
+            "mivolo-src",
             "mivolo-v2",
             "mivolo-v2-config-json",
             "mivolo-v2-configuration_mivolo-py",
@@ -164,7 +165,7 @@
           ],
           "installed": false,
           "basis": "pins",
-          "feature": null,
+          "feature": "vision",
           "minors_only": false
         },
         {
@@ -458,6 +459,23 @@
           "minors_only": false
         },
         {
+          "id": "engine:face-attributes",
+          "label": "Face estimate tools",
+          "note": "What the optional face estimates run on.",
+          "kind": "engine",
+          "need": "required",
+          "selectable": false,
+          "download_bytes": 200000000,
+          "installed_bytes": 640000000,
+          "peak_temp_bytes": 200000000,
+          "model_ids": [],
+          "engines": [],
+          "installed": false,
+          "basis": "estimate",
+          "feature": null,
+          "minors_only": false
+        },
+        {
           "id": "engine:voice",
           "label": "Voice engine tools",
           "note": "What the voice runs on.",
@@ -592,11 +610,11 @@
         "required_free_bytes": 12033272637
       },
       "everything": {
-        "download_bytes": 44238045109,
-        "installed_bytes": 49411113115,
-        "peak_temp_bytes": 9395838818,
-        "needed_bytes": 58806951933,
-        "required_free_bytes": 68689174556
+        "download_bytes": 44438551418,
+        "installed_bytes": 50051619424,
+        "peak_temp_bytes": 9596345127,
+        "needed_bytes": 59647964551,
+        "required_free_bytes": 69658288436
       },
       "measured_on": "2026-10-17",
       "default_selected": [
@@ -778,10 +796,11 @@
           "kind": "model",
           "need": "optional",
           "selectable": true,
-          "download_bytes": 200370820,
-          "installed_bytes": 200370820,
-          "peak_temp_bytes": 0,
+          "download_bytes": 200877129,
+          "installed_bytes": 200877129,
+          "peak_temp_bytes": 506309,
           "model_ids": [
+            "mivolo-src",
             "mivolo-v2",
             "mivolo-v2-config-json",
             "mivolo-v2-configuration_mivolo-py",
@@ -796,7 +815,7 @@
           ],
           "installed": false,
           "basis": "pins",
-          "feature": null,
+          "feature": "vision",
           "minors_only": false
         },
         {
@@ -1112,6 +1131,23 @@
           "minors_only": false
         },
         {
+          "id": "engine:face-attributes",
+          "label": "Face estimate tools",
+          "note": "What the optional face estimates run on.",
+          "kind": "engine",
+          "need": "required",
+          "selectable": false,
+          "download_bytes": 200000000,
+          "installed_bytes": 640000000,
+          "peak_temp_bytes": 200000000,
+          "model_ids": [],
+          "engines": [],
+          "installed": false,
+          "basis": "estimate",
+          "feature": null,
+          "minors_only": false
+        },
+        {
           "id": "engine:voice",
           "label": "Voice engine tools",
           "note": "What the voice runs on.",
@@ -1280,11 +1316,11 @@
         "required_free_bytes": 15030008945
       },
       "everything": {
-        "download_bytes": 55495980531,
-        "installed_bytes": 61245792238,
-        "peak_temp_bytes": 9891643085,
-        "needed_bytes": 71137435323,
-        "required_free_bytes": 83386593771
+        "download_bytes": 55696486840,
+        "installed_bytes": 61886298547,
+        "peak_temp_bytes": 10092149394,
+        "needed_bytes": 71978447941,
+        "required_free_bytes": 84355707651
       },
       "measured_on": "2026-10-17",
       "default_selected": [
@@ -1578,10 +1614,11 @@
           "kind": "model",
           "need": "optional",
           "selectable": true,
-          "download_bytes": 200370820,
-          "installed_bytes": 200370820,
-          "peak_temp_bytes": 0,
+          "download_bytes": 200877129,
+          "installed_bytes": 200877129,
+          "peak_temp_bytes": 506309,
           "model_ids": [
+            "mivolo-src",
             "mivolo-v2",
             "mivolo-v2-config-json",
             "mivolo-v2-configuration_mivolo-py",
@@ -1596,7 +1633,7 @@
           ],
           "installed": false,
           "basis": "pins",
-          "feature": null,
+          "feature": "vision",
           "minors_only": false
         },
         {
@@ -2162,6 +2199,23 @@
           "minors_only": false
         },
         {
+          "id": "engine:face-attributes",
+          "label": "Face estimate tools",
+          "note": "What the optional face estimates run on.",
+          "kind": "engine",
+          "need": "required",
+          "selectable": false,
+          "download_bytes": 200000000,
+          "installed_bytes": 640000000,
+          "peak_temp_bytes": 200000000,
+          "model_ids": [],
+          "engines": [],
+          "installed": false,
+          "basis": "estimate",
+          "feature": null,
+          "minors_only": false
+        },
+        {
           "id": "engine:voice",
           "label": "Voice engine tools",
           "note": "What the voice runs on.",
@@ -2449,11 +2503,11 @@
         "required_free_bytes": 37445360338
       },
       "everything": {
-        "download_bytes": 216313564528,
-        "installed_bytes": 224722086711,
-        "peak_temp_bytes": 13726138738,
-        "needed_bytes": 238448225449,
-        "required_free_bytes": 283392642792
+        "download_bytes": 216514070837,
+        "installed_bytes": 225362593020,
+        "peak_temp_bytes": 13926645047,
+        "needed_bytes": 239289238067,
+        "required_free_bytes": 284361756671
       },
       "measured_on": "2026-10-17",
       "default_selected": [
@@ -2720,10 +2774,11 @@
           "kind": "model",
           "need": "optional",
           "selectable": true,
-          "download_bytes": 200370820,
-          "installed_bytes": 200370820,
-          "peak_temp_bytes": 0,
+          "download_bytes": 200877129,
+          "installed_bytes": 200877129,
+          "peak_temp_bytes": 506309,
           "model_ids": [
+            "mivolo-src",
             "mivolo-v2",
             "mivolo-v2-config-json",
             "mivolo-v2-configuration_mivolo-py",
@@ -2738,7 +2793,7 @@
           ],
           "installed": false,
           "basis": "pins",
-          "feature": null,
+          "feature": "vision",
           "minors_only": false
         },
         {
@@ -3509,6 +3564,23 @@
           "minors_only": false
         },
         {
+          "id": "engine:face-attributes",
+          "label": "Face estimate tools",
+          "note": "What the optional face estimates run on.",
+          "kind": "engine",
+          "need": "required",
+          "selectable": false,
+          "download_bytes": 200000000,
+          "installed_bytes": 640000000,
+          "peak_temp_bytes": 200000000,
+          "model_ids": [],
+          "engines": [],
+          "installed": false,
+          "basis": "estimate",
+          "feature": null,
+          "minors_only": false
+        },
+        {
           "id": "engine:voice-voxcpm2",
           "label": "Optional voice engine tools",
           "note": "What the optional natural voice runs on.",
@@ -3864,11 +3936,11 @@
         "required_free_bytes": 89032981518
       },
       "everything": {
-        "download_bytes": 531433795166,
-        "installed_bytes": 541452185627,
-        "peak_temp_bytes": 14558811580,
-        "needed_bytes": 556010997207,
-        "required_free_bytes": 664301434333
+        "download_bytes": 531634301475,
+        "installed_bytes": 542092691936,
+        "peak_temp_bytes": 14759317889,
+        "needed_bytes": 556852009825,
+        "required_free_bytes": 665270548213
       },
       "measured_on": "2026-10-17",
       "default_selected": [

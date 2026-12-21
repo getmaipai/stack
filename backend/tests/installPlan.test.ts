@@ -182,7 +182,7 @@ test("the install plan route lists the Talking pictures weights as pull bodies b
   expect(lp.every((model) => model.licence === "MIT" && model.approx_bytes > 0)).toBe(true);
 });
 
-test("faceAttributes is optional and ships exactly three verified model files, never first-run", async () => {
+test("faceAttributes is optional and ships only checksummed files, never first-run", async () => {
   const { componentDefs } = await import("@/lib/components");
   const unit = componentDefs().find((entry) => entry.id === "faceAttributes");
   expect(unit?.pins.filter((pin) => pin.id === "mivolo-v2" || pin.id === "fairface-resnet34")).toHaveLength(2);

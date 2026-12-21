@@ -45,5 +45,6 @@
   "home": null,
   "judge": null,
   "ffmpeg": null,
-  "search": null
+  "search": null,
+  "faceAttributes": "vision"
 }

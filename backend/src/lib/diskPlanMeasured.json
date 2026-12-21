@@ -113,6 +113,12 @@
       "peak_temp_bytes": 180000000,
       "basis": "estimate"
     },
+    "face-attributes": {
+      "installed_bytes": 640000000,
+      "download_bytes": 200000000,
+      "peak_temp_bytes": 200000000,
+      "basis": "estimate"
+    },
     "composite-swap": {
       "installed_bytes": 125000000,
       "download_bytes": 65000000,
@@ -931,6 +937,7 @@
       "download_bytes": 2531,
       "installed_bytes": 2531
     },
+    "mivolo-src": {"download_bytes": 506309, "installed_bytes": 506309},
     "mivolo-v2": {
       "download_bytes": 115078528,
       "installed_bytes": 115078528
