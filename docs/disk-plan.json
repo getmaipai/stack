@@ -6,25 +6,25 @@
   "installer": {
     "p16.required_free_bytes": 49212854796,
     "p16.minimum_required_free_bytes": 12033272637,
-    "p16.everything_required_free_bytes": 69658288436,
+    "p16.everything_required_free_bytes": 69684873393,
     "p16.needed_bytes": 41805018799,
     "p16.home_required_free_bytes": 3176323277,
     "p16.ai_required_free_bytes": 46036531519,
     "p32.required_free_bytes": 52209591103,
     "p32.minimum_required_free_bytes": 15030008945,
-    "p32.everything_required_free_bytes": 84355707651,
+    "p32.everything_required_free_bytes": 84382292608,
     "p32.needed_bytes": 44302299055,
     "p32.home_required_free_bytes": 3176323277,
     "p32.ai_required_free_bytes": 49033267826,
     "p64.required_free_bytes": 171001498367,
     "p64.minimum_required_free_bytes": 37445360338,
-    "p64.everything_required_free_bytes": 284361756671,
+    "p64.everything_required_free_bytes": 284388341628,
     "p64.needed_bytes": 143645471051,
     "p64.home_required_free_bytes": 3176323277,
     "p64.ai_required_free_bytes": 167825175091,
     "p128.required_free_bytes": 221620553158,
     "p128.minimum_required_free_bytes": 89032981518,
-    "p128.everything_required_free_bytes": 665270548213,
+    "p128.everything_required_free_bytes": 665297133170,
     "p128.needed_bytes": 185740224182,
     "p128.home_required_free_bytes": 3176323277,
     "p128.ai_required_free_bytes": 218444229881
@@ -137,6 +137,28 @@
           "installed": false,
           "basis": "pins",
           "feature": "voice",
+          "minors_only": false
+        },
+        {
+          "id": "handLandmarks",
+          "label": "Hand landmarks",
+          "note": "Optional hand landmark inference, installed only when requested.",
+          "kind": "model",
+          "need": "optional",
+          "selectable": true,
+          "download_bytes": 7819105,
+          "installed_bytes": 7819105,
+          "peak_temp_bytes": 0,
+          "model_ids": [
+            "hand-landmarker"
+          ],
+          "engines": [
+            "engine:hand-landmarks",
+            "engine:python"
+          ],
+          "installed": false,
+          "basis": "pins",
+          "feature": "vision",
           "minors_only": false
         },
         {
@@ -459,6 +481,23 @@
           "minors_only": false
         },
         {
+          "id": "engine:hand-landmarks",
+          "label": "Hand landmark engine tools",
+          "note": "MediaPipe hand landmark inference runtime.",
+          "kind": "engine",
+          "need": "required",
+          "selectable": false,
+          "download_bytes": 7819105,
+          "installed_bytes": 7819105,
+          "peak_temp_bytes": 7819105,
+          "model_ids": [],
+          "engines": [],
+          "installed": false,
+          "basis": "pinned model bytes",
+          "feature": null,
+          "minors_only": false
+        },
+        {
           "id": "engine:face-attributes",
           "label": "Face estimate tools",
           "note": "What the optional face estimates run on.",
@@ -610,11 +649,11 @@
         "required_free_bytes": 12033272637
       },
       "everything": {
-        "download_bytes": 44438551418,
-        "installed_bytes": 50051619424,
-        "peak_temp_bytes": 9596345127,
-        "needed_bytes": 59647964551,
-        "required_free_bytes": 69658288436
+        "download_bytes": 44454189628,
+        "installed_bytes": 50067257634,
+        "peak_temp_bytes": 9604164232,
+        "needed_bytes": 59671421866,
+        "required_free_bytes": 69684873393
       },
       "measured_on": "2026-10-17",
       "default_selected": [
@@ -787,6 +826,28 @@
           "installed": false,
           "basis": "pins",
           "feature": "voice",
+          "minors_only": false
+        },
+        {
+          "id": "handLandmarks",
+          "label": "Hand landmarks",
+          "note": "Optional hand landmark inference, installed only when requested.",
+          "kind": "model",
+          "need": "optional",
+          "selectable": true,
+          "download_bytes": 7819105,
+          "installed_bytes": 7819105,
+          "peak_temp_bytes": 0,
+          "model_ids": [
+            "hand-landmarker"
+          ],
+          "engines": [
+            "engine:hand-landmarks",
+            "engine:python"
+          ],
+          "installed": false,
+          "basis": "pins",
+          "feature": "vision",
           "minors_only": false
         },
         {
@@ -1131,6 +1192,23 @@
           "minors_only": false
         },
         {
+          "id": "engine:hand-landmarks",
+          "label": "Hand landmark engine tools",
+          "note": "MediaPipe hand landmark inference runtime.",
+          "kind": "engine",
+          "need": "required",
+          "selectable": false,
+          "download_bytes": 7819105,
+          "installed_bytes": 7819105,
+          "peak_temp_bytes": 7819105,
+          "model_ids": [],
+          "engines": [],
+          "installed": false,
+          "basis": "pinned model bytes",
+          "feature": null,
+          "minors_only": false
+        },
+        {
           "id": "engine:face-attributes",
           "label": "Face estimate tools",
           "note": "What the optional face estimates run on.",
@@ -1316,11 +1394,11 @@
         "required_free_bytes": 15030008945
       },
       "everything": {
-        "download_bytes": 55696486840,
-        "installed_bytes": 61886298547,
-        "peak_temp_bytes": 10092149394,
-        "needed_bytes": 71978447941,
-        "required_free_bytes": 84355707651
+        "download_bytes": 55712125050,
+        "installed_bytes": 61901936757,
+        "peak_temp_bytes": 10099968499,
+        "needed_bytes": 72001905256,
+        "required_free_bytes": 84382292608
       },
       "measured_on": "2026-10-17",
       "default_selected": [
@@ -1605,6 +1683,28 @@
           "installed": false,
           "basis": "pins",
           "feature": "voice",
+          "minors_only": false
+        },
+        {
+          "id": "handLandmarks",
+          "label": "Hand landmarks",
+          "note": "Optional hand landmark inference, installed only when requested.",
+          "kind": "model",
+          "need": "optional",
+          "selectable": true,
+          "download_bytes": 7819105,
+          "installed_bytes": 7819105,
+          "peak_temp_bytes": 0,
+          "model_ids": [
+            "hand-landmarker"
+          ],
+          "engines": [
+            "engine:hand-landmarks",
+            "engine:python"
+          ],
+          "installed": false,
+          "basis": "pins",
+          "feature": "vision",
           "minors_only": false
         },
         {
@@ -2199,6 +2299,23 @@
           "minors_only": false
         },
         {
+          "id": "engine:hand-landmarks",
+          "label": "Hand landmark engine tools",
+          "note": "MediaPipe hand landmark inference runtime.",
+          "kind": "engine",
+          "need": "required",
+          "selectable": false,
+          "download_bytes": 7819105,
+          "installed_bytes": 7819105,
+          "peak_temp_bytes": 7819105,
+          "model_ids": [],
+          "engines": [],
+          "installed": false,
+          "basis": "pinned model bytes",
+          "feature": null,
+          "minors_only": false
+        },
+        {
           "id": "engine:face-attributes",
           "label": "Face estimate tools",
           "note": "What the optional face estimates run on.",
@@ -2503,11 +2620,11 @@
         "required_free_bytes": 37445360338
       },
       "everything": {
-        "download_bytes": 216514070837,
-        "installed_bytes": 225362593020,
-        "peak_temp_bytes": 13926645047,
-        "needed_bytes": 239289238067,
-        "required_free_bytes": 284361756671
+        "download_bytes": 216529709047,
+        "installed_bytes": 225378231230,
+        "peak_temp_bytes": 13934464152,
+        "needed_bytes": 239312695382,
+        "required_free_bytes": 284388341628
       },
       "measured_on": "2026-10-17",
       "default_selected": [
@@ -2765,6 +2882,28 @@
           "installed": false,
           "basis": "pins",
           "feature": "voice",
+          "minors_only": false
+        },
+        {
+          "id": "handLandmarks",
+          "label": "Hand landmarks",
+          "note": "Optional hand landmark inference, installed only when requested.",
+          "kind": "model",
+          "need": "optional",
+          "selectable": true,
+          "download_bytes": 7819105,
+          "installed_bytes": 7819105,
+          "peak_temp_bytes": 0,
+          "model_ids": [
+            "hand-landmarker"
+          ],
+          "engines": [
+            "engine:hand-landmarks",
+            "engine:python"
+          ],
+          "installed": false,
+          "basis": "pins",
+          "feature": "vision",
           "minors_only": false
         },
         {
@@ -3564,6 +3703,23 @@
           "minors_only": false
         },
         {
+          "id": "engine:hand-landmarks",
+          "label": "Hand landmark engine tools",
+          "note": "MediaPipe hand landmark inference runtime.",
+          "kind": "engine",
+          "need": "required",
+          "selectable": false,
+          "download_bytes": 7819105,
+          "installed_bytes": 7819105,
+          "peak_temp_bytes": 7819105,
+          "model_ids": [],
+          "engines": [],
+          "installed": false,
+          "basis": "pinned model bytes",
+          "feature": null,
+          "minors_only": false
+        },
+        {
           "id": "engine:face-attributes",
           "label": "Face estimate tools",
           "note": "What the optional face estimates run on.",
@@ -3936,11 +4092,11 @@
         "required_free_bytes": 89032981518
       },
       "everything": {
-        "download_bytes": 531634301475,
-        "installed_bytes": 542092691936,
-        "peak_temp_bytes": 14759317889,
-        "needed_bytes": 556852009825,
-        "required_free_bytes": 665270548213
+        "download_bytes": 531649939685,
+        "installed_bytes": 542108330146,
+        "peak_temp_bytes": 14767136994,
+        "needed_bytes": 556875467140,
+        "required_free_bytes": 665297133170
       },
       "measured_on": "2026-10-17",
       "default_selected": [

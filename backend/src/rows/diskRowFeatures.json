@@ -46,5 +46,6 @@
   "judge": null,
   "ffmpeg": null,
   "search": null,
-  "faceAttributes": "vision"
+  "faceAttributes": "vision",
+  "handLandmarks": "vision"
 }

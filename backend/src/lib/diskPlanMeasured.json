@@ -178,6 +178,12 @@
       "download_bytes": 700000000,
       "peak_temp_bytes": 700000000,
       "basis": "estimate"
+    },
+    "hand-landmarks": {
+      "installed_bytes": 7819105,
+      "download_bytes": 7819105,
+      "peak_temp_bytes": 7819105,
+      "basis": "pinned model bytes"
     }
   },
   "pins": {
@@ -937,7 +943,10 @@
       "download_bytes": 2531,
       "installed_bytes": 2531
     },
-    "mivolo-src": {"download_bytes": 506309, "installed_bytes": 506309},
+    "mivolo-src": {
+      "download_bytes": 506309,
+      "installed_bytes": 506309
+    },
     "mivolo-v2": {
       "download_bytes": 115078528,
       "installed_bytes": 115078528
@@ -965,6 +974,10 @@
     "fairface-resnet34": {
       "download_bytes": 85283042,
       "installed_bytes": 85283042
+    },
+    "hand-landmarker": {
+      "download_bytes": 7819105,
+      "installed_bytes": 7819105
     }
   }
 }

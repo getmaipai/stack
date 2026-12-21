@@ -7002,6 +7002,93 @@
         }
       }
     },
+    "/v1/images/hands/landmarks": {
+      "post": {
+        "tags": [
+          "Roles"
+        ],
+        "summary": "Return normalized hand landmark points from one JPEG",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "image": {
+                    "type": "string",
+                    "format": "binary"
+                  }
+                },
+                "required": [
+                  "image"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Up to two hands with 21 MediaPipe Hand Landmarker points each; input is discarded.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "hands": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "points": {
+                            "type": "array",
+                            "items": {
+                              "type": "array",
+                              "items": {
+                                "type": "number",
+                                "minimum": 0,
+                                "maximum": 1
+                              },
+                              "minItems": 2,
+                              "maxItems": 2
+                            }
+                          },
+                          "score": {
+                            "type": "number",
+                            "minimum": 0,
+                            "maximum": 1
+                          }
+                        },
+                        "required": [
+                          "points",
+                          "score"
+                        ]
+                      },
+                      "maxItems": 2
+                    }
+                  },
+                  "required": [
+                    "hands"
+                  ]
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Picture is over 2 MB."
+          },
+          "415": {
+            "description": "Input is not a complete JPEG."
+          },
+          "429": {
+            "description": "Rate or in-flight request limit reached."
+          },
+          "503": {
+            "description": "Optional component is not installed or memory was refused."
+          }
+        }
+      }
+    },
     "/v1/images/places/fingerprint": {
       "post": {
         "tags": [
