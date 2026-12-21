@@ -1,3 +1,4 @@
+import { heavyGate } from "@/lib/heavyGate";
 import { afterEach, expect, test } from "bun:test";
 import { existsSync, mkdtempSync, readdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -144,6 +145,7 @@ test("cancelling a running edit stops the worker and gives the memory back", asy
 });
 
 test("cancel stops the image tools worker and its child process", async () => {
+  heavyGate.reset(); // a speech or chat hold left by an earlier file would stop this worker as it starts
   process.env.MAIPAI_TEST_NO_PORTS = "1";
   let dir = "";
   const service = new ImageToolsService(deps({ spawn: async () => { const started = startLeakyWorker(workerHandle); dir = started.dir; return started.worker; } }));

@@ -475,7 +475,7 @@ v1Routes.openapi(speechRoute, async (c) => {
         conversionStatus = "unavailable"; logConversionFallback("unavailable");
       } else {
         try {
-          const audio = new Uint8Array(await new Response(spoken.body).arrayBuffer());
+          const audio = new Uint8Array(await new Response(spoken.body).arrayBuffer().catch((error: unknown) => { end(); throw error; }));
           fallbackAudio = audio;
           const converted = await convertSpeech(audio, form.conversion_url, { indexUrl: form.conversion_index_url, indexRate: form.conversion_index_rate, protect: form.conversion_protect, pitch: form.conversion_pitch }, controller.signal);
           end();
