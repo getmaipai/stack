@@ -20,15 +20,10 @@ import { tmpdir } from "node:os";
 import { join, resolve, sep } from "node:path";
 import { afterEach, beforeEach } from "bun:test";
 import { GOVERNOR_MEMORY_DEFAULT } from "./governorMemoryDefault";
+import { guardKill } from "./helpers/killGuard";
 import { setMetalProbeForTests } from "../src/lib/hostProbe";
 
-const realProcessKill = process.kill.bind(process);
-process.kill = ((pid: number, signal?: number | NodeJS.Signals | NodeJS.Signals[]) => {
-  if (signal !== undefined && signal !== 0 && (pid === -1 || pid === 0 || pid === 1)) {
-    throw new Error(`blocked unsafe process.kill pid ${pid}`);
-  }
-  return realProcessKill(pid, signal as number | NodeJS.Signals | undefined);
-}) as typeof process.kill;
+process.kill = guardKill(process.kill.bind(process));
 
 // A test run never asks the real Metal compiler.
 setMetalProbeForTests(async () => null);
