@@ -6597,6 +6597,22 @@
                     "maxLength": 200,
                     "description": "Which camera this picture is from (a robot's device id). Only a key for the 90 second memory of what it has seen."
                   },
+                  "screens": {
+                    "type": "string",
+                    "enum": [
+                      "true",
+                      "false"
+                    ],
+                    "description": "`true` tells a screen that is playing from one that is still (needs two pictures of it). Off by default."
+                  },
+                  "art": {
+                    "type": "string",
+                    "enum": [
+                      "true",
+                      "false"
+                    ],
+                    "description": "`true` also names framed wall art as `painting` or `family photo` (a heuristic). Off by default."
+                  },
                   "detail": {
                     "type": "string",
                     "enum": [
@@ -6654,6 +6670,12 @@
                             "enum": [
                               true
                             ]
+                          },
+                          "playing": {
+                            "type": "boolean"
+                          },
+                          "engagement": {
+                            "type": "number"
                           }
                         },
                         "required": [
