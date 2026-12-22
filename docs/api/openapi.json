@@ -6644,6 +6644,15 @@
                     ],
                     "description": "`true` also names framed wall art as `painting` or `family photo` (a heuristic). Off by default."
                   },
+                  "vocabulary": {
+                    "type": "string",
+                    "enum": [
+                      "household",
+                      "all"
+                    ],
+                    "default": "household",
+                    "description": "`household` (default) names the 42 things worth naming indoors and tracks them for 90 seconds. `all` names every one of the detector's 80 classes (cars, trucks, buses, bicycles too) with the larger model when it is installed, untracked; for a door camera or a driveway."
+                  },
                   "detail": {
                     "type": "string",
                     "enum": [
