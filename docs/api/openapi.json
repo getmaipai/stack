@@ -17017,6 +17017,746 @@
         }
       }
     },
+    "/v1/voice/prepare": {
+      "post": {
+        "tags": [
+          "Voice making"
+        ],
+        "summary": "Prepare recordings for a made voice",
+        "description": "Multipart form: one or more `file` fields (any audio), and `isolate` (`true` keeps only the voice and drops music and noise). Splits the speech at pauses, reads each piece's words, builds a 3 to 30 s reference with its exact words and counts the clean speech. Returns a dataset id for training.",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "file": {
+                    "nullable": true
+                  },
+                  "isolate": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The prepared dataset.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "dataset": {
+                      "type": "string"
+                    },
+                    "pieces": {
+                      "type": "integer"
+                    },
+                    "reference_seconds": {
+                      "type": "number"
+                    },
+                    "reference_text": {
+                      "type": "string"
+                    },
+                    "clean_seconds": {
+                      "type": "number"
+                    },
+                    "needed_seconds": {
+                      "type": "number"
+                    },
+                    "more_seconds": {
+                      "type": "number"
+                    },
+                    "enough": {
+                      "type": "boolean"
+                    },
+                    "isolated": {
+                      "type": "boolean"
+                    },
+                    "skipped": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "dataset",
+                    "pieces",
+                    "reference_seconds",
+                    "reference_text",
+                    "clean_seconds",
+                    "needed_seconds",
+                    "more_seconds",
+                    "enough",
+                    "isolated",
+                    "skipped"
+                  ]
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "No readable speech.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error",
+                    "code"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/voice/prepare/{id}": {
+      "get": {
+        "tags": [
+          "Voice making"
+        ],
+        "summary": "A prepared dataset",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The dataset.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "dataset": {
+                      "type": "string"
+                    },
+                    "pieces": {
+                      "type": "integer"
+                    },
+                    "reference_seconds": {
+                      "type": "number"
+                    },
+                    "reference_text": {
+                      "type": "string"
+                    },
+                    "clean_seconds": {
+                      "type": "number"
+                    },
+                    "needed_seconds": {
+                      "type": "number"
+                    },
+                    "more_seconds": {
+                      "type": "number"
+                    },
+                    "enough": {
+                      "type": "boolean"
+                    },
+                    "isolated": {
+                      "type": "boolean"
+                    },
+                    "skipped": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "dataset",
+                    "pieces",
+                    "reference_seconds",
+                    "reference_text",
+                    "clean_seconds",
+                    "needed_seconds",
+                    "more_seconds",
+                    "enough",
+                    "isolated",
+                    "skipped"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Unknown dataset.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error",
+                    "code"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Voice making"
+        ],
+        "summary": "Delete a prepared dataset",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Deleted.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "deleted": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "deleted"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/voice/prepare/{id}/reference": {
+      "get": {
+        "tags": [
+          "Voice making"
+        ],
+        "summary": "The built reference clip (WAV, 24 kHz mono)",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The reference.",
+            "content": {
+              "audio/wav": {
+                "schema": {
+                  "nullable": true
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No reference.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error",
+                    "code"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/voice/train": {
+      "post": {
+        "tags": [
+          "Voice making"
+        ],
+        "summary": "Train a converter for a made voice",
+        "description": "Starts a training job on a prepared dataset. Poll `GET /v1/voice/train/{job}`; when done, download the model and index and attach them to the voice.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "dataset": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "dataset"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Started.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "job": {
+                      "type": "string"
+                    },
+                    "state": {
+                      "type": "string"
+                    },
+                    "phase": {
+                      "type": "string"
+                    },
+                    "stage_label": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "progress": {
+                      "type": "number"
+                    },
+                    "error": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "code": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "result": {
+                      "type": "object",
+                      "nullable": true,
+                      "properties": {
+                        "epochs": {
+                          "type": "integer"
+                        },
+                        "checkpoints": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "epoch": {
+                                "type": "integer"
+                              }
+                            },
+                            "required": [
+                              "epoch"
+                            ]
+                          }
+                        },
+                        "bytes": {
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "epochs",
+                        "checkpoints",
+                        "bytes"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "job",
+                    "state",
+                    "phase",
+                    "stage_label",
+                    "progress",
+                    "error",
+                    "code",
+                    "result"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Unknown dataset.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error",
+                    "code"
+                  ]
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Not installed or busy.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error",
+                    "code"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "Voice making"
+        ],
+        "summary": "Finished converters",
+        "responses": {
+          "200": {
+            "description": "Converters kept on this Stack.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "converters": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "job": {
+                            "type": "string"
+                          },
+                          "epochs": {
+                            "type": "integer"
+                          },
+                          "bytes": {
+                            "type": "integer"
+                          },
+                          "created": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "job",
+                          "epochs",
+                          "bytes",
+                          "created"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "converters"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/voice/train/{job}": {
+      "get": {
+        "tags": [
+          "Voice making"
+        ],
+        "summary": "Training progress and result",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "job",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Job state.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "job": {
+                      "type": "string"
+                    },
+                    "state": {
+                      "type": "string"
+                    },
+                    "phase": {
+                      "type": "string"
+                    },
+                    "stage_label": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "progress": {
+                      "type": "number"
+                    },
+                    "error": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "code": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "result": {
+                      "type": "object",
+                      "nullable": true,
+                      "properties": {
+                        "epochs": {
+                          "type": "integer"
+                        },
+                        "checkpoints": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "epoch": {
+                                "type": "integer"
+                              }
+                            },
+                            "required": [
+                              "epoch"
+                            ]
+                          }
+                        },
+                        "bytes": {
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "epochs",
+                        "checkpoints",
+                        "bytes"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "job",
+                    "state",
+                    "phase",
+                    "stage_label",
+                    "progress",
+                    "error",
+                    "code",
+                    "result"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Unknown job.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error",
+                    "code"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Voice making"
+        ],
+        "summary": "Stop a training or delete its converter",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "job",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Stopped or deleted.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "job": {
+                      "type": "string"
+                    },
+                    "state": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "job",
+                    "state"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Unknown job.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error",
+                    "code"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/voice/train/{job}/{kind}": {
+      "get": {
+        "tags": [
+          "Voice making"
+        ],
+        "summary": "Download a converter's model or index",
+        "description": "`kind` is `model` or `index`. `?epoch=N` picks a saved checkpoint instead of the last one.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "job",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "model",
+                "index"
+              ]
+            },
+            "required": true,
+            "name": "kind",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": false,
+            "name": "epoch",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The file.",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "nullable": true
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such file.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error",
+                    "code"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/audio/speech/recorded": {
       "post": {
         "tags": [

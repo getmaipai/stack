@@ -186,7 +186,7 @@
       "basis": "pinned model bytes"
     },
     "voice-conversion": {
-      "installed_bytes": 1000000000,
+      "installed_bytes": 1614812160,
       "download_bytes": 18579563,
       "peak_temp_bytes": 18579563,
       "basis": "estimated from pinned uv environment"
@@ -996,6 +996,18 @@
     "hand-landmarker": {
       "download_bytes": 7819105,
       "installed_bytes": 7819105
+    },
+    "voice-conversion-train-g40k": {
+      "download_bytes": 73106273,
+      "installed_bytes": 73106273
+    },
+    "voice-conversion-train-d40k": {
+      "download_bytes": 142875703,
+      "installed_bytes": 142875703
+    },
+    "voice-conversion-demucs": {
+      "download_bytes": 84141911,
+      "installed_bytes": 84141911
     }
   }
 }

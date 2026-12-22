@@ -86,6 +86,8 @@ import { registerBeatsJobs } from "@/beats/jobs";
 import { beatsV1Routes } from "@/routes/beats";
 import { beatsRoutes } from "@/routes/beatsStatus";
 import { registerVoiceConvertJobs } from "@/voiceConvert/jobs";
+import { registerVoiceTrainingJobs } from "@/speech/voiceTraining";
+import { voiceTrainRoutes } from "@/routes/voiceTrain";
 import { voiceConvertV1Routes } from "@/routes/voiceConvert";
 import { voiceConvertRoutes } from "@/routes/voiceConvertStatus";
 import { recordedSpeechV1Routes } from "@/routes/recordedSpeech";
@@ -149,6 +151,7 @@ registerAlignJobs();
 registerTranscriptionJobs();
 registerBeatsJobs();
 registerVoiceConvertJobs();
+registerVoiceTrainingJobs();
 registerImageJobs();
 
 const livenessRoute = createRoute({
@@ -208,6 +211,7 @@ app.route("/v1/audio/transcriptions", transcriptionV1Routes);
 app.route("/v1/audio/mouth-timings", mouthTimingsRoutes);
 app.route("/v1/audio/beats", beatsV1Routes);
 app.route("/v1/audio/voice-convert", voiceConvertV1Routes);
+app.route("/v1/voice", voiceTrainRoutes);
 app.route("/v1/audio/speech/recorded", recordedSpeechV1Routes);
 app.route("/v1/images", imageV1Routes);
 app.route("/stack/v1/roles", rolesRoutes);

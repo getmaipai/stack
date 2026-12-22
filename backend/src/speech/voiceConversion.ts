@@ -9,10 +9,11 @@ import { STACK_VOICE_CONVERSION_MODELS, VOICE_CONVERSION_ENGINE_REVISION } from 
 import { log } from "@/lib/log";
 import { extractArchive } from "@maipai/core/src/archive";
 import workerAsset from "./voice_conversion_worker.py" with { type: "file" };
+import trainingWorkerAsset from "./voice_training_worker.py" with { type: "file" };
 import requirements from "./voice-conversion.darwin-arm64.requirements.txt" with { type: "file" };
 
 export const VOICE_CONVERSION_NAME = "voice-conversion";
-export const VOICE_CONVERSION_VERSION = "1.0.0";
+export const VOICE_CONVERSION_VERSION = "1.1.0";
 export const VOICE_CONVERSION_CACHE_LIMIT = 1_000_000_000;
 export const VOICE_CONVERSION_FILE_LIMIT = 500 * 1024 * 1024;
 const root = () => engineTagRoot(VOICE_CONVERSION_NAME, VOICE_CONVERSION_VERSION);
@@ -23,7 +24,7 @@ function pinFiles(): Map<string, string> {
   const ids = new Set(STACK_VOICE_CONVERSION_MODELS.map((pin) => pin.id));
   return new Map(listModels().filter((model) => ids.has(model.id) && isModelSelectable(model) && !!model.modelPath).map((model) => [model.id, model.modelPath!]));
 }
-export const voiceConversionInstalled = (): boolean => testDeps ? testDeps.installed() : uvEnvironmentReady(spec()) && existsSync(join(root(), "source/rvc/infer/infer.py")) && pinFiles().size === STACK_VOICE_CONVERSION_MODELS.length;
+export const voiceConversionInstalled = (): boolean => testDeps ? testDeps.installed() : uvEnvironmentReady(spec()) && existsSync(join(root(), "source/rvc/infer/infer.py")) && existsSync(join(root(), "source/logs/mute")) && existsSync(join(root(), "source/assets/config_template.json")) && pinFiles().size === STACK_VOICE_CONVERSION_MODELS.length;
 
 /** Put each pinned weight where the engine source looks for it (`rvc/models/…`, the pin's path under `Resources/`). */
 function linkWeights(source: string): void {
@@ -38,7 +39,7 @@ function linkWeights(source: string): void {
 }
 export async function ensureVoiceConversionEnvironment(on: (stage: string) => void = () => {}, signal?: AbortSignal): Promise<void> {
   mkdirSync(join(root(), "source"), { recursive: true });
-  if (!existsSync(join(root(), "source/rvc/infer/infer.py"))) {
+  if (!existsSync(join(root(), "source/rvc/infer/infer.py")) || !existsSync(join(root(), "source/logs/mute")) || !existsSync(join(root(), "source/assets/config_template.json"))) {
     const response = await fetchModelFile(`https://codeload.github.com/IAHispano/Applio/tar.gz/${VOICE_CONVERSION_ENGINE_REVISION}`, {}, signal, "engine.download");
     if (!response.ok) throw new Error("Pinned voice conversion source could not be fetched.");
     const bytes = new Uint8Array(await response.arrayBuffer());
@@ -46,9 +47,25 @@ export async function ensureVoiceConversionEnvironment(on: (stage: string) => vo
     const archive = join(root(), "applio.tar.gz"); writeFileSync(archive, bytes);
     const extracted = join(root(), "source-extracted"); rmSync(extracted, { recursive: true, force: true }); await extractArchive(archive, extracted); rmSync(archive, { force: true });
     const copy = async (from: string, to: string): Promise<void> => { const st = statSync(from); if (st.isDirectory()) { mkdirSync(to, { recursive: true }); for (const name of readdirSync(from)) await copy(join(from, name), join(to, name)); } else await Bun.write(to, Bun.file(from)); };
-    await copy(join(extracted, "rvc"), join(root(), "source/rvc")); rmSync(extracted, { recursive: true, force: true });
+    await copy(join(extracted, "rvc"), join(root(), "source/rvc"));
+    // Training reads the engine's silent sample clips from `logs/` beside `rvc/`.
+    for (const name of ["mute", "mute_spin", "mute_spin-v2"]) await copy(join(extracted, "logs", name), join(root(), "source/logs", name));
+    await copy(join(extracted, "assets/config_template.json"), join(root(), "source/assets/config_template.json"));
+    rmSync(extracted, { recursive: true, force: true });
   }
   await ensureUvEnvironment(spec(), on, { signal });
+}
+/** Everything a training or isolation worker needs: the environment's Python, the engine source and the pinned weights it reads. Null when the engine is not installed. */
+export type VoiceTrainingEnvironment = { python: string; script: string; source: string; pretrainG: string; pretrainD: string; torchHome: string };
+export async function voiceTrainingEnvironment(): Promise<VoiceTrainingEnvironment | null> {
+  if (!voiceConversionInstalled()) return null;
+  const source = join(root(), "source"); linkWeights(source);
+  const files = pinFiles();
+  const script = join(root(), "voice_training_worker.py"); writeFileSync(script, await Bun.file(trainingWorkerAsset).text());
+  // The voice-isolation weights keep the file name the library checks against its own hash prefix.
+  const torchHome = join(root(), "torch-home"), checkpoints = join(torchHome, "hub/checkpoints"); mkdirSync(checkpoints, { recursive: true });
+  const demucs = join(checkpoints, "955717e8-8726e21a.th"); rmSync(demucs, { force: true }); symlinkSync(files.get("voice-conversion-demucs")!, demucs);
+  return { python: join(uvVenvPath(root()), "bin/python"), script, source, torchHome, pretrainG: files.get("voice-conversion-train-g40k")!, pretrainD: files.get("voice-conversion-train-d40k")! };
 }
 export type ConversionArgs = { indexRate: number; protect: number; pitch: number; indexUrl?: string };
 export interface VoiceConversionDeps { installed(): boolean; convert(audio: Uint8Array, args: ConversionArgs): Promise<Uint8Array>; }
