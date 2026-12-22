@@ -457,6 +457,10 @@ export const STACK_IMAGE_TOOL_MODELS: CatalogModelLike[] = [
   // PLACE-01: the place fingerprint. DINOv2 base (Meta, Apache-2.0: facebook/dinov2-base) as the ONNX export in onnx-community, exact revision and
   // checksum measured 2026-12-15. It rides with Look: Look finds the things in a picture, this says whether two pictures show the same place or thing.
   imageToolPin("image-tool-dinov2-base", "tool-look", "onnx-community/dinov2-base", "31ef06cac16d5d301c5930d147002a058c85a5e4", "onnx/model.onnx", "Apache-2.0", "320d1012a6fc65b101fc85ca30ee7a47b2e4f6a2e8bd78fb9d7036def0e30cb0", 346_627_111, 553_000_000),
+  // FIND-01: open-vocabulary object finding (OWLv2 base ensemble, Google, Apache-2.0: google/owlv2-base-patch16-ensemble) as the ONNX export in
+  // Xenova's repo, exact revision and checksums measured 2026-12-22, with its CLIP tokenizer file. Rides with Look. CPU about 0.9 s a picture on an M5 Max; CoreML cannot run the graph.
+  imageToolPin("image-tool-owlv2-base-patch16-ensemble", "tool-look", "Xenova/owlv2-base-patch16-ensemble", "3e255bc9bf304b3358a8c1945c0a9514eefe7f10", "onnx/model.onnx", "Apache-2.0", "a58f0efe148481660a0b1e4843b59cf7af52c8d2965afb6abc98a252c63552d2", 614_400_346, 2_400_000_000),
+  imageToolPin("image-tool-owlv2-tokenizer", "tool-look", "Xenova/owlv2-base-patch16-ensemble", "3e255bc9bf304b3358a8c1945c0a9514eefe7f10", "tokenizer.json", "Apache-2.0", "bbce3185c27ac4daf41ea2dfc864785bdcd1a42815e7646324af20edd671a578", 2_224_254, 0),
 ];
 
 // TALK-06: exact upstream files at the supplied model revision. The model

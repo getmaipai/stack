@@ -285,6 +285,14 @@
       "download_bytes": 346627111,
       "installed_bytes": 346627111
     },
+    "image-tool-owlv2-base-patch16-ensemble": {
+      "download_bytes": 614400346,
+      "installed_bytes": 614400346
+    },
+    "image-tool-owlv2-tokenizer": {
+      "download_bytes": 2224254,
+      "installed_bytes": 2224254
+    },
     "image-tool-isnet-general": {
       "download_bytes": 176149806,
       "installed_bytes": 176149806

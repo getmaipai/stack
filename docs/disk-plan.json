@@ -6,25 +6,25 @@
   "installer": {
     "p16.required_free_bytes": 49212854796,
     "p16.minimum_required_free_bytes": 12033272637,
-    "p16.everything_required_free_bytes": 72672810539,
+    "p16.everything_required_free_bytes": 73412760059,
     "p16.needed_bytes": 41805018799,
     "p16.home_required_free_bytes": 3176323277,
     "p16.ai_required_free_bytes": 46036531519,
     "p32.required_free_bytes": 52209591103,
     "p32.minimum_required_free_bytes": 15030008945,
-    "p32.everything_required_free_bytes": 87370229753,
+    "p32.everything_required_free_bytes": 88110179273,
     "p32.needed_bytes": 44302299055,
     "p32.home_required_free_bytes": 3176323277,
     "p32.ai_required_free_bytes": 49033267826,
     "p64.required_free_bytes": 171001498367,
     "p64.minimum_required_free_bytes": 37445360338,
-    "p64.everything_required_free_bytes": 287376278774,
+    "p64.everything_required_free_bytes": 288116228294,
     "p64.needed_bytes": 143645471051,
     "p64.home_required_free_bytes": 3176323277,
     "p64.ai_required_free_bytes": 167825175091,
     "p128.required_free_bytes": 221620553158,
     "p128.minimum_required_free_bytes": 89032981518,
-    "p128.everything_required_free_bytes": 668285070315,
+    "p128.everything_required_free_bytes": 669025019835,
     "p128.needed_bytes": 185740224182,
     "p128.home_required_free_bytes": 3176323277,
     "p128.ai_required_free_bytes": 218444229881
@@ -249,13 +249,15 @@
           "kind": "model",
           "need": "optional",
           "selectable": true,
-          "download_bytes": 386144520,
-          "installed_bytes": 386144520,
+          "download_bytes": 1002769120,
+          "installed_bytes": 1002769120,
           "peak_temp_bytes": 0,
           "model_ids": [
             "image-tool-yolox-nano",
             "image-tool-yolox-s",
-            "image-tool-dinov2-base"
+            "image-tool-dinov2-base",
+            "image-tool-owlv2-base-patch16-ensemble",
+            "image-tool-owlv2-tokenizer"
           ],
           "engines": [
             "engine:image-tools",
@@ -693,11 +695,11 @@
         "required_free_bytes": 12033272637
       },
       "everything": {
-        "download_bytes": 45332421683,
-        "installed_bytes": 52541722286,
+        "download_bytes": 45949046283,
+        "installed_bytes": 53158346886,
         "peak_temp_bytes": 9622743795,
-        "needed_bytes": 62164466081,
-        "required_free_bytes": 72672810539
+        "needed_bytes": 62781090681,
+        "required_free_bytes": 73412760059
       },
       "measured_on": "2026-10-17",
       "default_selected": [
@@ -982,13 +984,15 @@
           "kind": "model",
           "need": "optional",
           "selectable": true,
-          "download_bytes": 386144520,
-          "installed_bytes": 386144520,
+          "download_bytes": 1002769120,
+          "installed_bytes": 1002769120,
           "peak_temp_bytes": 0,
           "model_ids": [
             "image-tool-yolox-nano",
             "image-tool-yolox-s",
-            "image-tool-dinov2-base"
+            "image-tool-dinov2-base",
+            "image-tool-owlv2-base-patch16-ensemble",
+            "image-tool-owlv2-tokenizer"
           ],
           "engines": [
             "engine:image-tools",
@@ -1482,11 +1486,11 @@
         "required_free_bytes": 15030008945
       },
       "everything": {
-        "download_bytes": 56590357105,
-        "installed_bytes": 64376401409,
+        "download_bytes": 57206981705,
+        "installed_bytes": 64993026009,
         "peak_temp_bytes": 10118548062,
-        "needed_bytes": 74494949471,
-        "required_free_bytes": 87370229753
+        "needed_bytes": 75111574071,
+        "required_free_bytes": 88110179273
       },
       "measured_on": "2026-10-17",
       "default_selected": [
@@ -1883,13 +1887,15 @@
           "kind": "model",
           "need": "optional",
           "selectable": true,
-          "download_bytes": 386144520,
-          "installed_bytes": 386144520,
+          "download_bytes": 1002769120,
+          "installed_bytes": 1002769120,
           "peak_temp_bytes": 0,
           "model_ids": [
             "image-tool-yolox-nano",
             "image-tool-yolox-s",
-            "image-tool-dinov2-base"
+            "image-tool-dinov2-base",
+            "image-tool-owlv2-base-patch16-ensemble",
+            "image-tool-owlv2-tokenizer"
           ],
           "engines": [
             "engine:image-tools",
@@ -2752,11 +2758,11 @@
         "required_free_bytes": 37445360338
       },
       "everything": {
-        "download_bytes": 217407941102,
-        "installed_bytes": 227852695882,
+        "download_bytes": 218024565702,
+        "installed_bytes": 228469320482,
         "peak_temp_bytes": 13953043715,
-        "needed_bytes": 241805739597,
-        "required_free_bytes": 287376278774
+        "needed_bytes": 242422364197,
+        "required_free_bytes": 288116228294
       },
       "measured_on": "2026-10-17",
       "default_selected": [
@@ -3126,13 +3132,15 @@
           "kind": "model",
           "need": "optional",
           "selectable": true,
-          "download_bytes": 386144520,
-          "installed_bytes": 386144520,
+          "download_bytes": 1002769120,
+          "installed_bytes": 1002769120,
           "peak_temp_bytes": 0,
           "model_ids": [
             "image-tool-yolox-nano",
             "image-tool-yolox-s",
-            "image-tool-dinov2-base"
+            "image-tool-dinov2-base",
+            "image-tool-owlv2-base-patch16-ensemble",
+            "image-tool-owlv2-tokenizer"
           ],
           "engines": [
             "engine:image-tools",
@@ -4268,11 +4276,11 @@
         "required_free_bytes": 89032981518
       },
       "everything": {
-        "download_bytes": 532528171740,
-        "installed_bytes": 544582794798,
+        "download_bytes": 533144796340,
+        "installed_bytes": 545199419398,
         "peak_temp_bytes": 14785716557,
-        "needed_bytes": 559368511355,
-        "required_free_bytes": 668285070315
+        "needed_bytes": 559985135955,
+        "required_free_bytes": 669025019835
       },
       "measured_on": "2026-10-17",
       "default_selected": [
