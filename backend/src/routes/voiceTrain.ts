@@ -34,7 +34,9 @@ async function transcribe(wav: Uint8Array): Promise<string> {
 }
 
 voiceTrainRoutes.openapi(prepare, async (c) => {
-  const form = await c.req.formData().catch(() => null);
+  // Awaited inside try, not `.catch()`: the route layer may hand back the form itself, not a promise (see v1.ts).
+  let form: FormData | null = null;
+  try { form = await c.req.formData(); } catch { form = null; }
   const files = (form?.getAll("file") ?? []).filter((entry): entry is File => entry instanceof File);
   if (!files.length) return fail(c, 422, "no_audio", "Send at least one recording in the form field `file`.");
   if (files.length > MAX_CLIPS || files.some((file) => file.size > MAX_CLIP_BYTES)) return fail(c, 422, "too_large", `Send at most ${MAX_CLIPS} recordings of 60 MB or less.`);
