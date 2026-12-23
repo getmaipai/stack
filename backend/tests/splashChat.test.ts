@@ -119,6 +119,23 @@ test("the chat memory plan is one number for the launch, the ledger and the watc
   expect(splashChatMemoryPlan({ estimateBytes: 17.2 * GIB, measuredBytes: null, headroomBytes: 12 * GIB })).toEqual({ capBytes: 30 * GIB, ledgerHeadroomBytes: 30 * GIB - 17.2 * GIB });
 });
 
+test("the ledger books the chat engine for the memory it may fill, even when a measured peak exists (SPLASH-MEM-03)", async () => {
+  const { splashChatMemoryPlan, splashChatLedgerHeadroomBytes } = await import("@/lib/splash");
+  const GIB = 1_073_741_824;
+  // The live Qwen4 case (2026-12-23): measured peak 29 GB booked with no headroom, while the engine was launched with a cap of estimate plus 12 GiB
+  // and filled it with cached request states, reaching 50 GB (24 GB over the ledger) after hours of coding use.
+  const input = { estimateBytes: 17 * GIB, measuredBytes: null, headroomBytes: 12 * GIB, measuredPeakBytes: 29_000_000_000 };
+  const cap = splashChatMemoryPlan(input).capBytes;
+  expect(cap).toBeGreaterThan(29_000_000_000);
+  // Peak plus headroom is what the ledger holds: it must reach the cap, never fall short of it.
+  expect(29_000_000_000 + splashChatLedgerHeadroomBytes(input)).toBeGreaterThanOrEqual(cap);
+  // No measured peak: the estimate plus headroom reaches the cap exactly, as before.
+  const plain = { estimateBytes: 17 * GIB, measuredBytes: null, headroomBytes: 12 * GIB, measuredPeakBytes: null };
+  expect(17 * GIB + splashChatLedgerHeadroomBytes(plain)).toBe(splashChatMemoryPlan(plain).capBytes);
+  // A measured peak already above the cap needs no extra headroom.
+  expect(splashChatLedgerHeadroomBytes({ ...input, measuredPeakBytes: 60 * GIB })).toBe(0);
+});
+
 test("the watchdog's chat ceiling is the launch cap, not the cap plus the governor margin", async () => {
   installModel(STACK_CHAT_QWEN4_HERETIC_MODEL); installModel(STACK_CHAT_QWEN4_HERETIC_DRAFT); installChatEngine();
   updateSettings({ "stack.engines.chat.engine": "splash", "stack.engines.chat.model": STACK_CHAT_QWEN4_HERETIC_MODEL.id }); applyPendingSettings();

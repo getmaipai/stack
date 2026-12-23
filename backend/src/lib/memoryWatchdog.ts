@@ -832,7 +832,7 @@ export class MemoryWatchdog {
     // The Stack's own process (its database, caches and KV bookkeeping) is a standing baseline, not a leak: only memory above it counts.
     const ownBytes = this.rows.find((row) => row.pid === this.ownPid)?.rssBytes ?? 0;
     const loaded = [...getGovernorStatus().loaded];
-    // Splash fills the budget it was launched with, and the ledger may hold chat at its smaller measured peak (the pinned chat model: 29 GB measured, 50 GB budget). Growth inside that budget is chat's own, not memory nothing accounts for (22.8 GB on the live hub, 2026-11-01 to 2026-12-12).
+    // SPLASH-MEM-03 (2026-12-23): the ledger now books chat for its whole launch budget, so this allowance is normally zero; it stays for a Stack that booked it smaller. It once hid a 24 GB gap (the pinned chat model: 29 GB measured peak booked, 50 GB budget filled). Growth inside that budget is chat's own, not memory nothing accounts for (22.8 GB on the live hub, 2026-11-01 to 2026-12-12).
     const budget = this.chatBudget;
     const chatTree = budget ? descendantsOf(this.rows, [budget.pid]) : null;
     const chatBytes = budget && chatTree ? this.rows.filter((row) => row.pid === budget.pid || chatTree.has(row.pid)).reduce((total, row) => total + row.rssBytes, 0) : 0;

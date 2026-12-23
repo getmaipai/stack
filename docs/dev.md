@@ -2943,6 +2943,22 @@ on-demand item unloaded by `keep_warm_minutes` (default 15, `unloadIdleRoles` in
 idle release is TIER-HOME-05's lease (Splash's own `--idle-release off`), which is why its footprint stayed up while idle; that stays with the
 tier work. **Fix:** `splashArgs` always passes `--max-cache-disk 0`; the `splash_cache_gb` settings are removed. `scripts/bench/splash-disk-writes.sh`
 reports the bytes under the Splash tmp folder over a window (bench lane, not the gate).
+### SPLASH-MEM-03 (2026-12-23): a measured peak never replaces the budget in the ledger
+
+**Measured on the live hub.** The resource history (`data/resource-history`) shows the chat process (Qwen4 Heretic, used for coding) climbing in
+steps of about 6 GB after every restart, from 27 GB to 33, 39, 45 and 50 GB over one to two hours, then falling back to 16 to 27 GB at each
+restart, about a dozen times in 24 hours. The ledger held chat at 29 GB, the pinned measured peak, so it was 21 to 24 GB short; swap reached
+44 GB on 2026-12-22 (15:53).
+
+**Cause.** SPLASH-MEM-01 made the ledger hold the whole budget. Commit 3e4de13d (Flash Next admission) then set the chat headroom to 0 whenever
+a model has `measuredPeakBytes`, so the ledger counted 29 GB while the launch still passed `--max-memory` of the lane plan plus the 12 GiB
+headroom, which Splash fills with request states. `checkUnaccounted` was then told to excuse chat growth up to that budget, so the gap
+raised no alert.
+
+**Fix.** `splashChatLedgerHeadroomBytes` (`lib/splash.ts`) is the headroom for every chat admission: the launch cap less the peak the ledger
+holds (the measured peak, else the estimate). Peak plus headroom is never below `--max-memory`; a test fails if it is. The watchdog's allowance
+for chat growth is now zero in the normal case, so growth past the budget is reported like any other item's.
+
 ### SPLASH-MEM-01 (2026-11-12): the chat engine's budget is what the ledger counts
 
 **Measured on the live hub.** The Splash chat process (1.6.1, `serve-native ... 32768 61203283968 --idle-release off`) held 61.2 GB, 56 GB of

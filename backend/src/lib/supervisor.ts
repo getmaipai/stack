@@ -39,7 +39,7 @@ import { CHAT_ENGINE_SETTING, clearChatEngineFailures, FALLBACK_AFTER_FAILURES, 
 import { clearTtsEngineFailures, isHiggs3Engine, isVoxcpm2Engine, markTtsEngineFailed, resolveTtsEngine, TTS_ENGINE_SETTING, TTS_ENGINES, type TtsEngineChoice, type TtsEngineId } from "@/speech/ttsEngines";
 import { HELPER_CONTEXT_TOKENS } from "@/lib/helperTools";
 import { STACK_HELPER_MODEL_ID, higgs3Pack, voxcpm2PackFor, STACK_CHAT_QWEN4_HERETIC_MODEL, SPLASH_LOCAL_CHAT_MODELS, STACK_TTS_CHATTERBOX_MODEL, STACK_TTS_CHATTERBOX_PARTS } from "@/lib/modelCatalog";
-import { clearCodingEngineFailures, codingEngineFailure, CODING_ENGINE_SETTING, markCodingEngineFailed, resolveCodingEngine, splashChatMemoryPlan, splashCodingMemoryPlan, splashEnv, splashFitChatWindowTokens, splashFootprintEstimateBytes, splashLanePlan, requestedLanes, CHAT_LANES_SETTING, type SplashLanePlan, type CodingEngineChoice, type SplashFacts } from "@/lib/splash";
+import { clearCodingEngineFailures, codingEngineFailure, CODING_ENGINE_SETTING, markCodingEngineFailed, resolveCodingEngine, splashChatMemoryPlan, splashChatLedgerHeadroomBytes, splashCodingMemoryPlan, splashEnv, splashFitChatWindowTokens, splashFootprintEstimateBytes, splashLanePlan, requestedLanes, CHAT_LANES_SETTING, type SplashLanePlan, type CodingEngineChoice, type SplashFacts } from "@/lib/splash";
 import { layOutSplashCache, SplashLayoutError, splashDirs, splashLocalModelFor, splashPairFor, splashResidentWeightsBytes, splashMeasuredPeakBytes } from "@/lib/splashStore";
 import { TreeSnapshot, treeMemoryBytes } from "@/lib/processTree";
 import { registerOwned, type OwnedHandle } from "@/lib/ownedProcesses";
@@ -1926,7 +1926,7 @@ async function startSpawnedProcessOnce(role: RoleId, modelId: string | undefined
     dryRunPeakBytes: onSplash ? splashEstimate : dryRunPeakBytes === null ? null : dryRunPeakBytes + projectorBytes,
     // Chat on Splash is admitted for its whole Metal budget (SPLASH-MEM-01): the process grows to that budget with cached
     // request states, and a ledger that held only the estimate let a song job wait on memory that was never free.
-    headroomBytes: onSplash && !onChatSplash ? splashCodingMemoryPlan({ estimateBytes: splashEstimate!, measuredBytes: model.measuredFootprintBytes ?? null }).ledgerHeadroomBytes : onChatSplash && splashMeasuredPeakBytes(model.id) !== null ? 0 : onChatSplash ? splashChatMemoryPlan({ estimateBytes: splashEstimate!, measuredBytes: model.measuredFootprintBytes ?? null, headroomBytes: chatHeadroomBytes(settingValues()) }).ledgerHeadroomBytes
+    headroomBytes: onSplash && !onChatSplash ? splashCodingMemoryPlan({ estimateBytes: splashEstimate!, measuredBytes: model.measuredFootprintBytes ?? null }).ledgerHeadroomBytes : onChatSplash ? splashChatLedgerHeadroomBytes({ estimateBytes: splashEstimate!, measuredBytes: model.measuredFootprintBytes ?? null, headroomBytes: chatHeadroomBytes(settingValues()), measuredPeakBytes: splashMeasuredPeakBytes(model.id) })
       : engineForRole(role) === "mlx-serve" && !managed && !generator && !SPEECH_ROLES.includes(role) ? mlxHeadroomBytes({ modelDir: model.modelPath!, contextTokens: contextLength }) : null,
     engine: generator ? "comfyui" : managed ? TTS_ENGINES[activeTtsChoice().engine].catalogEngine : SPEECH_ROLES.includes(role) ? "sherpa-onnx-node" : engineForRole(role) === "mlx-serve" ? "mlx-serve" : engineForRole(role) === "omlx" ? "oMLX" : onChatSplash ? "splash-chat" : onSplash ? "splash" : "llama-server",
     pinned: pinnedModels.has(model.id),

@@ -190,6 +190,16 @@ export function splashChatMemoryPlan(input: { estimateBytes: number; measuredByt
   return { capBytes, ledgerHeadroomBytes: Math.max(0, capBytes - input.estimateBytes) };
 }
 
+/** SPLASH-MEM-03 (2026-12-23): the ledger books the chat engine for what it may FILL, which is its launch cap, whether or not a peak was measured.
+ * A model with a measured peak (Qwen4: 29 GB, measured after long replies) was booked at that peak with no headroom, while Splash was launched with a cap
+ * of the lane plan plus 12 GiB and fills its cap with cached request states: on 2026-12-23 the process reached 50 GB after hours of coding use, 24 GB over
+ * what the ledger held, and the machine ran short while the Stack believed it had room. The headroom is the cap less the peak the ledger already holds
+ * (the measured peak when there is one, else the estimate), never negative. Peak plus this number is therefore never below the launch cap. */
+export function splashChatLedgerHeadroomBytes(input: { estimateBytes: number; measuredBytes: number | null; headroomBytes: number; measuredPeakBytes: number | null }): number {
+  const cap = splashChatMemoryPlan(input).capBytes;
+  return Math.max(0, cap - (input.measuredPeakBytes ?? input.estimateBytes));
+}
+
 /** SPLASH-MEM-02 (2026-11-30): the coding engine fills memory the same way chat does. The hub's own resource history showed the coding process at 75 GB when it loaded and 83.5 GB half an hour later, still rising, while the ledger held the 74 GB estimate and the launch passed no `--max-memory`: about 9.5 GB was unaccounted and nothing bounded it. Coding now gets the same plan as chat, with headroom of 15% of its estimate (the measured growth was 13%). The launch cap and the ledger both read this one definition. */
 export const SPLASH_CODING_HEADROOM_FRACTION = 0.15;
 export function splashCodingMemoryPlan(input: { estimateBytes: number; measuredBytes: number | null }): { capBytes: number; ledgerHeadroomBytes: number } {
