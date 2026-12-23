@@ -67,7 +67,7 @@ function gb(bytes: number): string { return (bytes / GB).toFixed(1); }
 export interface LadderState { level: WatchdogLevel; enter: number; clear: number; }
 export function newLadder(): LadderState { return { level: "normal", enter: 0, clear: 0 }; }
 
-export interface LadderReading { sample: SystemSample; swapGrowthBytes: number; reserve: number; }
+export interface LadderReading { sample: SystemSample; swapGrowthBytes: number; reserve: number; /** How fast available memory is falling, in bytes a second over the last few seconds (0 when flat or rising or not measured). */ dropBytesPerSec?: number; }
 type SwapoutsSample = SystemSample & { swapouts?: number };
 
 /** Read the cumulative counter beside the memory sample on macOS. */
@@ -82,11 +82,28 @@ function swapoutsOf(sample: SystemSample): number | null {
   } catch { return null; }
 }
 
+/** Memory is falling so fast that the critical floor would be reached within `runawaySeconds`: act before it is, since the ladder needs two samples and an outside program can take gigabytes a second. */
+export function runawayAhead(reading: LadderReading): boolean {
+  const drop = reading.dropBytesPerSec ?? 0;
+  if (drop < WatchdogRules.fastDropBytesPerSec) return false;
+  return (reading.sample.availableBytes - WatchdogRules.criticalFloorBytes) / drop < WatchdogRules.runawaySeconds;
+}
+
+/** How long to wait before the next look: every second while memory is close to the reserve, a level is active, swap grows or memory falls fast; every 5 s otherwise, so a quiet computer is not polled for nothing. */
+export function nextSampleDelayMs(input: LadderReading & { level: WatchdogLevel }): number {
+  const { sample, swapGrowthBytes, reserve, level } = input;
+  const fast = level !== "normal"
+    || sample.availableBytes < reserve + WatchdogRules.fastMarginBytes
+    || swapGrowthBytes >= WatchdogRules.fastSwapGrowthBytes
+    || (input.dropBytesPerSec ?? 0) >= WatchdogRules.fastDropBytesPerSec;
+  return fast ? WatchdogRules.fastSampleMs : WatchdogRules.sampleMs;
+}
+
 /** What the readings call for, ignoring history. */
 export function rawLevel(reading: LadderReading): WatchdogLevel {
   const { sample, swapGrowthBytes, reserve } = reading;
   const warnMargin = Math.min(WatchdogRules.warnMarginBytes, reserve / 2);
-  if (sample.pressureLevel >= 4 || swapGrowthBytes >= WatchdogRules.swapGrowthCriticalBytes || sample.availableBytes < WatchdogRules.criticalFloorBytes) return "critical";
+  if (sample.pressureLevel >= 4 || swapGrowthBytes >= WatchdogRules.swapGrowthCriticalBytes || sample.availableBytes < WatchdogRules.criticalFloorBytes || runawayAhead(reading)) return "critical";
   if (sample.pressureLevel >= 2 || sample.availableBytes < reserve + warnMargin) return "warn";
   return "normal";
 }
@@ -340,6 +357,9 @@ export class MemoryWatchdog {
   private idleGivenBack = false;
   private criticalJudgeDone = false;
   private reduceTried = false;
+  private lastDelayMs: number = WatchdogRules.sampleMs;
+  private lastListenerAt = 0;
+  private culpritRecorded = false;
   private reduceInFlight = false;
   private reduceWaits = 0;
   private lastGiveBackAt = 0;
@@ -394,6 +414,29 @@ export class MemoryWatchdog {
     this.maintenanceHours = options.maintenanceHours ?? (() => Number(settingValues()["stack.engines.chat.maintenance_restart_hours"] ?? 12));
   }
 
+  /** How fast available memory has been falling over the last `dropWindowMs`, bytes a second; 0 when flat, rising or too few samples. */
+  private dropRate(): number {
+    const newest = this.ring[this.ring.length - 1];
+    if (!newest) return 0;
+    const window = this.ring.filter((sample) => sample.at >= newest.at - WatchdogRules.dropWindowMs);
+    const oldest = window[0];
+    if (!oldest || window.length < 2 || newest.at <= oldest.at) return 0;
+    return Math.max(0, (oldest.availableBytes - newest.availableBytes) / ((newest.at - oldest.at) / 1000));
+  }
+
+  /** How long to wait before the next look (see `nextSampleDelayMs`). */
+  nextDelayMs(): number { return this.lastDelayMs; }
+
+  /** The outside program to blame: the biggest program that is not the Stack's, when it holds at least 4 GB and more than any one Stack process. Never signalled. */
+  culprit(): { name: string; bytes: number } | null {
+    if (this.rows.length === 0) return null;
+    const tree = descendantsOf(this.rows, liveStackRoots(this.rows, this.ownPid));
+    const outside = this.rows.filter((row) => !tree.has(row.pid)).sort((a, b) => b.rssBytes - a.rssBytes)[0];
+    if (!outside || outside.rssBytes < WatchdogRules.culpritMinBytes) return null;
+    const biggestStack = this.rows.filter((row) => tree.has(row.pid)).reduce((max, row) => Math.max(max, row.rssBytes), 0);
+    return outside.rssBytes > biggestStack ? { name: outside.name, bytes: outside.rssBytes } : null;
+  }
+
   private swapGrowth(): number {
     const cutoff = this.now() - WatchdogRules.swapGrowthWindowMs;
     const window = this.ring.filter((sample) => sample.at >= cutoff);
@@ -423,7 +466,11 @@ export class MemoryWatchdog {
       this.ring.push(sample);
       if (this.ring.length > WatchdogRules.ringSize) this.ring.shift();
       setLatestSample(sample);
-      for (const listener of sampleListeners) { try { listener(sample); } catch { /* a listener never disturbs the watchdog */ } }
+      // History keeps one sample every 5 s however fast the watchdog looks.
+      if (this.lastListenerAt === 0 || this.now() - this.lastListenerAt >= WatchdogRules.sampleMs - 200) {
+        this.lastListenerAt = this.now();
+        for (const listener of sampleListeners) { try { listener(sample); } catch { /* a listener never disturbs the watchdog */ } }
+      }
       this.ticks++;
       this.survivorsStopped = 0;
       if (this.ticks % 12 === 0) {
@@ -436,21 +483,29 @@ export class MemoryWatchdog {
           } else if (this.diskTempRaised) { resolveHealth("disk-temp-grew"); this.diskTempRaised = false; }
         } else if (this.diskTempRaised) { resolveHealth("disk-temp-grew"); this.diskTempRaised = false; }
       }
-      const tight = memoryLevel() !== "normal";
+      const tight = memoryLevel() !== "normal" || this.lastDelayMs < WatchdogRules.sampleMs;
       if (tight || this.ticks % WatchdogRules.processEvery === 1) this.rows = this.measureProcesses(this.sampler.processes());
       if (!watchdogEnabled() || sample.degraded) { this.devLoad = { others_bytes: 0, processes: [] }; if (memoryLevel() !== "normal") this.leave(); this.reapSurvivors(); this.checkUnaccounted(); return; }
       await this.chatGuardTick();
       const reserve = reserveBytes(sample.totalBytes);
       const previous = this.ladder.level;
-      this.ladder = stepLadderForChatPageout(this.ladder, { sample, swapGrowthBytes: this.swapGrowth(), reserve }, chatPagedOut());
+      const drop = this.dropRate();
+      this.ladder = stepLadderForChatPageout(this.ladder, { sample, swapGrowthBytes: this.swapGrowth(), reserve, dropBytesPerSec: drop }, chatPagedOut());
+      this.lastDelayMs = nextSampleDelayMs({ sample, swapGrowthBytes: this.swapGrowth(), reserve, dropBytesPerSec: drop, level: this.ladder.level });
       if (this.ladder.level !== previous) {
         setMemoryLevel(this.ladder.level, this.now());
         this.record(this.ladder.level, "level", `${previous} to ${this.ladder.level}: ${gb(sample.availableBytes)} GB available, ${gb(reserve)} GB reserve, kernel level ${sample.pressureLevel}, swap ${gb(sample.swapUsedBytes)} GB`);
         this.criticalSince = this.ladder.level === "critical" ? this.now() : null;
-        if (this.ladder.level === "critical") { this.judgeEvicted = false; this.judgeEvictionSettled = false; this.idleGivenBack = false; this.criticalJudgeDone = false; this.reduceTried = false; this.reduceWaits = 0; }
+        if (this.ladder.level === "critical") { this.judgeEvicted = false; this.judgeEvictionSettled = false; this.culpritRecorded = false; this.idleGivenBack = false; this.criticalJudgeDone = false; this.reduceTried = false; this.reduceWaits = 0; }
       }
       if (this.ladder.level === "normal") this.leave();
-      else { this.normalSince = null; await this.act(sample, rawLevel({ sample, swapGrowthBytes: this.swapGrowth(), reserve }) === "critical"); }
+      else {
+        this.normalSince = null;
+        const measured = { sample, swapGrowthBytes: this.swapGrowth(), reserve };
+        // A fall that only projects to critical counts as critical for stopping a running job only when an outside program is the cause: a job the Stack admitted loading its model must not be cancelled for the dip it makes itself.
+        const critical = rawLevel(measured) === "critical" || (this.culprit() !== null && rawLevel({ ...measured, dropBytesPerSec: drop }) === "critical");
+        await this.act(sample, critical);
+      }
       this.devProtection();
       this.reapOrphans();
       this.reapSurvivors();
@@ -582,6 +637,8 @@ export class MemoryWatchdog {
   private raiseItem(level: "warn" | "critical", sample: SystemSample): void {
     const top = this.consumers().map((c) => `${c.name} ${gb(c.bytes)} GB${c.stack ? " (MaiPai)" : ""}`).join(", ");
     const critical = level === "critical";
+    const culprit = this.culprit();
+    const blame = culprit ? ` ${culprit.name} (${gb(culprit.bytes)} GB) is not part of MaiPai and is using the most; the Stack never stops other programs, so close it.` : "";
     this.itemRaised = true;
     raise({
       code: critical ? "memory-critical" : "memory-low",
@@ -590,7 +647,7 @@ export class MemoryWatchdog {
       text: critical
         ? "Picture and video making is stopped and the Stack is freeing memory. Close big apps, or give it a minute to recover."
         : "Picture and video making is paused until memory recovers. Close big apps to speed that up.",
-      cause: `${gb(sample.availableBytes)} GB available of ${gb(sample.totalBytes)} GB, ${gb(sample.swapUsedBytes)} GB of swap in use. Biggest users: ${top || "not read yet"}.`,
+      cause: `${gb(sample.availableBytes)} GB available of ${gb(sample.totalBytes)} GB, ${gb(sample.swapUsedBytes)} GB of swap in use. Biggest users: ${top || "not read yet"}.${blame}`,
     });
     resolveHealth(critical ? "memory-low" : "memory-critical");
   }
@@ -600,6 +657,8 @@ export class MemoryWatchdog {
     if (level === "normal") return;
     this.raiseItem(level, sample);
     const now = this.now();
+    const culprit = level === "critical" ? this.culprit() : null;
+    if (culprit && !this.culpritRecorded) { this.culpritRecorded = true; this.record(level, "outside-culprit", `${culprit.name} holds ${gb(culprit.bytes)} GB and is not part of MaiPai; the Stack gives back what it holds and never stops it`); }
     // New work is already refused by the admission gate; here the running side is trimmed.
     if (now - this.lastActionAt < 10_000 && level !== "critical") return;
     const reason = "Paused: this computer is low on memory. Try again once it recovers.";
@@ -685,7 +744,7 @@ export class MemoryWatchdog {
     const now = this.now();
     if (now - this.lastNotifyAt < WatchdogRules.notifyEveryMs) return;
     this.lastNotifyAt = now;
-    this.actions.notify({ pressure: "critical", source: "memory-watchdog", reason: "This computer is out of memory; picture and video making was stopped.", free_memory_bytes: Math.round(sample.availableBytes), swap_used_bytes: Math.round(sample.swapUsedBytes), top_consumers: this.consumers().map((c) => ({ name: c.name, bytes: c.bytes })) });
+    this.actions.notify({ pressure: "critical", source: "memory-watchdog", reason: "This computer is out of memory; picture and video making was stopped.", free_memory_bytes: Math.round(sample.availableBytes), swap_used_bytes: Math.round(sample.swapUsedBytes), top_consumers: this.consumers().map((c) => ({ name: c.name, bytes: c.bytes })), culprit: this.culprit() });
   }
 
   /** Developer protection: name the programs that hold the memory. Nothing is stopped. */
@@ -852,7 +911,7 @@ export function startMemoryWatchdog(options: WatchdogOptions = {}): () => void {
     if (stopped) return;
     void dog.tick().catch((error: unknown) => logger.appendLine(JSON.stringify({ event: "memory.watchdog-error", message: error instanceof Error ? error.message : String(error) }))).finally(() => {
       if (stopped) return;
-      timer = setTimeout(loop, WatchdogRules.sampleMs);
+      timer = setTimeout(loop, dog.nextDelayMs());
       (timer as unknown as { unref?: () => void }).unref?.();
     });
   };

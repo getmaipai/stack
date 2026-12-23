@@ -526,7 +526,7 @@ A `PUT /stack/v1/settings` that touches a `stack.roles.*` key writes one
 remote address and the changed keys. Home and the admin page read and write
 these through the same settings route.
 
-Keys as declared today, all under `stack.`: `memory.budget_percent`,
+Keys as declared today, all under `stack.`: `memory.budget_percent`, `memory.keep_free_percent`,
 `memory.low_water_pct`, `memory.low_water_floor_bytes`,
 `memory.sustained_polls`; `updates.enabled`, `updates.model_host`;
 `runtime.idle_unload_minutes`, `runtime.idle_unload_on_battery_minutes`,

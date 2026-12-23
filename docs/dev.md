@@ -2884,6 +2884,30 @@ file. Tool use in Home remains to be measured.
 
 A picture that fails inside the worker used to leave only "The picture engine failed on that request": the worker's stderr is drained and never kept, because a traceback can carry a prompt (rule 6a). Now the worker sends a `diag` object with its failure reply (the exception type, the last eight frames as `file:line in function`, and the message only for missing-module, missing-file and missing-attribute errors, with the prompt blanked), and the Stack writes one `image.worker_failed` line to `data/logs/stack.log` with the family, the operation, the code and that `diag`. Find it with `grep image.worker_failed <data>/logs/stack.log | tail`. Nothing a person typed is in it. The 2026-10-27 outage (every ERNIE picture failing on a missing mflux module) would have read `ModuleNotFoundError ... mflux_worker.py:181 in build` there.
 
+## Memory headroom: a small reserve that is always kept (2026-12-23)
+
+Decision: the Stack always leaves a small share of the computer free so it never freezes, the same on every machine and
+nothing set for one owner. The reserve is `stack.memory.keep_free_percent` of total memory (8 by default), never under 8 GB
+and never over a quarter of the computer: 10.2 GB on 128 GB, 4 GB on 16 GB. One setting, in the admin page's memory
+section. It follows how other tools do it: earlyoom keeps a percent of RAM with a size cap and looks up to ten times a
+second when low; systemd-oomd acts on sustained pressure plus swap; Mac guides for local models leave 8 to 16 GB.
+
+Why: on 2026-12-22 and 23 a `bun test` run outside the Stack grew to 138 and 171 GB in under two minutes and macOS killed
+system daemons for low swap ("out of application memory"). The 5 s sample and two-sample ladder reacted too late.
+
+- **Adaptive polling.** `nextSampleDelayMs`: every 1 s while a level is active, available memory is within 8 GB of the
+  reserve, swap grows 256 MiB in 30 s, or available memory falls 256 MiB/s or faster; every 5 s otherwise. Resource history
+  still records one sample per 5 s.
+- **Early critical.** `runawayAhead`: a fall measured over 5 s that would reach the 3 GB floor within 15 s counts as critical
+  now. It stops a running job only when an outside program is the culprit (below), so a job's own model load never cancels it.
+- **Give back, then name.** At critical the existing order holds: idle workers and voice, the idle judge, an idle chat on the
+  smaller model, and the running job last. `culprit()` names the biggest program that is not the Stack's (at least 4 GB and
+  more than any one Stack process) in the `memory-critical` health item, the pressure event (`culprit`) and one
+  `outside-culprit` action. Name and bytes only, no pid.
+- **Never stops other programs.** The Stack signals only its own engines and orphans (limits section of `AGENTS.md`). The
+  development side caps test runs instead: `scripts/lib/capped.sh` stops a command whose process tree passes 12 percent of RAM
+  (2 to 16 GB); `check.sh` and `bun run test` use it.
+
 ## Chat process memory is bounded and admitted honestly (2026-10-27)
 
 When a video job waits for memory, the Stack offers every reclaimable idle

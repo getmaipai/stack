@@ -37,6 +37,17 @@ export const WatchdogRules = {
   admissionWaitMs: 180_000,
   orphanMinAgeSeconds: 90,
   orphanKillGraceMs: 15_000,
+  /** Headroom (2026-12-23): look every second while memory is within this far of the reserve, swap grows this fast, or available memory falls this fast. */
+  fastSampleMs: 1_000,
+  fastMarginBytes: 8 * GB,
+  fastSwapGrowthBytes: 256 * 1024 * 1024,
+  fastDropBytesPerSec: 256 * 1024 * 1024,
+  /** The fall is measured over this window of samples. */
+  dropWindowMs: 5_000,
+  /** A fall that would reach the critical floor within this many seconds counts as critical now. */
+  runawaySeconds: 15,
+  /** An outside program is named as the culprit from this size, when it is also bigger than any one of the Stack's own processes. */
+  culpritMinBytes: 4 * GB,
   devSingleBytes: 40 * GB,
   devSumBytes: 30 * GB,
   devLogEveryMs: 10 * 60_000,
@@ -66,9 +77,15 @@ const state: MemoryState = { level: "normal", since: Date.now(), latest: null, c
 export function watchdogEnabled(): boolean { return settingValues()["stack.memory.watchdog"] !== false; }
 export function orphanReaperEnabled(): boolean { return settingValues()["stack.memory.reap_orphans"] !== false; }
 
-/** The reserve is the larger of the automatic safety reserve and the share left outside the Stack budget. */
-export function reserveBytes(totalBytes: number): number {
-  const automatic = Math.min(Math.max(8 * GB, totalBytes * 0.08), totalBytes * 0.25);
+/** The share of this computer the Stack keeps free so the system never fully runs out (setting `stack.memory.keep_free_percent`, 8 by default). */
+export function keepFreePercent(): number {
+  const value = Number(settingValues()["stack.memory.keep_free_percent"]);
+  return Number.isFinite(value) ? Math.min(25, Math.max(1, value)) : 8;
+}
+
+/** The reserve is the larger of the automatic safety reserve (the keep-free percent of memory, at least 8 GB, at most a quarter) and the share left outside the Stack budget. */
+export function reserveBytes(totalBytes: number, keepFree: number = keepFreePercent()): number {
+  const automatic = Math.min(Math.max(8 * GB, totalBytes * keepFree / 100), totalBytes * 0.25);
   const outsideBudget = totalBytes - Math.floor(totalBytes * budgetPercent() / 100);
   return Math.max(automatic, outsideBudget);
 }
