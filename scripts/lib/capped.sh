@@ -21,7 +21,7 @@ tree_rss_kb() {
   ps -axo pid=,ppid=,rss= | awk -v root="$child" '{p[$1]=$2; r[$1]=$3} END{
     for (i in p) { x=i; while (x!="" && x!=0 && x!=root) x=p[x]; if (x==root) s+=r[i] } print s+0 }'
 }
-status=0; stopped=0
+status=0; stopped=0; tick=0
 while kill -0 "$child" 2>/dev/null; do
   rss_mb=$(( $(tree_rss_kb) / 1024 ))
   if [ "$rss_mb" -gt "$MAX_MB" ]; then
@@ -29,8 +29,10 @@ while kill -0 "$child" 2>/dev/null; do
     kill -TERM -- "-$child" 2>/dev/null; sleep 2; kill -KILL -- "-$child" 2>/dev/null
     stopped=1; break
   fi
-  sleep 1
+  tick=$((tick+1)); if [ "$tick" -lt 8 ]; then sleep 0.25; else sleep 1; fi
 done
 wait "$child" 2>/dev/null; status=$?
 [ "$stopped" = 1 ] && exit 137
+# The command died of a signal (a crash, a kill from outside): die of the same signal, so the caller sees what it would have seen without this wrapper.
+if [ "$status" -gt 128 ] && [ "$status" -lt 160 ]; then kill -s "$(kill -l $((status-128)))" $$ 2>/dev/null; fi
 exit "$status"
