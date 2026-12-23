@@ -90,7 +90,7 @@ if [ "$MODE" != docs ]; then
   UI_DEP="$(sed -n 's#.*"@maipai/ui"[[:space:]]*:[[:space:]]*"file:\([^"]*\)".*#\1#p' admin-ui/package.json)"
   if [ -f "admin-ui/$UI_DEP/package.json" ]; then
     echo "== admin-ui: install, typecheck, tests"
-    (cd admin-ui && bun install --silent && bunx tsc --noEmit && bun test)
+    (cd admin-ui && bun install --silent && bunx tsc --noEmit && ../scripts/lib/capped.sh -- bun test)
   else
     echo "== admin-ui: skipped (@maipai/ui not at admin-ui/$UI_DEP)"
   fi
@@ -132,7 +132,7 @@ if [ "$MODE" != docs ]; then
     echo "== backend: tests"
     # 20 s a test, the same as the changed-files run in wt.sh: the gate shares the machine with other sessions, and file-walking tests
     # (tests/sweeps.test.ts takes 1 to 2 s alone) went past bun's 5 s default there (6.2 s in the gate on 2026-11-28) and passed alone.
-    (cd backend && bun test --timeout 20000)
+    (cd backend && ../scripts/lib/capped.sh -- bun test --timeout 20000)
     # The compiled binary has a virtual filesystem a source-run test cannot see: a module-level
     # read of a file beside the source died at startup on the Studio (2026-10-28, 4eb2e08).
     # Compile into a scratch directory (not dist/, which would dirty the worktree) and serve it.

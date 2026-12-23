@@ -8,7 +8,7 @@
   "scripts": {
     "dev": "bun run --hot src/index.ts",
     "start": "bun run src/index.ts",
-    "test": "bun test",
+    "test": "../scripts/lib/capped.sh -- bun test",
     "lint": "tsc --noEmit",
     "db:generate": "drizzle-kit generate",
     "gen:api-docs": "bun run scripts/gen-api-docs.ts",
