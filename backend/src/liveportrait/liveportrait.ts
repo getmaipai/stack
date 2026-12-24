@@ -143,6 +143,10 @@ export async function ensureFaceHelper(): Promise<string | null> {
 /** Face landmarks from the 203-point model (landmark.onnx, MIT), `[x, y]` in the returned frame's own pixels. `points` holds all 203; a group the model layout does not name yet is empty. */
 export interface TalkLandmarks { outerLips: number[][]; innerLips: number[][]; nose: number[][]; contour: number[][]; points: number[][] }
 export interface TalkFrame { kind: "lip" | "eye"; ratio: number; png: Uint8Array; ms: number; landmarks?: TalkLandmarks | null }
+/** TALKFRAMES-NOFREEZE-01: a call for at most this many frames (the per-picture face lookup and head-crop gate ask for 1 to 4) computes in about 1 s, so a chat, picture-question or voice request does not stop it. Longer calls keep the freeze. */
+export const SHORT_TALK_FRAMES = 4;
+export function isShortTalkRequest(input: Pick<TalkInput, "lip" | "eye">): boolean { return input.lip.length + input.eye.length <= SHORT_TALK_FRAMES; }
+
 export interface TalkInput { image: Uint8Array; lip: number[]; eye: number[]; sourceScale?: number }
 export interface TalkResult { width: number; height: number; sourceEye: number; sourceLip: number; sourceLandmarks?: TalkLandmarks | null; frames: TalkFrame[]; ms: number; peakBytes?: number }
 export type LivePortraitState = "unsupported" | "needs-setup" | "building" | "idle" | "running";
@@ -304,7 +308,7 @@ export class LivePortraitService {
     let lease: Lease | undefined;
     try {
       const worker = await this.ensureWorker(onStatus, options.signal);
-      lease = heavyGate.attach({ role: "liveportrait", worker: worker.pausable });
+      if (!isShortTalkRequest(input)) lease = heavyGate.attach({ role: "liveportrait", worker: worker.pausable });
       const inputPath = join(dir, "input");
       writeFileSync(inputPath, input.image);
       const models = Object.fromEntries((Object.keys(LIVEPORTRAIT_MODEL_IDS) as LivePortraitModelKey[]).map((key) => [key, this.deps.modelPath(key)!])) as Record<LivePortraitModelKey, string>;
