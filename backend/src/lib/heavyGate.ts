@@ -45,6 +45,13 @@ import { processTree } from "@/lib/processTree";
 export const INTERACTIVE_ROLES = [PRIMARY_ROLE, HEAVY_ROLE, PICTURE_READER_ROLE, "router", "stt", "tts"] as const;
 export function isInteractiveRole(role: string): boolean { return (INTERACTIVE_ROLES as readonly string[]).includes(role); }
 
+/** What a job reports as the reason it is frozen: the kind of request that stopped it. */
+export type PausedFor = "chat" | "vision" | "voice";
+/** The request role as the word a person would use (the coding engine and the router are chat; stt and tts are voice). */
+export function pausedForRole(role: string): PausedFor { return role === PICTURE_READER_ROLE ? "vision" : role === "stt" || role === "tts" ? "voice" : "chat"; }
+/** A job's open pause, as the job state reports it (additive fields `paused_for` and `paused_since`, an ISO time). */
+export interface PauseInfo { paused_for: PausedFor; paused_since: string; }
+
 const num = (name: string, fallback: number): number => { const value = Number(process.env[name]); return Number.isFinite(value) && process.env[name] !== undefined && process.env[name] !== "" ? value : fallback; };
 export const isolationRules = {
   /** STACK_ISOLATION=off turns the pause off (the bench measures with and without). */
@@ -184,7 +191,7 @@ interface LeaseState {
   role: string; jobId: string | null; worker: PausableWorker;
   /** Coding's own requests do not stop this worker (the coding engine). */
   skipCoding: boolean; maxPauseMs: (() => number) | null; enabled: (() => boolean) | null;
-  pausedAt: number | null; pausedMs: number; pauses: number;
+  pausedAt: number | null; pausedMs: number; pauses: number; pausedFor: PausedFor | null;
   forceTimer: ReturnType<typeof setTimeout> | null; repauseTimer: ReturnType<typeof setTimeout> | null; exemptUntil: number;
 }
 
@@ -201,7 +208,7 @@ class HeavyGate {
   private tailTimerOthers: ReturnType<typeof setTimeout> | null = null;
   private observer: Observer = () => {};
   private readonly stats = { pauses: 0, resumes: 0, forced: 0, pausedMs: 0 };
-  private readonly pausedByJob = new Map<string, { ms: number; since: number | null }>();
+  private readonly pausedByJob = new Map<string, { ms: number; since: number | null; for?: PausedFor }>();
 
   /** The jobs module shows "paused" on the job card through this. */
   setObserver(observer: Observer): void { this.observer = observer; }
@@ -257,7 +264,7 @@ class HeavyGate {
   /** A service attaches the worker that is running a job; the lease ends with `detach` (in a finally). A job that starts while a chat is in flight is paused at once. */
   attach(info: { role: string; jobId?: string | null; worker: PausableWorker | undefined | null; skipCoding?: boolean; maxPauseMs?: () => number; enabled?: () => boolean }): Lease {
     if (!info.worker) return { detach: () => {}, pausedMs: () => 0 };
-    const lease: LeaseState = { role: info.role, jobId: info.jobId ?? null, worker: info.worker, skipCoding: info.skipCoding === true, maxPauseMs: info.maxPauseMs ?? null, enabled: info.enabled ?? null, pausedAt: null, pausedMs: 0, pauses: 0, forceTimer: null, repauseTimer: null, exemptUntil: 0 };
+    const lease: LeaseState = { role: info.role, jobId: info.jobId ?? null, worker: info.worker, skipCoding: info.skipCoding === true, maxPauseMs: info.maxPauseMs ?? null, enabled: info.enabled ?? null, pausedAt: null, pausedMs: 0, pauses: 0, pausedFor: null, forceTimer: null, repauseTimer: null, exemptUntil: 0 };
     this.leases.add(lease);
     this.prune();
     if (this.demands(lease)) this.pauseLease(lease);
@@ -273,7 +280,7 @@ class HeavyGate {
   }
 
   /** A request of `role` began: stop every worker it outranks. Coding's own request does not stop a lease that skips coding. */
-  private pauseAll(role: string): void { for (const lease of this.leases) if (!(lease.skipCoding && role === HEAVY_ROLE)) this.pauseLease(lease); }
+  private pauseAll(role: string): void { for (const lease of this.leases) if (!(lease.skipCoding && role === HEAVY_ROLE)) this.pauseLease(lease, role); }
   /** `others`: only the leases that skip coding (their own quiet moment). Otherwise every lease, except one that skips coding while its own tail still runs. */
   private resumeAll(reason: string, others = false): void {
     for (const lease of this.leases) {
@@ -288,11 +295,14 @@ class HeavyGate {
 
   private safeEnabled(lease: LeaseState): boolean { try { return lease.enabled ? lease.enabled() : true; } catch { return true; } }
 
-  private pauseLease(lease: LeaseState): void {
+  private pauseLease(lease: LeaseState, cause?: string): void {
     if (lease.pausedAt !== null || Date.now() < lease.exemptUntil || !this.safeEnabled(lease)) return;
     if (!lease.worker.pause()) return;
     lease.pausedAt = Date.now(); lease.pauses++; this.stats.pauses++;
-    if (lease.jobId) { const entry = this.pausedByJob.get(lease.jobId) ?? { ms: 0, since: null }; entry.since = lease.pausedAt; this.remember(lease.jobId, entry); }
+    // The request that stopped it; a worker that starts inside a request (attach) names the newest one in flight.
+    const newest = cause ?? [...this.interactive.values()].at(-1)?.role ?? "chat";
+    lease.pausedFor = pausedForRole(newest);
+    if (lease.jobId) { const entry = this.pausedByJob.get(lease.jobId) ?? { ms: 0, since: null }; entry.since = lease.pausedAt; entry.for = lease.pausedFor; this.remember(lease.jobId, entry); }
     logger.appendLine(JSON.stringify({ event: "isolation.paused", job: lease.jobId, role: lease.role, pid: lease.worker.pid, interactive: this.interactive.size }));
     if (lease.jobId) this.safely(lease.jobId, true);
     lease.forceTimer = setTimeout(() => this.forceResume(lease), (lease.maxPauseMs ?? isolationRules.maxPauseMs)());
@@ -303,9 +313,9 @@ class HeavyGate {
     const seconds = (Date.now() - lease.pausedAt) / 1000;
     lease.worker.resume();
     lease.pausedMs += Date.now() - lease.pausedAt; this.stats.pausedMs += Date.now() - lease.pausedAt; this.stats.resumes++;
-    lease.pausedAt = null;
+    lease.pausedAt = null; lease.pausedFor = null;
     if (lease.forceTimer) { clearTimeout(lease.forceTimer); lease.forceTimer = null; }
-    if (lease.jobId) { const entry = this.pausedByJob.get(lease.jobId); if (entry && entry.since !== null) { entry.ms += Date.now() - entry.since; entry.since = null; } }
+    if (lease.jobId) { const entry = this.pausedByJob.get(lease.jobId); if (entry && entry.since !== null) { entry.ms += Date.now() - entry.since; entry.since = null; delete entry.for; } }
     logger.appendLine(JSON.stringify({ event: "isolation.resumed", job: lease.jobId, role: lease.role, pid: lease.worker.pid, paused_seconds: Math.round(seconds * 10) / 10, reason, ...(forced ? { forced: true } : {}) }));
     if (lease.jobId) this.safely(lease.jobId, false);
   }
@@ -330,9 +340,16 @@ class HeavyGate {
 
   private safely(jobId: string, paused: boolean): void { try { this.observer(jobId, paused); } catch { /* the card is a nicety; the pause is the point */ } }
 
-  private remember(jobId: string, entry: { ms: number; since: number | null }): void {
+  private remember(jobId: string, entry: { ms: number; since: number | null; for?: PausedFor }): void {
     this.pausedByJob.set(jobId, entry);
     while (this.pausedByJob.size > 100) this.pausedByJob.delete(this.pausedByJob.keys().next().value as string);
+  }
+
+  /** Why and since when a job's worker is stopped; null while it runs. */
+  pauseInfo(jobId: string): PauseInfo | null {
+    const entry = this.pausedByJob.get(jobId);
+    if (!entry || entry.since === null) return null;
+    return { paused_for: entry.for ?? "chat", paused_since: new Date(entry.since).toISOString() };
   }
 
   /** A job's own clock and pause flag: the progress estimate counts time the job could run, not time it waited for chat. */

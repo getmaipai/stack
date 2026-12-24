@@ -145,7 +145,7 @@ export function jobStartedAt(id: string): number | null { return startedAtMs.get
 function touch(job: Job, patch: Partial<Job>): Job {
   const next = { ...job, ...patch, updatedAt: new Date().toISOString() };
   jobs.set(job.id, next);
-  emit({ id: "job.progress", data: { job: next.id, kind: next.kind, state: next.state, percent: next.percent, completed_bytes: next.completedBytes, total_bytes: next.totalBytes, status: next.status, position: next.position, ...(next.bytesPerSecond === undefined ? {} : { bytesPerSecond: next.bytesPerSecond }), ...(next.items === undefined ? {} : { items: next.items }) } });
+  emit({ id: "job.progress", data: { job: next.id, kind: next.kind, state: next.state, percent: next.percent, completed_bytes: next.completedBytes, total_bytes: next.totalBytes, status: next.status, position: next.position, ...(next.bytesPerSecond === undefined ? {} : { bytesPerSecond: next.bytesPerSecond }), ...(next.items === undefined ? {} : { items: next.items }), ...(heavyGate.pauseInfo(next.id) ?? {}) } });
   if (next.state === "done" || next.state === "failed" || next.state === "cancelled") {
     emit({ id: "job.done", data: { job: next.id, kind: next.kind, ok: next.state === "done", reason: next.reason } });
     startedAtMs.delete(next.id);

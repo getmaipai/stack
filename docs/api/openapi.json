@@ -28273,6 +28273,20 @@
                         "updatedAt"
                       ],
                       "additionalProperties": false
+                    },
+                    "paused_for": {
+                      "type": "string",
+                      "enum": [
+                        "chat",
+                        "vision",
+                        "voice"
+                      ],
+                      "description": "Present only while the Stack has frozen this job's worker so a chat, picture-question or voice request runs at full speed (ISOLATION-01). Absent when the job is running or waiting in line."
+                    },
+                    "paused_since": {
+                      "type": "string",
+                      "format": "date-time",
+                      "description": "When the freeze began; present with paused_for."
                     }
                   },
                   "required": [

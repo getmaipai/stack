@@ -13,7 +13,7 @@ export function registerImageToolJobs(): void {
     const input = unstashInput(token);
     if (!input) return { rejected: { code: "failed", message: "The picture was not received. Send it again.", status: 400 } };
     try {
-      const result = await imageTools.run(input, { signal, onStatus: (status) => progress({ status }) });
+      const result = await imageTools.run(input, { signal, jobId: job.id, onStatus: (status) => progress({ status }) });
       keepResult(job.id, result);
       return { images: [{ result_id: job.id, width: result.width, height: result.height, content_type: "image/png", operation: result.operation, engine: result.engine, model: result.model, ms: result.ms, ...(result.status ? { status: result.status } : {}) }] };
     } catch (error) {

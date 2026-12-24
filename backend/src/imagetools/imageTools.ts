@@ -258,7 +258,7 @@ export class ImageToolsService {
   }
 
   /** Runs one edit, one at a time. Throws an ImageToolError that says what to do. */
-  run(input: ImageToolInput, options: { signal?: AbortSignal; onStatus?: (status: string) => void } = {}): Promise<ImageToolResult> {
+  run(input: ImageToolInput, options: { signal?: AbortSignal; onStatus?: (status: string) => void; jobId?: string } = {}): Promise<ImageToolResult> {
     const next = this.chain.then(() => this.execute(input, options), () => this.execute(input, options));
     this.chain = next.catch(() => {});
     return next;
@@ -307,7 +307,7 @@ export class ImageToolsService {
     return true;
   }
 
-  private async execute(input: ImageToolInput, options: { signal?: AbortSignal; onStatus?: (status: string) => void }): Promise<ImageToolResult> {
+  private async execute(input: ImageToolInput, options: { signal?: AbortSignal; onStatus?: (status: string) => void; jobId?: string }): Promise<ImageToolResult> {
     const onStatus = options.onStatus ?? (() => {});
     if (options.signal?.aborted) throw new ImageToolError("cancelled", "Cancelled.", 499);
     if (!(IMAGE_TOOLS_OPERATIONS as readonly string[]).includes(input.operation) && !(IMAGE_TOOLS_INTERNAL_OPERATIONS as readonly string[]).includes(input.operation)) throw new ImageToolError("bad_operation", `The operation must be one of ${[...IMAGE_TOOLS_OPERATIONS, ...IMAGE_TOOLS_INTERNAL_OPERATIONS].join(", ")}.`, 422);
@@ -320,7 +320,8 @@ export class ImageToolsService {
     let lease: Lease | undefined;
     try {
       const worker = await this.ensureWorker(onStatus, options.signal);
-      lease = heavyGate.attach({ role: "imagetools", worker: worker.pausable });
+      // A cut-out computes in 0.2 to 0.3 s, so it is never stopped for a chat, a picture question or a voice request; every other operation yields as before.
+      if (input.operation !== "remove_background") lease = heavyGate.attach({ role: "imagetools", jobId: options.jobId, worker: worker.pausable });
       const needed = input.operation === "erase" || input.operation === "erase_people" || input.operation === "erase_subjects" ? ["lama"] : input.operation === "upscale" ? ["esrgan"] : input.operation === "remove_background" ? ["isnet"] : input.operation === "depth" ? ["depth"] : [];
       const models = Object.fromEntries(Object.entries(IMAGE_TOOL_MODEL_IDS).map(([name, id]) => [name, this.deps.modelPath(id)]));
       for (const name of needed) {
