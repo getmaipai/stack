@@ -255,6 +255,9 @@
           },
           "last_active_at": {
             "type": "string"
+          },
+          "network": {
+            "$ref": "#/components/schemas/SandboxNetwork"
           }
         },
         "required": [
@@ -265,7 +268,39 @@
           "cpus",
           "memory_gb",
           "created_at",
-          "last_active_at"
+          "last_active_at",
+          "network"
+        ]
+      },
+      "SandboxNetwork": {
+        "type": "object",
+        "properties": {
+          "policy": {
+            "type": "string",
+            "enum": [
+              "none",
+              "hosts"
+            ]
+          },
+          "hosts": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "none",
+              "enforced"
+            ],
+            "description": "`enforced` only while the machine's network lock is loaded (direct egress blocked) and its proxy listens."
+          }
+        },
+        "required": [
+          "policy",
+          "hosts",
+          "state"
         ]
       },
       "SandboxRuntime": {
@@ -289,6 +324,17 @@
           },
           "detail": {
             "type": "string"
+          },
+          "network_policies": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "none",
+                "hosts"
+              ]
+            },
+            "description": "The network policies this Stack serves; `hosts` means the allowlist egress proxy is built in."
           }
         },
         "required": [
@@ -296,7 +342,8 @@
           "image",
           "image_built",
           "network",
-          "detail"
+          "detail",
+          "network_policies"
         ]
       },
       "BrowserSession": {
@@ -48638,7 +48685,15 @@
                     "required": [
                       "policy"
                     ],
-                    "description": "Only policy none exists today; hosts waits for the egress proxy (CODE-SANDBOX-02)."
+                    "description": "policy none: no network. policy hosts: only the named sites, through the egress proxy (CODE-SANDBOX-02); needs at least one host."
+                  },
+                  "network_allowlist": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "maxItems": 20,
+                    "description": "The adult-set list of sites the machine may reach (Home's coding.network_allowlist): exact host names, no wildcard, address or port. Same effect as network {policy: hosts, hosts}; empty or missing means no network."
                   }
                 },
                 "required": [

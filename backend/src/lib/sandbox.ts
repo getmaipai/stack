@@ -3,14 +3,17 @@
 // is docs/reports/code-sandbox-spike-2026-11-21.md. The machine sits on a host-only network with no resolver and loads a lock at
 // start (backend/sandbox/sandbox-entry.sh, CODE-SANDBOX-02). A start whose lock does not load is a failed start.
 //
-// TODO (CODE-SANDBOX-02, egress proxy slice): the allowlist proxy and `network.policy = "hosts"`.
+// CODE-SANDBOX-02: a non-empty adult-set allowlist starts one egress proxy per machine (lib/sandboxEgressProxy.ts) on the gateway address; the
+// lock lets the machine reach that one address and port and nothing else, so the proxy is its only way out. No list means no network, as before.
 // TODO (CODE-SANDBOX-01b, later slices): governor memory admission, disk and process limits.
 import { HEAVY_ROLE } from "@/roles";
+import { normalizeAllowlist, startSandboxProxy, type SandboxProxy, type SandboxProxyOptions } from "@/lib/sandboxEgressProxy";
 import { SandboxImage, autoBuildOff, imageNote, sandboxImageSources } from "@/lib/sandboxImages";
 import { spawn } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, realpathSync, rmSync, statSync } from "@/lib/fs";
 import { isAbsolute, join, posix, sep } from "node:path";
 import { randomBytes } from "node:crypto";
+import net from "node:net";
 
 export const SANDBOX_NETWORK = "maipai-sandbox-net";
 export const MACHINE_PREFIX = "maipai-sbx-";
@@ -30,7 +33,12 @@ const STATUS: Record<SandboxErrorCode, 400 | 404 | 409 | 500 | 503> = { image_bu
 
 /** A typed failure; `message` is plain words that say what went wrong and what to do. */
 /** `container_system` is `stopped` when the container tool does not answer (not started, not installed). */
-export interface RuntimeStatus { container_system: "running" | "stopped"; image: string; image_built: boolean; network: boolean; detail: string }
+export interface RuntimeStatus { container_system: "running" | "stopped"; image: string; image_built: boolean; network: boolean; detail: string;
+  /** The network policies this Stack serves. `hosts` means the allowlist egress proxy is built in; Home shows a list as enforced only when this says so (and the create reply says enforced). */
+  network_policies: Array<"none" | "hosts"> }
+export const NETWORK_POLICIES: Array<"none" | "hosts"> = ["none", "hosts"];
+/** What a machine's network is: `none` (nothing reachable), or `hosts` with the sites its proxy admits. `enforced` only while the machine's lock is loaded and its proxy listens. */
+export interface SandboxNetwork { policy: "none" | "hosts"; hosts: string[]; state: "none" | "enforced" }
 
 export class SandboxError extends Error {
   readonly status: 400 | 404 | 409 | 500 | 503;
@@ -125,6 +133,8 @@ export interface SandboxConfig {
   pollMs: number;
   /** Where snapshots live; on the same volume as the workspaces so a clone is instant. Defaults to `<codingRoot>/.snapshots`. */
   snapshotRoot?: string;
+  /** Egress proxy settings. Tests only: where the proxy binds when the gateway address is not on this computer, and fakes for the name lookup, the connect step and the log. */
+  egress?: { listenHost?: string } & Pick<SandboxProxyOptions, "resolve" | "connect" | "log">;
 }
 
 export interface CreateRequest {
@@ -135,6 +145,10 @@ export interface CreateRequest {
   env?: Record<string, string>;
   /** TCP ports on the gateway address this machine may reach, added to the configured ones (Home sends its own port, so no per-machine setting is needed). */
   gatewayPorts?: number[];
+  /** The sites the machine may reach, from the adult-set list Home sends. Empty or missing: no network. */
+  networkAllowlist?: string[];
+  /** Internal: the port of this machine's egress proxy on the gateway address. Never set by a route. */
+  proxyPort?: number;
   /** Internal: tests of the lock run the probe as root, behind the same lock. Never set by a route. */
   runAs?: string;
   /** Internal: replaces the default idle workload. Never set by a route. */
@@ -152,11 +166,20 @@ export interface SandboxInfo {
   memory_gb: number;
   created_at: string;
   last_active_at: string;
+  network: SandboxNetwork;
 }
 
 /** How the agent window treats writes and commands: the session's own mode. */
 export type AgentMode = "ask" | "auto_edit" | "plan";
 interface Entry extends SandboxInfo { agentMode?: AgentMode }
+
+/** A port nothing listens on now. */
+async function freePort(): Promise<number> {
+  return await new Promise<number>((resolve, reject) => {
+    const probe = net.createServer(); probe.once("error", reject);
+    probe.listen(0, "127.0.0.1", () => { const address = probe.address(); const port = typeof address === "object" && address !== null ? address.port : 0; probe.close(() => resolve(port)); });
+  });
+}
 
 export const machineName = (id: string): string => `${MACHINE_PREFIX}${id}`;
 export const clamp = (value: number | undefined, fallback: number, min: number, max: number): number => {
@@ -251,13 +274,13 @@ export class SandboxService {
    * Read-only: it starts nothing (a create does the one start). */
   async runtimeStatus(): Promise<RuntimeStatus> {
     const images = await this.run(["image", "list", "--format", "json"]);
-    if (images.code !== 0) return { container_system: "stopped", image: this.config.image, image_built: false, network: false, detail: tail(images.stderr) || "no output" };
+    if (images.code !== 0) return { container_system: "stopped", image: this.config.image, image_built: false, network: false, detail: tail(images.stderr) || "no output", network_policies: NETWORK_POLICIES };
     const names = (Array.isArray(parseJson(images.stdout)) ? (parseJson(images.stdout) as Array<{ configuration?: { name?: unknown } }>) : []).map((item) => item.configuration?.name);
     const built = names.some((name) => typeof name === "string" && (name === this.config.image || name.endsWith(`/${this.config.image}`)));
     const networks = await this.run(["network", "list", "--format", "json"]);
     const network = networks.code === 0 && JSON.stringify(parseJson(networks.stdout) ?? "").includes(`"${SANDBOX_NETWORK}"`);
     const detail = this.image ? imageNote(this.image, await this.image.ensure()) : "";
-    return { container_system: "running", image: this.config.image, image_built: built, network, detail };
+    return { container_system: "running", image: this.config.image, image_built: built, network, detail, network_policies: NETWORK_POLICIES };
   }
 
   /** Builds the sandbox image in the background when it is missing or old. */
@@ -294,6 +317,12 @@ export class SandboxService {
     // The person's variables never go in as `-e`: the entry script runs as root with CAP_NET_ADMIN and a PATH, LD_PRELOAD or BASH_ENV
     // from the person could replace the lock step. They travel in one reserved variable and reach the workload only after the rights are dropped.
     const pairs = Object.entries(request.env ?? {}).map(([key, value]) => `${key}=${value}`);
+    // The proxy variables come last so a person's own values never win; the lock allows the proxy's address and port and nothing else.
+    if (request.proxyPort !== undefined) {
+      const proxy = `http://${gateway}:${request.proxyPort}`;
+      for (const name of ["HTTP_PROXY", "HTTPS_PROXY", "http_proxy", "https_proxy"]) pairs.push(`${name}=${proxy}`);
+      pairs.push("NO_PROXY=localhost,127.0.0.1", "no_proxy=localhost,127.0.0.1");
+    }
     const env = pairs.length ? ["-e", `SANDBOX_WORKLOAD_ENV=${Buffer.from(pairs.join("\0")).toString("base64")}`] : [];
     return [
       "run", "-d", "--name", machineName(request.id),
@@ -302,7 +331,7 @@ export class SandboxService {
       "--cpus", String(cpus), "--memory", `${memoryGb}g`,
       "--cap-add", "CAP_NET_ADMIN", // for the lock step only; the entry script drops it for good.
       "--mount", `type=bind,source=${workspace},target=${WORKSPACE_MOUNT}`,
-      "-e", `SANDBOX_ALLOW_ADDR=${gateway}`, "-e", `SANDBOX_ALLOW_PORTS=${[...new Set([...this.config.allowedPorts, ...(request.gatewayPorts ?? [])])].join(",")}`,
+      "-e", `SANDBOX_ALLOW_ADDR=${gateway}`, "-e", `SANDBOX_ALLOW_PORTS=${[...new Set([...this.config.allowedPorts, ...(request.gatewayPorts ?? []), ...(request.proxyPort === undefined ? [] : [request.proxyPort])])].join(",")}`,
       ...(request.runAs ? ["-e", `SANDBOX_USER=${request.runAs}`] : []),
       ...env,
       this.config.image, ...(request.workload ?? []),
@@ -313,6 +342,8 @@ export class SandboxService {
     if (!ID_PATTERN.test(request.id)) throw new SandboxError("invalid_id", "The sandbox id must be 6 to 40 lowercase letters, digits or dashes, starting with a letter or digit.");
     for (const key of Object.keys(request.env ?? {})) if (!ENV_NAME.test(key) || RESERVED_ENV.test(key)) throw new SandboxError("invalid_request", `The variable name ${key.slice(0, 40)} is not allowed. Use capital letters, digits and underscores, and not a name starting with SANDBOX_.`);
     if (this.entries.has(request.id)) throw new SandboxError("exists", "A sandbox with this id already exists. Delete it first or use another id.");
+    const listed = normalizeAllowlist(request.networkAllowlist ?? []);
+    if (!listed.ok) throw new SandboxError("invalid_request", listed.error);
     const workspace = this.checkWorkspace(request.workspace);
     const cpus = clamp(request.cpus, DEFAULT_CPUS, 1, MAX_CPUS);
     const memoryGb = clamp(request.memory_gb, DEFAULT_MEMORY_GB, 1, MAX_MEMORY_GB);
@@ -323,18 +354,29 @@ export class SandboxService {
       if (state === "missing") throw new SandboxError("image_building", imageNote(this.image, state));
     }
 
-    const started = await this.run(this.runArgs(request, workspace, gateway, cpus, memoryGb), { timeoutMs: 120_000 });
+    // The gateway address only exists on this computer while a machine is on the network, so the machine starts first with a port picked now
+    // (it can reach nothing until the proxy listens) and the proxy takes that port right after.
+    const proxyPort = listed.hosts.length > 0 ? await freePort() : undefined;
+    const started = await this.run(this.runArgs({ ...request, ...(proxyPort === undefined ? {} : { proxyPort }) }, workspace, gateway, cpus, memoryGb), { timeoutMs: 120_000 });
     if (started.code !== 0) {
       await this.discard(machine);
       throw new SandboxError("start_failed", `The sandbox machine did not start (${tail(started.stderr) || "no message"}). Check that the container system is running and the sandbox image is built, then try again.`);
     }
+    let proxy: SandboxProxy | undefined;
+    if (proxyPort !== undefined) {
+      try { proxy = await startSandboxProxy({ ...this.config.egress, hostname: this.config.egress?.listenHost ?? gateway, port: proxyPort, hosts: listed.hosts }); }
+      catch { await this.discard(machine); throw new SandboxError("start_failed", "The sandbox's website proxy could not start, so the machine was removed and nothing ran in it. Try again; if it repeats, check the Stack log."); }
+    }
     const failure = await this.waitForLock(machine);
     if (failure) {
+      await proxy?.stop();
       await this.discard(machine);
       throw new SandboxError(failure.locked ? "lock_failed" : "start_failed", failure.message);
     }
+    if (proxy) this.proxies.set(request.id, proxy);
     const stamp = new Date(this.now()).toISOString();
-    const entry: Entry = { id: request.id, machine, state: "running", driver: "agent", workspace, cpus, memory_gb: memoryGb, created_at: stamp, last_active_at: stamp };
+    const network: SandboxNetwork = proxy ? { policy: "hosts", hosts: listed.hosts, state: "enforced" } : { policy: "none", hosts: [], state: "none" };
+    const entry: Entry = { id: request.id, machine, state: "running", driver: "agent", workspace, cpus, memory_gb: memoryGb, created_at: stamp, last_active_at: stamp, network };
     this.entries.set(request.id, entry);
     return { ...entry };
   }
@@ -376,6 +418,12 @@ export class SandboxService {
     await this.run(["delete", "--force", machine]).catch(() => undefined);
   }
 
+  /** The machines' egress proxies by sandbox id; one per machine that has an allowlist. */
+  private readonly proxies = new Map<string, SandboxProxy>();
+  private async closeProxy(id: string): Promise<void> { const proxy = this.proxies.get(id); this.proxies.delete(id); await proxy?.stop(); }
+  /** Counts only (allowed and refused requests by host name), for the Stack's own reading. */
+  egressCounts(id: string): ReturnType<SandboxProxy["counts"]> | null { return this.proxies.get(id)?.counts() ?? null; }
+
   private need(id: string): Entry {
     const entry = this.entries.get(id);
     if (!entry) throw new SandboxError("not_found", "No sandbox has this id. List the sandboxes and use one of those ids.");
@@ -390,6 +438,7 @@ export class SandboxService {
   async stop(id: string): Promise<SandboxInfo> {
     const entry = this.need(id);
     if (entry.state === "running") { await this.run(["stop", entry.machine]); entry.state = "stopped"; }
+    await this.closeProxy(id);
     return { ...entry };
   }
 
@@ -426,6 +475,7 @@ export class SandboxService {
   async remove(id: string): Promise<void> {
     const entry = this.need(id);
     await this.discard(entry.machine);
+    await this.closeProxy(id);
     this.entries.delete(id);
   }
 

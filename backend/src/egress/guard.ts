@@ -95,6 +95,15 @@ function v6IsRefused(inner: string): boolean {
 // Names that always mean "inside the home network".
 const INTERNAL_SUFFIXES = [".localhost", ".local", ".internal", ".lan", ".home.arpa"];
 
+/** True when an address (IPv4 dotted quad or IPv6, no brackets) is private, loopback, link-local, metadata, reserved or unparseable. Used on resolved answers, so a listed name cannot point inside the home network. */
+export function addressIsRefused(address: string): boolean {
+  const text = address.trim().toLowerCase();
+  const v4 = ipv4Parts(text);
+  if (v4 !== null) return v4IsRefused(v4);
+  if (!text.includes(":")) return true;
+  return expandIpv6(text) === null ? true : v6IsRefused(text);
+}
+
 /** The route-mode refusal for one target url, or null when it may be fetched. */
 export function checkRouteTarget(url: string): EgressError | null {
   let parsed: URL;

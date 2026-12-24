@@ -5,7 +5,8 @@ import type { AppEnv } from "@/types";
 import { dataDir } from "@/lib/paths";
 import { sandboxService, SandboxError } from "@/lib/sandbox";
 
-const Sandbox = z.object({ id: z.string(), machine: z.string(), state: z.enum(["running", "stopped"]), workspace: z.string(), cpus: z.number(), memory_gb: z.number(), created_at: z.string(), last_active_at: z.string() }).openapi("Sandbox");
+const SandboxNetwork = z.object({ policy: z.enum(["none", "hosts"]), hosts: z.array(z.string()), state: z.enum(["none", "enforced"]).describe("`enforced` only while the machine's network lock is loaded (direct egress blocked) and its proxy listens.") }).openapi("SandboxNetwork");
+const Sandbox = z.object({ id: z.string(), machine: z.string(), state: z.enum(["running", "stopped"]), workspace: z.string(), cpus: z.number(), memory_gb: z.number(), created_at: z.string(), last_active_at: z.string(), network: SandboxNetwork }).openapi("Sandbox");
 const CreateBody = z.object({
   id: z.string().describe("The session's id; names the machine."),
   workspace: z.string().describe("Absolute path of an existing folder inside the coding folder; the only folder the machine sees."),
@@ -13,7 +14,8 @@ const CreateBody = z.object({
   memory_gb: z.number().int().optional().describe("Defaults to 4, clamped to 1 to 16."),
   env: z.record(z.string(), z.string().max(2000)).optional().describe("Plain variables the agent can read; never a secret."),
   gateway_ports: z.array(z.number().int().min(1).max(65535)).max(4).optional().describe("TCP ports on the host-only gateway address the machine may reach (Home's own port, for its coding gateway). Added to STACK_SANDBOX_ALLOWED_PORTS."),
-  network: z.object({ policy: z.enum(["none", "hosts"]), hosts: z.array(z.string()).default([]) }).optional().describe("Only policy none exists today; hosts waits for the egress proxy (CODE-SANDBOX-02)."),
+  network: z.object({ policy: z.enum(["none", "hosts"]), hosts: z.array(z.string()).default([]) }).optional().describe("policy none: no network. policy hosts: only the named sites, through the egress proxy (CODE-SANDBOX-02); needs at least one host."),
+  network_allowlist: z.array(z.string()).max(20).optional().describe("The adult-set list of sites the machine may reach (Home's coding.network_allowlist): exact host names, no wildcard, address or port. Same effect as network {policy: hosts, hosts}; empty or missing means no network."),
 });
 const createErrors = errorResponses({ 400: "A field is not allowed.", 409: "The id is taken.", 500: "The machine did not start, or its network lock did not load.", 503: "The container system is not running, or the sandbox image is still being built." });
 const notFound = errorResponses({ 404: "No sandbox with this id." });
@@ -24,7 +26,7 @@ const restoreR = createRoute({ method: "post", path: "/{id}/snapshots/{snapshot}
 const idParams = { params: idParamSchema("id") };
 const createR = createRoute({ method: "post", path: "/", tags: ["Sandboxes"], summary: "Start a sandbox machine", request: { body: { content: { "application/json": { schema: CreateBody } } } }, responses: { 201: { content: { "application/json": { schema: Sandbox } }, description: "The machine runs behind its network lock." }, ...createErrors } });
 const listR = createRoute({ method: "get", path: "/", tags: ["Sandboxes"], summary: "List sandboxes", responses: { 200: { content: { "application/json": { schema: z.object({ sandboxes: z.array(Sandbox) }) } }, description: "Every sandbox the Stack knows." } } });
-const RuntimeSchema = z.object({ container_system: z.enum(["running", "stopped"]), image: z.string(), image_built: z.boolean(), network: z.boolean(), detail: z.string() }).openapi("SandboxRuntime");
+const RuntimeSchema = z.object({ container_system: z.enum(["running", "stopped"]), image: z.string(), image_built: z.boolean(), network: z.boolean(), detail: z.string(), network_policies: z.array(z.enum(["none", "hosts"])).describe("The network policies this Stack serves; `hosts` means the allowlist egress proxy is built in.") }).openapi("SandboxRuntime");
 const runtimeR = createRoute({ method: "get", path: "/runtime", tags: ["Sandboxes"], summary: "Whether the container system, the sandbox image and the sandbox network are ready", responses: { 200: { content: { "application/json": { schema: RuntimeSchema } }, description: "Read-only facts for the Code ready check; nothing is started." } } });
 const getR = createRoute({ method: "get", path: "/{id}", tags: ["Sandboxes"], summary: "One sandbox", request: idParams, responses: { 200: { content: { "application/json": { schema: Sandbox } }, description: "Its state." }, ...notFound } });
 const stopR = createRoute({ method: "post", path: "/{id}/stop", tags: ["Sandboxes"], summary: "Stop a sandbox", request: idParams, responses: { 200: { content: { "application/json": { schema: Sandbox } }, description: "Stopped; the workspace folder is untouched." }, ...notFound } });
@@ -38,8 +40,9 @@ const fail = (error: unknown): { error: string; status: 400 | 404 | 409 | 500 | 
 // Each handler keeps its own try so the typed status reaches the wire.
 sandboxRoutes.openapi(createR, async (c) => {
   const body = c.req.valid("json");
-  if (body.network && body.network.policy !== "none") return c.json({ error: "Allowing hosts is not available yet. Create the sandbox with network policy none." }, 400);
-  try { return c.json(await sandboxService(dataDir).create({ id: body.id, workspace: body.workspace, cpus: body.cpus, memory_gb: body.memory_gb, env: body.env, gatewayPorts: body.gateway_ports }), 201); }
+  if (body.network?.policy === "hosts" && body.network.hosts.length === 0 && !body.network_allowlist?.length) return c.json({ error: "Network policy hosts needs at least one site. Name the sites, or use policy none for no network." }, 400);
+  const networkAllowlist = [...new Set([...(body.network?.policy === "hosts" ? body.network.hosts : []), ...(body.network_allowlist ?? [])])];
+  try { return c.json(await sandboxService(dataDir).create({ id: body.id, workspace: body.workspace, cpus: body.cpus, memory_gb: body.memory_gb, env: body.env, gatewayPorts: body.gateway_ports, networkAllowlist }), 201); }
   catch (error) {
     const f = fail(error);
     if (f.status === 400) return c.json({ error: f.error }, 400);

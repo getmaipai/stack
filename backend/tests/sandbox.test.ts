@@ -310,7 +310,7 @@ test("the runtime status reports the system, the image and the network, and star
     if (args[0] === "network") return { code: 0, stdout: JSON.stringify(withNet ? [{ configuration: { name: SANDBOX_NETWORK } }] : []), stderr: "" };
     return { code: 0, stdout: "", stderr: "" };
   };
-  expect(await new SandboxService(mk("maipai-sandbox:test", true, true), config(), () => now, fakeStream).runtimeStatus()).toEqual({ container_system: "running", image: "maipai-sandbox:test", image_built: true, network: true, detail: "" });
+  expect(await new SandboxService(mk("maipai-sandbox:test", true, true), config(), () => now, fakeStream).runtimeStatus()).toEqual({ container_system: "running", image: "maipai-sandbox:test", image_built: true, network: true, detail: "", network_policies: ["none", "hosts"] });
   expect(await new SandboxService(mk("other:1", false, true), config(), () => now, fakeStream).runtimeStatus()).toMatchObject({ container_system: "running", image_built: false, network: false });
   expect(await new SandboxService(mk("x:1", false, false), config(), () => now, fakeStream).runtimeStatus()).toMatchObject({ container_system: "stopped", image_built: false, detail: "XPC connection error" });
   expect(calls2.some((c) => c[0] === "system" || c[0] === "run")).toBe(false);

@@ -134,7 +134,7 @@ These messages and statuses come from `backend/src/egress/types.ts`. Route handl
 
 ## Not built yet
 
-- The egress relay for child programs, including yt-dlp, ffmpeg, uv, search sidecars and sandbox machines.
+- The egress relay for child programs, including yt-dlp, ffmpeg, uv and search sidecars. Sandbox machines have their own website proxy (see the sandbox website allowlist in `docs/dev.md`); it connects directly and does not use routes yet.
 - Route byte counters and retained per-route receipts.
 - A route status API check using the optional status URL and key.
 - The gateway probe and a conclusive check that the proxy cannot reach the home network.
