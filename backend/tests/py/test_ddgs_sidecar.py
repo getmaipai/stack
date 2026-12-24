@@ -83,6 +83,30 @@ class Tests(unittest.TestCase):
             sidecar.Handler.log_message(object.__new__(sidecar.Handler), "%s", LONG)
         self.assertNotIn("quiet robot", out.getvalue() + err.getvalue())
 
+    def test_relative_url_row_is_dropped(self):
+        bad = {"title": "t", "href": "/go/v1/AYwgXYZ", "body": "b"}
+        out = run(lambda q, b, r: [bad, ROW], "robot vacuum")
+        self.assertEqual([r["url"] for r in out["rows"]], ["https://example.com/a"])
+
+    def test_relative_href_resolved_from_real_url_field(self):
+        both = {"title": "t", "href": "/go/v1/AYwgXYZ", "url": "https://example.org/real", "body": "b"}
+        out = run(lambda q, b, r: [both], "robot vacuum")
+        self.assertEqual(out["rows"][0]["url"], "https://example.org/real")
+
+    def test_non_http_schemes_are_dropped(self):
+        odd = {"title": "t", "href": "javascript:alert(1)", "body": "b"}
+        self.assertEqual(run(lambda q, b, r: [odd], "robot vacuum")["rows"], [])
+
+    def test_all_relative_from_one_engine_falls_through_to_next(self):
+        bad = {"title": "t", "href": "/go/v1/AYwgXYZ", "body": "b"}
+        out = run(lambda q, b, r: [bad] if b in ("auto", "brave") else [ROW], "robot vacuum")
+        self.assertEqual([r["url"] for r in out["rows"]], ["https://example.com/a"])
+        self.assertGreater(len(Fake.calls), 2)
+
+    def test_all_relative_everywhere_is_empty_not_blocked(self):
+        bad = {"title": "t", "href": "/go/v1/AYwgXYZ", "body": "b"}
+        self.assertEqual(run(lambda q, b, r: [bad], "robot vacuum")["rows"], [])
+
     def _get(self, script, query):
         Fake.script = script
         server = ThreadingHTTPServer(("127.0.0.1", 0), sidecar.Handler)

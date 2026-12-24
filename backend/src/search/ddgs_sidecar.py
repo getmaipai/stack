@@ -61,11 +61,23 @@ def shorten(query: str) -> str:
     return " ".join(words[:SHORT_QUERY_WORDS])
 
 
+def real_address(hit: dict) -> str:
+    """The result's own absolute http(s) address, or "". `href` first, then `url`; a relative path (an engine's
+    redirector such as /go/v1/...) is never followed, resolved or kept."""
+    for field in ("href", "url"):
+        value = str(hit.get(field) or "").strip()
+        if urlparse(value).scheme in ("http", "https") and urlparse(value).netloc:
+            return value
+    return ""
+
+
 def rows_of(hits: list[dict]) -> list[dict]:
-    return [
-        {"title": h.get("title", ""), "url": h.get("href", ""), "snippet": h.get("body", "")}
-        for h in hits
-    ]
+    rows = []
+    for h in hits:
+        url = real_address(h)
+        if url:
+            rows.append({"title": h.get("title", ""), "url": url, "snippet": h.get("body", "")})
+    return rows
 
 
 def attempt(query: str, limit: int) -> tuple[list[dict], bool]:
@@ -86,8 +98,9 @@ def attempt(query: str, limit: int) -> tuple[list[dict], bool]:
             elif "no results" not in str(err).lower():
                 raise
             continue
-        if hits:
-            return rows_of(hits), False
+        rows = rows_of(hits)  # rows without a real address are dropped; none left means the next engine
+        if rows:
+            return rows, False
     return [], blocked == len(tries)
 
 
