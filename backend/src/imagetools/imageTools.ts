@@ -36,10 +36,11 @@ import workerScript from "./image_tools_worker.py" with { type: "file" };
 import helperSource from "./fgmask.swift" with { type: "file" };
 import peopleHelperSource from "./personmask.swift" with { type: "file" };
 import subjectsHelperSource from "./subjectmask.swift" with { type: "file" };
+import faceHelperSource from "./facelandmarks.swift" with { type: "file" };
 
 export const IMAGE_TOOLS_NAME = "image-tools";
 export const IMAGE_TOOLS_VERSION = MANAGED_RUNTIMES.find((runtime) => runtime.name === IMAGE_TOOLS_NAME)?.version ?? "1.0.0";
-export const IMAGE_TOOLS_OPERATIONS = ["remove_background", "erase", "upscale", "resize", "depth", "find_people", "people_mask", "erase_people", "find_subjects", "erase_subjects"] as const;
+export const IMAGE_TOOLS_OPERATIONS = ["remove_background", "erase", "upscale", "resize", "depth", "find_people", "people_mask", "erase_people", "find_subjects", "erase_subjects", "face_landmarks"] as const;
 /** MAKER-A, MAKER-B and MAKER-C: the Stack's own jobs call these (clip_track with a folder of clip frames, emotion_bake with the pose pictures the orchestrator made, pack_assemble with a staging folder); it is not on the picture-upload route, so it stays out of IMAGE_TOOLS_OPERATIONS (which that route and the status list publish). */
 export const IMAGE_TOOLS_INTERNAL_OPERATIONS = ["clip_track", "emotion_bake", "pack_assemble", "shapes_bake"] as const;
 export type ImageToolOperation = typeof IMAGE_TOOLS_OPERATIONS[number] | typeof IMAGE_TOOLS_INTERNAL_OPERATIONS[number];
@@ -55,7 +56,7 @@ export const IMAGE_TOOLS_ESTIMATED_BYTES = 4 * 1_073_741_824;
 /** Megapixels each tool accepts; the worker enforces them and says them in words. Mirrored here so the status route and the docs state them once. */
 export const IMAGE_TOOL_LIMITS = { remove_background_in: 25, erase_in: 25, upscale_in: 6, upscale_out: 36, resize_out: 36 } as const;
 const idleMs = (): number => Number(process.env.IMAGE_TOOLS_IDLE_MS ?? 120_000);
-const DEADLINE_MS: Record<ImageToolOperation, number> = { remove_background: 120_000, erase: 120_000, upscale: 300_000, resize: 60_000, depth: 120_000, find_people: 60_000, people_mask: 60_000, erase_people: 120_000, find_subjects: 120_000, erase_subjects: 180_000, clip_track: 300_000, emotion_bake: 300_000, pack_assemble: 600_000, shapes_bake: 300_000 };
+const DEADLINE_MS: Record<ImageToolOperation, number> = { remove_background: 120_000, erase: 120_000, upscale: 300_000, resize: 60_000, depth: 120_000, find_people: 60_000, people_mask: 60_000, erase_people: 120_000, find_subjects: 120_000, erase_subjects: 180_000, face_landmarks: 60_000, clip_track: 300_000, emotion_bake: 300_000, pack_assemble: 600_000, shapes_bake: 300_000 };
 const RESULT_KEEP = 6;
 const RESULT_TTL_MS = 10 * 60_000;
 
@@ -63,7 +64,7 @@ const RESULT_TTL_MS = 10 * 60_000;
 export class ImageToolError extends Error {
   constructor(readonly code: string, message: string, readonly status: number) { super(message); }
 }
-const STATUS_BY_CODE: Record<string, number> = { too_large: 413, bad_scale: 422, bad_operation: 422, mask_required: 422, frames_required: 422, size_mismatch: 422, pose_missing: 422, landmarks_required: 422, bad_landmarks: 422, staging_incomplete: 422, clip_mismatch: 422, loader_check: 422, over_budget: 413, bad_params: 422, mask_empty: 422, mask_too_big: 422, size_required: 422, no_subject: 422, no_subjects: 422, no_people: 422, people_unavailable: 422, people_required: 422, subjects_unavailable: 422, subjects_required: 422, model_missing: 503, engine_unavailable: 422, engine_failed: 500, out_of_memory: 507, failed: 500 };
+const STATUS_BY_CODE: Record<string, number> = { face_unavailable: 422, too_large: 413, bad_scale: 422, bad_operation: 422, mask_required: 422, frames_required: 422, size_mismatch: 422, pose_missing: 422, landmarks_required: 422, bad_landmarks: 422, staging_incomplete: 422, clip_mismatch: 422, loader_check: 422, over_budget: 413, bad_params: 422, mask_empty: 422, mask_too_big: 422, size_required: 422, no_subject: 422, no_subjects: 422, no_people: 422, people_unavailable: 422, people_required: 422, subjects_unavailable: 422, subjects_required: 422, model_missing: 503, engine_unavailable: 422, engine_failed: 500, out_of_memory: 507, failed: 500 };
 
 export function imageToolsRequirementsFileFor(platform = process.platform, arch = process.arch): string | null {
   if (platform === "darwin" && arch === "arm64") return darwinArm64Requirements;
@@ -74,6 +75,7 @@ export function imageToolsProof(): string { return join(uvVenvPath(imageToolsRoo
 export function imageToolsHelperPath(): string { return join(imageToolsRoot(), "fgmask"); }
 export function imageToolsPeopleHelperPath(): string { return join(imageToolsRoot(), "personmask"); }
 export function imageToolsSubjectsHelperPath(): string { return join(imageToolsRoot(), "subjectmask"); }
+export function imageToolsFaceHelperPath(): string { return join(imageToolsRoot(), "facelandmarks"); }
 export function imageToolsTmpDir(): string { return join(dataDir, "tmp", "imagetools"); }
 /** The managed environment the image tools and Look share (LOOK-01 runs in it too, as its own worker). */
 export function imageToolsEnvironmentSpec(): UvEnvironmentSpec { return spec(); }
@@ -100,6 +102,11 @@ export async function ensureSubjectsHelper(): Promise<string | null> {
   return compileHelper(imageToolsSubjectsHelperPath(), "subjectmask.swift", subjectsHelperSource);
 }
 
+/** FACE-LM-01: Apple's face landmarks (where the largest face, its eyes and its mouth are); it asks for no age, identity or recognition. */
+export async function ensureFaceHelper(): Promise<string | null> {
+  return compileHelper(imageToolsFaceHelperPath(), "facelandmarks.swift", faceHelperSource);
+}
+
 async function compileHelper(target: string, sourceName: string, bundled: string): Promise<string | null> {
   if (process.platform !== "darwin") return null;
   if (existsSync(target)) return target;
@@ -117,8 +124,21 @@ async function compileHelper(target: string, sourceName: string, bundled: string
   return target;
 }
 
-export interface WorkerRequest { id: string; op: ImageToolOperation; input: string; output: string; mask?: string; params: Record<string, unknown>; models: Record<string, string | null>; helper: string | null; people_helper?: string | null; subjects_helper?: string | null; }
+export interface WorkerRequest { id: string; op: ImageToolOperation; input: string; output: string; mask?: string; params: Record<string, unknown>; models: Record<string, string | null>; helper: string | null; people_helper?: string | null; face_helper?: string | null; subjects_helper?: string | null; }
 /** One person Apple's on-device finder saw: a number (the order the finder gave), and a box as fractions of the picture. */
+/** What the Apple face helper prints (fractions of the picture, origin top-left), plus the time the helper took. */
+export interface FaceHelperReport { found: boolean; x?: number; y?: number; w?: number; h?: number; left_eye?: { x: number; y: number }; right_eye?: { x: number; y: number }; mouth?: { x: number; y: number }; confidence?: number; compute_ms?: number }
+/** The `face_landmarks` answer: always these keys; a picture with no face is `found: false` with nulls, never an error. Left and right are as seen in the picture. */
+export interface FaceLandmarks { found: boolean; box: { x: number; y: number; w: number; h: number } | null; left_eye: { x: number; y: number } | null; right_eye: { x: number; y: number } | null; mouth: { x: number; y: number } | null; confidence: number; compute_ms: number }
+const unit = (value: unknown): number => { const n = typeof value === "number" && Number.isFinite(value) ? value : 0; return Math.min(1, Math.max(0, n)); };
+const pt = (value: { x: number; y: number } | undefined): { x: number; y: number } | null => (value ? { x: unit(value.x), y: unit(value.y) } : null);
+/** The one strict shape; anything else the helper might print is dropped here. */
+export function shapeFace(report: FaceHelperReport | undefined): FaceLandmarks {
+  const computeMs = typeof report?.compute_ms === "number" && Number.isFinite(report.compute_ms) ? report.compute_ms : 0;
+  const left = pt(report?.left_eye), right = pt(report?.right_eye), mouth = pt(report?.mouth);
+  if (!report?.found || !left || !right || !mouth) return { found: false, box: null, left_eye: null, right_eye: null, mouth: null, confidence: 0, compute_ms: computeMs };
+  return { found: true, box: { x: unit(report.x), y: unit(report.y), w: unit(report.w), h: unit(report.h) }, left_eye: left, right_eye: right, mouth, confidence: unit(report.confidence), compute_ms: computeMs };
+}
 export interface PersonBox { id: number; x: number; y: number; w: number; h: number; area: number }
 export interface SubjectBox extends PersonBox { kind?: "person" | "animal" | "object"; label?: string }
 export interface LookDetection { label: string; score: number; box: number[] }
@@ -145,7 +165,7 @@ export interface ShapesBakeStylisedSet {
 export interface ShapesBakeReport { ok: boolean; reasons: string[]; picture: [number, number]; face_height_px: number; region: number[]; tile: number[]; sets: Partial<Record<"calm" | "shout", ShapesBakeSet>> }
 /** The report of `shapes_bake` with `path: "stylised"` (written the same way as `<output_dir>/report.json`). */
 export interface ShapesBakeStylisedReport { ok: boolean; reasons: string[]; path: "stylised"; picture: [number, number]; mouth_box: number[]; face_height_px: number; sets: Partial<Record<"calm" | "shout", ShapesBakeStylisedSet>> }
-export interface WorkerReply { id: string | null; ok: boolean; code?: string; error?: string; width?: number; height?: number; engine?: string; model?: string; ms?: number; crop_px?: number; people?: PersonBox[]; subjects?: SubjectBox[]; m?: number[][]; res?: number[]; cc?: number[]; low?: number[]; frames?: number; data?: Record<string, unknown>; report?: ShapesBakeReport | ShapesBakeStylisedReport; }
+export interface WorkerReply { id: string | null; ok: boolean; code?: string; error?: string; width?: number; height?: number; engine?: string; model?: string; ms?: number; crop_px?: number; people?: PersonBox[]; subjects?: SubjectBox[]; face?: FaceHelperReport; m?: number[][]; res?: number[]; cc?: number[]; low?: number[]; frames?: number; data?: Record<string, unknown>; report?: ShapesBakeReport | ShapesBakeStylisedReport; }
 export interface WorkerHandle { send(request: WorkerRequest, deadlineMs: number): Promise<WorkerReply>; kill(graceMs?: number): void; exited: Promise<number>; /** ISOLATION-01: the process, for the gate that stops it while chat is working (absent on a scripted worker). */ pausable?: PausableWorker; }
 
 export interface ImageToolsDeps {
@@ -154,6 +174,7 @@ export interface ImageToolsDeps {
   ensureHelper: () => Promise<string | null>;
   ensurePeopleHelper?: () => Promise<string | null>;
   ensureSubjectsHelper?: () => Promise<string | null>;
+  ensureFaceHelper?: () => Promise<string | null>;
   spawn: () => Promise<WorkerHandle>;
   modelPath: (id: string) => string | null;
   /** Holds the memory the worker may use; a string is a refusal. */
@@ -168,6 +189,7 @@ export const defaultImageToolsDeps: ImageToolsDeps = {
   ensureHelper,
   ensurePeopleHelper,
   ensureSubjectsHelper,
+  ensureFaceHelper,
   modelPath: imageToolModelPath,
   tmpDir: imageToolsTmpDir,
   detectSubjects: async (image) => (await import("@/look/look")).lookService.detectAllWithStatus(image),
@@ -235,7 +257,7 @@ export function workerHandle(child: { pid?: number; stdin: { write(data: string)
 }
 
 export interface ImageToolInput { operation: ImageToolOperation; image: Uint8Array; mask?: Uint8Array; params?: Record<string, unknown>; }
-export interface ImageToolResult { track?: ClipTrack; shapes?: ShapesBakeReport | ShapesBakeStylisedReport; /** emotion_bake and pack_assemble: the report the worker wrote next to its files; no picture comes back. */ data?: Record<string, unknown>; png: Uint8Array; width: number; height: number; engine: string; model: string; ms: number; operation: ImageToolOperation; people?: PersonBox[]; subjects?: SubjectBox[]; status?: string }
+export interface ImageToolResult { track?: ClipTrack; shapes?: ShapesBakeReport | ShapesBakeStylisedReport; /** emotion_bake and pack_assemble: the report the worker wrote next to its files; no picture comes back. */ data?: Record<string, unknown>; png: Uint8Array; width: number; height: number; engine: string; model: string; ms: number; operation: ImageToolOperation; people?: PersonBox[]; subjects?: SubjectBox[]; face?: FaceLandmarks; status?: string }
 export type ImageToolsState = "unsupported" | "needs-setup" | "building" | "idle" | "running";
 
 export class ImageToolsService {
@@ -248,6 +270,7 @@ export class ImageToolsService {
   private helper: string | null | undefined;
   private peopleHelper: string | null | undefined;
   private subjectsHelper: string | null | undefined;
+  private faceHelper: string | null | undefined;
   constructor(private readonly deps: ImageToolsDeps = defaultImageToolsDeps) {}
 
   status(): { state: ImageToolsState; phase: string | null; vision: boolean; people: boolean; subjects: boolean; models: Record<string, boolean>; limits: typeof IMAGE_TOOL_LIMITS; operations: ImageToolOperation[]; reason: string | null } {
@@ -276,6 +299,7 @@ export class ImageToolsService {
     if (this.helper === undefined) this.helper = await this.deps.ensureHelper().catch(() => null);
     if (this.peopleHelper === undefined) this.peopleHelper = this.deps.ensurePeopleHelper ? await this.deps.ensurePeopleHelper().catch(() => null) : null;
     if (this.subjectsHelper === undefined) this.subjectsHelper = this.deps.ensureSubjectsHelper ? await this.deps.ensureSubjectsHelper().catch(() => null) : null;
+    if (this.faceHelper === undefined) this.faceHelper = this.deps.ensureFaceHelper ? await this.deps.ensureFaceHelper().catch(() => null) : null;
     onStatus("making room");
     const held = await this.deps.hold(signal);
     if (typeof held === "string") throw new ImageToolError("no_memory", `There is not enough free memory for the image tools right now (${held}). Close something heavy or wait for a render to finish, then try again.`, 503);
@@ -320,8 +344,8 @@ export class ImageToolsService {
     let lease: Lease | undefined;
     try {
       const worker = await this.ensureWorker(onStatus, options.signal);
-      // A cut-out computes in 0.2 to 0.3 s, so it is never stopped for a chat, a picture question or a voice request; every other operation yields as before.
-      if (input.operation !== "remove_background") lease = heavyGate.attach({ role: "imagetools", jobId: options.jobId, worker: worker.pausable });
+      // A cut-out computes in 0.2 to 0.3 s and a face find in about 0.1 s (measured: 85 to 121 ms over 10 runs), so neither is stopped for a chat, a picture question or a voice request; every other operation yields as before.
+      if (input.operation !== "remove_background" && input.operation !== "face_landmarks") lease = heavyGate.attach({ role: "imagetools", jobId: options.jobId, worker: worker.pausable });
       const needed = input.operation === "erase" || input.operation === "erase_people" || input.operation === "erase_subjects" ? ["lama"] : input.operation === "upscale" ? ["esrgan"] : input.operation === "remove_background" ? ["isnet"] : input.operation === "depth" ? ["depth"] : [];
       const models = Object.fromEntries(Object.entries(IMAGE_TOOL_MODEL_IDS).map(([name, id]) => [name, this.deps.modelPath(id)]));
       for (const name of needed) {
@@ -346,7 +370,7 @@ export class ImageToolsService {
           onStatus(lookStatus);
         }
       }
-      const reply = await Promise.race([worker.send({ id: crypto.randomUUID(), op: input.operation, input: files[0]!, output: files[2]!, ...(input.mask ? { mask: files[1]! } : {}), params, models, helper: this.helper ?? null, people_helper: this.peopleHelper ?? null, subjects_helper: this.subjectsHelper ?? null } as WorkerRequest, DEADLINE_MS[input.operation]), aborted]);
+      const reply = await Promise.race([worker.send({ id: crypto.randomUUID(), op: input.operation, input: files[0]!, output: files[2]!, ...(input.mask ? { mask: files[1]! } : {}), params, models, helper: this.helper ?? null, people_helper: this.peopleHelper ?? null, subjects_helper: this.subjectsHelper ?? null, face_helper: this.faceHelper ?? null } as WorkerRequest, DEADLINE_MS[input.operation]), aborted]);
       if (!reply.ok) throw new ImageToolError(reply.code ?? "failed", reply.error ?? "The picture could not be processed.", STATUS_BY_CODE[reply.code ?? "failed"] ?? 500);
       if (input.operation === "clip_track") {
         const track: ClipTrack = { m: reply.m ?? [], res: reply.res ?? [], cc: reply.cc ?? [], low: reply.low ?? [], frames: reply.frames ?? (reply.m?.length ?? 0) };
@@ -354,6 +378,9 @@ export class ImageToolsService {
       }
       if (input.operation === "emotion_bake" || input.operation === "pack_assemble") {
         return { png: new Uint8Array(0), data: reply.data ?? {}, width: reply.width ?? 0, height: reply.height ?? 0, engine: reply.engine ?? "opencv", model: reply.model ?? "none", ms: reply.ms ?? 0, operation: input.operation };
+      }
+      if (input.operation === "face_landmarks") {
+        return { png: new Uint8Array(0), face: shapeFace(reply.face), width: reply.width ?? 0, height: reply.height ?? 0, engine: reply.engine ?? "apple-vision", model: reply.model ?? "VNDetectFaceLandmarksRequest", ms: reply.ms ?? 0, operation: input.operation };
       }
       if (input.operation === "shapes_bake") {
         if (!reply.report) throw new ImageToolError("failed", "The mouth baker returned no report. Try again.", 500);

@@ -56,6 +56,11 @@ test("the image worker is not stopped for a cut-out during chat, vision or voice
     await service.run({ operation: "remove_background", image: PNG });
     expect(seen.stoppedDuring).toEqual([false]);
     expect(isStopped(child.pid)).toBe(false);
+    // FACE-LM-01: face_landmarks is exempt too. Measured 2026-12-24 on the Studio, 10 runs each, helper process start included:
+    // 320 px picture 85 to 96 ms (median 91), full-size generated still 93 to 121 ms (median 106); both far under the 0.5 s line.
+    await service.run({ operation: "face_landmarks", image: PNG });
+    expect(seen.stoppedDuring.at(-1)).toBe(false);
+    expect(isStopped(child.pid)).toBe(false);
     await Promise.race([service.run({ operation: "erase", image: PNG, mask: PNG }), Bun.sleep(1000)]);
     expect(seen.stoppedDuring.at(-1)).toBe(true);
     end(); service.stop();

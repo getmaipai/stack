@@ -5390,12 +5390,13 @@
                       "erase_people",
                       "find_subjects",
                       "erase_subjects",
+                      "face_landmarks",
                       "edit",
                       "edit_masked",
                       "segment",
                       "restore"
                     ],
-                    "description": "restore: SeedVR2 3B repair at the picture's own size (`scale` 1) or doubled (`scale` 2), the Best level of Make clearer; a generative model, so it can change faces and hands. depth: grayscale Depth Anything V2 Small map (near is white, far is black); segment: SAM 2.1 still-picture mask; prompt is JSON {box?: [x0,y0,x1,y1], points?: [{x,y,label:1|0}]} in picture pixels. Other operations include background removal, erase, upscale, resize, people masks and edits."
+                    "description": "restore: SeedVR2 3B repair at the picture's own size (`scale` 1) or doubled (`scale` 2), the Best level of Make clearer; a generative model, so it can change faces and hands. depth: grayscale Depth Anything V2 Small map (near is white, far is black); segment: SAM 2.1 still-picture mask; prompt is JSON {box?: [x0,y0,x1,y1], points?: [{x,y,label:1|0}]} in picture pixels. face_landmarks: where the largest face is, from Apple Vision on the Mac: the answer carries `face` {found, box {x,y,w,h}, left_eye {x,y}, right_eye {x,y}, mouth {x,y}, confidence, compute_ms}, all points and the box as fractions of the picture from the top left, left and right as seen in the picture; no face is found:false with nulls, not an error; it reads no age, identity or gender, no picture comes back (no `b64_json`), and the picture is not kept or logged. Other operations include background removal, erase, upscale, resize, people masks and edits."
                   },
                   "instruction": {
                     "type": "string",

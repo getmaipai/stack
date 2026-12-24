@@ -265,6 +265,33 @@ def find_people(request, params):
     return {"width": width, "height": height, "engine": "apple-vision", "model": "VNGeneratePersonInstanceMaskRequest", "people": boxes}
 
 
+def face_landmarks(request, params):
+    """FACE-LM-01: where the largest face, its eyes and its mouth are (Apple Vision, fractions of the picture). No face is a normal answer. Nothing else is asked of the picture."""
+    src = load(request["input"], "erase_in")
+    rgb = np.ascontiguousarray(np.asarray(src.convert("RGB")))
+    height, width = rgb.shape[:2]
+    helper = request.get("face_helper")
+    if not helper or not os.path.exists(helper):
+        raise Refused("face_unavailable", "Finding a face needs Apple's on-device face finder, which this computer does not have. Ask the vision model where the face is instead.")
+    prepared = request["output"] + ".face.png"
+    Image.fromarray(rgb, "RGB").save(prepared, format="PNG")
+    try:
+        started = time.time()
+        run = subprocess.run([helper, prepared], capture_output=True, timeout=60)
+        compute_ms = round((time.time() - started) * 1000)
+    finally:
+        try:
+            os.remove(prepared)
+        except OSError:
+            pass
+    if run.returncode != 0:
+        raise Refused("face_unavailable", "Apple's face finder failed on this picture. Ask the vision model where the face is instead.")
+    lines = [line for line in run.stdout.decode().splitlines() if line.startswith("{")]
+    face = json.loads(lines[-1]) if lines else {"found": False}
+    face["compute_ms"] = compute_ms
+    return {"width": width, "height": height, "engine": "apple-vision", "model": "VNDetectFaceLandmarksRequest", "face": face}
+
+
 def chosen_people_mask(request, params, rgb):
     """The mask of the chosen people (params.people: numbers from find_people, or "all"), grown to cover the soft edge, hair, shadows at the feet and a hand-held object."""
     height, width = rgb.shape[:2]
@@ -1849,7 +1876,7 @@ def shapes_bake(request, params):
     return {"report": report, "width": width, "height": height, "engine": "dis", "model": "none"}
 
 
-OPS = {"remove_background": remove_background, "erase": erase, "upscale": upscale, "resize": resize, "depth": depth, "find_people": find_people, "people_mask": people_mask, "erase_people": erase_people, "find_subjects": find_subjects, "erase_subjects": erase_subjects, "clip_track": clip_track, "shapes_bake": shapes_bake, "emotion_bake": emotion_bake, "pack_assemble": pack_assemble}
+OPS = {"remove_background": remove_background, "erase": erase, "upscale": upscale, "resize": resize, "depth": depth, "find_people": find_people, "people_mask": people_mask, "erase_people": erase_people, "find_subjects": find_subjects, "erase_subjects": erase_subjects, "face_landmarks": face_landmarks, "clip_track": clip_track, "shapes_bake": shapes_bake, "emotion_bake": emotion_bake, "pack_assemble": pack_assemble}
 
 
 def main():
@@ -1865,7 +1892,7 @@ def main():
             reply["id"] = request.get("id")
             op = OPS.get(request.get("op"))
             if op is None:
-                raise Refused("bad_operation", "That operation is not one of remove_background, erase, upscale, resize, depth, find_people, erase_people, find_subjects, erase_subjects, clip_track, emotion_bake, pack_assemble or shapes_bake.")
+                raise Refused("bad_operation", "That operation is not one of remove_background, erase, upscale, resize, depth, find_people, erase_people, find_subjects, erase_subjects, face_landmarks, clip_track, emotion_bake, pack_assemble or shapes_bake.")
             reply.update(op(request, request.get("params") or {}))
             reply["ok"] = True
         except Refused as refused:
