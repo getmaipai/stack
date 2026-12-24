@@ -20,8 +20,15 @@ ROW = {"title": "t", "href": "https://example.com/a", "body": "b"}
 LONG = "find a quiet robot vacuum under three hundred dollars for a small apartment"
 
 
+PAUSES = []
+sidecar.time.sleep = PAUSES.append  # no real waiting in tests; the pauses are recorded
+FIXTURE = json.load(open(os.path.join(os.path.dirname(__file__), "shopping_hits.json")))
+
+
 def run(script, query, limit=8):
     Fake.calls = []
+    Fake.sizes = []
+    del PAUSES[:]
     Fake.script = script
     return sidecar.search(query, limit)
 
@@ -141,6 +148,59 @@ class Tests(unittest.TestCase):
         out = run(lambda q, b, r: [ad] if b in ("auto", "brave") else [ROW], "robot vacuum")
         self.assertEqual([r["url"] for r in out["rows"]], ["https://example.com/a"])
 
+    def test_real_shaped_shopping_hits_keep_the_real_pages(self):
+        out = run(lambda q, b, r: FIXTURE, "quiet robot vacuum")
+        self.assertEqual(len(out["rows"]), 5)
+        self.assertTrue(all("bing.com" not in r["url"] for r in out["rows"]))
+        d = out["diag"]["engines"]["auto"]
+        self.assertEqual((d["hits"], d["kept"], d["ad"], d["duplicate"], d["not_absolute"]), (8, 5, 3, 0, 0))
+
+    def test_ads_do_not_crowd_out_real_rows_the_engine_is_asked_for_more(self):
+        run(lambda q, b, r: FIXTURE, "quiet robot vacuum", 8)
+        self.assertEqual(Fake.sizes[0], 16)
+
+    def test_tries_per_query_are_capped_with_a_pause_between(self):
+        def script(q, backend, region):
+            raise DDGSException("202 Ratelimit")
+        with self.assertRaises(RatelimitException):
+            run(script, "robot vacuum")
+        self.assertEqual(len(Fake.calls), sidecar.MAX_TRIES)
+        self.assertEqual(len(PAUSES), sidecar.MAX_TRIES - 1)
+
+    def test_long_empty_query_uses_at_most_two_capped_forms(self):
+        run(lambda q, b, r: (_ for _ in ()).throw(DDGSException("No results found.")), LONG)
+        self.assertEqual(len(Fake.calls), 2 * sidecar.MAX_TRIES)
+
+    def test_diag_holds_counts_only_never_the_query(self):
+        out = run(lambda q, b, r: FIXTURE, LONG)
+        text = json.dumps(out["diag"])
+        for word in ("quiet", "robot", "vacuum", "apartment"):
+            self.assertNotIn(word, text)
+
+    def test_one_engine_crashing_does_not_fail_the_search(self):
+        def script(q, backend, region):
+            if backend == "auto":
+                raise ValueError("boom with the words " + q)
+            return [ROW]
+        out = run(script, "robot vacuum")
+        self.assertEqual(len(out["rows"]), 1)
+        self.assertEqual(out["diag"]["errors"], {"other": 1})
+
+    def test_http_every_try_crashed_is_a_counted_502_not_a_silent_one(self):
+        status, body = self._get(lambda q, b, r: (_ for _ in ()).throw(ValueError("boom")), "robot vacuum")
+        self.assertEqual(status, 502)
+        self.assertEqual(body["error"], "failed")
+        self.assertEqual(body["class"], "other")
+        self.assertEqual(body["diag"]["errors"], {"other": sidecar.MAX_TRIES})
+        self.assertNotIn("robot", json.dumps(body))
+
+    def test_error_classes_come_from_a_fixed_set(self):
+        self.assertEqual(sidecar.error_class(TimeoutError()), "timeout")
+        self.assertEqual(sidecar.error_class(ConnectionError()), "network")
+        self.assertEqual(sidecar.error_class(DDGSException("Timeout")), "timeout")
+        self.assertEqual(sidecar.error_class(DDGSException("odd")), "engine")
+        self.assertEqual(sidecar.error_class(KeyError("x")), "other")
+
     def _get(self, script, query):
         Fake.script = script
         server = ThreadingHTTPServer(("127.0.0.1", 0), sidecar.Handler)
@@ -155,14 +215,16 @@ class Tests(unittest.TestCase):
 
     def test_http_blocked_is_429(self):
         status, body = self._get(lambda q, b, r: (_ for _ in ()).throw(DDGSException("403 challenge")), "robot vacuum")
-        self.assertEqual((status, body), (429, {"error": "blocked"}))
+        self.assertEqual((status, body["error"]), (429, "blocked"))
+        self.assertEqual(set(body), {"error", "diag"})
 
     def test_http_empty_is_200_rows_and_shortened_flag_is_additive(self):
         status, body = self._get(lambda q, b, r: (_ for _ in ()).throw(DDGSException("No results found.")), "robot vacuum")
-        self.assertEqual((status, body), (200, {"rows": []}))
+        self.assertEqual((status, body["rows"]), (200, []))
+        self.assertEqual(set(body), {"rows", "diag"})
         status, body = self._get(lambda q, b, r: [ROW] if len(q.split()) <= 6 else (_ for _ in ()).throw(DDGSException("No results found.")), LONG)
         self.assertEqual(status, 200)
-        self.assertEqual(set(body), {"rows", "shortened"})
+        self.assertEqual(set(body), {"rows", "shortened", "diag"})
         self.assertEqual(set(body["rows"][0]), {"title", "url", "snippet"})
 
 

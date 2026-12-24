@@ -9,15 +9,18 @@ a local program such as Home can use it.
     GET /health                    ->  200 {"ok":true}   the Stack's readiness check; searches nothing
     GET /search?q=<words>&max=<n>  ->  200 {"rows":[{"title","url","snippet"}]}
                                        plus "shortened":true when a long query was shortened (first 6 content words) to find them
-                                       429 {"error":"blocked"}   every engine pushed back; Home goes quiet
+                                       429 {"error":"blocked"}   every try pushed back; Home goes quiet
                                        (no results from engines that answered stays 200 {"rows":[]})
                                        502 {"error":"failed"}    anything else
 
 Binds 127.0.0.1 only. Logs nothing about the words searched.
 Run by the Stack (STACK-DDGS-01) from its managed Python environment; port from DDGS_SIDECAR_PORT.
 """
+from __future__ import annotations
+
 import json
 import os
+import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
@@ -31,8 +34,13 @@ BLOCK_WORDS = ("ratelimit", "rate limit", "challenge", "429", "403", "202", "cap
 # SIDECAR-EMPTY-01. Only engines the library already searches in its own `auto` mode are ever tried: when
 # `auto` answers nothing, each engine is asked on its own (a block on one must not hide the rest), in this
 # order; engines the installed ddgs does not list are skipped. A second region is tried for `auto` last.
-FALLBACK_BACKENDS = ("brave", "wikipedia", "grokipedia", "mojeek", "startpage", "yahoo", "google", "duckduckgo")
-FALLBACK_REGION = "wt-wt"
+FALLBACK_BACKENDS = ("brave", "mojeek", "startpage", "yahoo", "google", "duckduckgo", "wikipedia", "grokipedia")
+# A burst of engine requests is itself what gets an address blocked, so one form of a query makes at most
+# MAX_TRIES tries (auto plus the first fallbacks) with TRY_PAUSE seconds between them.
+MAX_TRIES = 4
+TRY_PAUSE = 0.3
+# Ads fill the top of a shopping result page, so each engine is asked for more rows than the caller wants.
+ASK_FACTOR = 2
 LONG_QUERY_WORDS = 8  # a query of more than this many words may be shortened once
 SHORT_QUERY_WORDS = 6
 STOP_WORDS = frozenset(
@@ -101,61 +109,118 @@ def address_key(url: str) -> str:
     return f"{parts.scheme.lower()}://{(parts.netloc).lower()}{parts.path.rstrip('/')}?{parts.query}"
 
 
-def rows_of(hits: list[dict]) -> list[dict]:
+def error_class(err: BaseException) -> str:
+    """A name from a fixed set for a failed try: counted, never the message (it may hold the query)."""
+    text = str(err).lower()
+    if isinstance(err, TimeoutError) or "timeout" in text or "timed out" in text:
+        return "timeout"
+    if isinstance(err, (ConnectionError, OSError)) or "connect" in text or "network" in text:
+        return "network"
+    if isinstance(err, DDGSException):
+        return "engine"
+    return "other"
+
+
+def new_stats() -> dict:
+    return {"tries": 0, "blocked": 0, "empty": 0, "errors": {}, "engines": {}}
+
+
+def engine_stats(stats: dict, backend: str) -> dict:
+    return stats["engines"].setdefault(
+        backend, {"hits": 0, "kept": 0, "not_absolute": 0, "ad": 0, "duplicate": 0}
+    )
+
+
+def rows_of(hits: list[dict], counts: dict | None = None) -> list[dict]:
+    counts = counts if counts is not None else {"hits": 0, "kept": 0, "not_absolute": 0, "ad": 0, "duplicate": 0}
     rows, seen = [], set()
     for h in hits:
+        counts["hits"] += 1
         url = real_address(h)
-        if not url or is_ad_redirect(url):
+        if not url:
+            counts["not_absolute"] += 1
+            continue
+        if is_ad_redirect(url):
+            counts["ad"] += 1
             continue
         key = address_key(url)
         if key in seen:
+            counts["duplicate"] += 1
             continue
         seen.add(key)
+        counts["kept"] += 1
         rows.append({"title": h.get("title", ""), "url": url, "snippet": h.get("body", "")})
     return rows
 
 
-def attempt(query: str, limit: int) -> tuple[list[dict], bool]:
-    """Ask `auto`, then each remaining engine alone, then `auto` in a second region. Returns (rows,
-    all_blocked): all_blocked is true only when every try failed with a block or challenge."""
+class SearchFailed(Exception):
+    """Every try crashed with something other than a block or an empty answer; carries the error class."""
+
+    def __init__(self, cls: str, stats: dict):
+        super().__init__(cls)
+        self.cls = cls
+        self.stats = stats
+
+
+def attempt(query: str, limit: int, stats: dict) -> tuple[list[dict], bool, bool]:
+    """Ask `auto`, then the first fallback engines alone (at most MAX_TRIES tries, a short pause between).
+    Returns (rows, all_blocked, all_failed): all_blocked when every try was a block or challenge; all_failed
+    when every try crashed (neither blocked nor a clean empty answer). Counts go into `stats`."""
     available = installed_backends()
-    tries = [("auto", None)] + [(b, None) for b in FALLBACK_BACKENDS if b in available] + [("auto", FALLBACK_REGION)]
-    blocked = 0
-    for backend, region in tries:
-        kwargs = {"max_results": limit, "backend": backend}
-        if region:
-            kwargs["region"] = region
+    tries = ["auto"] + [b for b in FALLBACK_BACKENDS if b in available]
+    tries = tries[:MAX_TRIES]
+    blocked = errored = 0
+    for i, backend in enumerate(tries):
+        if i:
+            time.sleep(TRY_PAUSE)
+        stats["tries"] += 1
         try:
-            hits = CLIENT.text(query, **kwargs)
-        except DDGSException as err:  # RatelimitException is a DDGSException
-            if is_block(err):
+            hits = CLIENT.text(query, max_results=min(30, limit * ASK_FACTOR), backend=backend)
+        except Exception as err:  # one engine crashing must not fail the search
+            if isinstance(err, DDGSException) and is_block(err):
                 blocked += 1
-            elif "no results" not in str(err).lower():
-                raise
+                stats["blocked"] += 1
+            elif isinstance(err, DDGSException) and "no results" in str(err).lower():
+                stats["empty"] += 1
+            else:
+                errored += 1
+                cls = error_class(err)
+                stats["errors"][cls] = stats["errors"].get(cls, 0) + 1
             continue
-        rows = rows_of(hits)  # rows without a real address are dropped; none left means the next engine
+        rows = rows_of(hits, engine_stats(stats, backend))
         if rows:
-            return rows, False
-    return [], blocked == len(tries)
+            return rows[:limit], False, False
+        stats["empty"] += 1
+    return [], blocked == len(tries), errored == len(tries)
 
 
 def search(query: str, limit: int) -> dict:
-    """{"rows": [...]} (plus "shortened": true when the shortened query found the rows).
-    Raises RatelimitException when every engine was blocked."""
-    rows, all_blocked = attempt(query, limit)
+    """{"rows": [...], "diag": counts} (plus "shortened": true when the shortened query found the rows).
+    Raises RatelimitException when every engine was blocked and SearchFailed when every try crashed.
+    The diag holds counts only, never the words searched."""
+    stats = new_stats()
+
+    def fail(all_blocked: bool, all_failed: bool) -> None:
+        if all_blocked:
+            exc = RatelimitException("every search backend was blocked")
+            exc.stats = stats  # type: ignore[attr-defined]
+            raise exc
+        if all_failed:
+            cls = max(stats["errors"], key=stats["errors"].get)
+            raise SearchFailed(cls, stats)
+
+    rows, all_blocked, all_failed = attempt(query, limit, stats)
     if rows:
-        return {"rows": rows}
-    if all_blocked:
-        raise RatelimitException("every search backend was blocked")
+        return {"rows": rows, "diag": stats}
+    fail(all_blocked, all_failed)
     if len(query.split()) > LONG_QUERY_WORDS:
         short = shorten(query)
         if short and short != query:
-            rows, all_blocked = attempt(short, limit)
+            rows, all_blocked, all_failed = attempt(short, limit, stats)
             if rows:
-                return {"rows": rows, "shortened": True}
-            if all_blocked:
-                raise RatelimitException("every search backend was blocked")
-    return {"rows": []}
+                return {"rows": rows, "shortened": True, "diag": stats}
+            fail(all_blocked, all_failed)
+    return {"rows": [], "diag": stats}
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -186,10 +251,12 @@ class Handler(BaseHTTPRequestHandler):
             limit = 8
         try:
             self._send(200, search(query, limit))
-        except RatelimitException:
-            self._send(429, {"error": "blocked"})
-        except Exception:
-            self._send(502, {"error": "failed"})
+        except RatelimitException as err:
+            self._send(429, {"error": "blocked", "diag": getattr(err, "stats", None)})
+        except SearchFailed as err:
+            self._send(502, {"error": "failed", "class": err.cls, "diag": err.stats})
+        except Exception as err:
+            self._send(502, {"error": "failed", "class": error_class(err)})
 
     def log_message(self, *args) -> None:  # never log requests: they hold the words searched
         pass

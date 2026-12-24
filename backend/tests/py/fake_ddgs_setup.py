@@ -16,12 +16,14 @@ class FakeDDGS:
 
     script = None
     calls: list = []
+    sizes: list = []
 
     def __init__(self, *a, **k):
         pass
 
     def text(self, query, region="us-en", max_results=10, backend="auto", **k):
         FakeDDGS.calls.append((query, backend, region))
+        FakeDDGS.sizes.append(max_results)
         return FakeDDGS.script(query, backend, region)
 
 
