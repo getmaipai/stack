@@ -71,12 +71,47 @@ def real_address(hit: dict) -> str:
     return ""
 
 
+# Ad and click-tracker redirects are not pages anyone can read: a result whose address matches is dropped. Each
+# entry is (host suffix, path prefix); an empty prefix means the whole host. Matching is on the parsed host and
+# path only, never a regex over the whole address. Keep this list SHORT: a real page on a search company's own
+# site (for example bing.com/news/...) must stay.
+AD_REDIRECT_PATTERNS = (
+    ("bing.com", "/aclick"),
+    ("duckduckgo.com", "/y.js"),
+    ("googleadservices.com", ""),
+    ("doubleclick.net", ""),
+    ("googlesyndication.com", ""),
+)
+
+
+def is_ad_redirect(url: str) -> bool:
+    parts = urlparse(url)
+    host = (parts.hostname or "").lower()
+    path = parts.path.lower()
+    for suffix, prefix in AD_REDIRECT_PATTERNS:
+        if (host == suffix or host.endswith("." + suffix)) and path.startswith(prefix):
+            return True
+    if path.startswith("/aclick") or "aclick/" in path or "adclick" in path:
+        return True
+    return bool(parts.query) and path.rstrip("/").rsplit("/", 1)[-1] == "click"
+
+
+def address_key(url: str) -> str:
+    parts = urlparse(url)
+    return f"{parts.scheme.lower()}://{(parts.netloc).lower()}{parts.path.rstrip('/')}?{parts.query}"
+
+
 def rows_of(hits: list[dict]) -> list[dict]:
-    rows = []
+    rows, seen = [], set()
     for h in hits:
         url = real_address(h)
-        if url:
-            rows.append({"title": h.get("title", ""), "url": url, "snippet": h.get("body", "")})
+        if not url or is_ad_redirect(url):
+            continue
+        key = address_key(url)
+        if key in seen:
+            continue
+        seen.add(key)
+        rows.append({"title": h.get("title", ""), "url": url, "snippet": h.get("body", "")})
     return rows
 
 

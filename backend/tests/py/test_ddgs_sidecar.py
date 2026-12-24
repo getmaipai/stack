@@ -107,6 +107,40 @@ class Tests(unittest.TestCase):
         bad = {"title": "t", "href": "/go/v1/AYwgXYZ", "body": "b"}
         self.assertEqual(run(lambda q, b, r: [bad], "robot vacuum")["rows"], [])
 
+    def test_ad_and_click_redirect_rows_are_dropped(self):
+        ads = [
+            "https://www.bing.com/aclick?ld=abc",
+            "https://duckduckgo.com/y.js?ad_provider=x",
+            "https://www.googleadservices.com/pagead/aclk?sa=L",
+            "https://ad.doubleclick.net/ddm/clk/1",
+            "https://pagead2.googlesyndication.com/pagead/x",
+            "https://shop.example.com/adclick/123",
+            "https://shop.example.com/click?id=9",
+        ]
+        hits = [{"title": "t", "href": u, "body": "b"} for u in ads] + [ROW]
+        out = run(lambda q, b, r: hits, "robot vacuum")
+        self.assertEqual([r["url"] for r in out["rows"]], ["https://example.com/a"])
+
+    def test_real_bing_pages_are_kept(self):
+        keep = ["https://www.bing.com/news/search?q=x", "https://www.bing.com/news/articles/1", "https://example.com/click-here-guide"]
+        hits = [{"title": "t", "href": u, "body": "b"} for u in keep]
+        out = run(lambda q, b, r: hits, "robot vacuum")
+        self.assertEqual([r["url"] for r in out["rows"]], keep)
+
+    def test_duplicate_addresses_dropped_keeping_first(self):
+        hits = [
+            {"title": "first", "href": "https://Example.com/a/", "body": "b"},
+            {"title": "second", "href": "https://example.com/a", "body": "b"},
+            {"title": "other", "href": "https://example.com/b", "body": "b"},
+        ]
+        out = run(lambda q, b, r: hits, "robot vacuum")
+        self.assertEqual([r["title"] for r in out["rows"]], ["first", "other"])
+
+    def test_all_ad_rows_from_one_engine_fall_through(self):
+        ad = {"title": "t", "href": "https://www.bing.com/aclick?ld=abc", "body": "b"}
+        out = run(lambda q, b, r: [ad] if b in ("auto", "brave") else [ROW], "robot vacuum")
+        self.assertEqual([r["url"] for r in out["rows"]], ["https://example.com/a"])
+
     def _get(self, script, query):
         Fake.script = script
         server = ThreadingHTTPServer(("127.0.0.1", 0), sidecar.Handler)
