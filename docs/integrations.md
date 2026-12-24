@@ -836,6 +836,39 @@ every picture: the Stack makes no identity, face-matching, age or sexual-content
 `GET /stack/v1/image-tools` also returns `talk_frames: { state, phase, installed, environmentReady, models, modelsVerified, helperCompiled,
 lastSuccessfulRun, limits, reason }`, and the `liveportrait` component (Engines page) carries the six pins.
 
+## Talking head (TALKINGHEAD-01)
+
+`POST /v1/videos/talking-head` makes a short clip of one portrait speaking one line of speech, for Home's "make this still talk". Multipart, in this order of
+checking: `audience` (`adult` or `minor`, required, set by Home from the person's age band), `photo_consent` (`true`, required, set by Home once the person
+in the picture agreed), `image` (PNG or JPEG, at most 16 megapixels and 20 MB, at least 128 pixels a side, one clear face), `audio` (a WAV file, 16 kHz,
+mono, 16-bit, 0.5 to 30 seconds, at most 2 MB), optional `seed` (whole number), `head_motion` (0 still to 2; left out is the model's own large movement),
+`with_audio` (`false` leaves the speech out of the mp4), `timeout_ms` (default 120000, at most 600000). The Stack holds no age or consent policy of its own;
+it refuses a request that does not carry both, in that order, before any file is read, so a refused gate never starts the model: 422 `audience_required`,
+`audience_invalid`, then `consent_required`.
+
+It is a job on the video queue (kind `talking_head`, role `video`), the same shape as `/v1/images/talk-frames`: 200 `{ created, job, data: [clip] }` when
+it finished inside `timeout_ms`, or 202 `{ created, job, data: [] }`; poll `GET /stack/v1/jobs/{job}` (its `status` runs `loading the model`, `making the
+frames`, `putting the clip together`, `ready`; its result holds `frames`, `fps`, `width`, `height`, `seconds`, `bytes`, `ms`, `peakBytes`, `hasAudio`,
+`seed`, `faceBox`), then `GET /v1/videos/talking-head/{job}` for the facts and `GET /v1/videos/talking-head/{job}/clip.mp4` for the file. Cancel with
+`DELETE /stack/v1/jobs/{job}`: the engine process is stopped and its folder removed. A `clip` is `{ url, content_type, width, height, fps, frames,
+seconds, bytes, has_audio, seed, face_box, ms, peak_bytes }`: H.264, yuv420p, moov box first, the picture's own size at 25 fps (the animated face is pasted
+back into the picture; measured 640 by 640 for a 640 by 640 picture), `face_box` null today (the engine does not report one). The result waits ten minutes in memory (newest six), never on disk
+(404 `expired`). Refusals carry `error` (what happened, what to do) and `code`: 413 `image_too_large` `audio_too_large`, 422 `bad_image`
+`image_too_small` `bad_audio` `audio_too_long` `audio_too_short` `bad_seed` `bad_head_motion` `bad_timeout` and `no_face` ("No face was found in this
+picture. Choose a picture where one face is clear and looks toward the camera."), 429 `queue_full`, 499 `cancelled`, 500 `engine_failed` `encode_failed`
+`failed`, 503 `unsupported` `setup_failed` `no_memory` (the governor's own words).
+
+One heavy job at a time: the job waits its turn in the video queue and asks the governor for 2 GiB (measured 0.93 GB peak footprint, 1.09 GB resident,
+for a 4 second line on the Mac Studio, 2026-12-23). A run makes one short-lived engine process (measured 9.5 s wall for a 4 s line, cold or warm, in a 640 by 640 picture);
+nothing stays loaded between requests. No picture, speech or clip is logged and no connection is opened during a run.
+
+Install: the first request sets the engine up (`setting up talking pictures: weights`, `source`, `build`): it downloads one 0.28 GB weights file from the
+pinned revision of its package repository and one pinned source archive, refuses either when its sha256 differs, and builds the audio.cpp command line
+program with CMake and Apple's command line tools (Metal, one model; the first request including the install took 57 s on the Mac Studio). Both downloads go through the egress door (purposes
+`model.download` and `engine.download`), the only time the model touches the network. The pins, limits, command line and output parsing are in
+`backend/src/packs/talkinghead-f16/talkinghead.ts` and nowhere else; the service (`backend/src/talkinghead/talkingHead.ts`) and the route name the role.
+`scripts/prove-talkinghead.sh` runs the whole path on a private Stack (own data folder, port 8773, never 8770).
+
 ## Look (LOOK-01)
 
 `POST /v1/images/looks` takes multipart `image` (one JPEG, at most 2 MB), `source` (the caller's source id) and `detail` (`fast` or `detailed`, default `fast`). Fast returns one `LookResult`: household object labels with counts, scores and fractional boxes; light, a majority upper-wall colour when available, object and scene tags; `cost: { ms, tier: "fast" }` and `expires_in_s: 90`. Cached live tracks may appear with `stale: true` for up to 90 seconds. `detailed` returns 422 `detail_unavailable` until that tier is built. Refusals are `{ error, code }`: 413 `too_large`, 415 `not_jpeg`, 422 `detail_unavailable`, 429 `too_fast` (12 per source per minute), 503 `model_missing` or `no_memory`, 500 `failed`.

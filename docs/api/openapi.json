@@ -6605,6 +6605,659 @@
         }
       }
     },
+    "/v1/videos/talking-head": {
+      "post": {
+        "tags": [
+          "Roles"
+        ],
+        "summary": "Make a portrait talk (the job API with a wait)",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "audience": {
+                    "type": "string",
+                    "example": "adult",
+                    "description": "Who the clip is for, set by Home from the person's age band: `adult` or `minor`. Required; checked first."
+                  },
+                  "photo_consent": {
+                    "type": "string",
+                    "example": "true",
+                    "description": "`true` when the person in the picture agreed to be made to talk, as Home recorded it. Required; checked second."
+                  },
+                  "image": {
+                    "type": "string",
+                    "format": "binary",
+                    "description": "A portrait with one clear face (PNG or JPEG), at most 16 megapixels and 20 MB, at least 128 pixels on a side. The clip has the picture's own size (the animated face is pasted back into it)."
+                  },
+                  "audio": {
+                    "type": "string",
+                    "format": "binary",
+                    "description": "A WAV file: 16 kHz, mono, 16-bit, 0.5 to 30 seconds."
+                  },
+                  "seed": {
+                    "type": "string",
+                    "description": "Whole number; the same picture, speech and seed give a similar (not identical) clip."
+                  },
+                  "head_motion": {
+                    "type": "string",
+                    "description": "Head movement strength, 0 (still) to 2. Left out, the model's own movement, which is large."
+                  },
+                  "with_audio": {
+                    "type": "string",
+                    "description": "`false` leaves the speech out of the mp4. Default true."
+                  },
+                  "timeout_ms": {
+                    "type": "string",
+                    "description": "How long this request waits before answering 202 with the job id. Default 120000."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The clip is ready; `data[0].url` is where to fetch it.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "created": {
+                      "type": "integer"
+                    },
+                    "job": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "url": {
+                            "type": "string",
+                            "description": "GET this for the mp4 (H.264, yuv420p, faststart). Kept ten minutes."
+                          },
+                          "content_type": {
+                            "type": "string",
+                            "enum": [
+                              "video/mp4"
+                            ]
+                          },
+                          "width": {
+                            "type": "integer"
+                          },
+                          "height": {
+                            "type": "integer"
+                          },
+                          "fps": {
+                            "type": "number"
+                          },
+                          "frames": {
+                            "type": "integer"
+                          },
+                          "seconds": {
+                            "type": "number"
+                          },
+                          "bytes": {
+                            "type": "integer"
+                          },
+                          "has_audio": {
+                            "type": "boolean"
+                          },
+                          "seed": {
+                            "type": "integer",
+                            "nullable": true
+                          },
+                          "face_box": {
+                            "type": "object",
+                            "nullable": true,
+                            "properties": {
+                              "x": {
+                                "type": "number"
+                              },
+                              "y": {
+                                "type": "number"
+                              },
+                              "w": {
+                                "type": "number"
+                              },
+                              "h": {
+                                "type": "number"
+                              }
+                            },
+                            "required": [
+                              "x",
+                              "y",
+                              "w",
+                              "h"
+                            ],
+                            "description": "Where the face was found in the clip's pixels. Null: the engine does not report it."
+                          },
+                          "ms": {
+                            "type": "integer"
+                          },
+                          "peak_bytes": {
+                            "type": "integer",
+                            "nullable": true,
+                            "description": "The engine's peak memory footprint for this run, when the platform reports it."
+                          }
+                        },
+                        "required": [
+                          "url",
+                          "content_type",
+                          "width",
+                          "height",
+                          "fps",
+                          "frames",
+                          "seconds",
+                          "bytes",
+                          "has_audio",
+                          "seed",
+                          "face_box",
+                          "ms",
+                          "peak_bytes"
+                        ]
+                      },
+                      "description": "One clip when finished; empty on 202."
+                    }
+                  },
+                  "required": [
+                    "created",
+                    "job",
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "Still running past timeout_ms (`data` is empty); poll /stack/v1/jobs/{job}; its `result` holds the counts and, when done, fetch GET /v1/videos/talking-head/{job}.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "created": {
+                      "type": "integer"
+                    },
+                    "job": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "url": {
+                            "type": "string",
+                            "description": "GET this for the mp4 (H.264, yuv420p, faststart). Kept ten minutes."
+                          },
+                          "content_type": {
+                            "type": "string",
+                            "enum": [
+                              "video/mp4"
+                            ]
+                          },
+                          "width": {
+                            "type": "integer"
+                          },
+                          "height": {
+                            "type": "integer"
+                          },
+                          "fps": {
+                            "type": "number"
+                          },
+                          "frames": {
+                            "type": "integer"
+                          },
+                          "seconds": {
+                            "type": "number"
+                          },
+                          "bytes": {
+                            "type": "integer"
+                          },
+                          "has_audio": {
+                            "type": "boolean"
+                          },
+                          "seed": {
+                            "type": "integer",
+                            "nullable": true
+                          },
+                          "face_box": {
+                            "type": "object",
+                            "nullable": true,
+                            "properties": {
+                              "x": {
+                                "type": "number"
+                              },
+                              "y": {
+                                "type": "number"
+                              },
+                              "w": {
+                                "type": "number"
+                              },
+                              "h": {
+                                "type": "number"
+                              }
+                            },
+                            "required": [
+                              "x",
+                              "y",
+                              "w",
+                              "h"
+                            ],
+                            "description": "Where the face was found in the clip's pixels. Null: the engine does not report it."
+                          },
+                          "ms": {
+                            "type": "integer"
+                          },
+                          "peak_bytes": {
+                            "type": "integer",
+                            "nullable": true,
+                            "description": "The engine's peak memory footprint for this run, when the platform reports it."
+                          }
+                        },
+                        "required": [
+                          "url",
+                          "content_type",
+                          "width",
+                          "height",
+                          "fps",
+                          "frames",
+                          "seconds",
+                          "bytes",
+                          "has_audio",
+                          "seed",
+                          "face_box",
+                          "ms",
+                          "peak_bytes"
+                        ]
+                      },
+                      "description": "One clip when finished; empty on 202."
+                    }
+                  },
+                  "required": [
+                    "created",
+                    "job",
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The picture or the audio is too big (image_too_large, audio_too_large).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string"
+                    },
+                    "job": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error",
+                    "code"
+                  ]
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "A gate or a file refused it, and `error` says what to change: audience_required, audience_invalid, consent_required, bad_image, image_too_small, bad_audio, audio_too_long, audio_too_short, bad_head_motion, or no_face (no face found in the picture).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string"
+                    },
+                    "job": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error",
+                    "code"
+                  ]
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "The video queue is full; try again when a job has finished.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string"
+                    },
+                    "job": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error",
+                    "code"
+                  ]
+                }
+              }
+            }
+          },
+          "499": {
+            "description": "The job was cancelled.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string"
+                    },
+                    "job": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error",
+                    "code"
+                  ]
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The engine failed on this picture (engine_failed, encode_failed, failed).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string"
+                    },
+                    "job": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error",
+                    "code"
+                  ]
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Not available on this computer (unsupported), not set up and the setup failed (setup_failed), or there is no free memory for it (no_memory); `error` says what to do.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string"
+                    },
+                    "job": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error",
+                    "code"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/videos/talking-head/{job}": {
+      "get": {
+        "tags": [
+          "Roles"
+        ],
+        "summary": "A finished talking clip's facts",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "job",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The clip's facts and its `url`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "created": {
+                      "type": "integer"
+                    },
+                    "job": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "url": {
+                            "type": "string",
+                            "description": "GET this for the mp4 (H.264, yuv420p, faststart). Kept ten minutes."
+                          },
+                          "content_type": {
+                            "type": "string",
+                            "enum": [
+                              "video/mp4"
+                            ]
+                          },
+                          "width": {
+                            "type": "integer"
+                          },
+                          "height": {
+                            "type": "integer"
+                          },
+                          "fps": {
+                            "type": "number"
+                          },
+                          "frames": {
+                            "type": "integer"
+                          },
+                          "seconds": {
+                            "type": "number"
+                          },
+                          "bytes": {
+                            "type": "integer"
+                          },
+                          "has_audio": {
+                            "type": "boolean"
+                          },
+                          "seed": {
+                            "type": "integer",
+                            "nullable": true
+                          },
+                          "face_box": {
+                            "type": "object",
+                            "nullable": true,
+                            "properties": {
+                              "x": {
+                                "type": "number"
+                              },
+                              "y": {
+                                "type": "number"
+                              },
+                              "w": {
+                                "type": "number"
+                              },
+                              "h": {
+                                "type": "number"
+                              }
+                            },
+                            "required": [
+                              "x",
+                              "y",
+                              "w",
+                              "h"
+                            ],
+                            "description": "Where the face was found in the clip's pixels. Null: the engine does not report it."
+                          },
+                          "ms": {
+                            "type": "integer"
+                          },
+                          "peak_bytes": {
+                            "type": "integer",
+                            "nullable": true,
+                            "description": "The engine's peak memory footprint for this run, when the platform reports it."
+                          }
+                        },
+                        "required": [
+                          "url",
+                          "content_type",
+                          "width",
+                          "height",
+                          "fps",
+                          "frames",
+                          "seconds",
+                          "bytes",
+                          "has_audio",
+                          "seed",
+                          "face_box",
+                          "ms",
+                          "peak_bytes"
+                        ]
+                      },
+                      "description": "One clip when finished; empty on 202."
+                    }
+                  },
+                  "required": [
+                    "created",
+                    "job",
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Expired after ten minutes or never made.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string"
+                    },
+                    "job": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error",
+                    "code"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/videos/talking-head/{job}/clip.mp4": {
+      "get": {
+        "tags": [
+          "Roles"
+        ],
+        "summary": "The finished clip (kept in memory for ten minutes)",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "job",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The mp4.",
+            "content": {
+              "video/mp4": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Expired or never made.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string"
+                    },
+                    "job": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error",
+                    "code"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/images/looks": {
       "post": {
         "tags": [
