@@ -18,6 +18,7 @@ import { memoryLevel, PAUSED_LOW_MEMORY, STOPPED_FOR_MEMORY_MAX, waitingText } f
 import { ROLES } from "@/roles";
 import { StackJob, StackJobState } from "@maipai/spec/stack/ts/stack-job.js";
 import { logger } from "@/lib/log";
+import { recordCall } from "@/lib/callTimes";
 
 export const JobStateSchema = StackJobState;
 export type JobState = StackJobState;
@@ -148,6 +149,11 @@ function touch(job: Job, patch: Partial<Job>): Job {
   emit({ id: "job.progress", data: { job: next.id, kind: next.kind, state: next.state, percent: next.percent, completed_bytes: next.completedBytes, total_bytes: next.totalBytes, status: next.status, position: next.position, ...(next.bytesPerSecond === undefined ? {} : { bytesPerSecond: next.bytesPerSecond }), ...(next.items === undefined ? {} : { items: next.items }), ...(heavyGate.pauseInfo(next.id) ?? {}) } });
   if (next.state === "done" || next.state === "failed" || next.state === "cancelled") {
     emit({ id: "job.done", data: { job: next.id, kind: next.kind, ok: next.state === "done", reason: next.reason } });
+    // CALLTIME-LOG-01: one local record per job, written once when it first ends (never its input or result).
+    if (job.state !== "done" && job.state !== "failed" && job.state !== "cancelled") {
+      const now = Date.now(); const submitted = Date.parse(next.createdAt); const began = startedAtMs.get(next.id) ?? now;
+      recordCall({ operation: next.kind, role: next.role ?? "none", wallMs: now - submitted, queueMs: began - submitted, frozenMs: heavyGate.frozenMs(next.id), outcome: next.state === "done" ? "ok" : next.state === "failed" ? "error" : "cancelled" });
+    }
     startedAtMs.delete(next.id);
     prune();
   }

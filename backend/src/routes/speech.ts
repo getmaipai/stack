@@ -55,7 +55,7 @@ speechRoutes.get("/", upgradeWebSocket(() => {
       const socket = new WebSocket(`${session.baseUrl.replace(/^http/, "ws")}${SESSION_PATH}`, { headers: session.engineHeaders } as unknown as string[]);
       socket.binaryType = "arraybuffer";
       socket.onopen = () => { for (const frame of held) socket.send(frame as ArrayBuffer); held.length = 0; };
-      socket.onmessage = (message) => { if (typeof message.data === "string") { client.send(message.data); heavyGate.begin("stt")(); /* ISOLATION-01: a transcript event means someone is speaking; a heavy job is paused for it and the tail. An open but silent session is not a request. */ } };
+      socket.onmessage = (message) => { if (typeof message.data === "string") { client.send(message.data); heavyGate.begin("stt", false)(); /* ISOLATION-01: a transcript event means someone is speaking; a heavy job is paused for it and the tail. An open but silent session is not a request. */ } };
       // Once this side has ended the session, the upstream's own close
       // is the echo of ours, not a new reason to give the client.
       socket.onclose = () => { if (closed) return; end(); client.close(1000, "Session ended."); };

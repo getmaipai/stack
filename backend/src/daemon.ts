@@ -45,6 +45,7 @@ import { livePortrait } from "@/liveportrait/liveportrait";
 import { lookService } from "@/look/look";
 import { packs } from "@/packs/loader";
 import { splashSpec } from "@/engines/splash/spec";
+import { startCallTimes } from "@/lib/callTimes";
 import { heavyGate, recoverPausedWorkers } from "@/lib/heavyGate";
 import { stopVoiceConversionWorker } from "@/speech/voiceConversion";
 import { hostLimiter } from "@/media/hosts";
@@ -181,6 +182,8 @@ async function serve(): Promise<void> {
   // Pictures an earlier crash left in the image tools' temporary folder are removed; the worker itself starts on the first edit.
   // ISOLATION-01: a worker an earlier Stack left stopped (it was killed while a chat held the pause) is continued now.
   recoverPausedWorkers();
+  // CALLTIME-LOG-01: call-time records older than seven days go now and once a day.
+  const stopCallTimes = startCallTimes();
   // Media job folders nobody released within a week (Home was away) go; a site that asked the Stack to rest is still resting after a restart.
   hostLimiter.load();
   // The memory watchdog (2026-10-17): samples the whole computer every 5 s, gates generative starts on real free memory, and acts on pressure.
@@ -250,6 +253,7 @@ async function serve(): Promise<void> {
     stopWatches();
     stopHomeKeeperWatch();
     stopSelfHeal();
+    stopCallTimes();
     stopManagedPythonWatch();
     stopVoiceConversionWorker();
     stopDriveRemount();

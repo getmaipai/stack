@@ -981,6 +981,15 @@ The Stack sees every chat, transcription and speech request itself, so it keeps 
 - Log lines (JSON, `stack.log`): `isolation.paused` and `isolation.resumed` with job, role and paused seconds, `isolation.resume_forced`. `GET /stack/v1/memory` has an `isolation` object: `paused_now`, `interactive_in_flight`, `pauses`, `resumes`, `forced_resumes`, `paused_seconds`.
 - `STACK_ISOLATION=off` in the Stack's environment turns the pause off (for measuring); `STACK_ISOLATION_TAIL_MS`, `STACK_ISOLATION_MAX_PAUSE_MS` and `STACK_ISOLATION_FORCED_RUN_MS` tune it.
 
+## Call times: one local record per call (CALLTIME-LOG-01)
+
+The Stack writes one line per call it serves, so a slow step can be split into waiting, frozen and working seconds. It covers every job (`job.progress` kinds: pictures, video, music, image tools, installs), every request that goes through the isolation gate (`chat`, `coding`, `vision`, `router`, `stt`, `tts`) and a worker with no job of its own (talking head).
+
+- **Where:** `calltimes/YYYY-MM-DD.jsonl` in the Stack's data directory. Local only, never sent anywhere. Files older than 7 days are deleted at startup and once a day. A folder that cannot be written drops the record and never fails the call.
+- **Record:** `{"at":"2026-12-24T10:00:00.000Z","operation":"image.generate","role":"image","wall_s":12.4,"queue_s":1.1,"frozen_s":3.2,"outcome":"ok"}`. `wall_s` runs from submit (or request) to the end, `queue_s` is the wait before work began, `frozen_s` is the time stopped by the gate; working time is wall minus queue minus frozen. `outcome` is `ok`, `error` or `cancelled`. For a request, `operation` is `request` and `role` names the kind.
+- **Privacy:** these seven keys and nothing else. Names must look like a code-defined name (at most 40 letters, digits, dots, dashes or underscores), otherwise they are written as `other`. No picture, prompt, file name, person name, header or token ever reaches a record (`tests/callTimes.test.ts` scans every record a run wrote).
+- **Read it:** `bun scripts/calltimes.ts --from 2026-12-20 --to 2026-12-24` prints count, median and p95 of wall, queue and frozen seconds per operation and role (`--dir` for another folder, `--json` for machines).
+
 ## Video generation (VIDEO-GEN-01 to 03)
 
 Wan2.2 TI2V-5B with FastWan's 3-step distillation, run by mlx-video on the Apple GPU (a Mac with 128 GB: tier `p128` only, because a clip peaks at 44.1 GB beside the roughly 28 GB resident on a 64 GB Mac and every clip there would be refused with `no_memory`;

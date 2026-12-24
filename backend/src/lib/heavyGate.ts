@@ -38,6 +38,8 @@ import { HEAVY_ROLE, PICTURE_READER_ROLE, PRIMARY_ROLE } from "@/roles";
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "@/lib/fs";
 import { join } from "node:path";
 import { logger } from "@/lib/log";
+import { recordCall } from "@/lib/callTimes";
+import type { CallOutcome } from "@/lib/callTimeRecords";
 import { dataDir } from "@/lib/paths";
 import { processTree } from "@/lib/processTree";
 
@@ -191,7 +193,7 @@ interface LeaseState {
   role: string; jobId: string | null; worker: PausableWorker;
   /** Coding's own requests do not stop this worker (the coding engine). */
   skipCoding: boolean; maxPauseMs: (() => number) | null; enabled: (() => boolean) | null;
-  pausedAt: number | null; pausedMs: number; pauses: number; pausedFor: PausedFor | null;
+  attachedAt: number; pausedAt: number | null; pausedMs: number; pauses: number; pausedFor: PausedFor | null;
   forceTimer: ReturnType<typeof setTimeout> | null; repauseTimer: ReturnType<typeof setTimeout> | null; exemptUntil: number;
 }
 
@@ -236,8 +238,12 @@ class HeavyGate {
   }
 
   /** A chat, transcription or speech request starts (or a voice session opens). Call the returned function once when it ends, however it ends; calling it again does nothing. */
-  begin(role: string): () => void {
-    if (!isolationRules.enabled() || !isInteractiveRole(role)) return () => {};
+  begin(role: string, operation: string | false = "request"): (outcome?: CallOutcome) => void {
+    // CALLTIME-LOG-01: every request is timed, interactive or not; `operation: false` (a transcript event) writes nothing.
+    const startedAt = Date.now();
+    let recorded = false;
+    const record = (outcome: CallOutcome): void => { if (recorded || operation === false) return; recorded = true; recordCall({ operation, role, wallMs: Date.now() - startedAt, queueMs: 0, frozenMs: 0, outcome }); };
+    if (!isolationRules.enabled() || !isInteractiveRole(role)) return (outcome = "ok") => record(outcome);
     this.prune();
     const id = this.nextId++;
     this.interactive.set(id, { role, at: Date.now() });
@@ -245,9 +251,10 @@ class HeavyGate {
     if (role !== HEAVY_ROLE && this.tailTimerOthers) { clearTimeout(this.tailTimerOthers); this.tailTimerOthers = null; }
     this.pauseAll(role);
     let ended = false;
-    return () => {
+    return (outcome = "ok") => {
       if (ended) return;
       ended = true;
+      record(outcome);
       this.interactive.delete(id);
       const tail = isolationRules.tailMs();
       // Leases that skip coding are quiet when no request but coding's is in flight.
@@ -264,7 +271,7 @@ class HeavyGate {
   /** A service attaches the worker that is running a job; the lease ends with `detach` (in a finally). A job that starts while a chat is in flight is paused at once. */
   attach(info: { role: string; jobId?: string | null; worker: PausableWorker | undefined | null; skipCoding?: boolean; maxPauseMs?: () => number; enabled?: () => boolean }): Lease {
     if (!info.worker) return { detach: () => {}, pausedMs: () => 0 };
-    const lease: LeaseState = { role: info.role, jobId: info.jobId ?? null, worker: info.worker, skipCoding: info.skipCoding === true, maxPauseMs: info.maxPauseMs ?? null, enabled: info.enabled ?? null, pausedAt: null, pausedMs: 0, pauses: 0, pausedFor: null, forceTimer: null, repauseTimer: null, exemptUntil: 0 };
+    const lease: LeaseState = { role: info.role, jobId: info.jobId ?? null, worker: info.worker, skipCoding: info.skipCoding === true, maxPauseMs: info.maxPauseMs ?? null, enabled: info.enabled ?? null, attachedAt: Date.now(), pausedAt: null, pausedMs: 0, pauses: 0, pausedFor: null, forceTimer: null, repauseTimer: null, exemptUntil: 0 };
     this.leases.add(lease);
     this.prune();
     if (this.demands(lease)) this.pauseLease(lease);
@@ -273,6 +280,8 @@ class HeavyGate {
 
   private detachLease(lease: LeaseState): void {
     this.resumeLease(lease, "job ended");
+    // CALLTIME-LOG-01: a worker with no job record of its own (the talking-head worker) is one call; a job is recorded by the job queue, a coding request by `begin`.
+    if (!lease.jobId && lease.role !== HEAVY_ROLE && this.leases.has(lease)) recordCall({ operation: "worker", role: lease.role, wallMs: Date.now() - lease.attachedAt, queueMs: 0, frozenMs: lease.pausedMs, outcome: "ok" });
     if (lease.forceTimer) clearTimeout(lease.forceTimer);
     if (lease.repauseTimer) clearTimeout(lease.repauseTimer);
     lease.forceTimer = lease.repauseTimer = null;
@@ -345,6 +354,9 @@ class HeavyGate {
     while (this.pausedByJob.size > 100) this.pausedByJob.delete(this.pausedByJob.keys().next().value as string);
   }
 
+  /** Milliseconds a job was frozen so far, an open pause included (CALLTIME-LOG-01). */
+  frozenMs(jobId: string): number { const entry = this.pausedByJob.get(jobId); return entry ? entry.ms + (entry.since === null ? 0 : Date.now() - entry.since) : 0; }
+
   /** Why and since when a job's worker is stopped; null while it runs. */
   pauseInfo(jobId: string): PauseInfo | null {
     const entry = this.pausedByJob.get(jobId);
@@ -379,7 +391,7 @@ export async function whileInteractive<T>(role: string, work: () => Promise<T>):
 }
 
 /** Passes a stream through and ends the request when it finishes, fails or is cancelled (the person closed the page). A null body ends it at once. */
-export function endWithStream(body: ReadableStream<Uint8Array> | null, end: () => void): ReadableStream<Uint8Array> | null {
+export function endWithStream(body: ReadableStream<Uint8Array> | null, end: (outcome?: CallOutcome) => void): ReadableStream<Uint8Array> | null {
   if (!body) { end(); return body; }
   const reader = body.getReader();
   return new ReadableStream<Uint8Array>({
@@ -387,9 +399,9 @@ export function endWithStream(body: ReadableStream<Uint8Array> | null, end: () =
       try {
         const next = await reader.read();
         if (next.done) { end(); controller.close(); } else controller.enqueue(next.value);
-      } catch (error) { end(); controller.error(error); }
+      } catch (error) { end("error"); controller.error(error); }
     },
-    async cancel(reason) { try { await reader.cancel(reason); } finally { end(); } },
+    async cancel(reason) { try { await reader.cancel(reason); } finally { end("cancelled"); } },
   });
 }
 
