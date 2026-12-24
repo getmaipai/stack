@@ -1,0 +1,112 @@
+"""SIDECAR-EMPTY-01: the sidecar tries the library's other backends, shortens a long query once, and says blocked when every backend was blocked."""
+import contextlib
+import http.client
+import importlib
+import io
+import json
+import os
+import sys
+import threading
+import unittest
+from http.server import ThreadingHTTPServer
+
+sys.path.insert(0, os.path.dirname(__file__))
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "..", "src", "search"))
+import fake_ddgs_setup  # noqa: E402
+
+Fake, DDGSException, RatelimitException = fake_ddgs_setup.install()
+sidecar = importlib.import_module("ddgs_sidecar")
+ROW = {"title": "t", "href": "https://example.com/a", "body": "b"}
+LONG = "find a quiet robot vacuum under three hundred dollars for a small apartment"
+
+
+def run(script, query, limit=8):
+    Fake.calls = []
+    Fake.script = script
+    return sidecar.search(query, limit)
+
+
+class Tests(unittest.TestCase):
+    def test_empty_auto_falls_through_to_next_backend(self):
+        def script(q, backend, region):
+            if backend == "brave":
+                return [ROW]
+            raise DDGSException("No results found.")
+        out = run(script, "robot vacuum")
+        self.assertEqual(len(out["rows"]), 1)
+        self.assertGreater(len(Fake.calls), 1)
+        self.assertEqual(Fake.calls[0][1], "auto")
+        names = {c[1] for c in Fake.calls}
+        self.assertTrue(names <= {"auto", "brave", "duckduckgo", "google", "grokipedia", "mojeek", "startpage", "wikipedia", "yahoo"})
+
+    def test_challenge_on_one_backend_tries_the_rest(self):
+        def script(q, backend, region):
+            if backend == "mojeek":
+                return [ROW]
+            raise DDGSException("https://lite.duckduckgo.com/lite/ 202 Ratelimit")
+        self.assertEqual(len(run(script, "robot vacuum")["rows"]), 1)
+
+    def test_long_query_with_zero_rows_retries_shortened(self):
+        def script(q, backend, region):
+            if len(q.split()) <= 6:
+                return [ROW]
+            raise DDGSException("No results found.")
+        out = run(script, LONG)
+        self.assertEqual(len(out["rows"]), 1)
+        self.assertTrue(out["shortened"])
+        short = [c[0] for c in Fake.calls if len(c[0].split()) <= 6][0]
+        self.assertEqual(short, "find quiet robot vacuum three hundred")
+        for w in short.split():
+            self.assertIn(w, LONG.split())
+
+    def test_short_query_is_never_shortened(self):
+        out = run(lambda q, b, r: (_ for _ in ()).throw(DDGSException("No results found.")), "robot vacuum cleaner")
+        self.assertEqual(out["rows"], [])
+        self.assertFalse(out.get("shortened", False))
+        self.assertEqual({c[0] for c in Fake.calls}, {"robot vacuum cleaner"})
+
+    def test_every_backend_blocked_raises_ratelimit(self):
+        def script(q, backend, region):
+            raise DDGSException("202 Ratelimit")
+        with self.assertRaises(RatelimitException):
+            run(script, LONG)
+
+    def test_genuine_no_results_is_empty_not_blocked(self):
+        def script(q, backend, region):
+            raise DDGSException("No results found.")
+        self.assertEqual(run(script, LONG)["rows"], [])
+
+    def test_no_log_line_holds_the_query(self):
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            run(lambda q, b, r: (_ for _ in ()).throw(DDGSException("No results found.")), LONG)
+            sidecar.Handler.log_message(object.__new__(sidecar.Handler), "%s", LONG)
+        self.assertNotIn("quiet robot", out.getvalue() + err.getvalue())
+
+    def _get(self, script, query):
+        Fake.script = script
+        server = ThreadingHTTPServer(("127.0.0.1", 0), sidecar.Handler)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        try:
+            conn = http.client.HTTPConnection("127.0.0.1", server.server_address[1])
+            conn.request("GET", "/search?q=" + query.replace(" ", "+"))
+            resp = conn.getresponse()
+            return resp.status, json.loads(resp.read())
+        finally:
+            server.shutdown()
+
+    def test_http_blocked_is_429(self):
+        status, body = self._get(lambda q, b, r: (_ for _ in ()).throw(DDGSException("403 challenge")), "robot vacuum")
+        self.assertEqual((status, body), (429, {"error": "blocked"}))
+
+    def test_http_empty_is_200_rows_and_shortened_flag_is_additive(self):
+        status, body = self._get(lambda q, b, r: (_ for _ in ()).throw(DDGSException("No results found.")), "robot vacuum")
+        self.assertEqual((status, body), (200, {"rows": []}))
+        status, body = self._get(lambda q, b, r: [ROW] if len(q.split()) <= 6 else (_ for _ in ()).throw(DDGSException("No results found.")), LONG)
+        self.assertEqual(status, 200)
+        self.assertEqual(set(body), {"rows", "shortened"})
+        self.assertEqual(set(body["rows"][0]), {"title", "url", "snippet"})
+
+
+if __name__ == "__main__":
+    unittest.main()
