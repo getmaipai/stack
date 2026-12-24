@@ -181,6 +181,11 @@ async function freePort(): Promise<number> {
   });
 }
 
+/** The variables that point a program at a machine's egress proxy (both spellings, because tools read one or the other). */
+export const proxyPairs = (gateway: string, port: number): string[] => {
+  const proxy = `http://${gateway}:${port}`;
+  return [...["HTTP_PROXY", "HTTPS_PROXY", "http_proxy", "https_proxy"].map((name) => `${name}=${proxy}`), "NO_PROXY=localhost,127.0.0.1", "no_proxy=localhost,127.0.0.1"];
+};
 export const machineName = (id: string): string => `${MACHINE_PREFIX}${id}`;
 export const clamp = (value: number | undefined, fallback: number, min: number, max: number): number => {
   const n = value === undefined || !Number.isFinite(value) ? fallback : Math.round(value);
@@ -318,11 +323,7 @@ export class SandboxService {
     // from the person could replace the lock step. They travel in one reserved variable and reach the workload only after the rights are dropped.
     const pairs = Object.entries(request.env ?? {}).map(([key, value]) => `${key}=${value}`);
     // The proxy variables come last so a person's own values never win; the lock allows the proxy's address and port and nothing else.
-    if (request.proxyPort !== undefined) {
-      const proxy = `http://${gateway}:${request.proxyPort}`;
-      for (const name of ["HTTP_PROXY", "HTTPS_PROXY", "http_proxy", "https_proxy"]) pairs.push(`${name}=${proxy}`);
-      pairs.push("NO_PROXY=localhost,127.0.0.1", "no_proxy=localhost,127.0.0.1");
-    }
+    if (request.proxyPort !== undefined) pairs.push(...proxyPairs(gateway, request.proxyPort));
     const env = pairs.length ? ["-e", `SANDBOX_WORKLOAD_ENV=${Buffer.from(pairs.join("\0")).toString("base64")}`] : [];
     return [
       "run", "-d", "--name", machineName(request.id),
@@ -421,6 +422,12 @@ export class SandboxService {
   /** The machines' egress proxies by sandbox id; one per machine that has an allowlist. */
   private readonly proxies = new Map<string, SandboxProxy>();
   private async closeProxy(id: string): Promise<void> { const proxy = this.proxies.get(id); this.proxies.delete(id); await proxy?.stop(); }
+  /** `-e` arguments that point a command run in this machine at its proxy (none when the machine has no allowlist). The entry script hands the
+   * proxy variables to the machine's first process only; every exec and terminal started later needs them too. */
+  private proxyEnvArgs(id: string): string[] {
+    const proxy = this.proxies.get(id);
+    return proxy && this.gateway ? proxyPairs(this.gateway, proxy.port).flatMap((pair) => ["-e", pair]) : [];
+  }
   /** Counts only (allowed and refused requests by host name), for the Stack's own reading. */
   egressCounts(id: string): ReturnType<SandboxProxy["counts"]> | null { return this.proxies.get(id)?.counts() ?? null; }
 
@@ -514,7 +521,7 @@ export class SandboxService {
     const pidFile = `/tmp/.exec-${randomBytes(8).toString("hex")}.pid`;
     // The variables ride as this command's own `-e` arguments: they reach only this process, and nothing here stores or logs them.
     const wrapped = ["sh", "-c", SANDBOX_EXEC_WRAPPER, "sandbox-exec", pidFile, ...argv];
-    const args = ["exec", "--user", "agent", "--workdir", cwd, ...Object.entries(request.env ?? {}).flatMap(([k, v]) => ["-e", `${k}=${v}`]), entry.machine, ...wrapped];
+    const args = ["exec", "--user", "agent", "--workdir", cwd, ...Object.entries(request.env ?? {}).flatMap(([k, v]) => ["-e", `${k}=${v}`]), ...this.proxyEnvArgs(id), entry.machine, ...wrapped];
     const stream = this.stream; const run = this.run; const machine = entry.machine;
     const touch = () => { try { this.touch(id); } catch { /* removed mid-run */ } };
     const killInMachine = () => run(["exec", "--user", "agent", machine, "sh", "-c", `kill -KILL -- -"$(cat ${pidFile})" 2>/dev/null; rm -f ${pidFile}`]).catch(() => undefined);
@@ -552,6 +559,9 @@ export class SandboxService {
       const extensions = ["/opt/maipai-code/extensions/guards.mjs", "/opt/maipai-code/extensions/approval.mjs", "/opt/maipai-code/extensions/todo.mjs", "/opt/maipai-code/extensions/subagent.mjs"];
       launch = ["tmux", "-u", "new-session", "-A", "-s", session, "-e", `PI_CODING_AGENT_DIR=/dev/shm/maipai-agent`, "-e", `MAIPAI_APPROVAL=${approval}`, "pi", ...extensions.flatMap((path) => ["-e", path]), "--no-extensions", "--no-skills", "--no-prompt-templates", "--no-mcp", "--no-context-files", ";", "set-option", "-g", "status", "off"];
     }
+    // tmux gives a new session its own environment, so the proxy variables go in as the session's own -e flags (after new-session, before the command).
+    const proxyEnv = this.proxyEnvArgs(id);
+    if (proxyEnv.length) { const at = launch.indexOf("-s") + 2; launch = [...launch.slice(0, at), ...proxyEnv, ...launch.slice(at)]; }
     const proc = this.spawnProc(["exec", "--interactive", "--tty", "--user", "agent", "--workdir", WORKSPACE_MOUNT, machine, ...launch]);
     proc.resize?.(cols, rows);
     const dataCallbacks: Array<(data: Uint8Array) => void> = [];

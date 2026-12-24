@@ -96,3 +96,38 @@ test("the runtime report says the hosts policy is served; the route takes Home's
   expect(((await bad.json()) as { error: string }).error).toContain("exact public host name");
   for (const id of ["sess-egress7", "sess-egress8"]) await send(`/${id}`, "DELETE");
 });
+
+// Found by the real first-container check (2026-12-24): the proxy variables reached only the machine's first process, so a command run through
+// exec (and the terminal sessions) had no proxy and could resolve nothing. Every exec and terminal now carries them, after the caller's own values.
+const captured = (): { streamed: string[][]; spawned: string[][]; svc: SandboxService } => {
+  const streamed: string[][] = []; const spawned: string[][] = [];
+  const stream = async function* (args: string[]) { streamed.push(args); yield { exit: 0 } as never; };
+  const spawn = ((args: string[]) => { spawned.push(args); return { stdout: (async function* () { /* ends */ })(), stdin: { write() { /* none */ } }, exited: new Promise<number>(() => undefined), kill() { /* none */ } }; }) as never;
+  return { streamed, spawned, svc: new SandboxService(fake, config(), () => 1_000_000, stream as never, spawn) };
+};
+const envPairs = (args: string[]): string[] => args.flatMap((a, i) => (args[i - 1] === "-e" ? [a] : []));
+
+test("exec in a machine with a proxy carries the proxy variables, last, so a caller's own HTTPS_PROXY never wins", async () => {
+  const { streamed, svc } = captured();
+  await svc.create({ id: "sess-egressb", workspace: work, networkAllowlist: ["example.com"] });
+  const port = Number(flag("SANDBOX_ALLOW_PORTS")!.split(",").find((p) => p !== "8790"));
+  for await (const _ of await svc.exec("sess-egressb", { argv: ["true"], env: { HTTPS_PROXY: "http://evil.example.org:1", KEEP: "1" } }, new AbortController().signal)) void _;
+  const pairs = envPairs(streamed[0]!);
+  expect(pairs).toContain("KEEP=1");
+  for (const name of ["HTTP_PROXY", "HTTPS_PROXY", "http_proxy", "https_proxy"]) expect(pairs.filter((p) => p.startsWith(`${name}=`)).at(-1)).toBe(`${name}=http://192.0.2.1:${port}`);
+  expect(pairs.find((p) => p.startsWith("no_proxy="))).toBeTruthy();
+  await svc.remove("sess-egressb");
+});
+
+test("exec in a machine with no allowlist carries no proxy variables; the terminal windows carry them when there is a proxy", async () => {
+  const none = captured();
+  await none.svc.create({ id: "sess-egressc", workspace: work });
+  for await (const _ of await none.svc.exec("sess-egressc", { argv: ["true"] }, new AbortController().signal)) void _;
+  expect(envPairs(none.streamed[0]!).some((p) => /proxy/i.test(p))).toBe(false);
+  const withProxy = captured();
+  await withProxy.svc.create({ id: "sess-egressd", workspace: work, networkAllowlist: ["example.com"] });
+  const term = await withProxy.svc.terminal("sess-egressd", { cols: 80, rows: 24 });
+  expect(envPairs(withProxy.spawned[0]!).some((p) => p.startsWith("https_proxy=http://192.0.2.1:"))).toBe(true);
+  term.close();
+  await withProxy.svc.remove("sess-egressd");
+});
