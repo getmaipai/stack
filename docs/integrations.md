@@ -868,6 +868,7 @@ program with CMake and Apple's command line tools (Metal, one model; the first r
 `model.download` and `engine.download`), the only time the model touches the network. The pins, limits, command line and output parsing are in
 `backend/src/packs/talkinghead-f16/talkinghead.ts` and nowhere else; the service (`backend/src/talkinghead/talkingHead.ts`) and the route name the role.
 `scripts/prove-talkinghead.sh` runs the whole path on a private Stack (own data folder, port 8773, never 8770).
+Known limit: the route reads the whole multipart body before checking sizes, so the Stack's global request body limit (about 2 GB) is the real upper bound on an upload; the per-file limits above are checked right after.
 
 ## Look (LOOK-01)
 

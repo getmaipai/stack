@@ -30,5 +30,5 @@ export function registerTalkingHeadJobs(): void {
       if (error instanceof TalkingHeadError) return { rejected: { code: error.code, message: error.message, status: error.status } };
       throw error;
     }
-  }, { generator: { role: "video", memory: () => ({ requestedBytes: TALKINGHEAD_PEAK_BYTES, measuredPeakBytes: TALKINGHEAD_MEASURED.footprintBytes, engine: "talkinghead" }) } });
+  }, { generator: { role: "video", memory: () => ({ requestedBytes: TALKINGHEAD_PEAK_BYTES, measuredPeakBytes: TALKINGHEAD_MEASURED.footprintBytes }) } });
 }

@@ -15,7 +15,7 @@ import { identityHeaders } from "@/lib/identity";
 import { hasJobRunner, submitJob, waitForJob } from "@/lib/jobs";
 import { imageDimensions } from "@/media/maskStill";
 import { TALKINGHEAD_LIMITS, checkAudio, checkImage, talkingHeadGate } from "@/packs/talkinghead-f16/talkinghead";
-import { stashTalkingHeadInput, takeTalkingHeadResult } from "@/talkinghead/talkingHead";
+import { bindTalkingHeadInput, dropTalkingHeadInput, stashTalkingHeadInput, takeTalkingHeadResult } from "@/talkinghead/talkingHead";
 import { TALKING_HEAD_JOB_KIND, type TalkingHeadJobResult } from "@/talkinghead/jobs";
 
 const DEFAULT_WAIT_MS = 120_000;
@@ -108,7 +108,9 @@ talkingHeadRoutes.openapi(postRoute, async (c) => {
   const token = crypto.randomUUID();
   stashTalkingHeadInput(token, { image, audio, seed, headMotion, withAudio: form.with_audio?.trim().toLowerCase() !== "false" });
   const submitted = submitJob({ caller: admissionCaller(c), kind: TALKING_HEAD_JOB_KIND, role: "video", input: { token, audience: form.audience } });
+  if ("refused" in submitted) dropTalkingHeadInput(token);
   if ("refused" in submitted) return reply(c, { error: submitted.reason, code: submitted.code ?? "unsupported" }, submitted.code === "queue_full" ? 429 : (submitted.status ?? 503)) as never;
+  bindTalkingHeadInput(token, submitted.job.id);
   const created = Math.floor(new Date(submitted.job.createdAt).getTime() / 1000);
   const settled = await waitForJob(submitted.job.id, wait ?? DEFAULT_WAIT_MS);
   if (!settled || settled.state === "queued" || settled.state === "running") return reply(c, { created, job: submitted.job.id, data: [] }, 202) as never;

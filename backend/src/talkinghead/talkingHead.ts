@@ -12,6 +12,7 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "@/lib/fs";
 import { join } from "node:path";
 import { log } from "@/lib/log";
+import { getJob } from "@/lib/jobs";
 import { dataDir } from "@/lib/paths";
 import { engineTagRoot } from "@/lib/store/layout";
 import { defaultToolbox } from "@/media/tools";
@@ -23,6 +24,7 @@ import {
 import { ensureTalkingHeadInstalled, talkingHeadPaths, talkingHeadReady } from "@/packs/talkinghead-f16/talkingheadInstall";
 import { managedEnv } from "@/lib/uvEnvironment";
 import { registerOwned } from "@/lib/ownedProcesses";
+import { TreeSnapshot } from "@/lib/processTree";
 
 export const TALKING_HEAD_NAME = "talkinghead";
 export const TALKING_HEAD_VERSION = "1.0.0";
@@ -73,12 +75,18 @@ export function encodeArgv(ffmpeg: string, job: { width: number; height: number;
   ];
 }
 
-async function spawnEngine(argv: string[], cwd: string, env: Record<string, string>, signal: AbortSignal | undefined, onLine: (line: string) => void): Promise<EngineRun> {
+/** Runs the engine. It is started behind `/usr/bin/time`, so a cancel or the deadline must stop the whole tree (time, the engine and anything it started), not only the pid we hold:
+ * ask with TERM, then force with KILL, and wait for it to finish before the caller removes the run's folder. */
+export async function spawnEngine(argv: string[], cwd: string, env: Record<string, string>, signal: AbortSignal | undefined, onLine: (line: string) => void, deadlineMs: number = TALKINGHEAD_DEADLINE_MS): Promise<EngineRun> {
   const child = Bun.spawn(argv, { cwd, stdout: "pipe", stderr: "pipe", env });
   const owned = registerOwned("talkinghead", child.pid ?? -1);
-  const abort = () => { try { child.kill(); } catch { /* it already ended */ } };
+  const tree = new TreeSnapshot(child.pid ?? -1);
+  const watch = setInterval(() => { try { tree.refresh(); } catch { /* the table could not be read this time */ } }, 500);
+  let killing: Promise<void> | null = null;
+  let timedOut = false;
+  const abort = () => { killing ??= (async () => { try { await tree.stopAll(2_000); } catch { /* it already ended */ } try { child.kill("SIGKILL"); } catch { /* it already ended */ } })(); };
   signal?.addEventListener("abort", abort, { once: true });
-  const deadline = setTimeout(abort, TALKINGHEAD_DEADLINE_MS);
+  const deadline = setTimeout(() => { timedOut = true; abort(); }, deadlineMs);
   try {
     const readLines = async (stream: ReadableStream<Uint8Array>): Promise<string> => {
       let all = ""; let pending = "";
@@ -92,25 +100,31 @@ async function spawnEngine(argv: string[], cwd: string, env: Record<string, stri
       return all;
     };
     const [code, stdout, stderr] = await Promise.all([child.exited, readLines(child.stdout), new Response(child.stderr).text()]);
+    if (killing) await killing;
     owned.refresh(); owned.finished();
     if (signal?.aborted) throw new TalkingHeadError("cancelled", "Cancelled.", 499);
+    if (timedOut) throw new TalkingHeadError("engine_failed", "The talking picture took too long and was stopped. Try a shorter line or a different picture.", 500);
     return { code, stdout, stderr };
-  } finally { clearTimeout(deadline); signal?.removeEventListener("abort", abort); }
+  } finally { clearTimeout(deadline); clearInterval(watch); signal?.removeEventListener("abort", abort); }
 }
 
 async function encodeWithFfmpeg(job: { dir: string; frames: string[]; width: number; height: number; fps: number; audio: string | null; out: string }, signal: AbortSignal | undefined): Promise<Uint8Array> {
-  const ffmpeg = await defaultToolbox.path("ffmpeg", () => {}, signal).catch((error) => { throw new TalkingHeadError("tool_setup_failed", `The video tools are not ready: ${error instanceof Error ? error.message : String(error)}`, 503); });
+  const ffmpeg = await defaultToolbox.path("ffmpeg", () => {}, signal).catch((error) => { if (signal?.aborted) throw new TalkingHeadError("cancelled", "Cancelled.", 499); log("talking head: the video tools were not ready: %s", String(error instanceof Error ? error.message : error).slice(0, 300)); throw new TalkingHeadError("tool_setup_failed", "The video tools are not ready. Check this computer's internet connection and try again.", 503); });
   const child = Bun.spawn(encodeArgv(ffmpeg, job), { stdin: "pipe", stdout: "ignore", stderr: "pipe" });
   const abort = () => { try { child.kill(); } catch { /* it already ended */ } };
   signal?.addEventListener("abort", abort, { once: true });
+  let finished = false;
   try {
-    for (const file of job.frames) child.stdin.write(readFileSync(join(job.dir, file)));
-    await child.stdin.end();
+    try {
+      for (const file of job.frames) child.stdin.write(readFileSync(join(job.dir, file)));
+      await child.stdin.end();
+    } catch (error) { abort(); throw error; }
     const [code, err] = await Promise.all([child.exited, new Response(child.stderr).text()]);
+    finished = true;
     if (signal?.aborted) throw new TalkingHeadError("cancelled", "Cancelled.", 499);
     if (code !== 0) throw new TalkingHeadError("encode_failed", `The clip could not be put together (${err.trim().split("\n").slice(-1)[0] ?? `exit ${code}`}). Try again.`, 500);
     return new Uint8Array(readFileSync(job.out));
-  } finally { signal?.removeEventListener("abort", abort); }
+  } finally { if (!finished) abort(); signal?.removeEventListener("abort", abort); }
 }
 
 /** CMake from the song engine's environment when that is installed, otherwise the one on this computer's path (the install says what to do when there is neither). */
@@ -171,7 +185,8 @@ export class TalkingHeadService {
         try { await this.deps.ensureInstalled((status) => { this.building = status; onStatus(status, 0.02); }, signal); }
         catch (error) {
           if (signal?.aborted) throw new TalkingHeadError("cancelled", "Cancelled.", 499);
-          throw new TalkingHeadError("setup_failed", `Talking pictures could not be set up: ${error instanceof Error ? error.message : String(error)}. Check this computer's internet connection and try again.`, 503);
+          log("talking head: setup failed: %s", String(error instanceof Error ? error.message : error).slice(0, 300));
+          throw new TalkingHeadError("setup_failed", "Talking pictures could not be set up. Check this computer's internet connection, and that the Xcode command line tools and CMake are installed, then try again.", 503);
         } finally { this.building = null; }
       }
       mkdirSync(dir, { recursive: true, mode: 0o700 });
@@ -223,6 +238,8 @@ const results = new Map<string, { result: TalkingHeadResult; at: number }>();
 export function keepTalkingHeadResult(id: string, result: TalkingHeadResult, now = Date.now()): void {
   for (const [key, value] of results) if (now - value.at > RESULT_TTL_MS) results.delete(key);
   results.set(id, { result, at: now });
+  const timer = setTimeout(() => { if (results.get(id)?.result === result) results.delete(id); }, RESULT_TTL_MS + 1_000);
+  (timer as { unref?: () => void }).unref?.();
   while (results.size > RESULT_KEEP) results.delete(results.keys().next().value as string);
 }
 export function takeTalkingHeadResult(id: string, now = Date.now()): TalkingHeadResult | null {
@@ -233,17 +250,36 @@ export function takeTalkingHeadResult(id: string, now = Date.now()): TalkingHead
 }
 export function dropTalkingHeadResults(): void { results.clear(); }
 
-/** The request bytes wait here between the route and the job runner, so a picture never sits in a job record or on the event feed. */
-const pending = new Map<string, TalkingHeadInput & { at: number }>();
+/** The request bytes wait here between the route and the job runner, so a picture never sits in a job record or on the event feed.
+ * An entry leaves when the runner takes it, when the route's submit is refused, or when its job ended without running (a queued job cancelled): `pruneTalkingHeadStash` drops those. */
+const pending = new Map<string, TalkingHeadInput & { at: number; job: string | null }>();
 export function stashTalkingHeadInput(token: string, input: TalkingHeadInput): void {
   const now = Date.now();
   for (const [key, value] of pending) if (now - value.at > 30 * 60_000) pending.delete(key);
-  pending.set(token, { ...input, at: now });
+  pending.set(token, { ...input, at: now, job: null });
+  ensureStashSweep();
+}
+/** Says which job will take this token, so the entry can be dropped when that job ends without taking it. */
+export function bindTalkingHeadInput(token: string, job: string): void { const kept = pending.get(token); if (kept) kept.job = job; }
+export function dropTalkingHeadInput(token: string): void { pending.delete(token); }
+export function pendingTalkingHeadInputs(): number { return pending.size; }
+export function pruneTalkingHeadStash(): void {
+  for (const [key, value] of pending) {
+    if (!value.job) continue;
+    const state = getJob(value.job)?.state;
+    if (state !== "queued" && state !== "running") pending.delete(key);
+  }
+}
+let sweepTimer: ReturnType<typeof setInterval> | null = null;
+function ensureStashSweep(): void {
+  if (sweepTimer) return;
+  sweepTimer = setInterval(() => { pruneTalkingHeadStash(); if (pending.size === 0 && sweepTimer) { clearInterval(sweepTimer); sweepTimer = null; } }, 5_000);
+  (sweepTimer as { unref?: () => void }).unref?.();
 }
 export function unstashTalkingHeadInput(token: string): TalkingHeadInput | null {
   const kept = pending.get(token) ?? null;
   pending.delete(token);
   if (!kept) return null;
-  const { at: _at, ...input } = kept;
+  const { at: _at, job: _job, ...input } = kept;
   return input;
 }

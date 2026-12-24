@@ -15,7 +15,9 @@ import {
   classifyFailure, parseOutputFormat, parsePeakFootprint, readWav, talkingHeadArgv, talkingHeadBuildCommands, talkingHeadGate,
 } from "@/packs/talkinghead-f16/talkinghead";
 import { ensureTalkingHeadInstalled, talkingHeadPaths, talkingHeadReady, verifyWeights, type InstallDeps } from "@/packs/talkinghead-f16/talkingheadInstall";
-import { dropTalkingHeadResults, encodeArgv, talkingHead, TalkingHeadService, type EngineRun, type TalkingHeadDeps } from "@/talkinghead/talkingHead";
+import { dropTalkingHeadResults, encodeArgv, keepTalkingHeadResult, pendingTalkingHeadInputs, pruneTalkingHeadStash, spawnEngine, takeTalkingHeadResult, talkingHead, TalkingHeadService, type EngineRun, type TalkingHeadDeps, type TalkingHeadResult } from "@/talkinghead/talkingHead";
+import { isAlive } from "@/lib/processTree";
+import { registerJobRunner } from "@/lib/jobs";
 import { registerTalkingHeadJobs } from "@/talkinghead/jobs";
 
 // ---- fixtures ----
@@ -315,4 +317,73 @@ test("the pack's own files name the model and its program; nothing outside the p
   const outside = ["talkinghead/talkingHead.ts", "talkinghead/jobs.ts", "routes/talkingHead.ts"].map((file) => readFileSync(join(root, file), "utf8"));
   for (const text of outside) expect(text).not.toMatch(/audio\.cpp|audiocpp|0xShug0|talkinghead-full|TalkingHead-GGUF/i);
   expect(sha256OfFile).toBeDefined();
+});
+
+// ---- review fixes ----
+async function gone(pid: number): Promise<boolean> { for (let i = 0; i < 100; i += 1) { if (!isAlive(pid)) return true; await Bun.sleep(30); } return false; }
+const stubScript = (pidFile: string) => ["/bin/sh", "-c", `sleep 300 & echo $! > ${pidFile}; wait`];
+
+test("cancelling stops the whole process tree, not just the pid that was started: the grandchild is gone", async () => {
+  const pidFile = join(tmpRoot, "child.pid");
+  const controller = new AbortController();
+  const running = spawnEngine(stubScript(pidFile), tmpRoot, {}, controller.signal, () => {}).catch((caught) => caught as { code: string });
+  for (let i = 0; i < 100 && !existsSync(pidFile); i += 1) await Bun.sleep(20);
+  const grandchild = Number(readFileSync(pidFile, "utf8").trim());
+  expect(isAlive(grandchild)).toBe(true);
+  controller.abort();
+  expect(((await running) as { code: string }).code).toBe("cancelled");
+  expect(await gone(grandchild)).toBe(true);
+});
+
+test("the deadline stops the whole process tree too and says so plainly", async () => {
+  const pidFile = join(tmpRoot, "child2.pid");
+  const error = await spawnEngine(stubScript(pidFile), tmpRoot, {}, undefined, () => {}, 400).catch((caught) => caught as { code: string; message: string });
+  expect((error as { code: string }).code).toBe("engine_failed");
+  expect((error as { message: string }).message).toContain("too long");
+  expect(await gone(Number(readFileSync(pidFile, "utf8").trim()))).toBe(true);
+});
+
+test("a refused submit drops the stashed picture", async () => {
+  __resetJobsForTests(); pruneTalkingHeadStash();
+  const before = pendingTalkingHeadInputs();
+  registerJobRunner("talking_head", async () => ({}), { lane: { name: "talkinghead-test-lane", cap: 0 } });
+  const response = await post(GOOD_GATES);
+  expect(response.status).toBe(429);
+  expect(pendingTalkingHeadInputs()).toBe(before);
+});
+
+test("a queued job cancelled before it runs drops its stashed picture", async () => {
+  let started!: () => void;
+  const first = new Promise<void>((resolve) => { started = resolve; });
+  engineBehaviour = (_argv, signal) => new Promise<EngineRun>((_resolve, reject) => { started(); signal?.addEventListener("abort", () => reject(new Error("cancelled")), { once: true }); });
+  const running = await post({ ...GOOD_GATES, timeout_ms: "50" });
+  const runningJob = ((await running.json()) as { job: string }).job;
+  await first;
+  const queued = await post({ ...GOOD_GATES, timeout_ms: "50" });
+  expect(queued.status).toBe(202);
+  const queuedJob = ((await queued.json()) as { job: string }).job;
+  expect(pendingTalkingHeadInputs()).toBe(1);
+  expect((await app.request(`/stack/v1/jobs/${queuedJob}`, { method: "DELETE" })).status).toBe(200);
+  pruneTalkingHeadStash();
+  expect(pendingTalkingHeadInputs()).toBe(0);
+  await app.request(`/stack/v1/jobs/${runningJob}`, { method: "DELETE" });
+});
+
+test("a kept clip is dropped after ten minutes on read, and by a timer that does not hold the process open", () => {
+  const result = { mp4: new Uint8Array(4) } as unknown as TalkingHeadResult;
+  keepTalkingHeadResult("job-x", result, 1_000);
+  expect(takeTalkingHeadResult("job-x", 1_000 + 10 * 60_000 + 1)).toBeNull();
+  keepTalkingHeadResult("job-y", result);
+  expect(takeTalkingHeadResult("job-y")).toBe(result);
+});
+
+test("a setup failure answers in plain words only, with no command or error text", async () => {
+  talkingHead.useDeps(deps({ ready: () => false, ensureInstalled: async () => { throw new Error("cmake exited 2: /Users/someone/build/CMakeError.log ld: symbol(s) not found"); } }));
+  const response = await post(GOOD_GATES);
+  expect(response.status).toBe(503);
+  const body = await response.json() as Err;
+  expect(body.code).toBe("setup_failed");
+  expect(body.error).toContain("internet connection");
+  expect(body.error).not.toMatch(/cmake exited|\/Users|symbol/);
+  expect(JSON.stringify(await (await app.request("/stack/v1/jobs")).json())).not.toMatch(/talkinghead/i);
 });
