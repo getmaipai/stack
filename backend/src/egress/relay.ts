@@ -151,7 +151,7 @@ function countRequest(routeName: string, failure: boolean): void {
 }
 
 function recordRelayBytes(route: string | null, direction: "in" | "out", bytes: number): void {
-  if (route !== null) recordEgress({ route, purpose: "relay", ...(direction === "out" ? { bytesIn: bytes } : { bytesOut: bytes }) });
+  if (route !== null) recordEgress({ route, purpose: "relay", countRequest: false, ...(direction === "out" ? { bytesIn: bytes } : { bytesOut: bytes }) });
 }
 
 /** A snapshot of every count this relay has collected since it started (or was last reset). */

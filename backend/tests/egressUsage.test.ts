@@ -6,7 +6,7 @@ import { db } from "@/db";
 import { egressRoutes as routeTable, egressRules as ruleTable } from "@/db/schema";
 import { egressFetch } from "@/egress/door";
 import { __resetEgressForTests, createRoute } from "@/egress/store";
-import { __resetUsageForTests, egressUsage } from "@/egress/usage";
+import { __resetUsageForTests, egressUsage, recordEgress } from "@/egress/usage";
 
 const clear = () => { db.delete(ruleTable).run(); db.delete(routeTable).run(); };
 
@@ -63,5 +63,14 @@ describe("egress usage", () => {
       expect(response.status).toBe(200);
       expect(await response.json()).toEqual(egressUsage());
     } finally { proxy.stop(); }
+  });
+});
+
+describe("egress usage byte-only records", () => {
+  test("countRequest false adds bytes without adding a request", () => {
+    recordEgress({ route: "vpn", purpose: "relay", failed: false });
+    recordEgress({ route: "vpn", purpose: "relay", bytesIn: 10, countRequest: false });
+    recordEgress({ route: "vpn", purpose: "relay", bytesOut: 5, countRequest: false });
+    expect(egressUsage().days[Object.keys(egressUsage().days)[0]!]!.vpn!.relay).toMatchObject({ requests: 1, bytesIn: 10, bytesOut: 5 });
   });
 });

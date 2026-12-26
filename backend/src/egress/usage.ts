@@ -19,13 +19,13 @@ function localDay(date: Date): string {
   return `${year}-${month}-${day}`;
 }
 
-export function recordEgress(input: { route: string; purpose: string; bytesIn?: number; bytesOut?: number; failed?: boolean }): void {
+export function recordEgress(input: { route: string; purpose: string; bytesIn?: number; bytesOut?: number; failed?: boolean; countRequest?: boolean }): void {
   const now = new Date();
   const day = localDay(now);
   const route = days[day] ?? (days[day] = {});
   const purpose = route[input.route] ?? (route[input.route] = {});
   const count = purpose[input.purpose] ?? (purpose[input.purpose] = { requests: 0, bytesIn: 0, bytesOut: 0, failures: 0, last_used: now.toISOString() });
-  count.requests += 1;
+  if (input.countRequest !== false) count.requests += 1;
   count.bytesIn += input.bytesIn ?? 0;
   count.bytesOut += input.bytesOut ?? 0;
   if (input.failed) count.failures += 1;
