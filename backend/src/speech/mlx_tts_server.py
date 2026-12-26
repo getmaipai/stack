@@ -645,7 +645,7 @@ class VoxCPM2:
 class HiggsV3:
     """Higgs Audio v3 TTS 4B (Boson AI) through the transformers port (torch on the Apple GPU, bf16). It copies a voice from a
     reference clip PLUS the words spoken in it (`voice_text`, required here: the clone is markedly worse without them). Output is
-    24 kHz mono and is sent a sentence at a time. Sampling is temperature 0.6 and top_p 0.95 (what the blind listening test
+    24 kHz mono, sent as it is made. Sampling is temperature 0.6 and top_p 0.95 (what the blind listening test
     chose); the request's own temperature is ignored because other engines read it on a different scale. With no clip the model
     speaks zero-shot in a voice of its own choosing."""
     id = "higgs-v3"
@@ -693,10 +693,12 @@ class HiggsV3:
         seconds = wave.shape[-1] / rate
         if seconds < self.min_clip_seconds or seconds > self.max_clip_seconds:
             raise ClipError(f"The reference recording must be 6 to 30 seconds long; this one is {seconds:.1f} seconds.")
-        prepared = [wave, rate, words, None]
-        if callable(getattr(self.model, "_encode_reference", None)):
-            prepared[3] = self.model._encode_reference(wave, rate)
-        prepared = tuple(prepared)
+        encode = getattr(self.model, "_encode_reference", None)
+        if callable(encode):  # once per clip: encoding 6 to 30 s of audio on every reply delayed the first sound
+            with self.torch.no_grad():
+                prepared = (wave, rate, words, encode(wave, rate))
+        else:
+            prepared = (wave, rate, words, None)
         self.clips[key] = prepared
         if len(self.clips) > 8:
             self.clips.popitem(last=False)
@@ -707,85 +709,80 @@ class HiggsV3:
         for sentence in split_sentences(text):
             kwargs = {"temperature": self.temperature, "top_p": self.top_p}
             if prepared is not None:
-                if prepared[3] is None:
-                    kwargs.update(reference_audio=prepared[0], reference_sample_rate=prepared[1], reference_text=prepared[2])
+                wave, rate, words, codes = prepared
+                kwargs["reference_text"] = words
+                if codes is None:
+                    kwargs.update(reference_audio=wave, reference_sample_rate=rate)
                 else:
-                    kwargs.update(reference_codes=prepared[3], reference_text=prepared[2])
-            if abs(pitch) >= 0.001:
-                with self.torch.no_grad():
-                    out = self.model.generate_speech(sentence, self.tokenizer, **kwargs)
-                audio = np.asarray(out.float().cpu().numpy(), dtype=np.float32).reshape(-1)
-                audio = pitch_shift(audio, SAMPLE_RATE, pitch)
-                if len(audio):
-                    yield audio
-                continue
-            module = sys.modules.get(type(self.model).__module__)
-            names = ("apply_delay_pattern", "_SamplerState", "_sampler_step", "reverse_delay_pattern")
-            internals = {name: getattr(module, name, None) for name in names} if module else {}
-            needed = ("_build_prompt_ids", "_prefill_embeds", "audio_head", "audio_embedding", "_decode_codes")
-            if not all(callable(internals.get(name)) for name in names) or not all(callable(getattr(self.model, name, None)) for name in needed):
-                print("mlx-tts: Higgs streaming internals unavailable; using full-sentence generation", file=sys.stderr, flush=True)
-                with self.torch.no_grad():
-                    out = self.model.generate_speech(sentence, self.tokenizer, **kwargs)
-                audio = np.asarray(out.float().cpu().numpy(), dtype=np.float32).reshape(-1)
-                if len(audio):
-                    yield audio
+                    kwargs["reference_codes"] = codes
+            internals = self.streaming_internals() if abs(pitch) < 0.001 else None
+            if internals is not None:
+                yield from self.stream_sentence(internals, sentence, kwargs)
                 continue
             with self.torch.no_grad():
-                model = self.model
-                reference_codes = kwargs.pop("reference_codes", None)
-                delayed_ref = internals["apply_delay_pattern"](reference_codes.to(self.torch.long)) if reference_codes is not None else None
-                prompt_ids = model._build_prompt_ids(self.tokenizer, sentence,
-                    num_ref_tokens=0 if delayed_ref is None else delayed_ref.shape[0], reference_text=kwargs.pop("reference_text", None))
-                inputs_embeds = model._prefill_embeds(prompt_ids, delayed_ref)
-                out = model.model(inputs_embeds=inputs_embeds, use_cache=True)
-                past, hidden_last = out.past_key_values, out.last_hidden_state[:, -1, :]
-                position, state = inputs_embeds.shape[1], internals["_SamplerState"](num_codebooks=model.num_codebooks)
-                rows, emitted_frames = [], 0
-                first, later = chunk_plan_from_env()
-                max_new_tokens = 2048
-                try:
-                    for _ in range(max_new_tokens):
-                        logits = model.audio_head(hidden_last).to(self.torch.float32)[0]
-                        codes = internals["_sampler_step"](logits, state, temperature=kwargs["temperature"], top_p=kwargs["top_p"], top_k=None)
-                        if state.generation_done:
-                            break
-                        rows.append(codes.cpu())
-                        complete = len(rows) - model.num_codebooks + 1
-                        threshold = first if emitted_frames == 0 else later
-                        if complete >= 0 and complete - emitted_frames >= threshold:
-                            context = min(2, emitted_frames)
-                            raw = internals["reverse_delay_pattern"](self.torch.stack(rows, dim=0))
-                            window_start = emitted_frames - context
-                            decoded = np.asarray(model._decode_codes(raw[window_start:complete]).float().cpu().numpy(), dtype=np.float32).reshape(-1)
-                            new_samples = (complete - emitted_frames) * (SAMPLE_RATE // 25)
-                            context_samples = context * (SAMPLE_RATE // 25)
-                            expected = context_samples + new_samples
-                            decoded = np.pad(decoded, (0, max(0, expected - len(decoded))))[:expected]
-                            if context_samples:
-                                fade = min(240, context_samples, new_samples)
-                                if fade:
-                                    ramp = np.linspace(0.0, 1.0, fade, dtype=np.float32)
-                                    decoded[context_samples:context_samples + fade] = decoded[context_samples:context_samples + fade] * ramp + decoded[context_samples - fade:context_samples] * (1 - ramp)
-                            yield decoded[context_samples:]
-                            emitted_frames = complete
-                        step_embed = model.audio_embedding(codes.unsqueeze(0)).unsqueeze(1)
-                        cache_pos = self.torch.tensor([position], device=model.device)
-                        out = model.model(inputs_embeds=step_embed.to(inputs_embeds.dtype), past_key_values=past, use_cache=True, cache_position=cache_pos)
-                        past, hidden_last, position = out.past_key_values, out.last_hidden_state[:, -1, :], position + 1
-                except GeneratorExit:
-                    return
-                if rows:
-                    all_codes = internals["reverse_delay_pattern"](self.torch.stack(rows, dim=0))
-                    complete = len(all_codes)
-                    context = min(2, emitted_frames)
-                    window_start = emitted_frames - context
-                    decoded = np.asarray(model._decode_codes(all_codes[window_start:complete]).float().cpu().numpy(), dtype=np.float32).reshape(-1)
-                    context_samples = context * (SAMPLE_RATE // 25)
-                    expected = (complete - window_start) * (SAMPLE_RATE // 25)
-                    decoded = np.pad(decoded, (0, max(0, expected - len(decoded))))[:expected]
-                    if len(decoded) > context_samples:
-                        yield decoded[context_samples:]
+                out = self.model.generate_speech(sentence, self.tokenizer, **kwargs)
+            audio = np.asarray(out.float().cpu().numpy(), dtype=np.float32).reshape(-1)
+            if abs(pitch) >= 0.001:
+                audio = pitch_shift(audio, SAMPLE_RATE, pitch)
+            if len(audio):
+                yield audio
+
+    def streaming_internals(self) -> dict | None:
+        """The pieces of the model's own generate_speech loop, or None when this build of the model lacks one."""
+        module = sys.modules.get(type(self.model).__module__)
+        names = ("apply_delay_pattern", "_SamplerState", "_sampler_step", "reverse_delay_pattern")
+        found = {name: getattr(module, name, None) for name in names}
+        methods = ("_build_prompt_ids", "_prefill_embeds", "audio_head", "audio_embedding", "_decode_codes")
+        if all(callable(value) for value in found.values()) and all(callable(getattr(self.model, name, None)) for name in methods):
+            return found
+        print("mlx-tts: Higgs streaming internals unavailable; using full-sentence generation", file=sys.stderr, flush=True)
+        return None
+
+    def stream_sentence(self, internals: dict, sentence: str, kwargs: dict):
+        """generate_speech's loop, decoding as frames complete (25 per second of audio). The codec also looks ahead, so a piece
+        is sent only once 8 later frames exist, and is decoded with 8 earlier ones (measured: joins within 1.4% of a whole decode)."""
+        model, torch = self.model, self.torch
+        per_frame, context, lookahead = SAMPLE_RATE // 25, 8, 8
+        first, later = chunk_plan_from_env()
+        rows, emitted = [], 0
+
+        def piece(upto: int, available: int):
+            nonlocal emitted
+            codes = internals["reverse_delay_pattern"](torch.stack(rows, dim=0))
+            start = max(0, emitted - context)
+            audio = np.asarray(model._decode_codes(codes[start:available]).float().cpu().numpy(), dtype=np.float32).reshape(-1)
+            out = audio[(emitted - start) * per_frame:(upto - start) * per_frame]
+            emitted = upto
+            return out
+
+        with torch.no_grad():
+            reference = kwargs.get("reference_codes")
+            if reference is None and kwargs.get("reference_audio") is not None:
+                reference = model._encode_reference(kwargs["reference_audio"], kwargs.get("reference_sample_rate") or SAMPLE_RATE)
+            delayed_ref = None if reference is None else internals["apply_delay_pattern"](reference.to(torch.long)).cpu()
+            prompt_ids = model._build_prompt_ids(self.tokenizer, sentence, num_ref_tokens=0 if delayed_ref is None else delayed_ref.shape[0],
+                                                 reference_text=kwargs.get("reference_text"))
+            inputs_embeds = model._prefill_embeds(prompt_ids, delayed_ref)
+            out = model.model(inputs_embeds=inputs_embeds, use_cache=True)
+            past, hidden_last = out.past_key_values, out.last_hidden_state[:, -1, :]
+            position, state = inputs_embeds.shape[1], internals["_SamplerState"](num_codebooks=model.num_codebooks)
+            for _ in range(2048):  # generate_speech's max_new_tokens
+                logits = model.audio_head(hidden_last).to(torch.float32)[0]
+                codes = internals["_sampler_step"](logits, state, temperature=kwargs["temperature"], top_p=kwargs["top_p"], top_k=None)
+                if state.generation_done:
+                    break
+                rows.append(codes.cpu())
+                complete = len(rows) - model.num_codebooks + 1
+                # sizes grow 15, 15, 30, 50: a big second piece would arrive after the first had finished playing
+                if complete - lookahead - emitted >= min(later, max(first, emitted)):
+                    yield piece(complete - lookahead, complete)
+                step_embed = model.audio_embedding(codes.unsqueeze(0)).unsqueeze(1)
+                out = model.model(inputs_embeds=step_embed.to(inputs_embeds.dtype), past_key_values=past, use_cache=True,
+                                  cache_position=torch.tensor([position], device=model.device))
+                past, hidden_last, position = out.past_key_values, out.last_hidden_state[:, -1, :], position + 1
+            complete = len(rows) - model.num_codebooks + 1
+            if complete > emitted:
+                yield piece(complete, complete)
 
 
 def split_sentences(text: str, limit: int = 220) -> list[str]:

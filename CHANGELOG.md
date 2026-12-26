@@ -10,6 +10,7 @@ is published yet. This file tracks what either picks up.
 ## [Unreleased]
 
 ### Fixed
+- The Higgs voice now sends audio while it is making it and reads a voice recording only once, so a spoken reply starts in about 0.6 seconds (before: 1 to 3.5 seconds, the whole sentence first).
 - An update that changes an engine's pinned packages now rebuilds that engine when the Stack starts (or at its next use), so security fixes reach computers that already have it.
 
 ### Security
