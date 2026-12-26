@@ -223,12 +223,12 @@ function ingest(row: WatchRow, items: FeedItem[]): number {
 }
 
 async function doPoll(id: string): Promise<void> {
-  const row = watchRow(id);
-  if (!row) return;
   const controller = new AbortController();
   pollAbort.set(id, controller);
-  db.update(mediaWatches).set({ state: "checking", updatedAt: nowIso() }).where(eq(mediaWatches.id, id)).run();
   try {
+    const row = watchRow(id);
+    if (!row) return;
+    db.update(mediaWatches).set({ state: "checking", updatedAt: nowIso() }).where(eq(mediaWatches.id, id)).run();
     const xml = await watchDeps.fetchFeed(row.feedUrl, row.userAgent ?? DEFAULT_AGENT, controller.signal);
     const feed = parseFeed(xml);
     const current = watchRow(id);

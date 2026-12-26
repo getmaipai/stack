@@ -1,6 +1,6 @@
 // STACK-WATCH-01: the scheduler, the poll, the episode pipeline and the events, with a scripted feed fetch, a scripted `media.segments` runner
 // on the real idle lane, and a clock the test moves. No network, no engines.
-import { afterEach, beforeAll, beforeEach, describe, expect, it } from "bun:test";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, spyOn } from "bun:test";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { eq } from "drizzle-orm";
@@ -441,5 +441,17 @@ describe("a restart", () => {
     expect(episodeOf(watch.id, "a").percent).toBeNull();
     expect(listWatches().find((w) => w.id === watch.id)).toMatchObject({ state: "idle", nextCheckAt: new Date(T0 + 40 * MIN).toISOString() });
     expect(listWatches().find((w) => w.id === backoff.id)).toMatchObject({ state: "backoff", nextCheckAt: new Date(T0 + 40 * MIN).toISOString() });
+  });
+});
+
+describe("a database error at the start of a poll", () => {
+  it("is caught, leaves the watch in backoff and never an unhandled rejection", async () => {
+    const watch = registerWatch({ feedUrl: FEED });
+    await watchPollsSettled();
+    const spy = spyOn(db, "update").mockImplementationOnce(() => { throw new Error("database is locked"); });
+    try { checkWatchNow(watch.id); await watchPollsSettled(); } finally { spy.mockRestore(); }
+    const after = watchDetail(watch.id)!.watch;
+    expect(after.state).toBe("backoff");
+    expect(after.failCount).toBe(1);
   });
 });
