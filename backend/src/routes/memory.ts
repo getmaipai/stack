@@ -139,6 +139,7 @@ const DailySchema = z.object({ days: z.array(z.object({
   survivors_stopped: z.number().openapi({ description: "Surviving processes stopped." }),
   sweeps: z.object({ runs: z.number().openapi({ description: "Completed sweeps." }), freed_bytes: z.number().openapi({ description: "Bytes freed by sweeps." }) }),
   canary_restarts: z.number().openapi({ description: "Restarts requested by canaries." }),
+  speech_runaways: z.number().openapi({ description: "Spoken replies cut off because the audio ran far past what the text could take." }),
 })) });
 const dailyRoute = createRoute({
   method: "get", path: "/daily", tags: ["Memory"], summary: "Daily resource events from the Stack log",

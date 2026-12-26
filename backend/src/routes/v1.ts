@@ -34,6 +34,8 @@ import { TokenCountRequest, TokenCountResponse } from "@maipai/spec/stack/ts/tok
 import { SttEndpointResponse } from "@maipai/spec/stack/ts/stt-endpoint-response.js";
 import { EndpointModelMissingError, scoreEndpoint } from "@/speech/endpoint";
 import { deliverSpeech } from "@/lib/ttsDelivery";
+import { capSpeech } from "@/lib/speechGuard";
+import { logger } from "@/lib/log";
 import { readClipWords } from "@/speech/clipWords";
 import { convertSpeech, logConversionFallback, voiceConversionInstalled } from "@/speech/voiceConversion";
 import { privateHost } from "@/speech/voices";
@@ -484,6 +486,8 @@ v1Routes.openapi(speechRoute, async (c) => {
     try { spoken = await speakRole(resolution.role, speechForm(form.text, voice, pocket || !voice ? {} : { temperature: form.temperature, pitch_semitones: form.pitch_semitones, ...(clipWords && voiceText ? { voice_text: voiceText } : {}) }), controller.signal); } catch (error) { end(); throw error; }
     for (const [name, value] of Object.entries(spoken.headers)) c.header(name, value);
     if (!spoken.body) { end(); return new Response(JSON.stringify({ error: spoken.status === 499 ? "Request cancelled" : spoken.status === 504 ? "The engine timed out." : "The engine did not answer." }), { status: spoken.status, headers: { ...spoken.headers, "content-type": "application/json" } }); }
+    // The event carries the length only, never the words.
+    const engineBody = capSpeech(spoken.body, form.text, (capSeconds) => logger.appendLine(JSON.stringify({ event: "tts.runaway", engine: engineInEffect, characters: form.text.length, cap_seconds: capSeconds })));
     let conversionStatus: "applied" | "failed" | "unavailable" | undefined;
     let fallbackAudio: Uint8Array | null = null;
     if (form.conversion_url) {
@@ -492,7 +496,7 @@ v1Routes.openapi(speechRoute, async (c) => {
         conversionStatus = "unavailable"; logConversionFallback("unavailable");
       } else {
         try {
-          const audio = new Uint8Array(await new Response(spoken.body).arrayBuffer().catch((error: unknown) => { end(); throw error; }));
+          const audio = new Uint8Array(await new Response(engineBody).arrayBuffer().catch((error: unknown) => { end(); throw error; }));
           fallbackAudio = audio;
           const converted = await convertSpeech(audio, form.conversion_url, { indexUrl: form.conversion_index_url, indexRate: form.conversion_index_rate, protect: form.conversion_protect, pitch: form.conversion_pitch }, controller.signal);
           end();
@@ -502,7 +506,7 @@ v1Routes.openapi(speechRoute, async (c) => {
         }
       }
     }
-    const fallbackBody = fallbackAudio ? new Response(fallbackAudio).body! : spoken.body;
+    const fallbackBody = fallbackAudio ? new Response(fallbackAudio).body! : engineBody;
     const delivered = deliverSpeech(fallbackBody, ttsDelivery, ttsDeliveryConfig().prerollMs);
     return new Response(endWithStream(delivered, end), { status: spoken.status, headers: { ...spoken.headers, ...(conversionStatus ? { "x-maipai-conversion": conversionStatus } : {}), "content-type": spoken.contentType ?? "audio/wav", "cache-control": "no-cache" } });
   } catch (error) {

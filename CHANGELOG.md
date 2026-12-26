@@ -9,6 +9,9 @@ is published yet. This file tracks what either picks up.
 
 ## [Unreleased]
 
+### Added
+- A spoken reply that runs far past what its text could take (some voice models never stop) is now cut off and the engine told to stop. `GET /stack/v1/memory/daily` counts these as `speech_runaways`; the log records the engine and text length, never the words.
+
 ### Fixed
 - Stop onnxruntime's Python wheel from contacting Microsoft: every Python worker now starts with `ORT_DISABLE_TELEMETRY=1`. Measured 2026-12-26 on the pinned 1.31.0: 5,108 bytes out to Microsoft's OneCollector about 12 s after the first model load without the variable, none with it. The speech engines (sherpa-onnx 1.13.8) and the browser build (onnxruntime-web 1.29.0) do not contain the endpoint.
 - Keep the Stack service running after a clean exit with launchd `KeepAlive` and systemd `Restart=always`; intentional stops still use the service manager's stop operation. Guarded invalid process IDs so missing child PIDs cannot signal a process group or the whole user session. Log daemon termination signals and pass through malformed WAV bodies without allocating oversized silence. This also repairs the 2026-12-21 test-run incident where `process.kill(-1, "SIGTERM")` stopped the engine service and desktop.

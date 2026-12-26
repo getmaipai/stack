@@ -13,6 +13,7 @@ export type DailyResources = {
   survivors_stopped: number;
   sweeps: { runs: number; freed_bytes: number };
   canary_restarts: number;
+  speech_runaways: number;
 };
 
 const restartCauses = new Set([
@@ -26,7 +27,7 @@ function dayKey(date: Date): string {
 }
 
 function emptyDay(date: string): DailyResources {
-  return { date, chat_restarts_by_cause: {}, engine_stops_by_cause: {}, pauses: 0, resumes: 0, forced_resumes: 0, paused_seconds: 0, memory_actions: {}, shrinks: 0, restores: 0, survivors_stopped: 0, sweeps: { runs: 0, freed_bytes: 0 }, canary_restarts: 0 };
+  return { date, chat_restarts_by_cause: {}, engine_stops_by_cause: {}, pauses: 0, resumes: 0, forced_resumes: 0, paused_seconds: 0, memory_actions: {}, shrinks: 0, restores: 0, survivors_stopped: 0, sweeps: { runs: 0, freed_bytes: 0 }, canary_restarts: 0, speech_runaways: 0 };
 }
 
 export function dailyResources(lines: string[], days: number, now: Date): DailyResources[] {
@@ -65,6 +66,7 @@ export function dailyResources(lines: string[], days: number, now: Date): DailyR
       case "process.survivor": if (event.action === "SIGTERM" || event.action === "SIGKILL") row.survivors_stopped++; break;
       case "sweep.done": row.sweeps.runs++; if (typeof event.freed_bytes === "number") row.sweeps.freed_bytes += event.freed_bytes; break;
       case "engine.restart_requested_by_canary": row.canary_restarts++; break;
+      case "tts.runaway": row.speech_runaways++; break;
     }
   }
   return output;

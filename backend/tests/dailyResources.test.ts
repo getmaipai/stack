@@ -23,9 +23,9 @@ test("daily resource counts use event timestamps and skip junk", () => {
   ];
   const result = dailyResources(lines, 3, new Date("2026-10-31T12:00:00-04:00"));
   expect(result).toEqual([
-    { date: "2026-10-31", chat_restarts_by_cause: { "route-engines-restart": 1 }, engine_stops_by_cause: { "route-engines-restart": 1 }, pauses: 0, resumes: 0, forced_resumes: 0, paused_seconds: 0, memory_actions: { "cancel-running": 1 }, shrinks: 0, restores: 0, survivors_stopped: 0, sweeps: { runs: 0, freed_bytes: 0 }, canary_restarts: 0 },
-    { date: "2026-10-30", chat_restarts_by_cause: { "memory-watchdog": 1 }, engine_stops_by_cause: { "memory-watchdog": 1, "stack-stopping": 1, "engine-update-drain": 1 }, pauses: 1, resumes: 1, forced_resumes: 1, paused_seconds: 72, memory_actions: { "unload-idle": 1 }, shrinks: 1, restores: 1, survivors_stopped: 1, sweeps: { runs: 2, freed_bytes: 33 }, canary_restarts: 1 },
-    { date: "2026-10-29", chat_restarts_by_cause: {}, engine_stops_by_cause: {}, pauses: 0, resumes: 0, forced_resumes: 0, paused_seconds: 0, memory_actions: {}, shrinks: 0, restores: 0, survivors_stopped: 0, sweeps: { runs: 0, freed_bytes: 0 }, canary_restarts: 0 },
+    { date: "2026-10-31", chat_restarts_by_cause: { "route-engines-restart": 1 }, engine_stops_by_cause: { "route-engines-restart": 1 }, pauses: 0, resumes: 0, forced_resumes: 0, paused_seconds: 0, memory_actions: { "cancel-running": 1 }, shrinks: 0, restores: 0, survivors_stopped: 0, sweeps: { runs: 0, freed_bytes: 0 }, canary_restarts: 0, speech_runaways: 0 },
+    { date: "2026-10-30", chat_restarts_by_cause: { "memory-watchdog": 1 }, engine_stops_by_cause: { "memory-watchdog": 1, "stack-stopping": 1, "engine-update-drain": 1 }, pauses: 1, resumes: 1, forced_resumes: 1, paused_seconds: 72, memory_actions: { "unload-idle": 1 }, shrinks: 1, restores: 1, survivors_stopped: 1, sweeps: { runs: 2, freed_bytes: 33 }, canary_restarts: 1, speech_runaways: 0 },
+    { date: "2026-10-29", chat_restarts_by_cause: {}, engine_stops_by_cause: {}, pauses: 0, resumes: 0, forced_resumes: 0, paused_seconds: 0, memory_actions: {}, shrinks: 0, restores: 0, survivors_stopped: 0, sweeps: { runs: 0, freed_bytes: 0 }, canary_restarts: 0, speech_runaways: 0 },
   ]);
 });
 

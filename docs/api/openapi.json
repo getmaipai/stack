@@ -40397,6 +40397,10 @@
                           "canary_restarts": {
                             "type": "number",
                             "description": "Restarts requested by canaries."
+                          },
+                          "speech_runaways": {
+                            "type": "number",
+                            "description": "Spoken replies cut off because the audio ran far past what the text could take."
                           }
                         },
                         "required": [
@@ -40412,7 +40416,8 @@
                           "restores",
                           "survivors_stopped",
                           "sweeps",
-                          "canary_restarts"
+                          "canary_restarts",
+                          "speech_runaways"
                         ]
                       }
                     }
