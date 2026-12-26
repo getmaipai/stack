@@ -164,9 +164,9 @@ export class GenTracker {
     this.seenStage = true;
     const at = this.now();
     if (next !== this.index) {
-      if (this.index >= 0) this.spent[this.stages[this.index]!.id] = (this.spent[this.stages[this.index]!.id] ?? 0) + (at - this.stageStarted) / 1000;
       // A stage never goes backwards: a late "plan" line after "motion" began is ignored.
       if (next < this.index) return;
+      if (this.index >= 0) this.spent[this.stages[this.index]!.id] = (this.spent[this.stages[this.index]!.id] ?? 0) + (at - this.stageStarted) / 1000;
       this.index = next;
       this.stageStarted = at;
     }

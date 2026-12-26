@@ -736,6 +736,17 @@ test("cancel in each stage stops the worker, removes the work folder and its pre
   }
 });
 
+test("the tracker: a late earlier stage does not count the open stage's time twice", () => {
+  __resetGenHistoryForTests();
+  let at = 0;
+  const tracker = new GenTracker("video", "late-plan", () => at);
+  tracker.enter("motion", 0, 4);
+  at = 10_000;
+  tracker.enter("plan");
+  at = 20_000;
+  expect(tracker.finish().motion).toBe(20);
+});
+
 test("the tracker: fractions only rise, a stage that is skipped counts as done, a late earlier stage is ignored, and the ETA follows the medians of past runs", () => {
   __resetGenHistoryForTests();
   rmSync(join(dataDir, "gen-history.json"), { force: true });
