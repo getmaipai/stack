@@ -18,7 +18,8 @@ export class BrowserError extends Error {
 /** An element with no box (hidden, collapsed or off the page) cannot be clicked or typed into: say so in words, as a 409 the agent can act on, never an unexpected failure. */
 export function hiddenElementError(error: unknown): unknown {
   const text = error instanceof Error ? error.message : "";
-  if (/box model|not visible|no (content )?quads|could not find node|node.*detached|Timeout \d+ms exceeded|intercepts pointer|not enabled|not stable|not attached|not found|strict mode/i.test(text)) return new BrowserError("stale_ref", "That element is not available on the page right now (hidden, collapsed, disabled, covered or gone). Take a new snapshot, scroll to it or open the menu that holds it, and use an element that is visible.", 409);
+  if (/Timeout \d+ms exceeded/i.test(text)) return new BrowserError("stale_ref", "The page was too slow: that element did not become ready in time. Wait a moment, take a new snapshot, and try again with an element that is visible.", 409);
+  if (/box model|not visible|no (content )?quads|could not find node|node.*detached|intercepts pointer|not enabled|not stable|not attached|not found|strict mode/i.test(text)) return new BrowserError("stale_ref", "That element is not available on the page right now (hidden, collapsed, disabled, covered or gone). Take a new snapshot, scroll to it or open the menu that holds it, and use an element that is visible.", 409);
   return error;
 }
 

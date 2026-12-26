@@ -155,3 +155,12 @@ test("an element with no box is reported as a 409 in words, and other errors pas
   const other = new Error("the pipe closed");
   expect(hiddenElementError(other)).toBe(other);
 });
+
+test("a timeout is not reported as a hidden element", async () => {
+  const { hiddenElementError, BrowserError } = await import("@/lib/browserSessions");
+  const slow = hiddenElementError(new Error("locator.click: Timeout 8000ms exceeded.")) as InstanceType<typeof BrowserError>;
+  expect(slow).toBeInstanceOf(BrowserError);
+  expect(slow.status).toBe(409);
+  expect(slow.message).toContain("slow");
+  expect(slow.message).not.toContain("hidden");
+});
