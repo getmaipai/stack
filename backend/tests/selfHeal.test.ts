@@ -114,6 +114,24 @@ test("10 minutes healthy resets the count: the next crash waits 2 s again", asyn
   expect(await fire()).toBe(2_000);
 });
 
+test("an engine that ran 10 minutes before it crashed closes an open circuit and is retried", async () => {
+  for (let i = 0; i < 4; i++) { await crash("chat"); await fire(); }
+  await crash("chat");
+  expect(selfHealSummary().stopped).toEqual(["chat"]);
+  const processRecord = await getProcess("chat");
+  expect(reportEngineExit("chat", processRecord, exit({ ranMs: 11 * 60_000 }))).toBe(true);
+  expect(selfHealSummary().stopped).toEqual([]);
+  expect(pending()).toHaveLength(1);
+});
+
+test("an engine that exits on its own marks its owned process record finished", async () => {
+  const processRecord = await getProcess("chat");
+  let finished = 0;
+  processRecord.owned = { refresh() {}, finished() { finished++; } };
+  expect(reportEngineExit("chat", processRecord, exit())).toBe(true);
+  expect(finished).toBe(1);
+});
+
 test("failures outside the 30 minute window do not count toward the breaker", async () => {
   for (let i = 0; i < 3; i++) { await crash("chat"); await fire(); t += 11 * 60_000; }
   await crash("chat");

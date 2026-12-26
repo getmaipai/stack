@@ -211,7 +211,7 @@ export function onEngineCrash(report: CrashReport): void {
   record({ id: `${report.role}:${now}`, kind: "crashed", at: new Date(now).toISOString(), role: report.role, cause: report.verdict.cause, causeKind: report.verdict.kind });
   // An on-demand engine nobody was using restarts with its next request.
   if (ON_DEMAND_ROLES.includes(report.role) && !report.wasBusy) return;
-  if (heal.lastReadyAt !== null && now - heal.lastReadyAt >= rules.healthyResetMs) { heal.failures = []; heal.open = false; }
+  if ((heal.lastReadyAt !== null && now - heal.lastReadyAt >= rules.healthyResetMs) || report.ranMs >= rules.healthyResetMs) { heal.failures = []; heal.open = false; }
   heal.crashedAt ??= now;
   heal.verdict = report.verdict;
   heal.tail = report.stderrTail;

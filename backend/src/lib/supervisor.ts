@@ -1774,6 +1774,7 @@ export function reportEngineExit(role: RoleId, processRecord: RoleProcess, exit:
   logger.appendLine(JSON.stringify({ event: "engine.exit", role, exitCode: exit.exitCode, signal: exit.signal, ranMs: exit.ranMs, cause: verdict.kind, memoryLevel: memoryLevel(), stderrTail: exit.stderrTail.slice(-20) }));
   raise({ code: `engine.crashed.${role}`, severity: "error", title: `The ${role} engine crashed`, text: `${verdict.cause} ${verdict.fix}`, cause: verdict.cause, fix: { label: "Restart engine", action: "restart_engine" } });
   processRecord.stopGovernor?.();
+  processRecord.owned?.finished();
   if (processRecord.governorHandle) release(processRecord.governorHandle);
   if (crashListener && !stoppingAll) {
     try { crashListener({ ...exit, role, kind: processRecord.kind, engine: processRecord.engine, modelId: processRecord.modelId, wasBusy, verdict }); } catch (error) { logger.appendLine(JSON.stringify({ event: "self-heal.error", role, error: (error as Error).message })); }
