@@ -86,3 +86,9 @@ test("the engines listing serves update on the llama-server pin for this machine
   if (mine.length > 0) expect(mine[0]!.update).toEqual({ newest: "b5", since: t0.toISOString() });
   for (const engine of body.engines.filter((entry) => entry.name !== "llama-server")) expect(engine.update ?? null).toBeNull();
 });
+
+test("a check that reached no upstream is not stamped, so the next check retries before 12 hours pass", async () => {
+  await checkEngineUpdates({ fetcher: async () => { throw new Error("offline"); }, now: t0 });
+  await checkEngineUpdates({ fetcher: async () => release("b5"), now: later(60_000) });
+  expect(engineUpdateFor("llama-server")).toEqual({ newest: "b5", since: later(60_000).toISOString() });
+});

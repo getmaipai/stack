@@ -79,12 +79,13 @@ export async function checkEngineUpdates(options: EngineUpdateCheckOptions = {})
   const now = options.now ?? new Date();
   const last = Date.parse(readKey(CHECKED_KEY) ?? "");
   if (!options.force && Number.isFinite(last) && now.getTime() - last < ENGINE_UPDATE_CHECK_INTERVAL_MS && now.getTime() >= last) return;
-  writeKey(CHECKED_KEY, now.toISOString());
   const fetcher = options.fetcher ?? routedFetch("update.check");
+  let reached = false;
   for (const engine of Object.keys(ENGINE_UPSTREAMS)) {
     try {
       const tag = await newestTag(engine, fetcher);
       if (tag === null) continue;
+      reached = true;
       const installedTag = currentEngine(engine);
       const installed = buildNumber(engine, installedTag);
       const newest = buildNumber(engine, tag);
@@ -95,6 +96,8 @@ export async function checkEngineUpdates(options: EngineUpdateCheckOptions = {})
       writeKey(recordKey(engine), JSON.stringify({ installed: installedTag, newest: tag, since }));
     } catch { /* Silent: the last record stays. */ }
   }
+  // Stamp only when an upstream answered, so an offline start retries at the next check instead of waiting 12 hours.
+  if (reached) writeKey(CHECKED_KEY, now.toISOString());
 }
 
 export function __resetEngineUpdatesForTests(): void { db.delete(meta).where(like(meta.key, "engineUpdates.%")).run(); }
