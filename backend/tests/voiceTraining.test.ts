@@ -69,7 +69,7 @@ test("training is refused with a plain message when the engine is not installed"
 });
 test("a training stopped by the longest-hours limit says so and what to change", async () => {
   const realSetTimeout = globalThis.setTimeout;
-  globalThis.setTimeout = ((handler: TimerHandler, delay?: number, ...rest: unknown[]) => realSetTimeout(handler, delay !== undefined && delay >= 3_600_000 ? 20 : delay, ...rest)) as typeof setTimeout;
+  globalThis.setTimeout = ((handler: () => void, delay?: number) => realSetTimeout(handler, delay !== undefined && delay >= 3_600_000 ? 20 : delay)) as typeof setTimeout;
   try {
     __setVoiceTrainingForTests({
       environment: async () => ({ python: "p", script: "s", source: "src", pretrainG: "g", pretrainD: "d", torchHome: "t" }),
