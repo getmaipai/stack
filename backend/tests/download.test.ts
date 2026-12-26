@@ -108,6 +108,15 @@ describe("downloadUrl", () => {
   });
 });
 
+test("download status error names the host and a next step", async () => {
+  const original = globalThis.fetch;
+  globalThis.fetch = Object.assign(async () => new Response("nope", { status: 404 }), { preconnect: original.preconnect }) as typeof fetch;
+  try {
+    const error = await downloadUrl("https://example.com/secret/path/model.bin?token=abc", dest(), { expectedSha256: SHA256, expectedBytes: 1 }).catch((e: Error) => e);
+    expect((error as Error).message).toBe("The file server example.com answered 404. Check the network and try again.");
+  } finally { globalThis.fetch = original; }
+});
+
 test("sha256OfFile matches node crypto", async () => {
   const path = dest();
   writeFileSync(path, CONTENT);

@@ -171,7 +171,7 @@ async function downloadOnce(url: string, destPath: string, opts: DownloadOptions
     unlinkSync(partPath);
     return downloadOnce(url, destPath, opts);
   }
-  if (!res.ok && res.status !== 206) throw new Error(`GET ${url} returned ${res.status}`);
+  if (!res.ok && res.status !== 206) throw new Error(`The file server ${hostOf(url)} answered ${res.status}. Check the network and try again.`);
   if (startAt > 0 && res.status !== 206) {
     unlinkSync(partPath);
     return downloadOnce(url, destPath, opts);
