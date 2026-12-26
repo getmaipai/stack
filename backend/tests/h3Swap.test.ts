@@ -33,3 +33,27 @@ test("swap upload returns plain validation errors and allows a missing descripti
   expect(await (await app.request("/v1/videos/swap", { method: "POST", body: form })).json()).toMatchObject({ error: "The source clip is larger than 60 MB. Choose a smaller MP4 clip." });
 });
 
+
+test("a swap whose tools cannot be found leaves neither the upload nor the job folder behind", async () => {
+  const { __resetJobsForTests, submitJob, waitForJob } = await import("@/lib/jobs");
+  const { __resetGovernorForTests, __setGovernorTuningForTestsOnly } = await import("@/lib/governor");
+  const { dataDir } = await import("@/lib/paths");
+  const { registerH3SwapJobs, stashH3Swap, H3_SWAP_JOB_KIND } = await import("@/video/swap");
+  const { existsSync, mkdtempSync, rmSync, writeFileSync } = await import("node:fs");
+  const { tmpdir } = await import("node:os");
+  const { join } = await import("node:path");
+  __resetJobsForTests(); __resetGovernorForTests(); __setGovernorTuningForTestsOnly({ totalMemoryBytes: 512 * 1_073_741_824, freeMemoryBytes: 400 * 1_073_741_824, tier: "p512" });
+  useH3SwapDepsForTests({ run: async () => ({ code: 0, stdout: "", stderr: "", aborted: false } as never), toolbox: { path: async () => { throw new Error("ffmpeg is not installed. Install it, then try again."); } } as never, sleep: async () => {} });
+  const dir = mkdtempSync(join(tmpdir(), "swap-src-")); const source = join(dir, "clip.mp4"); writeFileSync(source, "video");
+  try {
+    registerH3SwapJobs();
+    stashH3Swap("swap-leak", { source, references: [], referenceTypes: [], description: "", size: "640x480", start: 0, seconds: 3 });
+    const submitted = submitJob({ kind: H3_SWAP_JOB_KIND, role: "video", input: { token: "swap-leak", size: "640x480", seconds: 3, start: 0 } });
+    expect("job" in submitted).toBe(true);
+    if (!("job" in submitted)) return;
+    const done = await waitForJob(submitted.job.id, 4000);
+    expect(done?.state).toBe("failed");
+    expect(existsSync(source)).toBe(false);
+    expect(existsSync(join(dataDir, "tmp", "video-swap", submitted.job.id))).toBe(false);
+  } finally { useH3SwapDepsForTests(null); __resetJobsForTests(); __resetGovernorForTests(); rmSync(dir, { recursive: true, force: true }); }
+});

@@ -63,11 +63,12 @@ export function registerH3SwapJobs(): void {
     if (!staged) throw new VideoError("failed", "The request was not received. Send it again.", 400);
     const root = join(swapRoot(), job.id); rmSync(root, { recursive: true, force: true }); mkdirSync(root, { recursive: true, mode: 0o700 });
     const paths = h3SwapPaths(); const width = Number(input.size.split("x")[0]); const height = Number(input.size.split("x")[1]);
-    const ffmpeg = await deps.toolbox.path("ffmpeg", (status) => update({ status }), signal);
-    const ffprobe = await deps.toolbox.path("ffprobe", (status) => update({ status }), signal);
-    const lease = heavyGate.attach({ role: "video", jobId: job.id, worker: new PausableProcess(null) });
     const started = Date.now();
+    let lease: ReturnType<typeof heavyGate.attach> | null = null;
     try {
+      const ffmpeg = await deps.toolbox.path("ffmpeg", (status) => update({ status }), signal);
+      const ffprobe = await deps.toolbox.path("ffprobe", (status) => update({ status }), signal);
+      lease = heavyGate.attach({ role: "video", jobId: job.id, worker: new PausableProcess(null) });
       update({ status: "Checking the clip" });
       const probed = await run([ffprobe, "-v", "error", "-show_entries", "format=duration", "-of", "default=noprint_wrappers=1:nokey=1", staged.source], signal);
       const duration = Number(probed.stdout.trim());
@@ -128,7 +129,7 @@ export function registerH3SwapJobs(): void {
       await commitCompositeSwap({ job: job.id, width: width * 2, height: height * 2, fps: FPS, frames: Math.ceil(input.seconds * FPS), seconds: input.seconds, seed: 42, ms: Date.now() - started, peakBytes: PEAK[input.size], description: staged.description }, root);
       update({ status: "done", percent: 100 }); return { job: job.id, segments: count, seconds: input.seconds, model: MODEL_ID };
     } catch (error) { rmSync(root, { recursive: true, force: true }); throw error; }
-    finally { lease.detach(); try { unlinkSync(staged.source); } catch { /* already removed */ } }
+    finally { lease?.detach(); try { unlinkSync(staged.source); } catch { /* already removed */ } }
   }, { generator: { role: "video", memory: (job) => h3SwapMemory((job.input ?? {}) as Record<string, unknown>) } });
 }
 
