@@ -128,3 +128,12 @@ test("spans are transcribed concurrently and the transcript stays in time order"
   expect(starts).toEqual([...starts].sort((a, b) => a - b)); expect(starts.length).toBe(6);
   expect(peak).toBeGreaterThan(1); expect(peak).toBeLessThanOrEqual(3);
 });
+
+test("when one span fails the other lanes stop at once and take no more spans", async () => {
+  transcriptionDeps.detect = async () => [0, 1, 2, 3, 4, 5, 6, 7].map((i) => ({ startSample: i * 4_000, endSample: i * 4_000 + 3_000 }));
+  let calls = 0;
+  transcriptionDeps.transcribe = async () => { const mine = calls++; if (mine === 0) throw new Error("engine broke"); await new Promise((r) => setTimeout(r, 30)); return { text: "x", tokens: ["▁x"], timestamps: [0.1], ys_log_probs: [-0.1] } as any; };
+  const r = await request(base(wav(2), {})); expect(r.status).not.toBe(200);
+  await new Promise((r) => setTimeout(r, 200));
+  expect(calls).toBeLessThanOrEqual(3);
+});

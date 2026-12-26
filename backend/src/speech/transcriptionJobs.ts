@@ -109,12 +109,13 @@ async function run(job: Job, signal: AbortSignal, update: JobProgress) {
       // faster than one at a time on the same audio, same words). Results are kept in span order.
       const slots: Array<TranscriptSegment | null> = new Array(spans.length).fill(null);
       let nextSpan = 0, finished = 0; stages.set(job.id, "transcribing");
+      const stopLanes = new AbortController(), laneSignal = AbortSignal.any([signal, stopLanes.signal]);
       const lane = async () => {
         for (;;) {
-          if (signal.aborted) throw new Error("Cancelled."); const index = nextSpan++; if (index >= spans.length) return;
+          if (laneSignal.aborted) throw new Error("Cancelled."); const index = nextSpan++; if (index >= spans.length) return;
           const span = spans[index]!; const clip = selected.subarray(span.startSample, span.endSample);
           if (clip.length) {
-            const result = await transcriptionDeps.transcribe(session.baseUrl, clip, payload.vocabulary?.join(","), signal, session.engineHeaders);
+            const result = await transcriptionDeps.transcribe(session.baseUrl, clip, payload.vocabulary?.join(","), laneSignal, session.engineHeaders);
             const offset = range.fromS + span.startSample / 16_000; const words = result.tokens && result.timestamps ? wordsFromTokenTimes(result.tokens, result.timestamps, clip.length / 16_000, offset) : [];
             const text = result.text.trim();
             if (text) slots[index] = { start: words[0]?.start ?? offset, end: words.at(-1)?.end ?? offset + clip.length / 16_000, text, words, ...(Array.isArray(result.ys_log_probs) && result.ys_log_probs.length ? { confidence: Math.exp(result.ys_log_probs.reduce((a, b) => a + b, 0) / result.ys_log_probs.length) } : {}) };
@@ -122,7 +123,7 @@ async function run(job: Job, signal: AbortSignal, update: JobProgress) {
           finished++; update({ status: "transcribing", percent: 25 + Math.round(finished / Math.max(spans.length, 1) * 70) });
         }
       };
-      await Promise.all(Array.from({ length: Math.min(TRANSCRIBE_CONCURRENCY, Math.max(spans.length, 1)) }, lane));
+      try { await Promise.all(Array.from({ length: Math.min(TRANSCRIBE_CONCURRENCY, Math.max(spans.length, 1)) }, lane)); } catch (error) { stopLanes.abort(); throw error; }
       const segments = slots.filter((item): item is TranscriptSegment => item !== null);
       // PERCEPT-13: when the job runs on Parakeet v3 the language comes from
       // the whole transcript; v2 speaks English only, so its output stays "en".
