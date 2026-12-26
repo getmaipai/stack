@@ -298,7 +298,7 @@ export async function closeBrowserSession(id: string): Promise<void> {
   lastUsed.delete(id);
   displayWatches.get(id)?.stop(); displayWatches.delete(id); captureSets.delete(id); reapers.get(id)?.cancel(); reapers.delete(id);
   await browserSessions.close(id);
-  await opened.get(id)?.pw?.close();
+  await opened.get(id)?.pw?.close().catch(() => undefined);
   await opened.get(id)?.close().catch(() => undefined);
   opened.delete(id);
   await browserService(dataDir).stop(id).catch(() => undefined);
