@@ -251,8 +251,7 @@ export function createLoraLibrary(config: LoraLibraryConfig) {
       const target = config.store ? config.store.fileOn(id, input.diskId ?? null) : loraFile(id);
       mkdirSync(dirname(target), { recursive: true, mode: 0o700 });
       const temp = `${target}.${process.pid}.part`;
-      copyFileSync(input.path, temp);
-      renameSync(temp, target);
+      try { copyFileSync(input.path, temp); renameSync(temp, target); } catch (error) { rmSync(temp, { force: true }); rmSync(target, { force: true }); throw error; }
       const asked: LoraClass = input.classification ?? "adult-only";
       const classification: LoraClass = words.adult || namesRealPerson(text) ? "adult-only" : asked;
       const record: LoraRecord = {
@@ -263,7 +262,7 @@ export function createLoraLibrary(config: LoraLibraryConfig) {
         strength_default: input.strengthDefault ?? 1, trigger_words: triggerWords, added_by: input.addedBy?.slice(0, 200) ?? null, added_at: new Date().toISOString(),
         ...(config.store ? { media: config.store.media, disk_id: input.diskId ?? null, status: "ready" as const, removed_at: null, trash_until: null } : {}),
       };
-      writeManifest([...records, record]);
+      try { writeManifest([...records, record]); } catch (error) { rmSync(target, { force: true }); throw error; }
       return record;
     });
   }

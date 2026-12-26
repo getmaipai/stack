@@ -269,3 +269,12 @@ test("a rejected homePatch changes nothing: the name stays as it was", async () 
   await expect(patchCatalog(lora.id, { name: "x", homePatch: { bogus: 1 } } as never)).rejects.toMatchObject({ status: 422 });
   expect(getCatalog(lora.id)!.name).toBe(before);
 });
+
+test("an import whose manifest write fails leaves no file behind", async () => {
+  const dir = scratch(); drives.push(dir); const path = join(dir, "x.safetensors"); const bytes = safetensors("x"); writeFileSync(path, bytes);
+  const id = `lora-${sha(bytes).slice(0, 16)}`;
+  mkdirSync(loraStorePath(), { recursive: true });   // a folder where the manifest file belongs: the write fails
+  await expect(imageLoras.importFile({ path, name: "Style x", licence: "mit", classification: "all-ages", diskId: null })).rejects.toThrow();
+  expect(existsSync(imageLoras.path(id))).toBe(false);
+  rmSync(loraStorePath(), { recursive: true, force: true });
+});
