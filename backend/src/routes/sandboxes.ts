@@ -18,11 +18,11 @@ const CreateBody = z.object({
   network_allowlist: z.array(z.string()).max(20).optional().describe("The adult-set list of sites the machine may reach (Home's coding.network_allowlist): exact host names, no wildcard, address or port. Same effect as network {policy: hosts, hosts}; empty or missing means no network."),
 });
 const createErrors = errorResponses({ 400: "A field is not allowed.", 409: "The id is taken.", 500: "The machine did not start, or its network lock did not load.", 503: "The container system is not running, or the sandbox image is still being built." });
-const notFound = errorResponses({ 404: "No sandbox with this id." });
+const notFound = errorResponses({ 400: "Bad sandbox id.", 404: "No sandbox with this id.", 409: "The sandbox is in the wrong state for this.", 500: "The sandbox service failed.", 503: "The container system is not ready." });
 const ExecBody = z.object({ argv: z.array(z.string()).min(1), cwd: z.string().optional(), env: z.record(z.string(), z.string()).optional() });
 const SnapshotBody = z.object({ label: z.string().default("") });
-const snapshotR = createRoute({ method: "post", path: "/{id}/snapshots", tags: ["Sandboxes"], summary: "Snapshot the workspace (copy-on-write)", request: { params: idParamSchema("id"), body: { content: { "application/json": { schema: SnapshotBody } } } }, responses: { 201: { content: { "application/json": { schema: z.object({ id: z.string(), files: z.number() }) } }, description: "The snapshot id and its file count." }, ...errorResponses({ 400: "Bad label.", 404: "No sandbox with this id.", 409: "The sandbox is stopped.", 500: "The copy or the lock check failed." }) } });
-const restoreR = createRoute({ method: "post", path: "/{id}/snapshots/{snapshot}/restore", tags: ["Sandboxes"], summary: "Restore the workspace from a snapshot", request: { params: z.object({ id: z.string(), snapshot: z.string() }) }, responses: { 200: { content: { "application/json": { schema: z.object({ ok: z.literal(true) }) } }, description: "The workspace contents are the snapshot's." }, ...errorResponses({ 400: "Bad snapshot id.", 404: "No sandbox or snapshot with this id.", 409: "The sandbox is stopped.", 500: "The copy or the lock check failed." }) } });
+const snapshotR = createRoute({ method: "post", path: "/{id}/snapshots", tags: ["Sandboxes"], summary: "Snapshot the workspace (copy-on-write)", request: { params: idParamSchema("id"), body: { content: { "application/json": { schema: SnapshotBody } } } }, responses: { 201: { content: { "application/json": { schema: z.object({ id: z.string(), files: z.number() }) } }, description: "The snapshot id and its file count." }, ...errorResponses({ 400: "Bad label.", 404: "No sandbox with this id.", 409: "The sandbox is stopped.", 500: "The copy or the lock check failed.", 503: "The container system is not ready." }) } });
+const restoreR = createRoute({ method: "post", path: "/{id}/snapshots/{snapshot}/restore", tags: ["Sandboxes"], summary: "Restore the workspace from a snapshot", request: { params: z.object({ id: z.string(), snapshot: z.string() }) }, responses: { 200: { content: { "application/json": { schema: z.object({ ok: z.literal(true) }) } }, description: "The workspace contents are the snapshot's." }, ...errorResponses({ 400: "Bad snapshot id.", 404: "No sandbox or snapshot with this id.", 409: "The sandbox is stopped.", 500: "The copy or the lock check failed.", 503: "The container system is not ready." }) } });
 const idParams = { params: idParamSchema("id") };
 const createR = createRoute({ method: "post", path: "/", tags: ["Sandboxes"], summary: "Start a sandbox machine", request: { body: { content: { "application/json": { schema: CreateBody } } } }, responses: { 201: { content: { "application/json": { schema: Sandbox } }, description: "The machine runs behind its network lock." }, ...createErrors } });
 const listR = createRoute({ method: "get", path: "/", tags: ["Sandboxes"], summary: "List sandboxes", responses: { 200: { content: { "application/json": { schema: z.object({ sandboxes: z.array(Sandbox) }) } }, description: "Every sandbox the Stack knows." } } });
@@ -36,6 +36,15 @@ export const sandboxRoutes = apiRouter<AppEnv>();
 const fail = (error: unknown): { error: string; status: 400 | 404 | 409 | 500 | 503 } => {
   if (error instanceof SandboxError) return { error: error.message, status: error.status };
   return { error: "The sandbox service failed in a way it did not expect. Try again; if it repeats, check the Stack log.", status: 500 };
+};
+/** The service's own status on the wire, so a caller can tell "gone" (404) from "not ready, try later" (503). */
+const wire = (c: { json: (body: { error: string }, status: 400 | 404 | 409 | 500 | 503) => any }, error: unknown) => {
+  const f = fail(error);
+  if (f.status === 400) return c.json({ error: f.error }, 400);
+  if (f.status === 404) return c.json({ error: f.error }, 404);
+  if (f.status === 409) return c.json({ error: f.error }, 409);
+  if (f.status === 503) return c.json({ error: f.error }, 503);
+  return c.json({ error: f.error }, 500);
 };
 // Each handler keeps its own try so the typed status reaches the wire.
 sandboxRoutes.openapi(createR, async (c) => {
@@ -54,25 +63,25 @@ sandboxRoutes.openapi(createR, async (c) => {
 sandboxRoutes.openapi(runtimeR, async (c) => c.json(await sandboxService(dataDir).runtimeStatus(), 200));
 sandboxRoutes.openapi(listR, (c) => c.json({ sandboxes: sandboxService(dataDir).list() }, 200));
 sandboxRoutes.openapi(getR, (c) => {
-  try { return c.json(sandboxService(dataDir).get(c.req.valid("param").id), 200); } catch (error) { return c.json({ error: fail(error).error }, 404); }
+  try { return c.json(sandboxService(dataDir).get(c.req.valid("param").id), 200); } catch (error) { return wire(c, error); }
 });
 sandboxRoutes.openapi(stopR, async (c) => {
-  try { return c.json(await sandboxService(dataDir).stop(c.req.valid("param").id), 200); } catch (error) { return c.json({ error: fail(error).error }, 404); }
+  try { return c.json(await sandboxService(dataDir).stop(c.req.valid("param").id), 200); } catch (error) { return wire(c, error); }
 });
 sandboxRoutes.openapi(deleteR, async (c) => {
-  try { await sandboxService(dataDir).remove(c.req.valid("param").id); return c.json({ ok: true as const }, 200); } catch (error) { return c.json({ error: fail(error).error }, 404); }
+  try { await sandboxService(dataDir).remove(c.req.valid("param").id); return c.json({ ok: true as const }, 200); } catch (error) { return wire(c, error); }
 });
 
 type Status = 400 | 404 | 409 | 500 | 503;
 const typed = (error: unknown): { error: string; status: Status } => fail(error);
 sandboxRoutes.openapi(snapshotR, async (c) => {
   try { return c.json(await sandboxService(dataDir).snapshot(c.req.valid("param").id, c.req.valid("json").label), 201); }
-  catch (error) { const f = typed(error); return c.json({ error: f.error }, f.status === 400 ? 400 : f.status === 404 ? 404 : f.status === 409 ? 409 : 500); }
+  catch (error) { return wire(c, error); }
 });
 sandboxRoutes.openapi(restoreR, async (c) => {
   const { id, snapshot } = c.req.valid("param");
   try { await sandboxService(dataDir).restore(id, snapshot); return c.json({ ok: true as const }, 200); }
-  catch (error) { const f = typed(error); return c.json({ error: f.error }, f.status === 400 ? 400 : f.status === 404 ? 404 : f.status === 409 ? 409 : 500); }
+  catch (error) { return wire(c, error); }
 });
 
 // Exec streams application/x-ndjson, so it is a plain route (the body is checked here). The abort signal of the request kills the process group.

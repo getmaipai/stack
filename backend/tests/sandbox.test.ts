@@ -146,6 +146,19 @@ test("stop and remove, and an unknown id is a plain not_found", async () => {
   expect((() => { try { service.get("sess-stop01"); } catch (e) { return e as SandboxError; } })()?.code).toBe("not_found");
 });
 
+test("stop, delete and snapshot routes keep the service's status: a missing container system is 503, not 404 or 500", async () => {
+  const down = () => { throw new SandboxError("runtime_unavailable", "The container system is not running. Start it, then try again."); };
+  setSandboxServiceForTests({ get: down, stop: async () => down(), remove: async () => down(), snapshot: async () => down(), restore: async () => down() } as never);
+  const headers = { "content-type": "application/json", host: "127.0.0.1" };
+  const send = (path: string, method: string, body?: unknown) => app.request(`http://127.0.0.1/stack/v1/sandboxes${path}`, { method, headers, body: body ? JSON.stringify(body) : undefined });
+  try {
+    for (const res of [await send("/sess-down01/stop", "POST"), await send("/sess-down01", "DELETE"), await send("/sess-down01", "GET"), await send("/sess-down01/snapshots", "POST", {}), await send("/sess-down01/snapshots/snap1/restore", "POST")]) {
+      expect(res.status).toBe(503);
+      expect(((await res.json()) as { error: string }).error).toContain("container system");
+    }
+  } finally { setSandboxServiceForTests(undefined); }
+});
+
 test("the routes create, get, list, stop and delete, and refuse a bad path with 400", async () => {
   setSandboxServiceForTests(make());
   const headers = { "content-type": "application/json", host: "127.0.0.1" };
