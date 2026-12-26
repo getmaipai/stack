@@ -94,10 +94,10 @@ async function fetchIndex(kind: "modelIndex" | "engineIndex", url: string, fetch
   const response = await fetcher(url, { headers: conditionalHeaders(read(`${kind}.etag`)) });
   if (response.status === 304) { write(`${kind}.checked`, new Date().toISOString()); return "unchanged"; }
   if (response.status === 404) { write(`${kind}.checked`, new Date().toISOString()); return "missing"; }
-  if (!response.ok) throw new Error(`Index check returned ${response.status}`);
+  if (!response.ok) throw new Error(`The Catalog answered with HTTP ${response.status}. Try Check now again in a few minutes.`);
   const body = await response.json();
   const parsed = kind === "modelIndex" ? ModelIndexSchema.safeParse(body) : EngineIndexSchema.safeParse(body);
-  if (!parsed.success) throw new Error("The index did not match its declared shape.");
+  if (!parsed.success) throw new Error("The Catalog's list could not be read, so the old list stays. Try again later.");
   // The document is stored as received (a signed envelope stays one) and
   // parsed again on every read, so its expiry is honoured later too.
   write(`${kind}.body`, JSON.stringify(body));
@@ -157,8 +157,10 @@ export async function checkCatalog(fetcher: UpdateFetcher = routedFetch("update.
   if (!updatesEnabled()) return updatesState();
   write(NVIDIA_KEY, String((await detectHardware()).cudaDevices.length > 0));
   const before = updatesState();
-  await fetchIndex("modelIndex", MODEL_INDEX_URL, fetcher);
-  await fetchIndex("engineIndex", ENGINE_INDEX_URL, fetcher);
+  // One failed index never hides the other; the error surfaces only when both failed.
+  const failures: unknown[] = [];
+  for (const [kind, url] of [["modelIndex", MODEL_INDEX_URL], ["engineIndex", ENGINE_INDEX_URL]] as const) { try { await fetchIndex(kind, url, fetcher); } catch (error) { failures.push(error); } }
+  if (failures.length === 2) throw failures[0];
   const after = updatesState();
   for (const engine of after.engines) {
     const previous = before.engines.find((candidate) => candidate.name === engine.name);

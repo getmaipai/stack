@@ -83,6 +83,14 @@ test("an invalid index leaves available unknown instead of a guess", async () =>
   expect((await response.json() as { engines: Array<{ availableKnown: boolean }> }).engines[0]!.availableKnown).toBe(false);
 });
 
+test("model index failure still checks engines, and the error says what to do next", async () => {
+  updateSettings({ "stack.updates.enabled": true });
+  const engine = { name: "llama-server", tag: "b9", platform: process.platform, arch: process.arch, url: "https://github.com/ggml-org/llama.cpp/releases/download/b9/x.tar.gz", sha256: "c".repeat(64), size: 5 };
+  const state = await checkCatalog(async (input) => String(input) === MODEL_INDEX_URL ? respond({ error: "down" }, 503) : respond({ version: "1", engines: [engine] }));
+  expect(state.engines[0]).toMatchObject({ availableKnown: true, available: "b9" });
+  await expect(checkCatalog(async () => respond({ error: "down" }, 503))).rejects.toThrow(/HTTP 503.*Check now again/);
+});
+
 test("recommendations fit the profile and add a role or improve a band, never install", () => {
   const index = { version: "1", models: [
     { id: "a", role: "chat", profile: "p16" as const, quality: 2, revision: "r", download: { url: "https://huggingface.co/a", sha256: "a".repeat(64), approx_bytes: 1 } },
