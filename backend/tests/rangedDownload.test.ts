@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { downloadUrl } from "@/lib/download";
 import { rangedDownload } from "@/lib/store/rangedDownload";
 
 const content = Buffer.from("ranged-content-".repeat(20_000));
@@ -21,3 +22,16 @@ test("falls back to the single stream downloader when Range is ignored", async (
   const dir = mkdtempSync(join(tmpdir(), "maipai-ranged-fallback-"));
   try { const destination = join(dir, "model.gguf"); await rangedDownload(server.url.toString(), destination, { expectedSha256: digest, expectedBytes: content.length }); expect(Buffer.from(await Bun.file(destination).arrayBuffer()).equals(content)).toBe(true); } finally { rmSync(dir, { recursive: true, force: true }); }
 });
+
+test("a complete .part left by a crash is dropped on a 416 and the file downloads fresh", async () => {
+  let ranged = 0;
+  server = Bun.serve({ port: 0, fetch(request) { if (request.headers.get("range")) { ranged++; return new Response(null, { status: 416 }); } return new Response(content); } });
+  const dir = mkdtempSync(join(tmpdir(), "maipai-416-"));
+  try {
+    const destination = join(dir, "model.gguf");
+    await Bun.write(`${destination}.part`, content);
+    await downloadUrl(server.url.toString(), destination, { expectedSha256: digest, expectedBytes: content.length });
+    expect(ranged).toBe(1);
+    expect(Buffer.from(await Bun.file(destination).arrayBuffer()).equals(content)).toBe(true);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+}, 30_000);

@@ -185,6 +185,12 @@ async function downloadOnce(url: string, destPath: string, opts: DownloadOptions
   const headers: Record<string, string> = { ...opts.headers, ...(startAt > 0 ? { Range: `bytes=${startAt}-` } : {}) };
   const res = await fetchModelFile(url, headers, opts.signal, opts.purpose, opts.egress);
   if ((res.status === 401 || res.status === 403) && onModelHost(url)) throw new GatedDownloadError(hostOf(url), res.status, hfToken !== "");
+  if (res.status === 416 && startAt > 0) {
+    // The saved part is already the whole file (or longer than it): drop it and fetch fresh instead of retrying the same Range.
+    await res.body?.cancel().catch(() => {});
+    unlinkSync(partPath);
+    return downloadOnce(url, destPath, opts);
+  }
   if (!res.ok && res.status !== 206) throw new Error(`GET ${url} returned ${res.status}`);
   if (startAt > 0 && res.status !== 206) {
     unlinkSync(partPath);
