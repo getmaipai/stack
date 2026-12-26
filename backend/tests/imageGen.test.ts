@@ -1135,3 +1135,23 @@ test("a Max picture the computer can never hold ends with code never_fits and no
   expect(status).toMatchObject({ state: "failed", code: "never_fits" });
   expect(status.error).not.toMatch(/\d/);
 });
+
+test("a worker that ignores cancel is still killed by the ten second backstop", async () => {
+  let kills = 0;
+  imageGen.useDeps(scripted(okReply, { spawn: async (): Promise<WorkerHandle> => {
+    let end!: (code: number) => void;
+    const exited = new Promise<number>((done) => { end = done; });
+    return { exited, kill: () => { kills += 1; end(143); }, cancel: () => {}, send: () => new Promise<WorkerReply>(() => {}) };
+  } }));
+  // Shorten only the ten second kill timer so the test does not wait for it.
+  const realSetTimeout = globalThis.setTimeout;
+  globalThis.setTimeout = ((fn: () => void, ms?: number, ...rest: unknown[]) => realSetTimeout(fn, ms === 10_000 ? 30 : ms, ...rest)) as unknown as typeof setTimeout;
+  try {
+    const response = await post({ prompt: "a stuck boat", timeout_ms: 30 });
+    const { job } = await response.json() as { job: string };
+    await Bun.sleep(60);
+    expect((await app.request(`/v1/images/generations/${job}`, { method: "DELETE" })).status).toBe(200);
+    await Bun.sleep(200);
+  } finally { globalThis.setTimeout = realSetTimeout; }
+  expect(kills).toBe(1);
+});

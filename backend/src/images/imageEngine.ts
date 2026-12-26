@@ -365,6 +365,8 @@ export class ImageGenService {
         else if (event.event === "preview") options.onPreview?.(event.step, event.steps);
         else options.onImage?.(event.index);
       } });
+      // The kill backstop stays armed until the worker itself answers, so a worker that ignores a cancel is still stopped.
+      void sent.finally(() => { if (killTimer) clearTimeout(killTimer); }).catch(() => {});
       const reply = await Promise.race([sent, aborted]);
       if (!reply.ok) {
         // The worker's own words are never kept (a traceback can carry a prompt); this one line is the diagnosis: what failed, where, on which family.
@@ -379,7 +381,6 @@ export class ImageGenService {
     } finally {
       this.busy -= 1;
       lease?.detach();
-      if (killTimer) clearTimeout(killTimer);
       if (options.signal?.aborted) rmSync(input.outDir, { recursive: true, force: true });
       if (this.worker && this.busy === 0) this.idleTimer = setTimeout(() => { log("picture worker stopped after being idle"); this.stopWorker(); }, idleMs());
     }
