@@ -27,6 +27,8 @@ test("a gated installed-engine probe is available on the dispatcher host", async
 
 test("duration and out of file range errors use 413 and 422",async()=>{ transcriptionDeps.probe=async()=>({has_audio:true,duration_s:TRANSCRIPTION_MAX_BYTES as any} as any); let response=await request(base()); expect(response.status).toBe(413); transcriptionDeps.probe=async()=>({has_audio:true,duration_s:2} as any); response=await request(base(source,{from_s:1,to_s:4})); expect(response.status).toBe(422); });
 
+test("evicted result reports result_expired",async()=>{ const r=await request(base()); expect(r.status).toBe(200); const {job}=await r.json() as any; (await import("@/speech/transcriptionJobs")).forgetTranscriptionOutput(job); const s=await app.request(`/v1/audio/transcriptions/jobs/${job}`); expect(s.status).toBe(200); const body=await s.json() as any; expect(body.state).toBe("failed"); expect(body.code).toBe("result_expired"); expect(body.error).toBe("The transcript is no longer kept. Send the file again."); expect(body.data).toBeNull(); const missing=await app.request("/v1/audio/transcriptions/jobs/nope"); expect(missing.status).toBe(404); expect(((await missing.json()) as any).error).toContain("Send the file again."); });
+
 // CAPTION-01g
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
