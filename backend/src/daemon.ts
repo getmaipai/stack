@@ -68,6 +68,7 @@ import { sandboxService, startSandboxSweeper } from "@/lib/sandbox";
 import { browserService, startBrowserSweeper } from "@/lib/browserService";
 import { beginStopping } from "@/lib/lifecycle";
 import { startMemoryWatchdog } from "@/lib/memoryWatchdog";
+import { rebuildStaleEnvironments } from "@/lib/components";
 import { startResourceHistory } from "@/lib/resourceHistory";
 import { execFile } from "node:child_process";
 import { existsSync } from "@/lib/fs";
@@ -203,6 +204,8 @@ async function serve(): Promise<void> {
   const stopAttention = startAttention();
   // NOTIFY-01: health changes and feed events become messages for the admin (the admin page inbox, plus any notifier the admin added).
   startNotify({ senders: sharedSenders() });
+  // An update that changed an engine's pinned packages rebuilds it now, not the next time somebody installs it.
+  void rebuildStaleEnvironments();
   // HOME-KEEPER-01: the Home keeper on this computer says when Home is down; the admin hears it from here.
   const stopHomeKeeperWatch = startHomeKeeperWatch();
   // Clips an earlier run left half-made are removed and old results swept; the video worker itself starts on the first clip and exits after ten idle minutes.

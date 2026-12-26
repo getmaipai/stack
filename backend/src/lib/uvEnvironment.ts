@@ -5,7 +5,7 @@
 // (STACK-13b) both build this way; a platform with no requirements
 // file yet cannot build and says so. Every cache and HOME the tools
 // touch lives under data/, and the daemon's own secrets never travel.
-import { existsSync, mkdirSync, renameSync, rmSync, writeFileSync } from "@/lib/fs";
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "@/lib/fs";
 import { join } from "node:path";
 import { ENGINE_READY_MARKER, installedEnginePin } from "@/lib/engineCatalog";
 import { engineBinaryPath, ensureEngine } from "@/lib/engineInstall";
@@ -50,6 +50,16 @@ export function uvEnvironmentReady(spec: Pick<UvEnvironmentSpec, "root" | "proof
     if (manifest?.assetUrl.startsWith("requirements:")) { renameSync(join(spec.root, ENGINE_READY_MARKER), join(spec.root, ENV_READY_MARKER)); return true; }
   }
   return false;
+}
+
+const packageList = (text: string): string => [...text.matchAll(/^([A-Za-z0-9._-]+==[^\s;\\]+)/gm)].map((match) => match[1]!.toLowerCase()).sort().join("\n");
+
+/** Built from a different package list than the Stack now pins (an update changed a version, often for a security fix).
+ * The environment's own copy of the list, written when it was built, is the record; with no copy there is nothing to compare. */
+export function uvEnvironmentStale(spec: Pick<UvEnvironmentSpec, "root" | "requirements">): boolean {
+  const built = join(spec.root, "requirements.txt");
+  if (!spec.requirements || !existsSync(built)) return false;
+  return packageList(readFileSync(built, "utf8")) !== packageList(readFileSync(spec.requirements, "utf8"));
 }
 
 /** onnxruntime's Python wheel (measured on 1.31.0, 2026-12-26) connects to Microsoft's
@@ -125,7 +135,7 @@ export function joinSharedBuild(name: string, start: (signal: AbortSignal) => Pr
  * Progress is by phase (uv, python, packages): uv reports no byte
  * counts a job could show. */
 export function ensureUvEnvironment(spec: UvEnvironmentSpec, onProgress: (phase: string) => void = () => {}, options: { signal?: AbortSignal } = {}): Promise<void> {
-  if (uvEnvironmentReady(spec)) return Promise.resolve();
+  if (uvEnvironmentReady(spec) && !uvEnvironmentStale(spec)) return Promise.resolve();
   return joinSharedBuild(spec.name, (signal) => buildUvEnvironment(spec, onProgress, { signal }), options.signal);
 }
 
@@ -157,6 +167,8 @@ async function buildUvEnvironment(spec: UvEnvironmentSpec, onProgress: (phase: s
   await ensureEngine(uvPin, () => {}, { signal: options.signal, activate: true });
   const uv = engineBinaryPath(uvPin);
   const venv = uvVenvPath(spec.root);
+  // The marker goes first: a build that fails must read as not ready, so the next use builds again.
+  rmSync(join(spec.root, ENV_READY_MARKER), { force: true });
   rmSync(venv, { recursive: true, force: true });
   mkdirSync(spec.root, { recursive: true });
   const resolved = resolveEgress({ purpose: "engine.environment", ...loadForResolve() });

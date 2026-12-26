@@ -37,6 +37,7 @@ import { splashDraftPossible } from "@/lib/splash";
 import { ensureEngine, engineDir, engineToolPath } from "@/lib/engineInstall";
 import { ENGINE_READY_MARKER } from "@/lib/engineCatalog";
 import { FFMPEG_NAME, FFMPEG_TAG, FPCALC_NAME, FPCALC_TAG, MEDIA_COMPONENTS, SHAZAM_SIGNATURE_NAME, SHAZAM_SIGNATURE_VERSION, ffmpegPinFor, fpcalcPinFor, shazamSignatureRequirementsFileFor } from "@/media/pins";
+import { logger } from "@/lib/log";
 import { ensureUvEnvironment, uvEnvironmentReady, uvVenvPath } from "@/lib/uvEnvironment";
 import { loadedRoleForModel, selectedModel } from "@/lib/supervisor";
 import { prepareSplashModel, splashLocalEntry } from "@/lib/splashStore";
@@ -615,6 +616,18 @@ function guardUninstall(unit: UnitDef, requirement: ComponentRequirement): Compo
 /** Every licence notice any part carries (current and future), de-duplicated by id. */
 export function allLicenceNotices(): LicenceNotice[] {
   return dedupe(componentDefs().flatMap((unit) => unit.licenceNotice ? [unit.licenceNotice] : []), (notice) => notice.id);
+}
+
+/** Run once as the daemon starts: an installed environment whose pinned packages changed in this update is rebuilt, one at a time.
+ * `build` does nothing for one that is current; an environment built on first use (lazy) checks the same way at that use. */
+export async function rebuildStaleEnvironments(): Promise<void> {
+  for (const env of new Set(componentDefs().flatMap((unit) => unit.envs))) {
+    try {
+      if (env.ready()) await env.build(() => {}, new AbortController().signal);
+    } catch (error) {
+      logger.appendLine(JSON.stringify({ event: "environment.rebuild_failed", engine: env.name, error: (error as Error).message.slice(0, 200) }));
+    }
+  }
 }
 
 export async function listComponents(hw?: HardwareInfo): Promise<ComponentList> {

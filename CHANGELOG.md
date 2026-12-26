@@ -9,6 +9,9 @@ is published yet. This file tracks what either picks up.
 
 ## [Unreleased]
 
+### Fixed
+- An update that changes an engine's pinned packages now rebuilds that engine when the Stack starts (or at its next use), so security fixes reach computers that already have it.
+
 ### Security
 - Brotli 1.2.1 for the yt-dlp, music and voice-conversion environments, and Pillow 13.0.0 for ComfyUI, LivePortrait and both LTX 2.5 environments. Music and voice conversion no longer install gradio, which neither engine loads, and move to Pillow 13.0.0 too. Image generation moves to mflux 0.25.0 and Pillow 13.0.0; a computer with the old image engine installs the new one.
 
