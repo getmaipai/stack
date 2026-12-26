@@ -146,6 +146,26 @@ test("stop and remove, and an unknown id is a plain not_found", async () => {
   expect((() => { try { service.get("sess-stop01"); } catch (e) { return e as SandboxError; } })()?.code).toBe("not_found");
 });
 
+test("a failed container stop keeps the sandbox running, throws, and the idle sweep does not list it as stopped", async () => {
+  const failing: ContainerRunner = async (args, options) => args[0] === "stop" ? { code: 1, stdout: "", stderr: "busy" } : fake(args, options);
+  const service = new SandboxService(failing, config(), () => now, fakeStream);
+  await service.create({ id: "sess-stopfail1", workspace: work });
+  expect((await service.stop("sess-stopfail1").catch((e) => e)).code).toBe("start_failed");
+  expect(service.list()[0]!.state).toBe("running");
+  now += 61_000;
+  expect(await service.sweepIdle()).toEqual([]);
+});
+
+test("two creates with one id at once: the second is refused as exists and the first machine survives", async () => {
+  const service = make();
+  const [a, b] = await Promise.allSettled([service.create({ id: "sess-race001", workspace: work }), service.create({ id: "sess-race001", workspace: work })]);
+  expect(a.status).toBe("fulfilled");
+  expect(b.status === "rejected" && (b.reason as SandboxError).code).toBe("exists");
+  expect(calls.filter((c) => c[0] === "run").length).toBe(1);
+  expect(machines.get("maipai-sbx-sess-race001")).toBe("running");
+  expect(service.list().length).toBe(1);
+});
+
 test("stop, delete and snapshot routes keep the service's status: a missing container system is 503, not 404 or 500", async () => {
   const down = () => { throw new SandboxError("runtime_unavailable", "The container system is not running. Start it, then try again."); };
   setSandboxServiceForTests({ get: down, stop: async () => down(), remove: async () => down(), snapshot: async () => down(), restore: async () => down() } as never);

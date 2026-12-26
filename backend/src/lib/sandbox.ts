@@ -339,7 +339,15 @@ export class SandboxService {
     ];
   }
 
+  /** Ids being created right now: the entry only exists after several awaits, so a second create with the same id would otherwise discard the first machine. */
+  private creating = new Set<string>();
   async create(request: CreateRequest): Promise<SandboxInfo> {
+    if (this.creating.has(request.id)) throw new SandboxError("exists", "A sandbox with this id is already being created. Wait for it to finish or use another id.");
+    this.creating.add(request.id);
+    try { return await this.createNow(request); } finally { this.creating.delete(request.id); }
+  }
+
+  private async createNow(request: CreateRequest): Promise<SandboxInfo> {
     if (!ID_PATTERN.test(request.id)) throw new SandboxError("invalid_id", "The sandbox id must be 6 to 40 lowercase letters, digits or dashes, starting with a letter or digit.");
     for (const key of Object.keys(request.env ?? {})) if (!ENV_NAME.test(key) || RESERVED_ENV.test(key)) throw new SandboxError("invalid_request", `The variable name ${key.slice(0, 40)} is not allowed. Use capital letters, digits and underscores, and not a name starting with SANDBOX_.`);
     if (this.entries.has(request.id)) throw new SandboxError("exists", "A sandbox with this id already exists. Delete it first or use another id.");
@@ -444,7 +452,11 @@ export class SandboxService {
 
   async stop(id: string): Promise<SandboxInfo> {
     const entry = this.need(id);
-    if (entry.state === "running") { await this.run(["stop", entry.machine]); entry.state = "stopped"; }
+    if (entry.state === "running") {
+      const stopped = await this.run(["stop", entry.machine]);
+      if (stopped.code !== 0) throw new SandboxError("start_failed", `The sandbox did not stop (${tail(stopped.stderr || stopped.stdout) || "no message"}), so it is still running. Try again; if it repeats, check that the container system is running.`);
+      entry.state = "stopped";
+    }
     await this.closeProxy(id);
     return { ...entry };
   }
@@ -653,8 +665,7 @@ export class SandboxService {
     const stopped: string[] = [];
     for (const entry of [...this.entries.values()]) {
       if (entry.state !== "running" || this.now() - Date.parse(entry.last_active_at) < this.config.idleMs) continue;
-      await this.stop(entry.id).catch(() => undefined);
-      stopped.push(entry.id);
+      if (await this.stop(entry.id).then(() => true, () => false)) stopped.push(entry.id);
     }
     return stopped;
   }
