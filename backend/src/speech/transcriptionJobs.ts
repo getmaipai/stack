@@ -35,6 +35,8 @@ export const forgetTranscriptionOutput = (id: string) => { results.delete(id); }
 const remember = <T>(map: Map<string, T>, key: string, value: T) => { map.set(key, value); while (map.size > 200) map.delete(map.keys().next().value as string); };
 export function stashTranscription(token: string, payload: Payload): void { const now = Date.now(); for (const [key, value] of stash) if (now - value.at > 30 * 60_000) stash.delete(key); stash.set(token, { ...payload, at: now }); }
 export function unstashTranscription(token: string): void { stash.delete(token); }
+/** Test hook: whether a payload is still stashed for this token. */
+export function transcriptionStashed(token: string): boolean { return stash.has(token); }
 export function transcriptionMemory(job: Pick<Job, "input">) { const input = job.input as { from_s?: number; to_s?: number; diarize?: boolean } | null; const seconds = input?.from_s !== undefined && input.to_s !== undefined ? input.to_s - input.from_s : TRANSCRIPTION_MAX_SECONDS; const bytes = Math.min(TRANSCRIPTION_PEAK_BYTES, Math.max(2_300_000_000, Math.ceil(2_300_000_000 + seconds * 600_000 + (input?.diarize ? 400_000_000 : 0)))); return { requestedBytes: bytes, measuredPeakBytes: bytes, engine: "sherpa-onnx-parakeet" }; }
 
 type TimedResult = { text: string; tokens?: string[]; timestamps?: number[]; ys_log_probs?: number[]; lang?: string };

@@ -15,9 +15,9 @@ import { sha256OfFile } from "@/lib/fileHash";
 import { mediaDeps } from "@/media/jobs";
 import { resolveReadable } from "@/media/paths";
 import { probeFile } from "@/media/probe";
-import { TRANSCRIPTION_JOB_KIND, TRANSCRIPTION_MAX_BYTES, TRANSCRIPTION_MAX_SECONDS, stashTranscription, transcriptionOutput, transcriptionFailure } from "@/speech/transcriptionJobs";
+import { TRANSCRIPTION_JOB_KIND, TRANSCRIPTION_MAX_BYTES, TRANSCRIPTION_MAX_SECONDS, stashTranscription, unstashTranscription, transcriptionOutput, transcriptionFailure } from "@/speech/transcriptionJobs";
 import { PODCAST_ADS_SOURCE } from "@/lib/jobSource";
-import { getJob, registerJobRunner, submitJob, waitForJob, type Job, type JobProgress } from "@/lib/jobs";
+import { cancelJob, getJob, registerJobRunner, submitJob, waitForJob, type Job, type JobProgress } from "@/lib/jobs";
 import { alignClean } from "../align/align";
 import { featuresFromFile, featuresFromSamples } from "../align/features";
 import { detectFromTranscript } from "../detect/detect";
@@ -109,8 +109,10 @@ function requestPinned(target:URL,address:string,agent:string,signal:AbortSignal
 }
 const ownFetch = async (url: string, agent = "MaiPai-Stack/1", signal: AbortSignal, allowPrivate = false, route: { egress?: string; purpose?: string } = {}): Promise<Uint8Array> => {
   let target = new URL(url);
-  const timeout = AbortSignal.timeout(30_000);
-  const combined = AbortSignal.any([signal, timeout]);
+  // The 30 s limit is for silence (no first byte, or a gap between chunks), not the whole download: a big episode on a slow link may take up to 30 min in total.
+  const idle = new AbortController(); let idleTimer = setTimeout(() => idle.abort(), 30_000);
+  const bump = () => { clearTimeout(idleTimer); idleTimer = setTimeout(() => idle.abort(), 30_000); };
+  const combined = AbortSignal.any([signal, idle.signal]);
   const purpose = route.purpose ?? "media.segments";
   const resolved = resolveEgress({ call: route.egress, purpose, host: target.hostname, ...loadForResolve() });
   const readBody = async (response: { status: number; headers: Headers; body: ReadableStream<Uint8Array> | null }): Promise<Uint8Array> => {
@@ -118,21 +120,23 @@ const ownFetch = async (url: string, agent = "MaiPai-Stack/1", signal: AbortSign
     const len = Number(response.headers.get("content-length") ?? 0); if (len > SEGMENTS_MAX_FETCH_BYTES) throw new Error("The media file exceeds the 250 MB limit.");
     const type = (response.headers.get("content-type") ?? "").split(";")[0]!.toLowerCase(); if (type && !["audio/mpeg","audio/mp4","audio/aac","audio/wav","audio/x-wav","audio/flac","audio/ogg","audio/webm","application/octet-stream","video/mp4","video/webm","video/x-matroska"].includes(type)) throw new Error("The media host returned an unsupported content type. Use an audio or media file URL.");
     const reader = response.body?.getReader(); if (!reader) throw new Error("The media host returned an empty file.");
-    const chunks: Uint8Array[] = []; let size = 0; const deadline = fetchClock() + 30_000;
-    while (true) { if (fetchClock() > deadline) { await reader.cancel(); throw new Error("The media download took too long. Try a smaller or faster source."); } const {done,value} = await reader.read(); if (done) break; size += value.length; if (size > SEGMENTS_MAX_FETCH_BYTES) { await reader.cancel(); throw new Error("The media file exceeds the 250 MB limit."); } chunks.push(value); }
+    const chunks: Uint8Array[] = []; let size = 0; const deadline = fetchClock() + 30 * 60_000;
+    while (true) { if (fetchClock() > deadline) { await reader.cancel(); throw new Error("The media download took too long. Try a smaller or faster source."); } const {done,value} = await reader.read(); bump(); if (done) break; size += value.length; if (size > SEGMENTS_MAX_FETCH_BYTES) { await reader.cancel(); throw new Error("The media file exceeds the 250 MB limit."); } chunks.push(value); }
     const out = new Uint8Array(size); let offset = 0; for (const chunk of chunks) { out.set(chunk, offset); offset += chunk.length; } return out;
   };
+  try {
   if (resolved.route !== "direct") {
     const response = await egressFetch(purpose, url, { ...(route.egress === undefined ? {} : { egress: route.egress }), signal: combined, headers: { "user-agent": agent || "MaiPai-Stack/1" } });
-    return readBody(response);
+    return await readBody(response);
   }
   for (let n = 0; n <= 5; n++) {
     const addresses=await assertPublicTarget(target,allowPrivate);
     const response = await pinnedRequest(target,addresses[0]!.address,agent||"MaiPai-Stack/1",combined);
     if ([301,302,303,307,308].includes(response.status)) { if (n === 5) throw new Error("The media link redirected too many times."); const location = response.headers.get("location"); if (!location) throw new Error("The media link returned an invalid redirect."); target = new URL(location, target); continue; }
-    return readBody(response);
+    return await readBody(response);
   }
   throw new Error("The media link could not be fetched.");
+  } finally { clearTimeout(idleTimer); }
 };
 export const FEED_MAX_BYTES = 5 * 1024 * 1024;
 /** STACK-WATCH-01: fetches a podcast feed (text) under the same rules as the media fetch: every hop resolves to a public address that is pinned for the connection, no user info, standard ports, at most five redirects, a 30 s limit. The reply must be text or XML and at most 5 MB. */
@@ -215,10 +219,12 @@ export const segmentDeps: SegmentDeps = {
   transcribe: async (path, bytes, signal, progress) => {
     const token = crypto.randomUUID(); stashTranscription(token, { source: bytes });
     const submitted = submitJob({ caller: "dev", source: PODCAST_ADS_SOURCE, kind: TRANSCRIPTION_JOB_KIND, role: "stt", input: { token } });
-    if ("refused" in submitted) throw new Error(submitted.reason);
+    if ("refused" in submitted) { unstashTranscription(token); throw new Error(submitted.reason); }
+    const subId = submitted.job.id, onAbort = () => { cancelJob(subId); }; signal.addEventListener("abort", onAbort, { once: true }); if (signal.aborted) onAbort();
     // The listening step reports its own percent: relay it so a person (and a watch) sees the step move instead of a bar that never fills.
     const relay = setInterval(() => { const sub = getJob(submitted.job.id); if (sub && sub.state === "running") progress({ status: "transcribing audio", percent: listenPercent(sub.percent) }); }, 1000);
-    const settled = await waitForJob(submitted.job.id, 30 * 60_000).finally(() => clearInterval(relay));
+    let settled: Job | null = null;
+    try { settled = await waitForJob(subId, 30 * 60_000); } finally { clearInterval(relay); signal.removeEventListener("abort", onAbort); if (settled?.state !== "done") { cancelJob(subId); unstashTranscription(token); } }
     if (!settled || settled.state !== "done") throw new Error(transcriptionFailure(submitted.job.id)?.message ?? settled?.reason ?? "STT transcription did not finish.");
     progress({ status: "transcription complete" }); return transcriptionOutput(settled.id);
   },

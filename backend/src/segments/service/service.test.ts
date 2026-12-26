@@ -6,9 +6,11 @@ import { dataDir } from "@/lib/paths";
 import { db } from "@/db";
 import { mediaSegments, learnedBumpers } from "@/db/schema";
 import { eq } from "drizzle-orm";
-import { listenPercent, setSegmentDepsForTests, resetSegmentDepsForTests, runSegmentsForTests, runSegmentsSingleFlightForTests, SEGMENTS_PIPELINE_VERSION, SEGMENTS_MAX_FETCH_BYTES, SEGMENTS_STORE_CAP_BYTES, correctSegment, getSegments, fetchSegmentBytesForTests, setSegmentNetworkForTests, pinnedLookup, chatReplyText, requestPinnedForTests, validateSegmentPathForTests, segmentStoredFileNameForTests, segmentMediaStoreDirForTests, enforceSegmentStoreCapForTests } from "./service";
+import { segmentDeps, listenPercent, setSegmentDepsForTests, resetSegmentDepsForTests, runSegmentsForTests, runSegmentsSingleFlightForTests, SEGMENTS_PIPELINE_VERSION, SEGMENTS_MAX_FETCH_BYTES, SEGMENTS_STORE_CAP_BYTES, correctSegment, getSegments, fetchSegmentBytesForTests, setSegmentNetworkForTests, pinnedLookup, chatReplyText, requestPinnedForTests, validateSegmentPathForTests, segmentStoredFileNameForTests, segmentMediaStoreDirForTests, enforceSegmentStoreCapForTests } from "./service";
 import { setRoots, __resetRootsForTests } from "@/media/paths";
 import type { Job } from "@/lib/jobs";
+import { registerJobRunner, getJob } from "@/lib/jobs";
+import { TRANSCRIPTION_JOB_KIND, registerTranscriptionJobs, transcriptionStashed } from "@/speech/transcriptionJobs";
 import { setMediaDepsForTests, resetMediaDepsForTests } from "@/media/jobs";
 
 beforeAll(async()=>{ await import("@/app"); });
@@ -34,6 +36,17 @@ describe("media.segments service wiring",()=>{
   it("rejects unsafe address spellings, userinfo, schemes and ports",async()=>{for(const url of ["http://2130706433/a","http://0x7f000001/a","http://0177.0.0.1/a","http://[::ffff:127.0.0.1]/a","http://[fe80::1]/a","http://user:pass@example.test/a","file:///tmp/a","http://example.test:8080/a"]){await expect(fetchSegmentBytesForTests(url)).rejects.toThrow();}});
   it("rejects unsupported content types and enforces streamed byte limits",async()=>{setSegmentNetworkForTests({resolve:async()=>[{address:"8.8.8.8",family:4}],request:async()=>({status:200,headers:new Headers({"content-type":"text/html"}),body:new Response("x").body})});await expect(fetchSegmentBytesForTests("http://media.example/a")).rejects.toThrow(/content type/);setSegmentNetworkForTests({request:async()=>({status:200,headers:new Headers({"content-type":"audio/mpeg"}),body:new ReadableStream({start(c){c.enqueue(new Uint8Array(SEGMENTS_MAX_FETCH_BYTES));c.enqueue(new Uint8Array([1]));c.close();}})})});await expect(fetchSegmentBytesForTests("http://media.example/a")).rejects.toThrow(/250 MB/);});
   it("enforces the fetch time cap, media store cap and hash-only filenames",async()=>{let cancelled=false;let t=10;setSegmentNetworkForTests({resolve:async()=>[{address:"8.8.8.8",family:4}],now:()=>t,request:async()=>({status:200,headers:new Headers({"content-type":"audio/mpeg"}),body:new ReadableStream({async pull(c){t+=31_000;c.enqueue(new Uint8Array([1]));},cancel(){cancelled=true;}})})});await expect(fetchSegmentBytesForTests("http://media.example/a")).rejects.toThrow(/too long/);expect(cancelled).toBe(true);expect(segmentStoredFileNameForTests("a".repeat(64))).toEndWith(`${"a".repeat(64)}.audio`);expect(()=>segmentStoredFileNameForTests("../../escape")).toThrow();const dir=segmentMediaStoreDirForTests();writeFileSync(join(dir,"cap-fixture"),"x");expect(()=>enforceSegmentStoreCapForTests(SEGMENTS_STORE_CAP_BYTES+1)).toThrow(/cache is full/);});
+  it("lets a slow download finish when every gap between chunks is under 30 s",async()=>{let t=10,n=0;setSegmentNetworkForTests({resolve:async()=>[{address:"8.8.8.8",family:4}],now:()=>t,request:async()=>({status:200,headers:new Headers({"content-type":"audio/mpeg"}),body:new ReadableStream({pull(c){t+=20_000;if(++n>5){c.close();return;}c.enqueue(new Uint8Array([n]));}})})});const bytes=await fetchSegmentBytesForTests("http://media.example/a");expect([...bytes]).toEqual([1,2,3,4,5]);});
+  it("cancels its STT sub-job and drops the stashed audio when the caller aborts",async()=>{
+    let sub:Job|null=null;registerJobRunner(TRANSCRIPTION_JOB_KIND,async(j,sig)=>{sub=j;await new Promise<void>(r=>sig.addEventListener("abort",()=>r(),{once:true}));});
+    try{
+      const ctrl=new AbortController();const p=segmentDeps.transcribe("x.mp3",new Uint8Array([1]),ctrl.signal,()=>{});const settled=p.then(()=>null,e=>e as Error);
+      for(let i=0;i<100&&!sub;i++)await new Promise(r=>setTimeout(r,20));
+      const id=(sub as Job|null)!.id,token=((sub as Job|null)!.input as {token:string}).token;expect(transcriptionStashed(token)).toBe(true);
+      ctrl.abort();const err=await settled;expect(err).toBeInstanceOf(Error);
+      expect(getJob(id)!.state).toBe("cancelled");expect(transcriptionStashed(token)).toBe(false);
+    }finally{registerTranscriptionJobs();}
+  });
   it("fetches with injected stand-ins, persists by hash and returns the cached record",async()=>{
     const dir=join(dataDir,"segments-fixture");mkdirSync(dir,{recursive:true});const bytes=new Uint8Array(Buffer.from("fixture bytes"));let fetches=0,transcribes=0;
     setSegmentDepsForTests({fetch:async()=>{fetches++;return bytes;},probe:async()=>({duration_s:100,has_audio:true} as never),transcribe:async()=>{transcribes++;return {language:"en",segments:[{start:10,end:20,text:"hello",words:[]}],vocabulary_applied:false};},detect:async()=>[],chat:async()=>"[]"});
