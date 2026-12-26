@@ -3,6 +3,7 @@
 // close, log. Everything outside this file is injected (clock, senders, settings, health), so tests run with a
 // fake clock and fake senders and never sleep. Time moves only through `tick()`, which the real start calls on an
 // interval. The admin page inbox (the bell) is written at once; quiet hours and the digest hold pings only.
+import { createHash } from "node:crypto";
 import type { StackNotificationCatalogEntry } from "@maipai/spec/stack/ts/stack-notification-catalog-entry.js";
 import type { StackNotifier } from "@maipai/spec/stack/ts/stack-notifier.js";
 import { subscribe } from "@/lib/events";
@@ -16,7 +17,7 @@ type Entry = StackNotificationCatalogEntry;
 type Level = Entry["level"];
 type Fix = NonNullable<Parameters<typeof store.addInbox>[0]["fix"]>;
 
-export interface Message { title: string; text: string; kind: "open" | "resolved" | "flap" | "digest" | "more" }
+export interface Message { title: string; text: string; kind: "open" | "resolved" | "flap" | "digest" | "more"; /** Stable across retries of one message; senders that need an id use it. */ id?: string }
 export type SendResult = { ok: true } | { ok: false; code: string; why: string };
 export interface Sender { kind: StackNotifier["kind"]; send(notifier: StackNotifier, message: Message): Promise<SendResult> }
 
@@ -124,6 +125,7 @@ function senderFor(kind: StackNotifier["kind"]): Sender | undefined {
 /** One message to one notifier, honouring the hourly cap. Failures queue a retry. */
 async function sendNow(notifier: StackNotifier, lv: Live, message: Message, attempt: number): Promise<void> {
   const now = d().now();
+  if (message.id === undefined) message = { ...message, id: `msg_${now.toString(36)}${createHash("sha1").update(lv.key).digest("hex").slice(0, 6)}` };
   if (attempt === 0) {
     const times = (sentTimes.get(notifier.id) ?? []).filter((at) => now - at < FLAP_WINDOW_MS);
     sentTimes.set(notifier.id, times);

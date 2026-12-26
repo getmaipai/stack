@@ -118,7 +118,7 @@ export function makeSenders(options: SenderOptions = {}): Sender[] {
       const config = notifier.config as { url: string };
       const url = new URL(config.url);
       if (linkLocal(url)) return fail("link_local", "That address is link-local (169.254.x.x or fe80::), which a notifier may not send to. Use a normal address.");
-      const body = JSON.stringify({ id: `msg_${now().getTime().toString(36)}`, level: message.kind === "open" ? "alert" : "info", title: message.title, text: message.text, host: notifier.short_messages ? undefined : stackName(), at: now().toISOString() });
+      const body = JSON.stringify({ id: message.id ?? `msg_${now().getTime().toString(36)}`, level: message.kind === "open" ? "alert" : "info", title: message.title, text: message.text, host: notifier.short_messages ? undefined : stackName(), at: now().toISOString() });
       const headers: Record<string, string> = { "Content-Type": "application/json" };
       const secret = secretOf(notifier);
       if (secret !== null) headers["X-Stack-Signature"] = signBody(secret, body);

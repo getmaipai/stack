@@ -130,3 +130,15 @@ test("a routed notifier reaches the door under its own purpose and shows the doo
   expect((result as { why: string }).why).not.toBe("The network route no-such-route is down. Fix it on the Network page or send direct.");
   expect(direct.calls.length).toBe(0);
 });
+
+test("webhook: retry keeps the message id", async () => {
+  const r = recorder();
+  const n = notifier({ kind: "webhook", config: { url: "https://example.com/h" } });
+  const m: Message = { ...msg, id: "msg_fixed1" };
+  let t = 0;
+  const s = sender("webhook", { fetchImpl: r.fetchImpl, secretOf: () => null, now: () => new Date(Date.UTC(2026, 11, 1) + (t += 60_000)) });
+  await s.send(n, m);
+  await s.send(n, m);
+  const ids = r.calls.map((c) => (JSON.parse(c.init.body) as { id: string }).id);
+  expect(ids).toEqual(["msg_fixed1", "msg_fixed1"]);
+});
