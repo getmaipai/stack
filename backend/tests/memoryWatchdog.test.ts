@@ -883,6 +883,22 @@ test("unaccounted Stack memory unloads once after two minutes and resolves below
   await dog.tick(); expect(listHealth().map((item) => item.code)).not.toContain("memory-unaccounted");
 });
 
+test("a failed idle unload on unaccounted memory is recorded, not left as an unhandled rejection", async () => {
+  __setGovernorTuningForTestsOnly({ totalMemoryBytes: TOTAL, freeMemoryBytes: 80 * GB, tier: "p128" });
+  await admit({ id: "chat", kind: "resident", class: "reserved", measuredPeakBytes: 6 * GB, requestedBytes: 6 * GB });
+  const sampler = fakeSampler([row({ pid: 500, ppid: 1, rssBytes: 6 * GB }), row({ pid: 620, ppid: 500, ageSeconds: 120, rssBytes: 12 * GB })]);
+  const actions = fakeActions(); let clock = 1_000_000;
+  actions.unloadIdleWorkers = async () => { throw new Error("stop failed"); };
+  const unhandled: unknown[] = [], onUnhandled = (reason: unknown) => { unhandled.push(reason); };
+  process.on("unhandledRejection", onUnhandled);
+  try {
+    const dog = new MemoryWatchdog({ sampler, actions, now: () => clock, ownPid: 500, kill: () => {}, commandOf: () => null });
+    await dog.tick(); clock += 120_000; await dog.tick(); await Bun.sleep(5);
+    expect(unhandled).toEqual([]);
+    expect(dog.report().recent_actions.map((action) => action.action)).toContain("unload-idle-failed");
+  } finally { process.off("unhandledRejection", onUnhandled); }
+});
+
 test("chat filling the Metal budget it was launched with is not unaccounted memory", async () => {
   __setGovernorTuningForTestsOnly({ totalMemoryBytes: TOTAL, freeMemoryBytes: 80 * GB, tier: "p128" });
   await admit({ id: "chat", kind: "resident", class: "reserved", measuredPeakBytes: 27 * GB, requestedBytes: 27 * GB });

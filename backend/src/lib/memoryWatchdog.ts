@@ -848,7 +848,7 @@ export class MemoryWatchdog {
       this.unaccountedSince ??= now;
       if (!this.unaccountedRaised && now - this.unaccountedSince >= 2 * 60_000) {
         this.unaccountedRaised = true;
-        void this.actions.unloadIdleWorkers();
+        void this.actions.unloadIdleWorkers().catch((error: unknown) => this.record(this.ladder.level, "unload-idle-failed", error instanceof Error ? error.message : String(error)));
         logger.appendLine(JSON.stringify({ event: "memory.unaccounted", bytes, unregistered_count: report.stack.unregistered.count, unregistered_bytes: report.stack.unregistered.bytes, largest_unregistered: biggest ?? null }));
         raise({ code: "memory-unaccounted", severity: "warning", title: "MaiPai is using more memory than its models account for", text: `${gb(bytes)} GB is unaccounted for, with ${report.stack.unregistered.count} unregistered helper processes. Idle helpers were unloaded.`, cause: grown ? `${grown.id} is using ${gb(grown.over)} GB more than the ${grown.id} engine was admitted for, which is most of the unaccounted memory.` : biggest ? `The Stack process tree uses more memory than loaded models account for. The largest process the Stack did not start itself is ${biggest.name} (pid ${biggest.pid}, ${gb(biggest.bytes)} GB).` : "The Stack process tree uses more memory than loaded models account for. No single unregistered process stands out: the loaded engines themselves grew past their measured peaks.", fix: { label: "Restart engine", action: "restart_engine" } });
       }
