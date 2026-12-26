@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { partText, partTitle } from "./Disks";
+import { driveListNotice, partText, partTitle } from "./Disks";
 
 test("an unreadable slice says size unknown, never zero", () => {
   expect(partText({ kind: "app_backups", label: "Home backups", bytes: null, status: "not_readable" })).toBe("Home backups: size unknown, not readable");
@@ -20,4 +20,9 @@ test("a measured slice rounds as usual and has no caveat", () => {
 });
 test("an unreadable slice with no number keeps its words and explains itself in the tooltip", () => {
   expect(partTitle({ kind: "app_backups", label: "x", bytes: null, status: "not_readable" })).toBe("The Stack's user cannot read this folder.");
+});
+test("a drive list that never loads says so and what to do, instead of loading forever", () => {
+  expect(driveListNotice(null, true)).toBe("The drive list is not available: the Stack did not answer. Reload the page, or sign in again if your session ended.");
+  expect(driveListNotice(null, false)).toBeNull();
+  expect(driveListNotice([], true)).toBeNull();
 });

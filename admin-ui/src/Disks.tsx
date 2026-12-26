@@ -63,15 +63,23 @@ export function DiskBars({ drives }: { drives: Drive[] }) {
   );
 }
 
+/** What to show when the first read failed: a list read earlier stays on screen, so a later failed refresh says nothing. */
+export function driveListNotice(drives: unknown[] | null, failed: boolean): string | null {
+  return !drives && failed ? "The drive list is not available: the Stack did not answer. Reload the page, or sign in again if your session ended." : null;
+}
+
 export function Disks() {
   const [drives, setDrives] = useState<Drive[] | null>(null);
+  const [failed, setFailed] = useState(false);
   useEffect(() => {
     let live = true;
-    const read = () => api.storageQuick().then((r) => { if (live) setDrives(r.drives); }).catch(() => undefined);
+    const read = () => api.storageQuick().then((r) => { if (live) { setDrives(r.drives); setFailed(false); } }).catch(() => { if (live) setFailed(true); });
     void read();
     const timer = setInterval(read, 30000);
     return () => { live = false; clearInterval(timer); };
   }, []);
+  const notice = driveListNotice(drives, failed);
+  if (notice) return <p role="alert" className="text-sm text-muted-foreground">{notice}</p>;
   if (!drives) return <Skeleton className="h-24 rounded-xl" />;
   return <DiskBars drives={drives} />;
 }
