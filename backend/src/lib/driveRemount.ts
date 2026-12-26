@@ -26,11 +26,20 @@ export interface RemountDeps {
 const RETRY_MS = 60_000;
 const lastTry = new Map<string, number>();
 
-async function sh(command: string[], stdin?: string): Promise<string> {
-  const child = Bun.spawn(command, { stdin: stdin === undefined ? "ignore" : new TextEncoder().encode(stdin), stdout: "pipe", stderr: "ignore" });
-  const out = await new Response(child.stdout).text();
-  await child.exited;
-  return out;
+const COMMAND_TIMEOUT_MS = 15_000;
+export interface RunChild { stdout: ReadableStream | null; exited: Promise<unknown>; kill: () => void }
+export interface RunOptions { timeoutMs?: number; spawn?: (command: string[], stdin: Uint8Array | "ignore") => RunChild }
+
+/** Runs one command and returns its output; a command still running after the timeout (a hung diskutil) is killed and gives what it printed so far. */
+export async function sh(command: string[], stdin?: string, options: RunOptions = {}): Promise<string> {
+  const spawn = options.spawn ?? ((cmd, input) => Bun.spawn(cmd, { stdin: input, stdout: "pipe", stderr: "ignore" }) as unknown as RunChild);
+  const child = spawn(command, stdin === undefined ? "ignore" : new TextEncoder().encode(stdin));
+  const timer = setTimeout(() => { try { child.kill(); } catch { /* already gone */ } }, options.timeoutMs ?? COMMAND_TIMEOUT_MS);
+  try {
+    const out = child.stdout ? await new Response(child.stdout).text() : "";
+    await child.exited;
+    return out;
+  } finally { clearTimeout(timer); }
 }
 
 /** Walks `diskutil list -plist` (as JSON): any node with a DeviceIdentifier and VolumeName but no MountPoint is attached and unmounted. */

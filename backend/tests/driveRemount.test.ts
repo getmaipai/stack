@@ -43,3 +43,13 @@ test("syncDriveHealth is exported and the Repair code prefix is stable", async (
   expect(typeof mod.syncDriveHealth).toBe("function");
   expect(typeof mod.repairDrive).toBe("function");
 });
+
+test("hung diskutil is killed", async () => {
+  const { sh } = await import("@/lib/driveRemount");
+  let killed = false, close: () => void = () => {};
+  const stdout = new ReadableStream({ start(c) { close = () => c.close(); } });
+  const exited = new Promise<void>((resolve) => { const t = setInterval(() => { if (killed) { clearInterval(t); close(); resolve(); } }, 2); });
+  const out = await sh(["diskutil", "list"], undefined, { timeoutMs: 20, spawn: () => ({ stdout, exited, kill: () => { killed = true; } }) });
+  expect(killed).toBe(true);
+  expect(out).toBe("");
+});
