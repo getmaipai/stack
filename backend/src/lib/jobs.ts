@@ -253,6 +253,7 @@ const jobCallers = new Map<string, AdmissionCaller>();
 /** The app that asked for each job (ACTIVITY-02), kept beside the job so the shared job shape does not change; dropped with the job when it is pruned. */
 const jobSources = new Map<string, string>();
 export function jobSource(id: string): string | null { return jobSources.get(id) ?? null; }
+export function __hasJobCallerForTests(id: string): boolean { return jobCallers.has(id); }
 const callerOf = (jobId: string): AdmissionCaller => jobCallers.get(jobId) ?? "household";
 const runnerCaller = new AsyncLocalStorage<AdmissionCaller>();
 /** The caller of the job whose runner is executing now, so a governor request a runner makes itself (the cutout and mask workers) carries the same tag. Household outside any job. */
@@ -554,6 +555,7 @@ export function cancelJob(id: string): Job | null {
   controllers.get(id)?.abort();
   controllers.delete(id);
   pausedJobs.delete(id);
+  jobCallers.delete(id);
   const cancelled = touch(job, { state: "cancelled", status: "cancelled", reason: "Cancelled by Home.", position: null });
   // A running lane job frees its lane now; its runner may take a moment to stop its process, and the next job does not wait for that.
   laneSettles.get(id)?.();
@@ -590,6 +592,7 @@ export function cancelGeneratorsForMemory(scope: "queued" | "running", reason: s
     controllers.get(id)?.abort();
     controllers.delete(id);
     pausedJobs.delete(id);
+    jobCallers.delete(id);
     const maxOwner = (job.input as { tier?: string } | null)?.tier === "max";
     if (scope === "running" && maxOwner) touch(job, { state: "failed", status: STOPPED_FOR_MEMORY_MAX, reason: "Stopped: this computer got too busy. It can start again in a little while.", position: null });
     else touch(job, { state: "cancelled", status, reason, position: null });

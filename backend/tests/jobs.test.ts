@@ -2,7 +2,7 @@ import { afterEach, beforeEach, expect, test } from "bun:test";
 import { app } from "@/app";
 import { logger } from "@/lib/log";
 import { __resetEventsForTests, eventsAfter } from "@/lib/events";
-import { __resetJobsForTests, __setAdmissionForTests, __setAdmissionTimeoutForTests, __setAdmissionWaitForTests, __setJobQueueTimingForTests, cancelJob, createJob, finishJob, getJob, jobSignal, registerJobRunner, submitJob, updateJob, waitForJob } from "@/lib/jobs";
+import { __hasJobCallerForTests, __resetJobsForTests, __setAdmissionForTests, __setAdmissionTimeoutForTests, __setAdmissionWaitForTests, __setJobQueueTimingForTests, cancelJob, createJob, finishJob, getJob, jobSignal, registerJobRunner, submitJob, updateJob, waitForJob } from "@/lib/jobs";
 import { heavyGate } from "@/lib/heavyGate";
 import { __resetGovernorForTests, __setGovernorTuningForTestsOnly, admit, release, __setReclaimStepForTests, type GovernorHandle } from "@/lib/governor";
 import { __resetMemoryStateForTests, memoryLevel, setMemoryLevel } from "@/lib/memoryState";
@@ -176,6 +176,18 @@ test("cancel aborts a running job and a cancelled job stays cancelled", async ()
   expect(cancelJob(result.job.id)?.state).toBe("cancelled");
   await new Promise((resolve) => setTimeout(resolve, 5));
   expect(getJob(result.job.id)?.state).toBe("cancelled");
+});
+
+test("cancelled job leaves no caller entry", async () => {
+  const hold = Promise.withResolvers<void>();
+  registerJobRunner("t.caller", async () => { await hold.promise; return {}; }, { lane: { name: "caller-lane", cap: 4 } });
+  const first = submitJob({ kind: "t.caller", caller: "dev" });
+  const second = submitJob({ kind: "t.caller", caller: "dev" });
+  if ("refused" in first || "refused" in second) throw new Error("expected jobs");
+  expect(__hasJobCallerForTests(second.job.id)).toBe(true);
+  expect(cancelJob(second.job.id)?.state).toBe("cancelled");
+  expect(__hasJobCallerForTests(second.job.id)).toBe(false);
+  hold.resolve();
 });
 
 test("a download job created by another module reports bytes and finishes", () => {
