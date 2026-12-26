@@ -4,10 +4,12 @@ import { join } from "node:path";
 import { app } from "@/app";
 import { clearModelsForTests } from "@/lib/modelStore";
 import { getJob, waitForJob } from "@/lib/jobs";
+import { __resetGovernorForTests, __setGovernorTuningForTestsOnly } from "@/lib/governor";
+import { heavyGate } from "@/lib/heavyGate";
 import { resetSupervisorForTests, setSupervisorFactoryForTests, scriptedProcess } from "@/lib/supervisor";
 import { __resetSettingsForTests } from "@/settings";
 import { __setVoiceConversionForTests } from "@/speech/voiceConversion";
-import { __realTrainingRunForTests, __setVoiceTrainingForTests, deleteConverter, trainingFailure, trainingOptions, type TrainingDeps } from "@/speech/voiceTraining";
+import { __realTrainingRunForTests, __setVoiceTrainingForTests, deleteConverter, registerVoiceTrainingJobs, trainingFailure, trainingOptions, type TrainingDeps } from "@/speech/voiceTraining";
 import { deleteDataset, VOICE_DATASETS_DIR } from "@/speech/clipPrep";
 
 const DATASET = "ds-cccccccccccccccc";
@@ -27,8 +29,9 @@ const fakeTraining = (seen: { options?: unknown }): TrainingDeps => ({
     return { checkpoints: [{ epoch: 20, file: a }, { epoch: 40, file: b }], index };
   },
 });
-beforeEach(() => { clearModelsForTests(); __resetSettingsForTests(); setSupervisorFactoryForTests(async (role) => scriptedProcess(role)); __setVoiceConversionForTests({ installed: () => true, convert: async (audio) => audio }); seedDataset(); });
-afterEach(() => { __setVoiceTrainingForTests(null); __setVoiceConversionForTests(null); setSupervisorFactoryForTests(null); resetSupervisorForTests(); clearModelsForTests(); __resetSettingsForTests(); deleteDataset(DATASET); });
+// Other test files leave state behind when they run first: a job reset drops this runner, a speech test leaves a request counted as in flight (its audio stream is never read, so every job stays queued), and the governor keeps the last memory picture.
+beforeEach(() => { heavyGate.reset(); registerVoiceTrainingJobs(); __resetGovernorForTests(); __setGovernorTuningForTestsOnly({ totalMemoryBytes: 64 * 1024 ** 3, freeMemoryBytes: 48 * 1024 ** 3, tier: "p64" }); clearModelsForTests(); __resetSettingsForTests(); setSupervisorFactoryForTests(async (role) => scriptedProcess(role)); __setVoiceConversionForTests({ installed: () => true, convert: async (audio) => audio }); seedDataset(); });
+afterEach(() => { __resetGovernorForTests(); __setVoiceTrainingForTests(null); __setVoiceConversionForTests(null); setSupervisorFactoryForTests(null); resetSupervisorForTests(); clearModelsForTests(); __resetSettingsForTests(); deleteDataset(DATASET); });
 
 test("training settings have defaults and are read from the settings, not from code", () => {
   expect(trainingOptions({})).toMatchObject({ epochs: 100, saveEvery: 20, batchSize: 4, maxHours: 6 });
