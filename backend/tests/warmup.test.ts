@@ -62,3 +62,26 @@ test("a warm-up loads each installed role in order, primes it, and the idle unlo
   expect(warmedRoles().sort()).toEqual(["chat", "embed"]);
 });
 
+
+test("a warm-up asked for in the last microtasks of a run is not dropped", async () => {
+  const { logger } = await import("@/lib/log");
+  const real = logger.appendLine.bind(logger);
+  try {
+    for (let depth = 1; depth <= 8; depth++) {
+      __resetWarmupForTests();
+      let armed = true;
+      logger.appendLine = (line: string) => {
+        real(line);
+        if (!armed) return;
+        armed = false;
+        let fire: () => void = () => { void warmUp("late"); };
+        for (let i = 1; i < depth; i++) { const inner = fire; fire = () => queueMicrotask(inner); }
+        queueMicrotask(fire);
+      };
+      await warmUp("first");
+      for (let i = 0; i < 20; i++) await Promise.resolve();
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      expect({ depth, trigger: warmupStatus().trigger }).toEqual({ depth, trigger: "late" });
+    }
+  } finally { logger.appendLine = real; }
+});

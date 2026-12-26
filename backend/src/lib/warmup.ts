@@ -146,11 +146,12 @@ export function warmUp(trigger = "request"): Promise<WarmupStatus> {
   // A trigger during a run (a second model finished installing) reruns
   // once at the end, so the candidates are read again.
   if (running) { rerun = trigger; return running; }
-  running = (async () => {
+  const mine: Promise<WarmupStatus> = running = (async () => {
     let result = await run(trigger);
     while (rerun) { const next = rerun; rerun = null; result = await run(next); }
+    running = null; // cleared in the same turn as the loop check, so a call right after starts its own run
     return result;
-  })().finally(() => { running = null; });
+  })().finally(() => { if (running === mine) running = null; });
   return running;
 }
 
