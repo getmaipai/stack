@@ -22,9 +22,11 @@ audioEnhanceRoutes.openapi(route, async (c) => {
   else bytes = new Uint8Array(await c.req.arrayBuffer());
   if (!bytes.length || bytes.length > 20 * 1024 * 1024) return c.json({ error: "Send a WAV clip no larger than 20 MB." }, bytes.length ? 413 : 400);
   if (String.fromCharCode(...bytes.slice(0, 4)) !== "RIFF" || String.fromCharCode(...bytes.slice(8, 12)) !== "WAVE") return c.json({ error: "The audio is not a WAV file. Send a PCM WAV clip." }, 400);
+  if (bytes.length < 44) return c.json({ error: "The WAV clip is too short to hold any audio. Send a whole PCM WAV clip." }, 400);
   const sampleRate = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength).getUint32(24, true);
   const byteRate = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength).getUint32(28, true);
-  if (!sampleRate || !byteRate || (bytes.length - 44) / byteRate > 60) return c.json({ error: "The WAV clip is longer than 60 seconds. Trim it and try again." }, 413);
+  if (!sampleRate || !byteRate) return c.json({ error: "The WAV header is damaged: it gives no sample rate. Export the clip again as PCM WAV and try again." }, 400);
+  if ((bytes.length - 44) / byteRate > 60) return c.json({ error: "The WAV clip is longer than 60 seconds. Trim it and try again." }, 413);
   const model = getModel(STACK_DEREVERB_MODEL_ID);
   if (!model?.modelPath || !model.verifiedAt || !existsSync(join(model.modelPath, "model_fp16.safetensors"))) return c.json({ error: "Speech enhancement is not installed. Install MossFormer2 SE from Home's Engines page, then try again.", code: "not_installed" }, 503);
   const status = getGovernorStatus();
