@@ -45,13 +45,13 @@ export function ensureChatEngineAssets(): Promise<void> {
 
 async function run(): Promise<void> {
   const requested = requestedChatEngine(settingValues()[CHAT_ENGINE_SETTING], currentMachineTier());
-  if (requested !== "omlx") return;
+  if (requested !== "omlx") { resolveHealth(CHAT_ASSETS_CODE); return; }
   const supported = omlxSupportedHere();
   if (!supported.ok) return;
   // A fresh install carries the environment through the install plan; this is the upgrade path, so a Mac with no chat model yet waits for the plan.
   if (!chatInstalled() && !mlxModelOnDisk()) return;
   const wantEnvironment = !omlxInstalled();
-  if (!wantEnvironment) { await switchWhenReady(); return; }
+  if (!wantEnvironment) { resolveHealth(CHAT_ASSETS_CODE); await switchWhenReady(); return; }
   const free = (await detectHardware()).freeDiskBytes ?? null;
   const need = 2 * 1024 ** 3 + DISK_MARGIN_BYTES;
   if (free !== null && free < need) {

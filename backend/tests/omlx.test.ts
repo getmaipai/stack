@@ -12,14 +12,14 @@ import { COUNT_TAG, OmlxEngineClient, offeredToolNames, repairToolCalls, repairT
 import { newLaunchKey, omlxCacheDir, omlxCommand, omlxEnv, omlxModelsDir, omlxRequirementsFileFor, omlxRoot, omlxSupportedHere, OMLX_NAME, OMLX_VERSION, prepareModelFolder, resetState } from "@/chat/omlx";
 import { CHAT_ENGINES, MANAGED_RUNTIMES } from "@/lib/engineCatalog";
 import { chatEngineFailure, clearChatEngineFailures, markChatEngineFailed, requestedChatEngine, resolveChatEngine, tierDefaultChatEngine } from "@/lib/chatEngines";
-import { __resetHealthForTests, list as listHealth } from "@/lib/health";
+import { __resetHealthForTests, list as listHealth, raise as raiseHealth } from "@/lib/health";
 import { clearModelsForTests, upsertModel } from "@/lib/modelStore";
 import { STACK_CHAT_8B_MODEL as STACK_CHAT_GGUF_MODEL } from "@/lib/modelCatalog";
 
 /** A stand-in MLX chat record: the Stack pins no MLX chat model by default, so the oMLX path is exercised on whichever one an admin installed. */
 const MLX_FIXTURE = { id: "fixture-mlx-chat", launch: { chatTemplateKwargs: { reasoning_strength: "low" }, readsPictures: true }, sampling: { temperature: 1.0, top_p: 0.95, top_k: 64, source: "fixture" } };
 import { activeChatChoice, chatEngine, engineInstalledFor, launchPlan, resetSupervisorForTests, scriptedProcess, selectedModel, setMachineTier, setSupervisorFactoryForTests, startChatWithFallbackForTests, EngineUnavailableError } from "@/lib/supervisor";
-import { ensureChatEngineAssets } from "@/lib/chatEngineAssets";
+import { CHAT_ASSETS_CODE, ensureChatEngineAssets } from "@/lib/chatEngineAssets";
 import { __resetJobsForTests, listJobs } from "@/lib/jobs";
 import { ENV_READY_MARKER } from "@/lib/uvEnvironment";
 import { __resetSettingsForTests, applyPendingSettings, readSettings, updateSettings } from "@/settings";
@@ -147,6 +147,15 @@ test.skipIf(!APPLE_SILICON)("under auto (and llama-server) nothing of oMLX is bu
     expect(listJobs()).toEqual([]);
     expect(existsSync(join(omlxRoot(), "venv"))).toBe(false);
   }
+});
+
+test("a Health item about oMLX assets is resolved once the setting no longer names oMLX", async () => {
+  raiseHealth({ code: CHAT_ASSETS_CODE, severity: "warning", title: "oMLX could not be installed; chat stays on llama-server", text: "x", cause: "x", fix: { label: "Try again", action: "restart_engine" } });
+  expect(listHealth().some((item) => item.code === CHAT_ASSETS_CODE)).toBe(true);
+  updateSettings({ "stack.engines.chat.engine": "llama-server" });
+  applyPendingSettings();
+  await ensureChatEngineAssets();
+  expect(listHealth().some((item) => item.code === CHAT_ASSETS_CODE)).toBe(false);
 });
 
 // ---- the pins -------------------------------------------------------------
