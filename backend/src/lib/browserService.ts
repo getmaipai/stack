@@ -215,13 +215,13 @@ export function browserService(dataDir: string): BrowserService {
 }
 export function setBrowserServiceForTests(service: BrowserService | undefined): void { shared = service; }
 
-/** Browser sessions run only while the switch is on. Orphans are swept at start; idle sessions close every minute. Returns a stop function. */
+/** Browser sessions run only while the switch is on. Orphans are swept at start; the hub reaper closes idle sessions. Returns a stop function. */
 export function startBrowserSweeper(service: BrowserService, enabled: () => boolean, everyMs = 60_000): () => void {
   if (enabled()) {
     void service.sweepOrphans().catch(() => undefined);
     void service.prepareImage().catch(() => undefined);
   }
-  const timer = setInterval(() => { void service.closeIdle().catch(() => undefined); }, everyMs);
-  (timer as unknown as { unref?: () => void }).unref?.();
-  return () => clearInterval(timer);
+  // Idle sessions are closed by the hub reaper (closeBrowserSession), which also saves profiles and stops the display watch; closeIdle here would kill a session the hub still holds.
+  void everyMs;
+  return () => undefined;
 }

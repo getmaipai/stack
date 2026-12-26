@@ -2,7 +2,7 @@
 // with the real relay (tokens and session listeners are what this service owns).
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { createConnection } from "node:net";
-import { BrowserService } from "@/lib/browserService";
+import { BrowserService, startBrowserSweeper } from "@/lib/browserService";
 import { SandboxError, type ContainerRunner, type RunResult, type SandboxService } from "@/lib/sandbox";
 import { issueRelayToken, startRelay, __resetRelayForTests } from "@/egress/relay";
 
@@ -225,4 +225,13 @@ test("an unknown id is a plain not_found", () => {
     expect(error!.status).toBe(404);
   }
   expect(service.list()).toEqual([]);
+});
+
+test("the sweeper never closes idle sessions itself, because the hub reaper owns that", async () => {
+  let closed = 0;
+  const fake = { sweepOrphans: async () => [], prepareImage: async () => undefined, closeIdle: async () => { closed += 1; return []; } } as unknown as BrowserService;
+  const stop = startBrowserSweeper(fake, () => true, 5);
+  await new Promise((resolve) => setTimeout(resolve, 40));
+  stop();
+  expect(closed).toBe(0);
 });
