@@ -37,7 +37,8 @@ engineLogRoutes.openapi(streamRoute, async (c) => {
   const stream = new ReadableStream<Uint8Array>({
     start(controller) {
       unsubscribe = subscribeEngineLogs((entry) => { try { controller.enqueue(encoder.encode(`id: ${entry.seq}\ndata: ${JSON.stringify(entry)}\n\n`)); } catch { /* closed */ } });
-      c.req.raw.signal?.addEventListener("abort", () => { unsubscribe?.(); unsubscribe = null; try { controller.close(); } catch { /* already closed */ } }, { once: true });
+      const closeNow = () => { unsubscribe?.(); unsubscribe = null; try { controller.close(); } catch { /* already closed */ } };
+      if (c.req.raw.signal?.aborted) closeNow(); else c.req.raw.signal?.addEventListener("abort", closeNow, { once: true });
     },
     cancel() { unsubscribe?.(); unsubscribe = null; },
   });
