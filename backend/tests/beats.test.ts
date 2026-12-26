@@ -1,4 +1,5 @@
-import { afterEach, beforeEach, expect, test } from "bun:test";
+import { afterEach, beforeEach, expect, spyOn, test } from "bun:test";
+import { logger } from "@/lib/log";
 import { app } from "@/app";
 import { __resetJobsForTests } from "@/lib/jobs";
 import { __resetGovernorForTests, __setGovernorTuningForTestsOnly } from "@/lib/governor";
@@ -6,7 +7,7 @@ import { dataDir } from "@/lib/paths";
 import { existsSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { __beatsStashHasForTests, registerBeatsJobs } from "@/beats/jobs";
-import { beats, BEATS_PEAK_BYTES, beatsWorkerEnv } from "@/beats/beats";
+import { beats, BEATS_PEAK_BYTES, beatsWorkerEnv, handle } from "@/beats/beats";
 import { sha256Hex } from "@/music/provenance";
 
 const GB = 1_073_741_824;
@@ -40,3 +41,14 @@ test.skipIf(!process.env.MAIPAI_BEATS_PYTHON)("real worker finds a 120 BPM 4/4 c
   expect(Math.abs(result.tempo_bpm - 120)).toBeLessThanOrEqual(1.5); expect(result.meter).toBe(4); expect(result.beats.length).toBeGreaterThan(30); expect(result.beats.slice(0, 20).every((t: number, i: number) => Math.abs(t - i * .5) <= .04)).toBe(true); expect(result.downbeats.length).toBeGreaterThan(4); expect(result.downbeats.every((t: number, i: number) => Math.abs(t - i * 2) <= .04)).toBe(true);
   rmSync(wav, { force: true }); rmSync(work, { recursive: true, force: true }); void bytes;
 }, 120_000);
+
+test("a dropped worker line is logged", async () => {
+  const lines: string[] = []; const spy = spyOn(logger, "appendLine").mockImplementation((l: string) => { lines.push(l); });
+  const bad = "not json " + "x".repeat(400);
+  const stdout = new ReadableStream<Uint8Array>({ start(c) { c.enqueue(new TextEncoder().encode(bad + "\n")); c.close(); } });
+  const empty = () => new ReadableStream<Uint8Array>({ start(c) { c.close(); } });
+  handle({ stdin: { write: () => {} }, stdout, stderr: empty(), exited: Promise.resolve(0), kill: () => {} });
+  await new Promise((r) => setTimeout(r, 50)); spy.mockRestore();
+  const hit = lines.map((l) => JSON.parse(l)).find((e) => e.event === "beats.worker.line.dropped");
+  expect(hit).toBeTruthy(); expect(hit.line.length).toBe(200); expect(hit.line.startsWith("not json")).toBe(true);
+});
