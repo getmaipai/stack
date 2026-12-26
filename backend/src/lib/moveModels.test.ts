@@ -23,6 +23,19 @@ describe("model moves", () => {
     } finally { removeModel("move-test"); removeDisk(disk.id); __setDiskReaderForTests(null); rmSync(scratch, { recursive: true, force: true }); rmSync(oldPath, { force: true }); }
   });
 
+  test("a crash after the switch does not leave the job active: the next move is not told another move is running", async () => {
+    const scratch = mkdtempSync(join(tmpdir(), "stack-move-")), drive = join(scratch, "drive"); mkdirSync(drive);
+    const disk = addDisk({ label: "Move stuck test", rootPath: drive, removable: true });
+    const oldPath = join(modelsDir, "move-stuck.bin"); mkdirSync(modelsDir, { recursive: true }); writeFileSync(oldPath, "model bytes");
+    upsertModel({ id: "move-stuck", roles: ["chat"], source: "catalog", provenance: {}, revision: "r1", modelPath: oldPath, sha256: null });
+    __setDiskReaderForTests(() => ({ free: 20_000_000_000, total: 30_000_000_000 }));
+    try {
+      await expect(runModelMove("move-stuck", disk.id, { hooks: { afterSwitch: () => { throw new Error("crash"); } } })).rejects.toThrow("crash");
+      const second = await runModelMove("move-stuck", disk.id).then(() => "", (error: Error) => error.message);
+      expect(second).not.toContain("Another move is running");
+    } finally { removeModel("move-stuck"); removeDisk(disk.id); __setDiskReaderForTests(null); rmSync(scratch, { recursive: true, force: true }); rmSync(oldPath, { force: true }); }
+  });
+
   const setup = (id: string, files: Record<string, string>, sha: string | null = null) => {
     const scratch = mkdtempSync(join(tmpdir(), "stack-move-")), drive = join(scratch, "drive"); mkdirSync(drive);
     const disk = addDisk({ label: `Drive ${id}`, rootPath: drive, removable: true });

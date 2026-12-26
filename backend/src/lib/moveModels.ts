@@ -64,6 +64,7 @@ export async function runModelMove(modelId: string, toDiskId: string, opts: { on
   } catch (error) {
     const job = db.select().from(moveJobs).where(eq(moveJobs.id, id)).get();
     if (!job || !["switching", "cleaning", "done"].includes(job.state)) { rmSync(moving, { recursive: true, force: true }); update(id, "failed", { error: message(error) }); }
+    else if (job.state !== "done") await resumeMoveJobs().catch(() => undefined); // finish or fail the stuck job now, so the next move is not blocked until restart
     throw error;
   }
 }
