@@ -52,6 +52,12 @@ export function uvEnvironmentReady(spec: Pick<UvEnvironmentSpec, "root" | "proof
   return false;
 }
 
+/** onnxruntime's Python wheel (measured on 1.31.0, 2026-12-26) connects to Microsoft's
+ * OneCollector about 12 s after the first session (5 KB out). Only this variable, set
+ * before the import, stops it; disable_telemetry_events() does not. Every Python worker
+ * gets it, last, so no caller can switch it back on. */
+export const NO_ORT_TELEMETRY: Record<string, string> = { ORT_DISABLE_TELEMETRY: "1" };
+
 /** uv's own homes and the caches a Python tool writes, all under data/:
  * the managed interpreter, the wheel cache, HOME (so nothing lands in
  * the person's account), the hub cache. The daemon's secrets key stays
@@ -67,6 +73,7 @@ export function managedEnv(extra: Record<string, string> = {}): Record<string, s
     HF_HUB_CACHE: hfHubRoot,
     HF_HUB_DISABLE_TELEMETRY: "1",
     ...extra,
+    ...NO_ORT_TELEMETRY,
   };
 }
 

@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, readdirSync, rmSync, statSync, symlinkSync, writ
 import { join } from "node:path";
 import { engineTagRoot } from "@/lib/store/layout";
 import { isModelSelectable, listModels } from "@/lib/modelStore";
-import { uvVenvPath, ensureUvEnvironment, uvEnvironmentReady, type UvEnvironmentSpec } from "@/lib/uvEnvironment";
+import { NO_ORT_TELEMETRY, uvVenvPath, ensureUvEnvironment, uvEnvironmentReady, type UvEnvironmentSpec } from "@/lib/uvEnvironment";
 import { fetchModelFile } from "@/lib/download";
 import { STACK_VOICE_CONVERSION_MODELS, VOICE_CONVERSION_ENGINE_REVISION } from "@/lib/modelCatalog";
 import { log } from "@/lib/log";
@@ -105,7 +105,7 @@ async function startWorker(): Promise<Worker> {
   const source = join(root(), "source"); linkWeights(source);
   const script = join(root(), "voice_conversion_worker.py");
   writeFileSync(script, await Bun.file(workerAsset).text());
-  const child = Bun.spawn([join(uvVenvPath(root()), "bin/python"), "-s", script, source], { stdin: "pipe", stdout: "pipe", stderr: "ignore", env: { ...process.env, KMP_DUPLICATE_LIB_OK: "TRUE", OMP_NUM_THREADS: "1", PYTORCH_ENABLE_MPS_FALLBACK: "1", HF_HUB_OFFLINE: "1" } });
+  const child = Bun.spawn([join(uvVenvPath(root()), "bin/python"), "-s", script, source], { stdin: "pipe", stdout: "pipe", stderr: "ignore", env: { ...process.env, KMP_DUPLICATE_LIB_OK: "TRUE", OMP_NUM_THREADS: "1", PYTORCH_ENABLE_MPS_FALLBACK: "1", HF_HUB_OFFLINE: "1", ...NO_ORT_TELEMETRY } });
   const reader = child.stdout.getReader(); const decoder = new TextDecoder(); let buffered = "";
   const nextMessage = async (): Promise<Record<string, unknown>> => {
     for (;;) {
