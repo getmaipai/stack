@@ -114,9 +114,3 @@ export function omlxEnv(extra: Record<string, string> = {}): Record<string, stri
   return env;
 }
 
-/** Test and tooling seam: write a file with owner-only mode. */
-export function writePrivate(path: string, text: string): void {
-  mkdirSync(dirname(path), { recursive: true, mode: 0o700 });
-  writeFileSync(path, text);
-  chmodSync(path, 0o600);
-}

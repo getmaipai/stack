@@ -516,10 +516,6 @@ export function fitsEverForTier(request: GovernorRequest, opts: { reducedFreedBy
   const capBytes = opts.reducedFreedBytes !== undefined ? tierCapBytes(request.tier, tierRoomBytes(), opts.reducedFreedBytes) : tierCapBytes(request.tier, tierRoomBytes(householdMax ? "max" : "resident"));
   return { fits: peakBytes <= capBytes, capBytes, peakBytes };
 }
-export function neverFitTierReason(request: GovernorRequest, capBytes: number, peakBytes = peakFor(request).bytes): string {
-  const tier = request.tier![0]!.toUpperCase() + request.tier!.slice(1);
-  return `This ${tier} job needs about ${(peakBytes / GB).toFixed(0)} GB and ${tier} on this computer holds ${(capBytes / GB).toFixed(0)} GB. Use Standard, or ask an admin about Max.`;
-}
 
 export const NEVER_FITS_MESSAGE = "This is too big for this computer even with everything else paused.";
 export function logNeverFit(request: GovernorRequest, capBytes: number, peakBytes = peakFor(request).bytes): void {
@@ -1295,7 +1291,6 @@ export interface StartGovernorOptions {
 let chatYieldBusy = false;
 let lastChatOverageRestartAt = Number.NEGATIVE_INFINITY;
 let chatOverageRestartCount = 0;
-export function chatOverageRestarts(): number { return chatOverageRestartCount; }
 let videoShrinkCount = 0;
 let videoRestoreCount = 0;
 let videoShrunkSince: string | null = null;

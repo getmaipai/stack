@@ -21,8 +21,5 @@ export function setRunOnChoices(next: { choice: Record<string, string>; ack: Ite
 export function runOnOf(role: string): RunOn { return choices.get(role) ?? "auto"; }
 /** True when the person accepted that a critical feature pinned to an external card stops when it is unplugged. */
 export function runOnAcknowledged(role: string): boolean { return acknowledged.has(role); }
-export function storedRunOn(): { runOn: Record<string, RunOn>; ack: string[] } {
-  return { runOn: Object.fromEntries(ROLE_IDS.filter((role) => choices.has(role)).map((role) => [role, choices.get(role)!])), ack: ROLE_IDS.filter((role) => acknowledged.has(role)) };
-}
 export function __resetRunOnForTests(): void { choices.clear(); acknowledged.clear(); }
 export type { RoleId };

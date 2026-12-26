@@ -7,7 +7,6 @@ export type Assignment = { kind: "gpu"; uuid: string } | { kind: "cpu" };
 const assigned = new Map<RoleId, Assignment>();
 
 export function setAssignments(next: Map<RoleId, Assignment>): void { assigned.clear(); for (const [role, value] of next) assigned.set(role, value); }
-export function assignmentOf(role: RoleId): Assignment | null { return assigned.get(role) ?? null; }
 export function __resetAssignmentsForTests(): void { assigned.clear(); }
 
 /** Environment that makes an engine see only its card (by driver identity, which survives another card being unplugged) or none. */

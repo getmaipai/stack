@@ -73,9 +73,6 @@ export function formatEngineIdentity(identity: EngineIdentity | null | undefined
   return [identity.host, identity.build, identity.model].filter((part): part is string => !!part).join(" ");
 }
 
-export function identityIncomplete(identity: EngineIdentity): boolean {
-  return identity.build === null && identity.model === null;
-}
 
 export function installedEngineForMachine(name = "llama-server"): boolean {
   const pin = ENGINE_BINARIES.find((entry) => entry.name === name && entry.platform === process.platform && entry.arch === process.arch && !entry.requiresNvidia);

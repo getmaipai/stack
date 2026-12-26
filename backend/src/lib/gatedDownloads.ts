@@ -22,10 +22,6 @@ export function noteGated(id: string, label: string, error: GatedDownloadError, 
   pending.set(id, { id, label, host: error.host, message: error.message, retry });
 }
 export function clearGated(id: string): void { pending.delete(id); }
-export function gatedFor(id: string): GatedDownload | null {
-  const found = pending.get(id);
-  return found ? { id: found.id, label: found.label, host: found.host, message: found.message } : null;
-}
 export function listGated(): GatedDownload[] { return [...pending.values()].map(({ retry: _retry, ...rest }) => rest); }
 
 /** Starts every refused install again; returns the ids it started. A retry that fails to start is reported, not thrown. */

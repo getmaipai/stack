@@ -384,11 +384,6 @@ class HeavyGate {
 
 export const heavyGate = new HeavyGate();
 
-/** Counts a chat or voice request for as long as `work` runs. */
-export async function whileInteractive<T>(role: string, work: () => Promise<T>): Promise<T> {
-  const end = heavyGate.begin(role);
-  try { return await work(); } finally { end(); }
-}
 
 /** Passes a stream through and ends the request when it finishes, fails or is cancelled (the person closed the page). A null body ends it at once. */
 export function endWithStream(body: ReadableStream<Uint8Array> | null, end: (outcome?: CallOutcome) => void): ReadableStream<Uint8Array> | null {

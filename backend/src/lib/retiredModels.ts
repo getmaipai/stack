@@ -31,4 +31,3 @@ export const RETIRED_MODELS: readonly RetiredModel[] = [
 
 const retiredIds = new Set(RETIRED_MODELS.map((model) => model.id));
 export const isRetiredModelId = (id: string): boolean => retiredIds.has(id);
-export const retiredModelIds = (): string[] => RETIRED_MODELS.map((model) => model.id);

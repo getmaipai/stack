@@ -285,9 +285,6 @@ export function getOpen(key: string): OpenNotice | null {
   return row === undefined ? null : openView(row);
 }
 
-export function listOpen(): OpenNotice[] {
-  return db.select().from(notifyOpen).all().map(openView);
-}
 
 /** Opens (or re-opens) a notice key; the count of times it opened goes up by one. */
 export function openNotice(key: string, entryId: string, at: string = nowIso()): OpenNotice {

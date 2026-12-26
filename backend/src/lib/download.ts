@@ -10,26 +10,6 @@ import { withTimeout } from "@maipai/core/src/withTimeout";
 
 export { sha256OfFile } from "@/lib/fileHash";
 
-/** Removes abandoned model download pieces and leaves every other file alone. */
-export function sweepPartialDownloads(now = Date.now()): number {
-  const cutoff = now - 7 * 24 * 3600_000;
-  let removed = 0;
-  const visit = (dir: string): void => {
-    let entries;
-    try { entries = readdirSync(dir, { withFileTypes: true }); } catch { return; }
-    for (const entry of entries) {
-      const path = `${dir}/${entry.name}`;
-      if (entry.isDirectory()) visit(path);
-      else if (entry.isFile() && (entry.name.endsWith(".part") || /\.partial-[^/]+$/.test(entry.name))) {
-        try { if (statSync(path).mtimeMs < cutoff) { unlinkSync(path); removed++; } } catch { /* It was already removed. */ }
-      }
-    }
-  };
-  visit(modelsDir);
-  // Added drives are scanned only when mounted; no path outside a managed model root is visited.
-  for (const root of connectedModelRoots()) visit(root);
-  return removed;
-}
 
 // The declared `downloadCapMbps` setting, pushed here by settings.ts when
 // it changes, so this module reads no configuration of its own.

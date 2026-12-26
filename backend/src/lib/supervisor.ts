@@ -795,12 +795,6 @@ export function activeCodingChoice(): CodingEngineChoice {
   const machine = codingMachine ?? { platform: process.platform, arch: process.arch, chipGeneration: null, chipName: null, memoryGb: 0, osVersion: null };
   return resolveCodingEngine({ setting: requested, facts: { ...machine, tier: machineTier }, splashInstalled: engineInstalled("splash"), draftReady: splashDraftInstalled(), modelReady: codingModelInstalled() });
 }
-export function codingModeHardwareEligible(): boolean {
-  const machine = codingMachine;
-  const version = machine?.osVersion?.match(/^(\d+)\.(\d+)/);
-  return machineTier === "p128" && process.platform === "darwin" && process.arch === "arm64" && !!machine && (machine.chipGeneration ?? 0) >= 3 && !!version && (Number(version[1]) > 26 || (Number(version[1]) === 26 && Number(version[2]) >= 4));
-}
-export function splashInstalledForHomeMode(): boolean { return engineInstalled("splash"); }
 
 /** The engine the model records are chosen for: a GGUF serves both coding engines, so the role's records are not filtered by engine. */
 // Splash serves the same GGUF records llama-server does (no record is tagged "splash"), so a chat

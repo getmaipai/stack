@@ -127,7 +127,6 @@ export function sfxInstallModels(installedIds: Iterable<string> = []): PlanModel
   return STACK_SFX_MODELS.flatMap((pin) => view(pin, installed, false) ?? []);
 }
 
-export function beatsInstallModels(installedIds: Iterable<string> = []): PlanModel[] { return []; }
 
 export function voiceConvertInstallModels(installedIds: Iterable<string> = []): PlanModel[] {
   const installed = new Set(installedIds);

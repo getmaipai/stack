@@ -85,10 +85,6 @@ export function stopLaunchdService(): void {
   launchctl(["bootout", launchTarget()], true);
 }
 
-export function restartLaunchdService(): void {
-  stopLaunchdService();
-  startLaunchdService();
-}
 
 /** Restart the running agent in place (`kickstart -k`): the process is killed and started again by launchd, so this works from inside the Stack itself (bootout-then-bootstrap would end before the second step). */
 export function kickstartLaunchdService(): void {

@@ -16,10 +16,6 @@ export function modelIdsForFeature(featureId: string): string[] {
   if (!defOf(featureId)) throw new Error(`There is no feature called ${featureId}. Pick one from the Features list.`);
   return listModels().filter((model) => hasModelFile(model) && featureOf(model.id) === featureId).map((model) => model.id);
 }
-export function skippedForFeature(featureId: string): string[] {
-  if (!defOf(featureId)) throw new Error(`There is no feature called ${featureId}. Pick one from the Features list.`);
-  return listModels().filter((model) => !hasModelFile(model) && featureOf(model.id) === featureId).map((model) => model.id);
-}
 export function presentIds(ids: string[]): { present: string[]; skipped: string[] } {
   const models = new Map(listModels().map((model) => [model.id, model]));
   const present: string[] = [], skipped: string[] = [];
