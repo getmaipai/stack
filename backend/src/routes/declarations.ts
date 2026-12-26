@@ -15,7 +15,7 @@ import { storageUsage } from "@/lib/storageUsage";
 import { PreciousState } from "@maipai/spec/stack/ts/precious-state.js";
 import { clearOutsideCache, planCaches } from "@/lib/cacheGuard";
 
-export function preciousState(): PreciousState {
+function preciousState(): PreciousState {
   return PreciousState.parse({
     data_dir: dataDir,
     paths: [

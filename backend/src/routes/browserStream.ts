@@ -36,7 +36,7 @@ export const CLIP_MAX_CHARS = 16_000;
  * What a person typed in the address bar, as an address to open: a full http or https address is kept; text that looks like a site
  * ("example.com", "localhost:3000") gets https; anything else is a search. A scheme that could reach the machine itself is refused.
  */
-export function addressFrom(text: string): string | null {
+function addressFrom(text: string): string | null {
   const typed = text.trim();
   if (typed === "" || typed.length > 2048 || DANGEROUS_SCHEME.test(typed)) return null;
   try {

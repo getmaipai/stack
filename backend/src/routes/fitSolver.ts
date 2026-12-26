@@ -70,7 +70,7 @@ const apply = createRoute({
   },
 });
 
-export const APPLIED_KEY = "fit.applied";
+const APPLIED_KEY = "fit.applied";
 export interface AppliedFit { applied_at: string; features: string[]; pins: Record<string, string>; plan: FitView }
 
 export function readApplied(): AppliedFit | null {
@@ -78,7 +78,7 @@ export function readApplied(): AppliedFit | null {
   if (!value) return null;
   try { return JSON.parse(value) as AppliedFit; } catch { return null; }
 }
-export function writeApplied(applied: AppliedFit): void {
+function writeApplied(applied: AppliedFit): void {
   const text = JSON.stringify(applied);
   db.insert(meta).values({ key: APPLIED_KEY, value: text }).onConflictDoUpdate({ target: meta.key, set: { value: text } }).run();
 }

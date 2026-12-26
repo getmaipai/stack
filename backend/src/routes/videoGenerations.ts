@@ -204,7 +204,7 @@ function entry(meta: VideoResultMeta) {
 }
 
 /** "832x480" to width and height, or the sentence to return. The LTX-2.5 and H3 sizes come from the operation rows (video/caps.ts); Quick keeps its own rule. */
-export function parseVideoSize(size: string | undefined, quality: VideoQuality = "quick"): { width: number; height: number } | string {
+function parseVideoSize(size: string | undefined, quality: VideoQuality = "quick"): { width: number; height: number } | string {
   const spec = VIDEO_SPECS[quality];
   const engine = engineOfQuality(quality);
   if (engine) {

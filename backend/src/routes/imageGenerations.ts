@@ -74,7 +74,7 @@ const PicSchema = z.object({
   mode: z.enum(["generate", "image-to-image", "edit", "edit-masked", "restore"]),
 });
 export const ImageResponseSchema = z.object({ created: z.number().int(), job: z.string(), data: z.array(PicSchema), notes: z.array(z.string()).optional().openapi({ description: "Plain sentences about what the Stack ignored or changed in the request (for example a `steps` value a fixed-step model does not take). Absent when there is nothing to say." }) });
-export const ImageErrorBody = z.object({ error: z.string(), code: z.string(), kind: z.literal("disk").optional(), job: z.string().optional() });
+const ImageErrorBody = z.object({ error: z.string(), code: z.string(), kind: z.literal("disk").optional(), job: z.string().optional() });
 const JobStatusSchema = z.object({
   job: z.string(),
   state: z.enum(["queued", "running", "done", "failed", "cancelled"]),
@@ -203,7 +203,7 @@ function chooseFamily(model: string | undefined, loraRequests: LoraRequest[], ti
 }
 
 /** The sentence for a `steps` a fixed-step model did not take. */
-export const stepsNote = (label: string, asked: number, fixed: number): string => `${label} always runs ${fixed} steps, so steps: ${asked} was ignored.`;
+const stepsNote = (label: string, asked: number, fixed: number): string => `${label} always runs ${fixed} steps, so steps: ${asked} was ignored.`;
 
 function loraRequests(list: ImageGenerationBody["loras"]): LoraRequest[] {
   return (list ?? []).map((entry) => ({ ...(entry.id !== undefined ? { id: entry.id } : {}), ...(entry.sha256 !== undefined ? { sha256: entry.sha256 } : {}), ...(entry.scale !== undefined ? { strength: entry.scale } : entry.strength !== undefined ? { strength: entry.strength } : {}) }));
@@ -286,7 +286,7 @@ export async function generateImages<T extends Context>(c: T, body: ImageGenerat
   return waitAndReply(c, submitted.job.id, submitted.job.createdAt, body.timeout_ms ?? DEFAULT_WAIT_MS, notes);
 }
 
-export interface EditForm {
+interface EditForm {
   /** The picture model: `flux2-klein-4b` (the default), `flux3-image-klein`, or `minimax-h3-image`. */
   model?: string;
   image: File; mask?: File; operation: "edit" | "edit_masked"; instruction?: string; prompt?: string; region?: string; feather?: number; seed?: number; steps?: number; timeout_ms?: number; image_source?: Source; audience?: "all-ages" | "adult"; /** IMGEDIT-01: up to two more pictures the edit may draw on (a person to add, an object to copy), fifteen for MiniMax H3-Image. Each is declared like the main picture. */ references?: Array<{ file: File; source?: Source }>;
@@ -352,7 +352,7 @@ export async function editImages<T extends Context>(c: T, form: EditForm) {
   return waitAndReply(c, submitted.job.id, submitted.job.createdAt, form.timeout_ms ?? DEFAULT_WAIT_MS, notes);
 }
 
-export interface RestoreForm { image: File; scale?: number; seed?: number; timeout_ms?: number; image_source?: Source; audience?: "all-ages" | "adult"; }
+interface RestoreForm { image: File; scale?: number; seed?: number; timeout_ms?: number; image_source?: Source; audience?: "all-ages" | "adult"; }
 
 /** MAKE-CLEARER-2026-11-13: `restore` of POST /v1/images/edits, the Best level of Make clearer. SeedVR2 3B repairs a picture at its own size (scale 1) or doubles it (scale 2); it redraws fine detail, so Home guards faces and locks it like any engine edit. */
 export async function restoreImages<T extends Context>(c: T, form: RestoreForm) {

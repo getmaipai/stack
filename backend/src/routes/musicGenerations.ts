@@ -165,7 +165,7 @@ const refuse = (status: 413 | 422, code: string, error: string): Refusal => ({ s
 const finite = (value: number | undefined): boolean => value === undefined || Number.isFinite(value);
 
 /** Everything the Stack can check about a request without a model: the shape per task and the hard limits. Returns the worker fields, or the refusal to send. */
-export function validateMusicRequest(body: z.infer<typeof MusicRequestSchema>, tier: string): { fields: Omit<MusicRunFields, "source">; quality: string | null } | Refusal {
+function validateMusicRequest(body: z.infer<typeof MusicRequestSchema>, tier: string): { fields: Omit<MusicRunFields, "source">; quality: string | null } | Refusal {
   const limits = tierLimits(tier);
   if (!limits) return refuse(422, "bad_request", "Music is not available on this computer.");
   const numbers = [body.duration_s, body.bpm, body.from_s, body.to_s, body.add_s, body.strength, body.edit?.from_s, body.edit?.to_s, body.edit?.seconds, body.edit?.lufs];

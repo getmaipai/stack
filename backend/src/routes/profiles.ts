@@ -70,7 +70,7 @@ const applyRoute = createRoute({
 });
 
 /** Seams a test replaces: the hardware probe and the install starter. */
-export const profileDeps: { cards: () => Promise<GpuCard[]>; probe: () => Promise<HardwareInfo>; install: typeof startModelInstall } = { cards: probeCards, probe: detectHardware, install: startModelInstall };
+const profileDeps: { cards: () => Promise<GpuCard[]>; probe: () => Promise<HardwareInfo>; install: typeof startModelInstall } = { cards: probeCards, probe: detectHardware, install: startModelInstall };
 export function __setProfileDepsForTests(next: Partial<typeof profileDeps> | null): void {
   profileDeps.cards = next?.cards ?? probeCards;
   profileDeps.probe = next?.probe ?? detectHardware;

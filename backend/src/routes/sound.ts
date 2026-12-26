@@ -109,7 +109,7 @@ function entry(meta: MusicResultMeta) {
 type Refusal = { status: 422; code: string; error: string };
 const refuse = (code: string, error: string): Refusal => ({ status: 422, code, error });
 /** Everything the Stack can check about a request without a model. Returns the worker fields (seed still open), or the refusal to send. */
-export function validateSoundRequest(body: z.infer<typeof SoundRequestSchema>): { prompt: string; seconds: number; steps: number; seed?: number } | Refusal {
+function validateSoundRequest(body: z.infer<typeof SoundRequestSchema>): { prompt: string; seconds: number; steps: number; seed?: number } | Refusal {
   const prompt = body.prompt.trim();
   if (!prompt) return refuse("bad_request", "Describe the sound in words, like \"a heavy wooden door slamming shut\".");
   if (prompt.length > SFX_MAX_PROMPT_CHARS) return refuse("too_long", `The description is longer than ${SFX_MAX_PROMPT_CHARS} characters. Shorten it.`);
