@@ -5,7 +5,7 @@
 // engine's wire to the Stack's, and the start that falls back to
 // llama-server after two failures. Nothing here runs uv or MLX; the real
 // engine is exercised by omlxSmoke.test.ts (OMLX_SMOKE=1).
-import { afterEach, beforeEach, expect, test } from "bun:test";
+import { afterEach, beforeEach, expect, mock, test } from "bun:test";
 import { chmodSync, existsSync, lstatSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { COUNT_TAG, OmlxEngineClient, offeredToolNames, repairToolCalls, repairToolName, timingsFromUsage, withTimingsStream } from "@/chat/omlxClient";
@@ -423,4 +423,17 @@ test("a namespace echoed on a tool name is repaired to the offered tool (ENGINE-
   const out = await new Response(withTimingsStream(new Response(chunk).body!, offered)).text();
   expect(out).toContain("\"name\":\"generate_image\"");
   expect(out).not.toContain("generate_image.generate_image");
+});
+
+test("chat engine asset Health text names the next step", async () => {
+  const real = { ...(await import("@/chat/omlx")) };
+  mock.module("@/chat/omlx", () => ({ ...real, omlxSupportedHere: () => ({ ok: true }), omlxInstalled: () => false, ensureOmlxEnvironment: async () => { throw new Error("environment build failed"); } }));
+  try {
+    upsertModel({ id: STACK_CHAT_GGUF_MODEL.id, roles: ["chat"], ...verified, sizeBytes: 5_027_783_488, modelPath: "/tmp/never/chat.gguf", engineRequirements: { engine: "llama-server" } });
+    chooseOmlx();
+    await ensureChatEngineAssets();
+    const item = listHealth().find((entry) => entry.code === CHAT_ASSETS_CODE)!;
+    expect(item.text).toBe("environment build failed. Check the disk and the network, then press Try again.");
+    expect(item.fix?.label).toBe("Try again");
+  } finally { mock.module("@/chat/omlx", () => real); }
 });

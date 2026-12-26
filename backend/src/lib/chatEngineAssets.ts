@@ -71,7 +71,7 @@ async function run(): Promise<void> {
     await switchWhenReady();
   } catch (error) {
     const reason = error instanceof Error ? error.message : String(error);
-    raise({ code: CHAT_ASSETS_CODE, severity: "warning", title: "oMLX could not be installed; chat stays on llama-server", text: reason, cause: reason, fix: { label: "Try again", action: "restart_engine" } });
+    raise({ code: CHAT_ASSETS_CODE, severity: "warning", title: "oMLX could not be installed; chat stays on llama-server", text: `${/[.!?]$/.test(reason) ? reason : `${reason}.`} Check the disk and the network, then press Try again.`, cause: reason, fix: { label: "Try again", action: "restart_engine" } });
   }
 }
 
