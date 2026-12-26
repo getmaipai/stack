@@ -81,7 +81,7 @@ export const SPEECH_STAGES: StageDef[] = [
   { id: "save", weight: 0.05, seconds: 1, fixed: true, label: () => "Saving the recording" },
 ];
 
-export const stagesFor = (kind: GenKind): StageDef[] => (kind === "video" ? VIDEO_STAGES : kind === "video_edit" ? VIDEO_EDIT_STAGES : kind === "music" ? MUSIC_STAGES : kind === "sound" ? SOUND_STAGES : kind === "score" ? SCORE_STAGES : kind === "speech" ? SPEECH_STAGES : IMAGE_STAGES);
+const stagesFor = (kind: GenKind): StageDef[] => (kind === "video" ? VIDEO_STAGES : kind === "video_edit" ? VIDEO_EDIT_STAGES : kind === "music" ? MUSIC_STAGES : kind === "sound" ? SOUND_STAGES : kind === "score" ? SCORE_STAGES : kind === "speech" ? SPEECH_STAGES : IMAGE_STAGES);
 
 // ---- history: the last few stage durations per kind and size ----
 
@@ -100,7 +100,7 @@ export const historyKey = (kind: GenKind, width: number, height: number, extra?:
 const median = (values: number[]): number => { const sorted = [...values].sort((a, b) => a - b); return sorted[Math.floor(sorted.length / 2)]!; };
 
 /** Median seconds of a stage for this kind and size, or the typical number when there is no history yet. */
-export function stageSeconds(key: string, stage: StageDef, scale = 1): number {
+function stageSeconds(key: string, stage: StageDef, scale = 1): number {
   const seen = loadHistory()[key]?.[stage.id];
   return seen && seen.length > 0 ? median(seen) : stage.seconds * scale;
 }
@@ -225,6 +225,6 @@ export class GenTracker {
 
 // ---- previews: one JPEG a worker overwrites in the job's work folder ----
 
-export const PREVIEW_NAME = "preview.jpg";
+const PREVIEW_NAME = "preview.jpg";
 export function previewFile(work: string): string { return join(work, PREVIEW_NAME); }
 export function previewExists(work: string): boolean { return existsSync(previewFile(work)); }

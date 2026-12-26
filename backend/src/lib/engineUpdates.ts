@@ -44,7 +44,7 @@ function readRecord(engine: string): EngineUpdateRecord | null {
 }
 
 /** The kept record for one program, or null. A record whose newest tag is no longer ahead of the installed build (the newer build was installed since) is cleared here, so the listing never shows a stale notice. */
-export function engineUpdateRecord(engine: string): EngineUpdateRecord | null {
+function engineUpdateRecord(engine: string): EngineUpdateRecord | null {
   const record = readRecord(engine);
   if (!record) return null;
   const installed = buildNumber(engine, currentEngine(engine));

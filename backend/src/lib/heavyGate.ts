@@ -44,13 +44,13 @@ import { dataDir } from "@/lib/paths";
 import { processTree } from "@/lib/processTree";
 
 /** The roles whose requests are interactive (the turn pipeline and voice). The memory judge, embeddings and rerank are background work and never pause a job. */
-export const INTERACTIVE_ROLES = [PRIMARY_ROLE, HEAVY_ROLE, PICTURE_READER_ROLE, "router", "stt", "tts"] as const;
+const INTERACTIVE_ROLES = [PRIMARY_ROLE, HEAVY_ROLE, PICTURE_READER_ROLE, "router", "stt", "tts"] as const;
 export function isInteractiveRole(role: string): boolean { return (INTERACTIVE_ROLES as readonly string[]).includes(role); }
 
 /** What a job reports as the reason it is frozen: the kind of request that stopped it. */
 export type PausedFor = "chat" | "vision" | "voice";
 /** The request role as the word a person would use (the coding engine and the router are chat; stt and tts are voice). */
-export function pausedForRole(role: string): PausedFor { return role === PICTURE_READER_ROLE ? "vision" : role === "stt" || role === "tts" ? "voice" : "chat"; }
+function pausedForRole(role: string): PausedFor { return role === PICTURE_READER_ROLE ? "vision" : role === "stt" || role === "tts" ? "voice" : "chat"; }
 /** A job's open pause, as the job state reports it (additive fields `paused_for` and `paused_since`, an ISO time). */
 export interface PauseInfo { paused_for: PausedFor; paused_since: string; }
 
