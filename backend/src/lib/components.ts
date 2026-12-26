@@ -804,7 +804,6 @@ export async function uninstallComponent(id: string, hw?: HardwareInfo): Promise
   { const own = new Set(unit.pins.map((pin) => pin.id)); const blocked = unit.pins.flatMap((pin) => liveImpact(pin.id, "delete").blocking).filter((note) => !own.has(note.id));
     if (blocked.length) throw new ComponentError("in_use", `${blocked.map((note) => note.why).join(" ")} Remove those first.`, 409); }
   await measureSizes(sizePathsOf(defs), 5_000);
-  const before = unitDiskBytes(unit, defs);
   let freed = 0;
   // A file another installed component also lists (the voxcpm2 clip speech-to-text) stays while that component is installed.
   const keptForOther = (pin: CatalogModelLike): boolean => defs.some((other) => other !== unit && other.pins.some((item) => item.id === pin.id) && pinInstalled(other.pins[0]!));
@@ -827,7 +826,7 @@ export async function uninstallComponent(id: string, hw?: HardwareInfo): Promise
   resolveHealth(COMPONENT_FAILED_CODE(id));
   failures.delete(id);
   bumpStackGeneration(`component ${id} removed`);
-  return { component: id, freed_bytes: Math.max(freed, before > 0 ? freed : 0), removed: true };
+  return { component: id, freed_bytes: freed, removed: true };
 }
 
 async function uninstallLora(id: string): Promise<UninstallResult> {

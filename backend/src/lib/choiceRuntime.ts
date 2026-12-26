@@ -67,8 +67,6 @@ export function runningFor(env: ResolverEnv, def: CategoryDef, tier: ChoiceTier,
 /** The level a process role is serving right now: chat is Standard, Reduced while the swap is on, Max while coding mode is on. */
 export function activeLevelOf(role: RoleId): ChoiceTier {
   if (role === PRIMARY_ROLE || role === "judge" || role === "router") return reducedChatForcesLight() ? "reduced" : "standard";
-  const own = categoryOfRole(role);
-  if (own?.follows?.max) return "standard";
   return "standard";
 }
 

@@ -59,14 +59,12 @@ async function run(): Promise<void> {
     return;
   }
   try {
-    if (wantEnvironment) {
-      const job = createJob({ kind: "engine.install", totalBytes: 0, status: "downloading", input: { engine: "omlx-env" } });
-      try {
-        await ensureOmlxEnvironment((phase) => updateJob(job.id, { status: `building ${phase}` }), { signal: jobSignal(job.id) });
-        finishJob(job.id, { ok: true, result: { engine: "omlx" } });
-        emit({ id: "engine.state", data: { engine: "omlx", state: "installed" } });
-      } catch (error) { finishJob(job.id, { ok: false, reason: error instanceof Error ? error.message : String(error) }); throw error; }
-    }
+    const job = createJob({ kind: "engine.install", totalBytes: 0, status: "downloading", input: { engine: "omlx-env" } });
+    try {
+      await ensureOmlxEnvironment((phase) => updateJob(job.id, { status: `building ${phase}` }), { signal: jobSignal(job.id) });
+      finishJob(job.id, { ok: true, result: { engine: "omlx" } });
+      emit({ id: "engine.state", data: { engine: "omlx", state: "installed" } });
+    } catch (error) { finishJob(job.id, { ok: false, reason: error instanceof Error ? error.message : String(error) }); throw error; }
     resolveHealth(CHAT_ASSETS_CODE);
     await switchWhenReady();
   } catch (error) {
