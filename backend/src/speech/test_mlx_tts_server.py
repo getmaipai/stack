@@ -618,6 +618,76 @@ class HiggsV3Tests(unittest.TestCase):
         server.offline_for("higgs-v3", env)
         self.assertEqual(env["HF_HUB_OFFLINE"], "1")
 
+    def test_reference_clip_encodes_once_and_streams_before_generation_finishes(self):
+        import types
+        import sys
+
+        class Tensor:
+            def __init__(self, values): self.values = np.asarray(values, dtype=np.float32)
+            def to(self, *_): return self
+            def cpu(self): return self
+            def float(self): return self
+            def numpy(self): return self.values
+            def unsqueeze(self, *_): return self
+            def __len__(self): return len(self.values)
+
+        class State:
+            def __init__(self, num_codebooks): self.num_codebooks, self.generation_done, self.steps = num_codebooks, False, 0
+
+        mod = types.ModuleType("fake_higgs_model")
+        mod.apply_delay_pattern = lambda codes: codes
+        mod.reverse_delay_pattern = lambda delayed: delayed[:max(0, len(delayed) - 1)]
+        mod._SamplerState = State
+        def step(_logits, state, **_kwargs):
+            state.steps += 1
+            return Tensor([state.steps % 10, state.steps % 10])
+        mod._sampler_step = step
+        sys.modules[mod.__name__] = mod
+
+        class StreamingModel:
+            __module__ = mod.__name__
+            num_codebooks, device = 2, "cpu"
+            def __init__(self): self.steps = 0; self.encodes = 0
+            def _encode_reference(self, _wave, _rate): self.encodes += 1; return Tensor(np.zeros((3, 2)))
+            def _build_prompt_ids(self, *_args, **_kwargs): return [1]
+            def _prefill_embeds(self, *_args): return type("E", (), {"shape": (1, 1), "dtype": None})()
+            def model(self, **_kwargs):
+                return type("O", (), {"past_key_values": None, "last_hidden_state": Tensor([0])})()
+            def audio_head(self, _hidden): return type("L", (), {"to": lambda s, *_: s, "__getitem__": lambda s, _i: s})()
+            def audio_embedding(self, _codes): return type("A", (), {"unsqueeze": lambda s, *_: s, "to": lambda s, *_: s})()
+            def _decode_codes(self, codes): return Tensor(np.zeros(len(codes) * 960))
+        model = StreamingModel()
+        self.engine.model = model
+        class Torch(self.FakeTorch):
+            long = "long"; float32 = "float"
+            @staticmethod
+            def stack(rows, dim=0): return Tensor(np.asarray([r.values for r in rows]))
+            @staticmethod
+            def tensor(values, **_): return Tensor(values)
+        self.engine.torch = Torch()
+        self.engine.read_clip = lambda _data: (type("W", (), {"shape": (1, 240000)})(), 24000)
+        before = None
+        pieces = []
+        with unittest.mock.patch.object(server, "chunk_plan_from_env", return_value=(2, 3)):
+            gen = self.engine.stream("Hello.", "http://home/clip", voice_text="words")
+            first_piece = next(gen)
+            self.assertEqual(model.steps, 2 + model.num_codebooks - 1)
+            self.assertEqual(len(first_piece), 2 * 960)
+            pieces.append(first_piece)
+            pieces.extend(list(gen))
+            self.engine.prepared_for("http://home/clip", "words")
+        self.assertEqual(model.encodes, 1)
+        self.assertEqual(sum(map(len, pieces)), 5 * 960)
+
+    def test_missing_streaming_internals_use_generate_speech(self):
+        import sys
+        fake = type("FallbackModel", (), {"__module__": "missing_higgs_internals", "generate_speech": HiggsV3Tests.FakeModel.generate_speech})()
+        sys.modules.pop("missing_higgs_internals", None)
+        self.engine.model = fake
+        pieces = list(self.engine.stream("Hello.", None))
+        self.assertEqual(len(pieces), 1)
+        self.assertEqual(len(fake.calls), 1)
+
 
 
 if __name__ == "__main__":
