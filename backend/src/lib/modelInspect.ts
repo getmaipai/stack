@@ -23,7 +23,8 @@ export function parseSource(source: string, file?: string): { repo: string; revi
     let url: URL;
     try { url = new URL(text); } catch { throw new InspectRefusal("That link is not a web address. Paste the model's page link from huggingface.co."); }
     if (url.protocol !== "https:" || url.hostname !== "huggingface.co") throw new InspectRefusal("Only links from huggingface.co can be added. Paste the model's page link from huggingface.co.");
-    const parts = url.pathname.split("/").filter(Boolean).map(decodeURIComponent);
+    let parts: string[];
+    try { parts = url.pathname.split("/").filter(Boolean).map(decodeURIComponent); } catch { throw new InspectRefusal("That link is not a model page. Paste the model's page link from huggingface.co."); }
     if (parts.length < 2) throw new InspectRefusal("That link does not name a model. Paste the model's page link from huggingface.co.");
     const [owner, name, kind, revision, ...path] = parts;
     const found = (kind === "blob" || kind === "resolve") && revision && path.length ? path.join("/") : undefined;

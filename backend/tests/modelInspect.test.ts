@@ -48,3 +48,7 @@ test("a gated repository, a missing file and an ambiguous repository are refused
   script({ files: [{ type: "file", path: "w.safetensors", size: 1 }] });
   await expect(inspectModel({ source: "owner/repo", file: "w.safetensors" })).rejects.toThrow(/GGUF/);
 });
+
+test("a link with a bad percent escape is refused as an InspectRefusal, not a URIError", () => {
+  expect(() => parseSource("https://huggingface.co/%zz/x")).toThrow(InspectRefusal);
+});
