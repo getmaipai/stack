@@ -253,7 +253,7 @@ export async function dispatchClip(request: ClipRequest, plan: Planned, forward:
   catch (error) { return { status: 422, body: { code: "invalid_request", line: error instanceof Error ? error.message : "The clip's words could not be turned into a prompt. Describe what the clip shows and try again." } }; }
   if (request.start_picture || request.end_picture) {
     const first = request.start_picture && read ? await pictureDataUrl(request.start_picture, read) : null;
-    const last = chosen.companionTake && request.loop ? first : request.end_picture && read ? await pictureDataUrl(request.end_picture, read) : request.end_picture && read ? await pictureDataUrl(request.end_picture, read) : null;
+    const last = chosen.companionTake && request.loop ? first : request.end_picture && read ? await pictureDataUrl(request.end_picture, read) : null;
     if ((request.start_picture && !first) || (request.end_picture && !last)) return { status: 409, body: { code: "not_available", line: PICTURE_UNREADABLE_LINE } };
     if (first) body.image = first;
     if (last) body.end_image = last;
