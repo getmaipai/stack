@@ -1,4 +1,4 @@
-import { afterEach, expect, test } from "bun:test";
+import { afterEach, expect, mock, test } from "bun:test";
 import os from "node:os";
 import { getMemoryReader, __setMemoryReaderForTests } from "@/lib/memory";
 import { scriptedMemoryReader } from "@/lib/memory/scripted";
@@ -89,4 +89,20 @@ test("macOS available memory takes the inactive and speculative queues when they
   // and the high word of the faults counter is not memory.
   const onlySpeculative = { ...live, inactive: 0, external: 100_000, speculative: 100_000, purgeable: 0, faultsHighWord: 7 };
   expect(availableBytesFromVmStatistics(vmStatistics(onlySpeculative), PAGE_BYTES)).toBe((live.free + 100_000) * PAGE_BYTES);
+});
+
+test("Linux reader: a missing /proc/pressure/memory leaves the meminfo reading intact and not degraded", async () => {
+  const realFs = await import("@/lib/fs");
+  const stub = (path: unknown, ...rest: unknown[]) => {
+    if (path === "/proc/meminfo") return "MemTotal:       8000000 kB\nMemAvailable:   2000000 kB\n";
+    if (path === "/proc/pressure/memory") throw Object.assign(new Error("ENOENT: no such file"), { code: "ENOENT" });
+    return (realFs.readFileSync as (...args: unknown[]) => unknown)(path, ...rest);
+  };
+  mock.module("@/lib/fs", () => ({ ...realFs, readFileSync: stub }));
+  const { createLinuxMemoryReader } = await import("@/lib/memory/linux");
+  const snapshot = createLinuxMemoryReader().read();
+  mock.module("@/lib/fs", () => realFs);
+  expect(snapshot.degraded).toBe(false);
+  expect(snapshot.pressure).toBe("normal");
+  expect(snapshot.freeBytes).toBe(2_000_000 * 1024);
 });
