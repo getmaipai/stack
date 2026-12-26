@@ -200,6 +200,8 @@ export function browserAdmission(memoryGb: number, memory: { available_bytes: nu
 }
 
 /** Refusals that come before any machine starts. */
+/** Sessions being started right now, so two starts at once cannot both pass the limit before either is listed. */
+const starting = new Set<string>();
 function preflight(): void {
   const values = settingValues();
   if (values["stack.browser.enabled"] !== true) throw new BrowserError("bad_request", "The hosted browser is switched off. Turn it on in Settings, Browser.", 503);
@@ -208,7 +210,7 @@ function preflight(): void {
   const refusal = browserAdmission(Number(values["stack.browser.memory_gb"] ?? 2), report.memory, report.watchdog.reserve_bytes);
   if (refusal !== null) throw refusal;
   const max = Number(values["stack.browser.max_sessions"] ?? 1);
-  if (browserService(dataDir).list().length >= max) throw new BrowserError("bad_request", `${max === 1 ? "One browser session is" : `${max} browser sessions are`} already open and the limit is ${max}. Close one or raise the limit in Settings.`, 409);
+  if ((() => { const listed = browserService(dataDir).list(); return listed.length + [...starting].filter((id) => !listed.some((one) => one.id === id)).length; })() >= max) throw new BrowserError("bad_request", `${max === 1 ? "One browser session is" : `${max} browser sessions are`} already open and the limit is ${max}. Close one or raise the limit in Settings.`, 409);
 }
 
 /** Open sessions' profiles: one open session per profile. */
@@ -217,6 +219,11 @@ const profileIOs = new Map<string, ProfileIO>();
 
 export async function createBrowserSession(req: CreateSession): Promise<{ id: string }> {
   preflight();
+  starting.add(req.id);
+  try { return await createChecked(req); } finally { starting.delete(req.id); }
+}
+
+async function createChecked(req: CreateSession): Promise<{ id: string }> {
   if (req.profile !== undefined) {
     if (!isProfileName(req.profile)) throw new BrowserError("bad_request", PROFILE_NAME_MESSAGE, 422);
     if (req.driver === "agent" && (req.allow_hosts ?? []).length === 0) throw new BrowserError("bad_request", "An agent session with a profile must list the sites it may open (allow_hosts), so a page cannot send a signed-in agent somewhere else.", 422);
@@ -241,9 +248,9 @@ async function startBrowserSession(req: CreateSession): Promise<{ id: string }> 
   try {
     const proxy = service.proxyFor(req.id);
     const session = await openBrowser(service.get(req.id).machine, `${proxy.host}:${proxy.port}`);
-    const page = await openPage(session.browser, proxy.password);
     const entry: { close(): Promise<void>; browser: Browser; pw?: PwDriver } = session;
     opened.set(req.id, entry);
+    const page = await openPage(session.browser, proxy.password);
     const pw = await attachPlaywright(session.cdpUrl);
     entry.pw = pw;
     const downloads = await wireDownloads(session.browser, service.get(req.id).machine, req.downloads === true, Number(values["stack.browser.download_mb"] ?? 200) * MB);
@@ -263,8 +270,10 @@ async function startBrowserSession(req: CreateSession): Promise<{ id: string }> 
     displayWatches.set(req.id, watch); watch.start();
     lastUsed.set(req.id, Date.now()); ensureReaper();
   } catch (error) {
+    await opened.get(req.id)?.pw?.close().catch(() => undefined);
     await opened.get(req.id)?.close().catch(() => undefined);
     opened.delete(req.id); profileIOs.delete(req.id);
+    await browserSessions.close(req.id).catch(() => undefined);
     await service.stop(req.id).catch(() => undefined);
     throw error;
   }
