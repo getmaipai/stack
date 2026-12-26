@@ -62,8 +62,8 @@ export class FitWatcher {
       const now = new Set(cards.map((card) => card.id));
       const added = cards.filter((card) => !before.has(card.id));
       const removed = this.lastCards.filter((card) => !now.has(card.id));
-      this.last = sig; this.lastCards = cards;
       const next = request ? await this.plan(cards, request) : null;
+      this.last = sig; this.lastCards = cards;
       this.deps.emit("fit.devices_changed", {
         added: added.map((c) => ({ id: c.id, name: c.name, kind: c.kind, total_bytes: c.totalBytes })),
         removed: removed.map((c) => ({ id: c.id, name: c.name, kind: c.kind, total_bytes: c.totalBytes })),

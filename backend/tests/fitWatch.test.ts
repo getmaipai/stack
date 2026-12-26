@@ -57,3 +57,17 @@ test("assignments pin a role to its card by driver identity and the processor to
   expect(map.get("chat")).toEqual({ kind: "gpu", uuid: "GPU-internal" });
   expect(map.get("stt")).toEqual({ kind: "cpu" });
 });
+
+test("a plan that throws on the tick that sees a change is retried on the next tick, not lost", async () => {
+  cards = parseCards(CSV_ONE, facts);
+  const w = watcher();
+  await w.tick();
+  const real = (w as unknown as { plan: (...a: unknown[]) => Promise<unknown> }).plan;
+  let fail = true;
+  (w as unknown as { plan: (...a: unknown[]) => Promise<unknown> }).plan = function (this: unknown, ...a: unknown[]) { if (fail) { fail = false; throw new Error("probe hiccup"); } return real.apply(this, a); };
+  cards = parseCards(CSV_BOTH, facts);
+  expect(await w.tick()).toBe(false);
+  expect(events).toHaveLength(0);
+  expect(await w.tick()).toBe(true);
+  expect(events.map(([id]) => id)).toContain("fit.devices_changed");
+}, 30_000);
