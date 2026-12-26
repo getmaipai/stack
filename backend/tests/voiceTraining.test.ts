@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { app } from "@/app";
 import { clearModelsForTests } from "@/lib/modelStore";
@@ -7,7 +7,7 @@ import { getJob, waitForJob } from "@/lib/jobs";
 import { resetSupervisorForTests, setSupervisorFactoryForTests, scriptedProcess } from "@/lib/supervisor";
 import { __resetSettingsForTests } from "@/settings";
 import { __setVoiceConversionForTests } from "@/speech/voiceConversion";
-import { __setVoiceTrainingForTests, deleteConverter, trainingOptions, type TrainingDeps } from "@/speech/voiceTraining";
+import { __realTrainingRunForTests, __setVoiceTrainingForTests, deleteConverter, trainingFailure, trainingOptions, type TrainingDeps } from "@/speech/voiceTraining";
 import { deleteDataset, VOICE_DATASETS_DIR } from "@/speech/clipPrep";
 
 const DATASET = "ds-cccccccccccccccc";
@@ -66,4 +66,33 @@ test("training is refused with a plain message when the engine is not installed"
   __setVoiceConversionForTests({ installed: () => false, convert: async (audio) => audio });
   const response = await json("/v1/voice/train", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ dataset: DATASET }) });
   expect(response.status).toBe(503); expect(((await response.json()) as { error: string }).error).toContain("Install");
+});
+test("a training stopped by the longest-hours limit says so and what to change", async () => {
+  const realSetTimeout = globalThis.setTimeout;
+  globalThis.setTimeout = ((handler: TimerHandler, delay?: number, ...rest: unknown[]) => realSetTimeout(handler, delay !== undefined && delay >= 3_600_000 ? 20 : delay, ...rest)) as typeof setTimeout;
+  try {
+    __setVoiceTrainingForTests({
+      environment: async () => ({ python: "p", script: "s", source: "src", pretrainG: "g", pretrainD: "d", torchHome: "t" }),
+      run: (_input, _on, signal) => new Promise((_resolve, reject) => { signal.addEventListener("abort", () => reject(new Error("Training was stopped.")), { once: true }); }),
+    });
+    const started = await json("/v1/voice/train", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ dataset: DATASET }) });
+    const { job } = await started.json() as { job: string };
+    await waitForJob(job, 20_000);
+    const status = await (await json(`/v1/voice/train/${job}`)).json() as { state: string; error: string };
+    expect(status.state).toBe("failed");
+    expect(status.error).toContain("longer than 6 hours");
+    expect(status.error).toContain("stack.voice.training.max_hours");
+    expect(trainingFailure(job)).toContain("longer than 6 hours");
+  } finally { globalThis.setTimeout = realSetTimeout; }
+});
+test("a training started with a signal that is already aborted kills the engine process at once", async () => {
+  const realSpawn = Bun.spawn; let killed = 0;
+  const child = { stdout: new ReadableStream<Uint8Array>({ start(controller) { controller.close(); } }), exited: Promise.resolve(1), kill: () => { killed++; } };
+  (Bun as unknown as { spawn: unknown }).spawn = () => child;
+  try {
+    const stopped = new AbortController(); stopped.abort();
+    const environment = { python: "p", script: "s", source: "src", pretrainG: "g", pretrainD: "d", torchHome: "t" };
+    await expect(__realTrainingRunForTests({ work: join(VOICE_DATASETS_DIR(), "train-abort-test"), dataset: "d", options: trainingOptions({}), environment }, () => {}, stopped.signal)).rejects.toThrow();
+    expect(killed).toBeGreaterThanOrEqual(2);
+  } finally { (Bun as unknown as { spawn: unknown }).spawn = realSpawn; rmSync(join(VOICE_DATASETS_DIR(), "train-abort-test"), { recursive: true, force: true }); }
 });

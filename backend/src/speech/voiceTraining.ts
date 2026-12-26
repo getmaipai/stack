@@ -35,6 +35,7 @@ const realRun: TrainingDeps["run"] = async ({ work, dataset, options, environmen
   const child = Bun.spawn([environment.python, "-s", environment.script, JSON.stringify(payload)], { stdout: "pipe", stderr: "ignore", env: { ...process.env, TORCH_HOME: environment.torchHome, HF_HUB_OFFLINE: "1", KMP_DUPLICATE_LIB_OK: "TRUE", PYTORCH_ENABLE_MPS_FALLBACK: "1" } });
   const stop = (): void => { child.kill(); };
   signal.addEventListener("abort", stop, { once: true });
+  if (signal.aborted) stop();
   const reader = child.stdout.getReader(); const decoder = new TextDecoder(); let buffered = ""; let finished: { checkpoints: { epoch: number; file: string }[]; index: string } | null = null; let failure = "";
   try {
     for (;;) {
@@ -55,6 +56,7 @@ const realRun: TrainingDeps["run"] = async ({ work, dataset, options, environmen
     return finished;
   } finally { signal.removeEventListener("abort", stop); child.kill(); }
 };
+export const __realTrainingRunForTests = realRun;
 const realDeps: TrainingDeps = { environment: voiceTrainingEnvironment, run: realRun };
 let deps: TrainingDeps = realDeps;
 export function __setVoiceTrainingForTests(fake: TrainingDeps | null): void { deps = fake ?? realDeps; }
@@ -81,6 +83,7 @@ export function listConverters(): TrainedConverter[] {
   try { return readdirSync(CONVERTERS_DIR()).map((id) => readConverter(id)).filter((entry): entry is TrainedConverter => entry !== null); } catch { return []; }
 }
 
+const hoursMessage = (hours: number): string => `Training ran longer than ${hours} hours and was stopped. Raise stack.voice.training.max_hours to allow more.`;
 async function run(job: Job, signal: AbortSignal, update: JobProgress): Promise<unknown> {
   const input = job.input as { dataset?: string } | null;
   const dataset = input?.dataset ? readDataset(input.dataset) : null;
@@ -99,7 +102,7 @@ async function run(job: Job, signal: AbortSignal, update: JobProgress): Promise<
       if (message.event === "phase") { remember(stages, job.id, PHASE_LABELS[message.phase] ?? message.phase); update({ status: PHASE_LABELS[message.phase] ?? message.phase, percent: PHASES[message.phase]?.[0] ?? 0 }); }
       if (message.event === "progress") { const [from, to] = PHASES[message.phase] ?? [0, 100]; update({ percent: Math.round(from + (to - from) * Math.min(Math.max(message.fraction, 0), 1)) }); }
     }, merged);
-    if (deadline.signal.aborted && !signal.aborted) throw new Error(`Training ran longer than ${options.maxHours} hours and was stopped.`);
+    if (deadline.signal.aborted && !signal.aborted) throw new Error(hoursMessage(options.maxHours));
     const target = converterDir(job.id); rmSync(target, { recursive: true, force: true }); mkdirSync(join(target, "checkpoints"), { recursive: true, mode: 0o700 });
     for (const checkpoint of finished.checkpoints) copyFileSync(checkpoint.file, join(target, "checkpoints", `${checkpoint.epoch}.pth`));
     const last = finished.checkpoints[finished.checkpoints.length - 1]!;
@@ -109,8 +112,9 @@ async function run(job: Job, signal: AbortSignal, update: JobProgress): Promise<
     update({ status: "Done", percent: 100 });
     return meta;
   } catch (error) {
-    if (!signal.aborted) remember(failures, job.id, error instanceof Error ? error.message : "Training failed.");
-    throw error;
+    const hours = deadline.signal.aborted && !signal.aborted;
+    if (!signal.aborted) remember(failures, job.id, hours ? hoursMessage(options.maxHours) : error instanceof Error ? error.message : "Training failed.");
+    throw hours ? new Error(hoursMessage(options.maxHours)) : error;
   } finally { clearTimeout(timer); rmSync(work, { recursive: true, force: true }); }
 }
 export function registerVoiceTrainingJobs(): void { registerJobRunner(VOICE_TRAIN_JOB_KIND, run, { generator: { role: "music", memory: () => ({ requestedBytes: PEAK_BYTES, measuredPeakBytes: PEAK_BYTES, engine: "voice-training" }) } }); }
