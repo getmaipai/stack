@@ -24,6 +24,7 @@ const runFfmpeg = async (args: string[], signal?: AbortSignal): Promise<{ stdout
   const killer = setTimeout(() => proc.kill("SIGKILL"), KILL_AFTER_MS);
   const abort = () => proc.kill("SIGKILL");
   signal?.addEventListener("abort", abort, { once: true });
+  if (signal?.aborted) abort();
   try {
     const [stdout, stderr] = await Promise.all([new Response(proc.stdout).text(), new Response(proc.stderr).text()]);
     const code = await proc.exited;

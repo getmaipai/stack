@@ -70,11 +70,12 @@ export function managedEnv(extra: Record<string, string> = {}): Record<string, s
   };
 }
 
-async function run(command: string[], env: Record<string, string>, signal?: AbortSignal): Promise<void> {
+export async function run(command: string[], env: Record<string, string>, signal?: AbortSignal): Promise<void> {
   const child = Bun.spawn(command, { stdout: "pipe", stderr: "pipe", env });
   const owned = registerOwned("uv-installer", child.pid ?? -1);
   const abort = () => child.kill();
   signal?.addEventListener("abort", abort, { once: true });
+  if (signal?.aborted) abort();
   const [code, out, err] = await Promise.all([child.exited, new Response(child.stdout).text(), new Response(child.stderr).text()]);
   owned.refresh();
   owned.finished();
@@ -83,7 +84,34 @@ async function run(command: string[], env: Record<string, string>, signal?: Abor
   if (code !== 0) throw new Error(`${command.slice(0, 3).join(" ")} exited ${code}: ${(err || out).trim().split("\n").slice(-5).join(" | ")}`);
 }
 
-const building = new Map<string, Promise<void>>();
+const building = new Map<string, { promise: Promise<void>; control: AbortController; waiting: number }>();
+
+/** Joins the build running under `name`, or starts one with `start`. Each
+ * caller's signal cancels only that caller's wait; the build itself stops
+ * only when every caller that joined it has aborted, so one caller's
+ * cancel never fails another's install. */
+export function joinSharedBuild(name: string, start: (signal: AbortSignal) => Promise<void>, signal?: AbortSignal): Promise<void> {
+  let entry = building.get(name);
+  if (!entry) {
+    const control = new AbortController();
+    const promise = start(control.signal).finally(() => { building.delete(name); });
+    entry = { promise, control, waiting: 0 };
+    building.set(name, entry);
+  }
+  if (!signal) { entry.waiting += 1; return entry.promise; }
+  const joined = entry;
+  joined.waiting += 1;
+  return new Promise<void>((resolve, reject) => {
+    const cancel = () => {
+      joined.waiting -= 1;
+      if (joined.waiting === 0) joined.control.abort();
+      reject(new Error("The environment build was cancelled."));
+    };
+    if (signal.aborted) return cancel();
+    signal.addEventListener("abort", cancel, { once: true });
+    joined.promise.then(resolve, reject).finally(() => signal.removeEventListener("abort", cancel));
+  });
+}
 
 /** Builds an environment once; a second caller during the build waits
  * on the same promise, so two installs never race on one venv.
@@ -91,12 +119,7 @@ const building = new Map<string, Promise<void>>();
  * counts a job could show. */
 export function ensureUvEnvironment(spec: UvEnvironmentSpec, onProgress: (phase: string) => void = () => {}, options: { signal?: AbortSignal } = {}): Promise<void> {
   if (uvEnvironmentReady(spec)) return Promise.resolve();
-  let inFlight = building.get(spec.name);
-  if (!inFlight) {
-    inFlight = buildUvEnvironment(spec, onProgress, options).finally(() => { building.delete(spec.name); });
-    building.set(spec.name, inFlight);
-  }
-  return inFlight;
+  return joinSharedBuild(spec.name, (signal) => buildUvEnvironment(spec, onProgress, { signal }), options.signal);
 }
 
 /** The macOS the hashed requirements were compiled for: torch 2.13

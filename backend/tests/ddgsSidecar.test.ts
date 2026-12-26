@@ -72,3 +72,12 @@ test("the requirements file is hashed and pins ddgs", async () => {
   expect(text).toContain("--hash=sha256:");
   expect(ddgsRequirementsFileFor("linux", "x64")).toBeNull();
 });
+
+test("stop() cancels an environment build in progress instead of waiting for it", async () => {
+  let building = false;
+  const supervisor = new DdgsSupervisor(deps({ ensureEnvironment: (_progress, signal) => new Promise<void>((_, fail) => { building = true; signal?.addEventListener("abort", () => fail(new Error("cancelled")), { once: true }); }) }));
+  supervisor.start();
+  await until(() => building);
+  const outcome = await Promise.race([supervisor.stop().then(() => "stopped"), Bun.sleep(1500).then(() => "hung")]);
+  expect(outcome).toBe("stopped");
+});

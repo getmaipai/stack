@@ -84,7 +84,7 @@ export async function freeLoopbackPort(): Promise<number> {
 /** What the supervisor touches, so a test can replace the environment build, the process and the clock. */
 export interface DdgsDeps {
   requirements: () => string | null;
-  ensureEnvironment: (onProgress: (phase: string) => void) => Promise<void>;
+  ensureEnvironment: (onProgress: (phase: string) => void, signal?: AbortSignal) => Promise<void>;
   spawn: (port: number) => Promise<{ pid: number; exited: Promise<number>; kill: () => void; stderrTail: () => string }>;
   port: () => Promise<number>;
   healthy: (url: string) => Promise<boolean>;
@@ -100,7 +100,7 @@ const realSleep = (ms: number, signal: AbortSignal): Promise<void> => new Promis
 
 export const defaultDdgsDeps: DdgsDeps = {
   requirements: () => ddgsRequirementsFileFor(),
-  ensureEnvironment: (onProgress) => ensureUvEnvironment(spec(), onProgress),
+  ensureEnvironment: (onProgress, signal) => ensureUvEnvironment(spec(), onProgress, { signal }),
   port: freeLoopbackPort,
   spawn: async (port) => {
     const script = await materializeSidecarScript();
@@ -179,7 +179,7 @@ export class DdgsSupervisor {
       // 1. The environment: built once, kept; a failure is a health item and a later retry.
       try {
         this.set({ state: "building", phase: null, url: null, reason: null });
-        await this.deps.ensureEnvironment((phase) => this.set({ phase }));
+        await this.deps.ensureEnvironment((phase) => this.set({ phase }), signal);
         builds = 0;
       } catch (error) {
         if (signal.aborted) return;

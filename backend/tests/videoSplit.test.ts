@@ -55,4 +55,12 @@ describe("POST /v1/video/split", () => {
     const response = await post(new TextEncoder().encode("#EXTM3U\n#EXTINF:1,\nfile:///etc/hosts\n"));
     expect(response.status).toBe(415);
   });
+
+  test("a signal that is already aborted stops the split instead of running ffmpeg to the end", async () => {
+    const { splitVideo } = await import("@/lib/videoSplit");
+    const bytes = await threeScenes(true);
+    const stop = new AbortController();
+    stop.abort();
+    await expect(splitVideo(bytes, stop.signal)).rejects.toThrow();
+  }, 60000);
 });
