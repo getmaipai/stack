@@ -382,6 +382,21 @@ test("segments render failures return plain guidance without stack traces or out
   } finally { resetMediaDepsForTests(); db.delete(mediaSegments).where((await import("drizzle-orm")).eq(mediaSegments.fileSha256,hash)).run(); }
 });
 
+test("a failed segments render leaves no cut copy for the download route to serve", async () => {
+  const hash="e".repeat(64), source=join(dataDir,"segments-render-partial-source.mp3");await Bun.write(source,"audio");
+  const now=new Date().toISOString(),record={fileSha256:hash,durationSec:100,segments:[{id:"ad-1",kind:"ad",startSec:20,endSec:30,confidence:.99,source:"llm",status:"auto"}],producedBy:{transcriptRevision:"r1",modelId:"m1",pipelineVersion:"1",createdAt:now}};
+  db.insert(mediaSegments).values({fileSha256:hash,pipelineVersion:"1",recordJson:JSON.stringify(record),sourcePath:source,createdAt:now,updatedAt:now}).run();
+  let code=1;
+  setMediaDepsForTests({toolbox:{path:async()=>"/tools/ffmpeg"} as never,run:async(argv)=>{await Bun.write(argv[argv.length-1]!,code===0?"whole":"truncated");return {code,stdout:"",stderr:"",aborted:false};}});
+  try {
+    expect((await app.request(`/stack/v1/segments/${hash}/render`,json({}))).status).toBe(500);
+    expect((await app.request(`/stack/v1/segments/${hash}/download`)).status).toBe(404);
+    const { readdirSync }=await import("node:fs");expect(readdirSync(join(dataDir,"segments","rendered")).filter(name=>name.includes(hash))).toEqual([]);
+    code=0;expect((await app.request(`/stack/v1/segments/${hash}/render`,json({}))).status).toBe(200);
+    const good=await app.request(`/stack/v1/segments/${hash}/download`);expect(good.status).toBe(200);expect(await good.text()).toBe("whole");
+  } finally { resetMediaDepsForTests();db.delete(mediaSegments).where((await import("drizzle-orm")).eq(mediaSegments.fileSha256,hash)).run(); }
+});
+
 test("segments render child is killed and reaped when the request aborts", async () => {
   const hash="d".repeat(64), source=join(dataDir,"segments-render-abort-source.mp3");await Bun.write(source,"audio");
   const now=new Date().toISOString(),record={fileSha256:hash,durationSec:100,segments:[{id:"ad-1",kind:"ad",startSec:20,endSec:30,confidence:.99,source:"llm",status:"auto"}],producedBy:{transcriptRevision:"r1",modelId:"m1",pipelineVersion:"1",createdAt:now}};
