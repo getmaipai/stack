@@ -1,8 +1,11 @@
 // A throw no route caught answers JSON with a next step; an HTTPException keeps its own response.
 import { expect, spyOn, test } from "bun:test";
 import { HTTPException } from "hono/http-exception";
-import { app } from "@/app";
+import { Hono } from "hono";
+import { onAppError } from "@/app";
 
+// A fresh router: the shared app cannot take new routes once another test file has sent it a request.
+const app = new Hono(); app.onError(onAppError);
 app.get("/__test/throws", () => { throw new Error("boom"); });
 app.get("/__test/http", () => { throw new HTTPException(418, { res: new Response("teapot", { status: 418 }) }); });
 
