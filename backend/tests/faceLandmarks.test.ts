@@ -61,6 +61,6 @@ test.skipIf(!APPLE)("the Apple helper finds the face, eyes and mouth of a genera
   expect(Bun.spawnSync(["sips", "-s", "format", "png", grey, "--out", png]).exitCode).toBe(0);
   expect(existsSync(png)).toBe(true);
   expect(shapeFace({ ...run(png), compute_ms: 1 })).toEqual({ found: false, box: null, left_eye: null, right_eye: null, mouth: null, confidence: 0, compute_ms: 1 });
-});
+}, 120_000); // the swiftc -O build alone takes several seconds
 
 afterAll(() => { /* the temp folder is small and under the system temp dir */ });
