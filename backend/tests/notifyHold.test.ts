@@ -85,3 +85,25 @@ test("a daily repeat re-sends an open notice; the log never keeps a body", async
   expect(store.listInbox().length).toBe(2);
   expect(JSON.stringify(store.listLog())).not.toMatch(/"(text|body|title)"/);
 });
+
+test("disabled notifier gets no retry", async () => {
+  const h = setup();
+  h.failing.on = true;
+  engine.handleHealth({ code: "engine.crashed.a", severity: "error", title: "A", open: true });
+  await engine.settled();
+  const id = store.listNotifiers().find((n) => n.name === "hook")!.id;
+  store.updateNotifier(id, { enabled: false });
+  h.failing.on = false;
+  await step(h, 31_000);
+  expect(h.sent.length).toBe(0);
+  store.updateNotifier(id, { enabled: true });
+  engine.handleHealth({ code: "engine.crashed.b", severity: "error", title: "B", open: true });
+  await engine.settled();
+  h.failing.on = true;
+  engine.handleHealth({ code: "engine.crashed.c", severity: "error", title: "C", open: true });
+  await engine.settled();
+  store.deleteNotifier(id);
+  h.failing.on = false;
+  await step(h, 31_000);
+  expect(h.sent.length).toBe(1);
+});

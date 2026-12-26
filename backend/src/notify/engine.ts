@@ -252,7 +252,10 @@ export function tick(): void {
   const now = d().now();
   const due = retries.filter((job) => job.due <= now);
   retries = retries.filter((job) => job.due > now);
-  for (const job of due) track(sendNow(job.notifier, job.live, job.message, job.attempt));
+  for (const job of due) {
+    const current = store.listNotifiers().find((candidate) => candidate.id === job.notifier.id);
+    if (current !== undefined && current.enabled) track(sendNow(current, job.live, job.message, job.attempt));
+  }
 
   if (!inQuiet(now) && held.length > 0) {
     const release = held;
