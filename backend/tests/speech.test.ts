@@ -417,3 +417,14 @@ test("sound events worker accepts the JSON body the Stack forwards, with the sam
   const missing = await fetch(`${speechBase}/v1/audio/events`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ audio_base64: Buffer.from(samples).toString("base64") }) });
   expect(missing.status).toBe(400);
 });
+
+test("speech worker not ready names the next step", async () => {
+  setSupervisorFactoryForTests(async () => { throw new Error("spawn failed"); });
+  const pcm = new Uint8Array(1_600);
+  for (const path of ["/v1/audio/events", "/v1/audio/voice-tone"]) {
+    resetSupervisorForTests(); setSupervisorFactoryForTests(async () => { throw new Error("spawn failed"); });
+    const response = await app.request(`${path}?sampleRate=16000`, { method: "POST", headers: { "content-type": "audio/pcm;format=s16le;channels=1" }, body: pcm });
+    expect(response.status).toBe(503);
+    expect(await response.json()).toEqual({ error: "The speech worker is not ready. Start speech recognition from Home's Engines page, then try again." });
+  }
+});

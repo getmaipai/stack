@@ -415,7 +415,7 @@ v1Routes.openapi(soundEventsRoute, async (c) => {
   } catch (error) {
     console.log(`audio-events samples=${bytes.length / 2} ms=${Math.round(performance.now() - started)} status=failed`);
     if (error instanceof EngineUnavailableError) return jsonReply(c, { error: "The speech worker is busy. Try again shortly." }, 503, identityHeaders(null)) as never;
-    return jsonReply(c, { error: "The speech worker is not ready." }, 503, identityHeaders(null)) as never;
+    return jsonReply(c, { error: "The speech worker is not ready. Start speech recognition from Home's Engines page, then try again." }, 503, identityHeaders(null)) as never;
   }
 });
 v1Routes.openapi(voiceToneRoute, async (c) => {
@@ -430,7 +430,7 @@ v1Routes.openapi(voiceToneRoute, async (c) => {
     return jsonReply(c, result.body, result.status, result.headers) as never;
   } catch (error) {
     if (error instanceof EngineUnavailableError) return jsonReply(c, { error: "The speech worker is busy. Try again shortly." }, 503, identityHeaders(null)) as never;
-    return jsonReply(c, { error: "The speech worker is not ready." }, 503, identityHeaders(null)) as never;
+    return jsonReply(c, { error: "The speech worker is not ready. Start speech recognition from Home's Engines page, then try again." }, 503, identityHeaders(null)) as never;
   }
 });
 v1Routes.openapi(endpointRoute, async (c) => {
