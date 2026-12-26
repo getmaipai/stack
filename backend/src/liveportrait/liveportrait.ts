@@ -84,7 +84,6 @@ export function livePortraitTmpDir(): string { return join(dataDir, "tmp", "live
 const patchedMarker = (): string => join(livePortraitRoot(), ".patched");
 const lastRunFile = (): string => join(livePortraitRoot(), "last-run");
 function spec(): UvEnvironmentSpec { return { name: LIVEPORTRAIT_NAME, version: LIVEPORTRAIT_VERSION, root: livePortraitRoot(), requirements: livePortraitRequirementsFileFor(), proof: livePortraitProof() }; }
-export function livePortraitEnvironmentSpec(): UvEnvironmentSpec { return spec(); }
 export function livePortraitEnvironmentReady(): boolean { return uvEnvironmentReady(spec()); }
 export function livePortraitSourceReady(): boolean { return existsSync(patchedMarker()) && existsSync(join(livePortraitRoot(), "src", "utils", "face_finder.py")); }
 

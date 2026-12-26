@@ -271,5 +271,3 @@ export const RoleRecordSchema = RoleDefinitionSchema.extend({
 export const PRIMARY_ROLE: RoleId = rolesWith("primary")[0]!;
 export const HEAVY_ROLE: RoleId = rolesWith("ownHeavyProcess")[0]!;
 export const PICTURE_READER_ROLE: RoleId = rolesWith("readsPictures")[0]!;
-/** The Home mode in which the heavy role takes the machine. */
-export const HEAVY_HOME_MODE = "coding" as const;

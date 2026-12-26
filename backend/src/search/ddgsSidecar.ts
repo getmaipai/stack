@@ -55,7 +55,6 @@ export function ddgsRequirementsFileFor(platform = process.platform, arch = proc
 export function ddgsRoot(): string { return engineTagRoot(DDGS_SIDECAR_NAME, DDGS_SIDECAR_VERSION); }
 /** The library's own package: proof the sync finished. */
 export function ddgsProof(): string { return join(uvVenvPath(ddgsRoot()), "lib", "python3.12", "site-packages", "ddgs", "__init__.py"); }
-export function ddgsInstalled(): boolean { return uvEnvironmentReady({ name: DDGS_SIDECAR_NAME, version: DDGS_SIDECAR_VERSION, root: ddgsRoot(), proof: ddgsProof() }); }
 function spec(): UvEnvironmentSpec { return { name: DDGS_SIDECAR_NAME, version: DDGS_SIDECAR_VERSION, root: ddgsRoot(), requirements: ddgsRequirementsFileFor(), proof: ddgsProof() }; }
 
 /** The server script on the real disk (the compiled daemon's copy lives in Bun's virtual filesystem, which Python cannot open). */
