@@ -89,7 +89,6 @@ async function embeddingSamples(request: Request): Promise<Float32Array | null> 
       return samples;
     }
   }
-  if (type.startsWith("audio/wav") || type.startsWith("audio/x-wav")) return toRecognizerRate(decodeWave(new Uint8Array(await request.arrayBuffer())));
   const wav = await wavFromRequest(request);
   return wav ? toRecognizerRate(decodeWave(wav)) : null;
 }
