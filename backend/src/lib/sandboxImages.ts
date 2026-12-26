@@ -84,7 +84,7 @@ export class SandboxImage {
 /** Plain words for a build that is running or has failed; empty when there is nothing to say. */
 export function imageNote(image: SandboxImage, state: ImageState): string {
   if (state === "current" || state === "unknown") return "";
-  if (image.error && !image.building) return `The sandbox image could not be built (${image.error}). Check the network connection and the free disk space; the Stack tries again in 10 minutes.`;
+  if (image.error && !image.building) return `The sandbox image could not be built (${image.error}). Check the network connection and the free disk space. Try again in ${RETRY_MS / 60_000} minutes.`;
   return state === "missing"
     ? "The sandbox image is being built, which can take several minutes. Wait, then try again."
     : "The sandbox image is out of date and is being rebuilt. Sessions opened before it finishes use the old one.";

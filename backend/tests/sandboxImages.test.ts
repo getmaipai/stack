@@ -3,7 +3,7 @@ import { afterEach, beforeEach, expect, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { IMAGE_LABEL, SandboxImage, browserImageSources, sandboxImageSources } from "@/lib/sandboxImages";
+import { IMAGE_LABEL, SandboxImage, imageNote, browserImageSources, sandboxImageSources } from "@/lib/sandboxImages";
 import { SandboxService, type ContainerRunner, type SandboxConfig } from "@/lib/sandbox";
 import { BrowserService } from "@/lib/browserService";
 
@@ -139,4 +139,13 @@ test("a browser session with no image yet is told to wait", async () => {
 
 test("the built binary's backend-src carries the sandbox files the source imports", () => {
   expect(readFileSync(join(import.meta.dir, "..", "..", "scripts", "build-binary.sh"), "utf8")).toMatch(/for entry in [^;]*\bsandbox\b/);
+});
+
+test("image failure text tells the person when to try again", async () => {
+  buildOk = false;
+  const img = image();
+  await img.ensure(); await img.settled();
+  const text = imageNote(img, "missing");
+  expect(text).toContain("Try again in 10 minutes.");
+  expect(text).not.toContain("the Stack tries again");
 });
