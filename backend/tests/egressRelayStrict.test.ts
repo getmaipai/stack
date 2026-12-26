@@ -62,6 +62,14 @@ describe("strict relay tokens", () => {
     expect(hostMatches("example.com", "")).toBe(false);
   });
 
+  test("idn allow entry matches punycode host", () => {
+    expect(hostMatches("xn--fsqu00a.example", "例子.example")).toBe(true);
+    expect(hostMatches("www.xn--fsqu00a.example", "例子.example")).toBe(true);
+    expect(hostMatches("例子.example", "xn--fsqu00a.example")).toBe(true);
+    expect(hostMatches("xn--fsqu00a.example", "xn--fsqu00b.example")).toBe(false);
+    expect(hostMatches("badxn--fsqu00a.example", "例子.example")).toBe(false);
+  });
+
   test("site lists: deny wins, a non-empty allow list admits only what it names", async () => {
     const relay = await startRelay({ allowPrivate: true });
     stops.push(relay.stop);

@@ -16,7 +16,7 @@ import {
   noteProxySuccess,
   setRouteState,
 } from "./store";
-import { DIRECT, EgressError, type EgressRoute } from "./types";
+import { DIRECT, EgressError, normalizeHost, type EgressRoute } from "./types";
 import { recordEgress } from "./usage";
 
 /** The reply header naming the route that carried the call, like the door's. */
@@ -91,10 +91,20 @@ interface TokenRecord {
   denyHosts?: string[];
 }
 
+/** The punycode form of a name, so an IDN entry and the xn-- host a browser sends compare equal; an unusable name stays as written. */
+function asciiHost(name: string): string {
+  if (name === "") return name;
+  try {
+    return normalizeHost(name);
+  } catch {
+    return name;
+  }
+}
+
 /** True when `host` is `pattern` or a subdomain of it (patterns are bare names, any case, no wildcard characters). */
 export function hostMatches(host: string, pattern: string): boolean {
-  const h = host.toLowerCase().replace(/\.$/, "");
-  const p = pattern.toLowerCase().replace(/^\.+/, "").replace(/\.$/, "");
+  const h = asciiHost(host.toLowerCase().replace(/\.$/, ""));
+  const p = asciiHost(pattern.toLowerCase().replace(/^\.+/, "").replace(/\.$/, ""));
   return p !== "" && (h === p || h.endsWith(`.${p}`));
 }
 
