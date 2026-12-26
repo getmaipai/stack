@@ -174,12 +174,19 @@ export async function runStackMove(locations: StackLocations, request: StackMove
 
   setState(locations, classId, "copying", now());
   stages.push("copying"); seams.fault?.("copying", classId);
-  if (mode === "copy") {
-    const manifest = await copyVerified(from, staging);
-    const mismatches = await verifyAgainstManifest(staging, manifest);
-    if (mismatches.length) throw new Error(`The copy of ${titleOf(classId)} did not match the original (${mismatches.map((m) => `${m.path} ${m.reason}`).join("; ")}). The original is untouched; try again.`);
-  } else {
-    mkdirSync(staging, { recursive: false, mode: 0o700 });
+  try {
+    if (mode === "copy") {
+      const manifest = await copyVerified(from, staging);
+      const mismatches = await verifyAgainstManifest(staging, manifest);
+      if (mismatches.length) throw new Error(`The copy of ${titleOf(classId)} did not match the original (${mismatches.map((m) => `${m.path} ${m.reason}`).join("; ")}). The original is untouched; try again.`);
+    } else {
+      mkdirSync(staging, { recursive: false, mode: 0o700 });
+    }
+  } catch (error) {
+    // A copy that failed leaves nothing behind: no staging folder, no move record, so the move can be tried again.
+    rmSync(staging, { recursive: true, force: true });
+    saveRecord(locations, (r) => { r.move = null; }, now());
+    throw error;
   }
   seams.fault?.("copied", classId);
   // The staging marker replaces the copied one: generation + 1 and this move's id.

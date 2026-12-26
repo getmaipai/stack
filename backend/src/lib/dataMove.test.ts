@@ -181,6 +181,21 @@ describe("moving a class", () => {
     expect(readDataLocation(recordPath)!.move!.steps[0]!.state).toBe("healthy");
   });
 
+  test("a copy that fails leaves no staging folder or move record, and the move can be tried again", async () => {
+    seedModels();
+    const loc = adopted();
+    const target = join(tmp, "Big", "MaiPai", "models");
+    mkdirSync(join(tmp, "Big", "MaiPai"), { recursive: true });
+    const blob = join(root, "models", "hub", "blobs", "abc");
+    chmodSync(blob, 0o000);
+    try {
+      await expect(runStackMove(loc, { classId: "stack-models", to: target }, { freeBytes: PLENTY })).rejects.toThrow();
+    } finally { chmodSync(blob, 0o600); }
+    expect(readDataLocation(recordPath)!.move).toBeNull();
+    expect(guardedFs.readdirSync(join(tmp, "Big", "MaiPai"))).toEqual([]);
+    expect(preflightStackMove(loc, { classId: "stack-models", to: target }, { freeBytes: PLENTY }).ok).toBe(true);
+  });
+
   test("stack-logs starts empty in its new folder", async () => {
     mkdirSync(join(root, "logs"), { recursive: true });
     writeFileSync(join(root, "logs", "stack.log"), "old lines");
