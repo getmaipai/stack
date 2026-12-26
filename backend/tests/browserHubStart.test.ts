@@ -61,3 +61,19 @@ test("close continues when pw close rejects", async () => {
   expect(closedBrowsers).toBe(1);
   expect(stopped).toContain("hub-pwclose-1");
 });
+
+test("viewer leave removes capture entry", async () => {
+  const realCapture = { ...(await import("@/lib/browserCapture")) };
+  class Quiet extends realCapture.BrowserCapture { override start(): void {} }
+  mock.module("@/lib/browserCapture", () => ({ ...realCapture, BrowserCapture: Quiet }));
+  try {
+    const { pageAdapter, captureViewersForTests } = await import("@/lib/browserHub");
+    const page = { on: () => undefined, once: () => undefined, off: () => undefined, mainFrame: () => ({}), url: () => "about:blank", browser: () => ({ on: () => undefined }) } as never;
+    const adapter = pageAdapter(page, "m-cap", "hub-cap-1");
+    const events = { send: () => undefined, gone: () => undefined } as never;
+    const first = adapter.startCapture!(events), second = adapter.startCapture!(events);
+    expect(captureViewersForTests("hub-cap-1")).toBe(2);
+    await first.stop(); await second.stop();
+    expect(captureViewersForTests("hub-cap-1")).toBe(0);
+  } finally { mock.module("@/lib/browserCapture", () => realCapture); }
+});

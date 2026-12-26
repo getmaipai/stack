@@ -113,7 +113,7 @@ export function pageAdapter(first: Page, machine?: string, sessionId?: string, p
     async press(key) { const d = await driver(); await d.press(key); },
     async scroll(dy) { const d = await driver(); await d.scroll(dy); },
     close: () => page.close(),
-    ...(machine === undefined ? {} : { startCapture: (events: CaptureEvents) => { const capture = new BrowserCapture(machine, captureSize(4000, 4000), events); const dead = sessionId === undefined ? undefined : displayProblems().find((p) => p.id === sessionId); if (dead !== undefined) { events.gone(dead.why); return capture; } capture.start(); if (sessionId !== undefined) { const set = captureSets.get(sessionId) ?? new Set(); set.add({ capture, events }); captureSets.set(sessionId, set); } return capture; } }),
+    ...(machine === undefined ? {} : { startCapture: (events: CaptureEvents) => { const capture = new BrowserCapture(machine, captureSize(4000, 4000), events); const dead = sessionId === undefined ? undefined : displayProblems().find((p) => p.id === sessionId); if (dead !== undefined) { events.gone(dead.why); return capture; } capture.start(); if (sessionId !== undefined) { const set = captureSets.get(sessionId) ?? new Set(); const entry = { capture, events }; set.add(entry); captureSets.set(sessionId, set); capture.onStop = () => { set.delete(entry); }; } return capture; } }),
     async pointer(e) {
       // A press, a release and a wheel turn happen where the pointer is: put it there first, so a click never lands on a stale spot.
       if (e.type === "move") await page.mouse.move(e.x, e.y);
@@ -305,4 +305,6 @@ export async function closeBrowserSession(id: string): Promise<void> {
 }
 
 /** Tests only: the Chromium of an open session, so a real-machine test can plant and read state the agent API cannot. */
+/** How many viewers of a session still hold a capture (test seam). */
+export const captureViewersForTests = (id: string): number => captureSets.get(id)?.size ?? 0;
 export const openedBrowserForTests = (id: string): Browser | undefined => opened.get(id)?.browser;

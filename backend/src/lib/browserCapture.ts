@@ -231,6 +231,8 @@ export class BrowserCapture {
   private explicit = false;
   private watchdog: ReturnType<typeof setInterval> | null = null;
   readonly feed: CaptureFeed;
+  /** Called once when the viewer leaves (explicit stop), so the owner can forget this capture. */
+  onStop?: () => void;
 
   constructor(private readonly machine: string, size: CaptureSize, private readonly events: CaptureEvents, private readonly spawn: Spawn = startCaptureRun, private readonly now: () => number = Date.now) {
     this.size = size;
@@ -324,5 +326,5 @@ export class BrowserCapture {
   }
   private clearWatchdog(): void { if (this.watchdog !== null) clearInterval(this.watchdog); this.watchdog = null; }
 
-  async stop(): Promise<void> { this.explicit = true; this.stopped = true; this.clearWatchdog(); this.runId += 1; this.stopSound(); await this.run?.stop().catch(() => undefined); this.run = null; }
+  async stop(): Promise<void> { this.explicit = true; this.onStop?.(); this.stopped = true; this.clearWatchdog(); this.runId += 1; this.stopSound(); await this.run?.stop().catch(() => undefined); this.run = null; }
 }
