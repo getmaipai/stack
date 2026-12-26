@@ -2,6 +2,7 @@
 // draining or opens (Reduced only when the job still would not fit the computer's real memory after idle models are given back, MAX-LIVE-01) and when it closes; chat goes to Reduced then and comes back,
 // through the same control Home's POST /stack/v1/tiers/reduced uses, so the two never fight: Home may still call the route, but is not required to.
 import { setMaxWindowHook, setReducedSwapFailed, type MaxWindowChange } from "@/lib/governor";
+import { logger } from "@/lib/log";
 import { controlReducedChat, isReducedChat, reducedChatCapMs } from "@/lib/reducedChatLease";
 
 const WAITING_RETRY_MS = 5_000;
@@ -35,7 +36,9 @@ function step(): void {
       else if (result.status === 202) arm(retryOverrideMs ?? WAITING_RETRY_MS);
       else owned = false; // the lease cap or the self-heal owns a swap that failed
     }
-  }).catch(() => {});
+  }).catch((error: unknown) => {
+    logger.appendLine(JSON.stringify({ event: "max_window.reduced_swap_failed", at: new Date().toISOString(), reason: error instanceof Error ? error.message : String(error) }));
+  });
 }
 
 export function onMaxWindowChange(change: MaxWindowChange): void {
