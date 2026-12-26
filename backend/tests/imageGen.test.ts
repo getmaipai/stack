@@ -1155,3 +1155,20 @@ test("a worker that ignores cancel is still killed by the ten second backstop", 
   } finally { globalThis.setTimeout = realSetTimeout; }
   expect(kills).toBe(1);
 });
+
+test("the worker reply keeps a multi-byte character that arrives split across two reads", async () => {
+  const enc = new TextEncoder();
+  let out!: ReadableStreamDefaultController<Uint8Array>;
+  const stdout = new ReadableStream<Uint8Array>({ start(controller) { out = controller; } });
+  const stderr = new ReadableStream<Uint8Array>({ start(controller) { controller.close(); } });
+  let end!: (code: number) => void;
+  const exited = new Promise<number>((done) => { end = done; });
+  const worker = workerHandle({
+    stdin: { write: (data: string) => { const id = (JSON.parse(data) as { id: string }).id; const bytes = enc.encode(`${JSON.stringify({ id, ok: false, code: "bad", error: "caf\u00e9" })}\n`); const cut = bytes.indexOf(0xc3) + 1; out.enqueue(bytes.slice(0, cut)); setTimeout(() => out.enqueue(bytes.slice(cut)), 5); } },
+    stdout, stderr, exited, kill: () => end(0),
+  });
+  out.enqueue(enc.encode('{"ready":true}\n'));
+  const reply = await worker.send({ id: "r1", op: "generate" } as never, { deadlineMs: 5_000, onEvent: () => {} } as never);
+  expect(reply.error).toBe("caf\u00e9");
+  end(0);
+});

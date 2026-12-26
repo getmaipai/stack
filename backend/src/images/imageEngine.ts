@@ -156,8 +156,9 @@ export function workerHandle(child: { pid?: number; stdin: { write(data: string)
   const stderrDone = (async () => { const decoder = new TextDecoder(); let pending = ""; for await (const chunk of child.stderr as unknown as AsyncIterable<Uint8Array>) { pending += decoder.decode(chunk, { stream: true }); let newline: number; while ((newline = pending.indexOf("\n")) >= 0) { if (startupStderr.length < 6) startupStderr.push(pending.slice(0, newline).replace(/(?:\/Users\/|\/home\/|\/private\/var\/)[^\s:]*/g, "<path>").slice(0, 400)); pending = pending.slice(newline + 1); } } if (pending && startupStderr.length < 6) startupStderr.push(pending.replace(/(?:\/Users\/|\/home\/|\/private\/var\/)[^\s:]*/g, "<path>").slice(0, 400)); })().catch(() => {});
   void (async () => {
     let buffer = "";
+    const decoder = new TextDecoder();
     for await (const chunk of child.stdout as unknown as AsyncIterable<Uint8Array>) {
-      buffer += new TextDecoder().decode(chunk);
+      buffer += decoder.decode(chunk, { stream: true });
       let newline: number;
       while ((newline = buffer.indexOf("\n")) >= 0) {
         const line = buffer.slice(0, newline).trim(); buffer = buffer.slice(newline + 1);
