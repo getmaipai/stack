@@ -1,6 +1,6 @@
 import { existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, realpathSync, statSync, symlinkSync, writeFileSync, renameSync, rmSync } from "@/lib/fs";
 import { dirname, join, relative } from "node:path";
-import { putBlob, sha256OfPath } from "@/lib/store/blobs";
+import { sha256OfPath } from "@/lib/store/blobs";
 import { hfBlobsRoot, hfRefsRoot, hfRepoRoot, hfRepoName, hfSnapshotsRoot } from "@/lib/store/layout";
 
 export interface HfFileInput {
@@ -94,7 +94,6 @@ export async function scanHfCache(root: string): Promise<HfCachedFile[]> {
   return results;
 }
 
-export function isHfRepoName(value: string): boolean { return value.startsWith("models--") && value === hfRepoName(value.slice(8).replaceAll("--", "/")); }
 
 /** Removes one file from the hub cache: its snapshot link, then its blob
  * unless another snapshot of the same repository still points at it, then

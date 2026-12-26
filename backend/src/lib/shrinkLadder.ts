@@ -54,4 +54,3 @@ export const shrinkLadderActions: ShrinkLadderActions = {
 
 /** Called once at start (daemon.ts); safe to call again. */
 export function wireShrinkLadder(): void { setShrinkLadderActions(shrinkLadderActions); }
-export function unwireShrinkLadder(): void { setShrinkLadderActions(null); }

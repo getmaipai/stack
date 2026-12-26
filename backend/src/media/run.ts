@@ -36,7 +36,6 @@ export const spawnRunner: Runner = async (argv, options = {}) => {
   const tree = new TreeSnapshot(child.pid ?? -1); tree.refresh();
   const owned = registerOwned("media-runner", tree);
   let aborted = false;
-  let killTimer: ReturnType<typeof setTimeout> | null = null;
   const stop = () => {
     aborted = true;
     void tree.stopAll(2000);
@@ -65,7 +64,6 @@ export const spawnRunner: Runner = async (argv, options = {}) => {
   owned.refresh();
   owned.finished();
   await Promise.all(reading);
-  if (killTimer) clearTimeout(killTimer);
   options.signal?.removeEventListener("abort", stop);
   return { code, stdout, stderr, aborted };
 };

@@ -14,7 +14,6 @@ const Error = z.object({ error: z.string(), code: z.enum(["bad_audio", "busy", "
 const route = createRoute({ method: "post", path: "/", tags: ["Speech"], summary: "Return word timings for a sentence of speech", request: { body: { content: { "multipart/form-data": { schema: Form } } } }, responses: { 200: { content: { "application/json": { schema: Reply } }, description: "Recognizer word timings in seconds." }, 400: { content: { "application/json": { schema: Error } }, description: "Unreadable WAV or audio longer than 30 seconds." }, 409: { content: { "application/json": { schema: Error } }, description: "The speech recognizer is busy with live or other speech." }, 501: { content: { "application/json": { schema: Error } }, description: "The recognizer does not provide token timestamps." }, 503: { content: { "application/json": { schema: Error } }, description: "The stt recognizer is not ready." } } });
 
 let requestBusy = false;
-export function __resetMouthTimingsForTests() { requestBusy = false; }
 const respondError = (c: any, status: number, code: "bad_audio" | "busy" | "no_timestamps" | "not_ready", error: string) => c.json({ error, code }, status);
 function asWav(samples: Float32Array): Uint8Array {
   const bytes = new Uint8Array(44 + samples.length * 2), view = new DataView(bytes.buffer);

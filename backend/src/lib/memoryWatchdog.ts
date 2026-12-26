@@ -341,8 +341,6 @@ export class MemoryWatchdog {
   private consecutiveSwapoutRises = 0;
   private unloadInFlight = false;
   private evictInFlight = false;
-  private judgeEvictionSettled = false;
-  private judgeEvicted = false;
   private diskTempRaised = false;
   private measureFolder: (dir: string) => number;
   private sweepDisk: (reason: string) => unknown;
@@ -496,7 +494,7 @@ export class MemoryWatchdog {
         setMemoryLevel(this.ladder.level, this.now());
         this.record(this.ladder.level, "level", `${previous} to ${this.ladder.level}: ${gb(sample.availableBytes)} GB available, ${gb(reserve)} GB reserve, kernel level ${sample.pressureLevel}, swap ${gb(sample.swapUsedBytes)} GB`);
         this.criticalSince = this.ladder.level === "critical" ? this.now() : null;
-        if (this.ladder.level === "critical") { this.judgeEvicted = false; this.judgeEvictionSettled = false; this.culpritRecorded = false; this.idleGivenBack = false; this.criticalJudgeDone = false; this.reduceTried = false; this.reduceWaits = 0; }
+        if (this.ladder.level === "critical") { this.culpritRecorded = false; this.idleGivenBack = false; this.criticalJudgeDone = false; this.reduceTried = false; this.reduceWaits = 0; }
       }
       if (this.ladder.level === "normal") this.leave();
       else {
@@ -606,8 +604,6 @@ export class MemoryWatchdog {
     if (this.itemRaised) { resolveHealth("memory-low"); resolveHealth("memory-critical"); this.itemRaised = false; }
     if (this.ladder.level !== "normal") { this.ladder = newLadder(); setMemoryLevel("normal", this.now()); }
     this.criticalSince = null;
-    this.judgeEvicted = false;
-    this.judgeEvictionSettled = false;
     this.idleGivenBack = false;
     this.criticalJudgeDone = false;
     this.reduceTried = false;
@@ -696,7 +692,6 @@ export class MemoryWatchdog {
       }
     }
     if (this.evictInFlight) { this.notifyOnce(sample); return; }
-    this.judgeEvictionSettled = false;
     const criticalSince = this.criticalSince;
     if (criticalSince !== null && now - criticalSince >= WatchdogRules.chatRestartAfterMs && now - this.lastChatRestartAt >= WatchdogRules.chatRestartCooldownMs) {
       this.lastChatRestartAt = now; this.lastActionAt = now;
@@ -721,11 +716,11 @@ export class MemoryWatchdog {
         const last = lastInteractiveAt();
         if (last !== null && now - last < VOICE_KEEP_MS) return false;
         return this.actions.evictRole("judge");
-      }).then((evicted) => { if (evicted) { this.lastActionAt = now; this.record(level, "evict-judge", "the judge role was unloaded"); } }).catch((error: unknown) => this.record(level, "evict-judge-failed", error instanceof Error ? error.message : String(error))).finally(() => { this.judgeEvictionSettled = true; this.evictInFlight = false; });
+      }).then((evicted) => { if (evicted) { this.lastActionAt = now; this.record(level, "evict-judge", "the judge role was unloaded"); } }).catch((error: unknown) => this.record(level, "evict-judge-failed", error instanceof Error ? error.message : String(error))).finally(() => { this.evictInFlight = false; });
       return;
     }
     this.evictInFlight = true;
-    void this.actions.evictRole("judge").then((evicted) => { if (evicted) { this.judgeEvicted = true; this.lastActionAt = now; this.lastGiveBackAt = this.now(); this.record(level, "evict-judge", "the judge role was unloaded"); this.notifyOnce(sample); } }).catch((error: unknown) => this.record(level, "evict-judge-failed", error instanceof Error ? error.message : String(error))).finally(() => { this.judgeEvictionSettled = true; this.criticalJudgeDone = true; this.evictInFlight = false; });
+    void this.actions.evictRole("judge").then((evicted) => { if (evicted) { this.lastActionAt = now; this.lastGiveBackAt = this.now(); this.record(level, "evict-judge", "the judge role was unloaded"); this.notifyOnce(sample); } }).catch((error: unknown) => this.record(level, "evict-judge-failed", error instanceof Error ? error.message : String(error))).finally(() => { this.criticalJudgeDone = true; this.evictInFlight = false; });
   }
 
   /** Chat is idle and the pressure is still critical: put it on the smaller model before any job is stopped. A turn that starts first wins (the swap answers `waiting`), and the step is tried again next round. */
@@ -919,4 +914,3 @@ export function startMemoryWatchdog(options: WatchdogOptions = {}): () => void {
   return () => { stopped = true; if (timer) clearTimeout(timer); setAdmissionGate(null); };
 }
 
-export function __resetMemoryWatchdogForTests(): void { active = null; }

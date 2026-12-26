@@ -33,8 +33,6 @@ export const WatchdogRules = {
   /** Critical this long is the chat role's turn to be restarted. */
   chatRestartAfterMs: 60_000,
   chatRestartCooldownMs: 10 * 60_000,
-  /** Kept for configuration compatibility; fitting generator requests do not expire. */
-  admissionWaitMs: 180_000,
   orphanMinAgeSeconds: 90,
   orphanKillGraceMs: 15_000,
   /** Headroom (2026-12-23): look every second while memory is within this far of the reserve, swap grows this fast, or available memory falls this fast. */
