@@ -49,7 +49,7 @@ export type ImageLoraInstallInput = Omit<InstallSource, "site" | "licence"> & { 
 export function startLoraInstall(input: ImageLoraInstallInput, deps: { fetch?: typeof fetch } = {}): Job {
   const site = input.site ?? "huggingface";
   const prepared = { ...input, site };
-  const fetchImpl = deps.fetch ?? fetch;
+  const fetchImpl = deps.fetch ?? routedFetch("lora.install");
   return startInstall({ ...prepared, licence: input.licence ?? "unknown" }, { kind: "image.lora.install", role: "image", noun: "picture", duplicateCode: "already_added", partDir: imagePartDirectory, parseUrl: parseInstallUrl, get: imageLoras.get, importFile: async (options) => {
     let metadata: HfCard | null = null;
     if (site === "huggingface" && !input.licence?.trim()) { const source = parseHfLoraUrl(input.url); metadata = await fetchHfCard(source.repo, fetchImpl); }

@@ -1,4 +1,5 @@
-import { afterEach, beforeEach, expect, test } from "bun:test";
+import { afterEach, beforeEach, expect, spyOn, test } from "bun:test";
+import * as door from "@/egress/door";
 import { createHash } from "node:crypto";
 import { rmSync } from "node:fs";
 import { join } from "node:path";
@@ -215,4 +216,22 @@ test("the route answers 503 install_busy while a download runs", async () => {
   expect(await busy.json()).toMatchObject({ code: "install_busy" });
   release();
   expect((await finish(job.id)).state).toBe("done");
+});
+
+test("the Hub card lookup goes through the egress door, never the global fetch", async () => {
+  const buffer = bytes();
+  const doorPurposes: string[] = [];
+  const spy = spyOn(door, "egressFetch").mockImplementation((async (purpose: string, url: string) => {
+    doorPurposes.push(`${purpose} ${url}`);
+    return url.includes("/api/models/") ? Response.json({ cardData: { license: "mit" }, tags: [] }) : ok(buffer);
+  }) as unknown as typeof door.egressFetch);
+  const original = globalThis.fetch;
+  let direct = 0;
+  globalThis.fetch = (async () => { direct++; return new Response("{}", { status: 404 }); }) as unknown as typeof fetch;
+  try {
+    const job = startLoraInstall({ url: HF, name: "hub card", classification: "all-ages" });
+    await finish(job.id);
+  } finally { globalThis.fetch = original; spy.mockRestore(); }
+  expect(direct).toBe(0);
+  expect(doorPurposes.some((entry) => entry.startsWith("lora.install https://huggingface.co/api/models/"))).toBe(true);
 });
