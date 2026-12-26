@@ -5,7 +5,7 @@ import { afterEach, beforeEach, expect, test } from "bun:test";
 import type { StackPartView } from "@maipai/spec/stack/ts/stack-part-view.js";
 import { app } from "@/app";
 import { __resetChoicesForTests } from "@/lib/choicesStore";
-import { __setChoicesDepsForTests } from "@/lib/choices";
+import { __setChoicesDepsForTests, choicesDeps } from "@/lib/choices";
 import { ChoicesViewSchema, type CategoryId } from "@/lib/choicesSchema";
 import { NOT_YET_PARTS, plainQuantization, versionOf } from "@/lib/candidateInfo";
 import { __resetPartChoicesForTests } from "@/lib/partChoices";
@@ -178,6 +178,21 @@ test("unused: only installed models no level or order uses are listed; removal c
   expect(out.results[0]!.message).toContain("Vision Standard uses it");
   expect(out.freed_bytes).toBe(3e9);
   expect(removed).toEqual(["qwen3-vl-4b-instruct-q4-k-m"]);
+});
+
+test("unused: a plain error while removing one model keeps the results already made and says what to do", async () => {
+  memory = 64;
+  installedParts = { "qwen4-35b-a3b-heretic-v2-ud-q4-k-xl": 20e9, "qwen3-vl-8b-instruct-q4-k-m": 5e9, "qwen3-8b-instruct-q4-k-m": 5e9 };
+  const unused = ((await (await call("GET", "/unused")).json()) as { items: Array<{ id: string }> }).items.map((item) => item.id);
+  expect(unused.length).toBeGreaterThanOrEqual(2);
+  const [first, second] = unused as [string, string];
+  __setChoicesDepsForTests({ ...choicesDeps, uninstallPart: async (id) => { if (id === second) throw new Error("disk went away"); removed.push(id); return { component: id, freed_bytes: installedParts[id] ?? 0, removed: true } as never; } });
+  const out = await (await call("POST", "/unused/remove", { ids: [first, second] })).json() as { results: Array<{ id: string; status: string; message: string }>; freed_bytes: number; failed: number };
+  expect(out.results.map((row) => `${row.id}:${row.status}`)).toEqual([`${first}:removed`, `${second}:failed`]);
+  expect(out.results[1]!.message).toContain("disk went away");
+  expect(out.results[1]!.message).toContain("Try again");
+  expect(out.freed_bytes).toBe(installedParts[first]!);
+  expect(out.failed).toBe(1);
 });
 
 test("a model in a category's order is not unused", async () => {

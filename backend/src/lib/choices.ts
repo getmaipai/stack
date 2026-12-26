@@ -641,8 +641,8 @@ export async function removeUnused(ids: string[], tidy: boolean, source: ActionS
         results.push({ id, status: "removed", freed_bytes: removed.freed_bytes, message: "" });
       }
     } catch (error) {
-      if (error instanceof ComponentError) { results.push({ id, status: "failed", freed_bytes: 0, message: error.message }); failed += 1; continue; }
-      throw error;
+      const why = error instanceof Error ? error.message : String(error);
+      results.push({ id, status: "failed", freed_bytes: 0, message: error instanceof ComponentError ? why : `${why} Try again, or remove it from Models.` }); failed += 1; continue;
     }
   }
   const tidyRemoved: RemoveDone["tidy_removed"] = [];
