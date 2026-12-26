@@ -55,6 +55,12 @@ import { yueSong } from "@/music/songEngine";
 import { sfxGen } from "@/sound/sfxGen";
 import { stopScoreWorkers } from "@/score/scoreGen";
 import { imageGen } from "@/images/imageEngine";
+import { stems } from "@/stems/stems";
+import { align } from "@/align/align";
+import { beats } from "@/beats/beats";
+import { recordedSpeech } from "@/recordedSpeech/recordedSpeech";
+import { placeService } from "@/place/place";
+import { findObjectsService } from "@/find/objects";
 import { runSweeps } from "@/lib/sweeps";
 import { startWatchScheduler } from "@/watches/service";
 import { retireModels } from "@/lib/retireModels";
@@ -271,6 +277,7 @@ async function serve(): Promise<void> {
     yueSong.stop();
     sfxGen.stop();
     stopScoreWorkers();
+    stopWarmWorkers();
     imageGen.stop();
     await stopAllRoles("The Stack is stopping.", "stack-stopping");
     stopTierWatch();
@@ -294,6 +301,13 @@ async function serve(): Promise<void> {
 const service = process.platform === "linux"
   ? { install: installSystemdService, uninstall: uninstallSystemdService, start: startSystemdService, stop: stopSystemdService, status: systemdStatus }
   : { install: installLaunchdService, uninstall: uninstallLaunchdService, start: startLaunchdService, stop: stopLaunchdService, status: launchdStatus };
+
+/** Stops the idle-timer workers (stems, align, beats, recorded speech, place, find) on shutdown; each stop is guarded so one failure never blocks the rest. */
+export function stopWarmWorkers(): void {
+  for (const stop of [() => stems.stop(), () => align.stop(), () => beats.stop(), () => recordedSpeech.stop(), () => placeService.stop(), () => findObjectsService.stop()]) {
+    try { stop(); } catch (error) { logger.appendLine(JSON.stringify({ event: "stack.stop_worker_failed", error: error instanceof Error ? error.message : String(error) })); }
+  }
+}
 
 export async function runDaemonCommand(command: string): Promise<void> {
   if (command === "serve") return serve();
