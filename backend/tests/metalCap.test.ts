@@ -43,3 +43,12 @@ test.skipIf(!appleSilicon)("returns null for a failing or missing llama-server (
 test("the process probe cases are skipped outside darwin arm64", () => {
   if (!appleSilicon) expect(appleSilicon).toBe(false);
 });
+
+test.skipIf(!appleSilicon)("a missing binary is not cached: once the binary exists the next read returns the cap", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "maipai-metal-cap-")); dirs.push(dir);
+  const binary = join(dir, "llama-server");
+  process.env.STACK_LLAMA_SERVER_BINARY = binary;
+  expect(await readMetalCapBytes()).toBeNull();
+  writeFileSync(binary, `#!/bin/sh\nprintf '%s\\n' '${output.replaceAll("'", "'\\''")}'\n`); chmodSync(binary, 0o755);
+  expect(await readMetalCapBytes()).toBe(18186 * 1_048_576);
+});

@@ -20,7 +20,6 @@ export function parseMetalCapBytes(output: string): number | null {
 
 export async function readMetalCapBytes(): Promise<number | null> {
   if (cachedMetalCapBytes !== undefined) return cachedMetalCapBytes;
-  cachedMetalCapBytes = null;
   if (process.platform !== "darwin" || process.arch !== "arm64") return null;
   try {
     let binary = process.env.STACK_LLAMA_SERVER_BINARY;
@@ -37,12 +36,12 @@ export async function readMetalCapBytes(): Promise<number | null> {
       cachedMetalCapBytes = exitCode === 0 ? parseMetalCapBytes(output) : null;
     } catch (error) {
       if ((error as Error).message === "llama-server --list-devices timed out.") processHandle.kill();
-      cachedMetalCapBytes = null;
+      return null; // a timeout is not an answer: try again next call
     }
   } catch {
-    cachedMetalCapBytes = null;
+    return null;
   }
-  return cachedMetalCapBytes;
+  return cachedMetalCapBytes ?? null;
 }
 
 export function resetMetalCapForTests(): void { cachedMetalCapBytes = undefined; }
