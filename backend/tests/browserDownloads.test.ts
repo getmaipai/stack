@@ -10,6 +10,16 @@ const GUID = "0a1b2c3d-1111-2222-3333-444455556666";
 const host = () => { const cancelled: string[] = []; return { cancelled, host: { async cancel(id: string) { cancelled.push(id); }, async hash() { return "a".repeat(64); } } }; };
 
 describe("quarantine rules", () => {
+  test("refused records are capped", async () => {
+    const h = host(); const q = new Quarantine(h.host, 1 * MB);
+    for (let i = 0; i < 100; i++) {
+      const id = `0a1b2c3d-1111-2222-3333-${String(i).padStart(12, "0")}`;
+      await q.begin(id, "x.bin");
+      await q.progress(id, 0, 5 * MB, "inProgress");
+    }
+    expect(q.list().length).toBeLessThanOrEqual(MAX_DOWNLOADS);
+    expect(h.cancelled.length).toBe(100);
+  });
   test("a finished file under the cap is ready with its hash", async () => {
     const h = host(); const q = new Quarantine(h.host, 10 * MB);
     await q.begin(GUID, "report.pdf");

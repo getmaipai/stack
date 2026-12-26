@@ -70,5 +70,8 @@ export class Quarantine {
   private async refuse(record: DownloadRecord, reason: string): Promise<void> {
     record.state = "refused"; record.reason = reason; record.sha256 = null;
     await this.host.cancel(record.id).catch(() => undefined);
+    // A page that spams downloads must not grow the map: keep only the newest MAX_DOWNLOADS refused records.
+    const refused = [...this.records.values()].filter((r) => r.state === "refused");
+    for (const old of refused.slice(0, Math.max(0, refused.length - MAX_DOWNLOADS))) this.records.delete(old.id);
   }
 }
