@@ -415,3 +415,9 @@ test("the tier candidates route answers per level with families and caps, and re
   if (body.profile) expect(body.levels.map((level) => level.tier)).toEqual(["standard", "boost", "max"]);
   expect((await app.request("/stack/v1/tiers/candidates?category=bogus")).status).toBe(400);
 });
+
+test("unknown route names the next step", async () => {
+  const response = await app.request("/no/such/route");
+  expect(response.status).toBe(404);
+  expect(await response.json()).toEqual({ error: "No such route. Check the path and the Stack version (GET /healthz)." });
+});

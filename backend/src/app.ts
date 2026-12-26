@@ -296,7 +296,7 @@ app.route("/stack/v1", featureModesRoutes);
 app.on(["GET", "HEAD"], "/admin/*", (c) => serveAdminUi(c.req.path));
 app.on(["GET", "HEAD"], "/admin", (c) => serveAdminUi(c.req.path));
 
-app.notFound((c) => c.json({ error: "Not found" }, 404));
+app.notFound((c) => c.json({ error: "No such route. Check the path and the Stack version (GET /healthz)." }, 404));
 // A throw no route caught answers JSON like every other reply (Hono's default is plain text); an HTTPException keeps its own response.
 export function onAppError(error: Error, c: Context): Response {
   if (error instanceof HTTPException) return error.getResponse();
