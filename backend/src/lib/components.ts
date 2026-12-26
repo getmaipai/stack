@@ -687,6 +687,8 @@ export async function startComponentInstall(id: string, hw?: HardwareInfo, conse
   if (running) return { job: running.id, component: id, joined: true, already: false };
   if (unitInstalled(unit)) return { job: null, component: id, joined: false, already: true };
   const list = await listComponents(hw);
+  const again = jobFor(id);
+  if (again) return { job: again.id, component: id, joined: true, already: false };
   const view = list.components.find((candidate) => candidate.id === id)!;
   // A licence with its own terms is accepted once, by an admin, before the first byte comes down.
   if (unit.licenceNotice && !licenceAcceptance(unit.licenceNotice.id)) {

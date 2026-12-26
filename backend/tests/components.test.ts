@@ -114,6 +114,14 @@ test("a download that does not fit the data volume is disabled with the room nee
   await expect(startComponentInstall("z-image-turbo", hw({ freeDiskBytes: 20 * GB }))).rejects.toMatchObject({ code: "not_enough_space" });
 });
 
+test("two installs started at once make one job, and the second joins it", async () => {
+  const [one, two] = await Promise.all([startComponentInstall("tiny-picture", hw()), startComponentInstall("tiny-picture", hw())]);
+  expect(two.job).toBe(one.job);
+  expect([one.joined, two.joined].sort()).toEqual([false, true]);
+  await __settleComponentInstallsForTests();
+  expect(envBuilt).toBe(1);
+});
+
 test("install is one job: the files, then the environment; the list follows; a second install is a no-op", async () => {
   const before = (await listComponents(hw())).components.find((c) => c.id === "tiny-picture")!;
   expect(before).toMatchObject({ state: "notInstalled", download_bytes: 2048 + 512 + 4096, requirement: "optional" });
