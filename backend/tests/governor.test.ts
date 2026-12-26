@@ -537,6 +537,17 @@ test("rule 3 still restarts a warm resident after sustained overage", async () =
   expect(listHealth().some((item) => item.code === "resident-memory-grew.coding")).toBe(false);
 });
 
+test("a restart that throws once does not stop the governor polling", async () => {
+  const handle = await admit({ id: "coding", kind: "resident", class: "warm", requestedBytes: GB, measuredPeakBytes: GB, pid: 42 }) as GovernorHandle;
+  refreshMeasuredPeak(handle, GB);
+  __setGovernorTuningForTestsOnly({ pollMs: 1, processSustainedPolls: 2 });
+  let restarts = 0;
+  const stop = startGovernor({ pid: 42, freeMemory: () => 32 * GB, totalMemory: () => 64 * GB, processMemory: async () => 2 * GB, restart: () => { restarts++; if (restarts === 1) throw new Error("restart failed once"); } });
+  stops.push(stop);
+  await Bun.sleep(40);
+  expect(restarts).toBeGreaterThan(1);
+});
+
 test("the memory-grew item resolves when the reading falls back", async () => {
   refreshMeasuredPeak(await admit({ id: "resident-chat", kind: "resident", requestedBytes: GB, measuredPeakBytes: GB, pid: 42 }) as GovernorHandle, GB);
   __setGovernorTuningForTestsOnly({ pollMs: 1, processSustainedPolls: 2 });

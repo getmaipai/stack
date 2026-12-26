@@ -1313,9 +1313,9 @@ export function startGovernor(options: StartGovernorOptions): () => void {
   const memoryReader = options.memoryReader ?? getMemoryReader();
   let timer: ReturnType<typeof setTimeout> | null = null;
   const schedule = (): void => {
-    if (!stopped) timer = setTimeout(async () => { await poll(); schedule(); }, options.loadInFlight?.() ? 1_000 : options.pollMs ?? tuning.pollMs);
+    if (!stopped) timer = setTimeout(async () => { try { await poll(); } catch (error) { logger.appendLine(JSON.stringify({ event: "governor.poll_failed", error: error instanceof Error ? error.message : String(error) })); } finally { schedule(); } }, options.loadInFlight?.() ? 1_000 : options.pollMs ?? tuning.pollMs);
   };
-  void poll();
+  void poll().catch(() => {});
   schedule();
 
   function poll(): Promise<void> {
