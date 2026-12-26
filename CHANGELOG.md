@@ -9,6 +9,9 @@ is published yet. This file tracks what either picks up.
 
 ## [Unreleased]
 
+### Security
+- Brotli 1.2.1 for the yt-dlp, music and voice-conversion environments, and Pillow 13.0.0 for ComfyUI, LivePortrait and both LTX 2.5 environments. Image generation, music and voice conversion stay on older Pillow until mflux and gradio accept 13.
+
 ### Added
 - A spoken reply that runs far past what its text could take (some voice models never stop) is now cut off and the engine told to stop. `GET /stack/v1/memory/daily` counts these as `speech_runaways`; the log records the engine and text length, never the words.
 
