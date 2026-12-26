@@ -32,7 +32,6 @@ export const SOUND_EVENTS_MAX_DURATION_SECONDS = 4;
 export const SOUND_TAGS_MAX_DURATION_SECONDS = 10;
 export const SOUND_TAGS_MIN_SAMPLE_RATE = 8_000;
 export const SOUND_TAGS_MAX_SAMPLE_RATE = 48_000;
-export const SOUND_TAGS_MAX_BODY_BYTES = SOUND_TAGS_MAX_DURATION_SECONDS * SOUND_TAGS_MAX_SAMPLE_RATE * 2;
 
 export interface SpeechServerOptions {
   port: number;

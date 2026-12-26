@@ -76,7 +76,6 @@ export const VIDEO_TIERS = ["p128"] as const;
  * The video models are Wan Quick and LTX-2.5 Standard, Boost and Max. Every number is a hard ceiling in the Stack, measured on the Studio, never a setting.
  */
 export type VideoQuality = "quick" | "ltx25" | "ltx25max" | "h3" | "h3stream";
-export const VIDEO_QUALITIES: readonly VideoQuality[] = ["quick", "ltx25", "ltx25max"];
 export interface VideoSpec {
   quality: VideoQuality; modelId: string; maxSeconds: number; frameStep: number; defaultSize: string; maxPixels: number; sizeStep: number; minSide: number;
   /** A clip of this model has a sound track. */

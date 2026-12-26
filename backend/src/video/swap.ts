@@ -36,7 +36,6 @@ export function h3SwapPaths(): { binary: string; lora: string; models: string } 
   return { binary: process.env.MAIPAI_H3_SWAP_BIN || join(home, "mere-run-src/src/.build/release/mere.run"), lora: process.env.MAIPAI_H3_SWAP_LORA || join(home, "models/minimax_h3/loras/bfs/minimax_h3_head_swap_v1.0_r32.safetensors"), models: process.env.MERERUN_MODELS_DIR || join(home, "mererun-models") };
 }
 export function h3SwapReady(): boolean { const paths = h3SwapPaths(); return !!paths.binary && !!paths.lora && !!paths.models && existsSync(paths.binary) && existsSync(paths.lora) && existsSync(paths.models); }
-export function h3SwapPeakBytes(size: SwapInput["size"]): number { return PEAK[size]; }
 /** Segments needed for a window. A window a hair over a whole number of segments (2.34 s against 2.333 s) uses the whole number: the leftover is under one frame and a segment of it cannot run. */
 export function h3SwapSegmentCount(seconds: number): number { return Math.max(1, Math.ceil(seconds / (H3_SWAP_SEGMENT_FRAMES / FPS) - 0.05)); }
 

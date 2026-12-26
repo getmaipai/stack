@@ -24,9 +24,6 @@ export interface ProfileState {
 
 export interface ProfileInfo { name: string; bytes: number; created_at: string; updated_at: string }
 
-export class ProfileError extends Error {
-  constructor(readonly code: "profile_in_use" | "not_found" | "bad_request", message: string, readonly status: 400 | 404 | 409) { super(message); }
-}
 
 /** Drops local storage, then (still over) refuses, so a heavy site cannot grow a profile without bound. Returns the JSON to keep, or null. */
 export function fitProfile(state: ProfileState, max = PROFILE_MAX_BYTES): { json: string; droppedLocal: boolean } | null {

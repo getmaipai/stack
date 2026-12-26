@@ -43,7 +43,6 @@ const changeListeners: Array<() => void> = [];
 /** A module that holds a session-only copy of a choice (the supervisor's "load this model") hears every write to the choices, so the stored choice is never shadowed by a stale preference. */
 export function onChoicesChanged(listener: () => void): void { changeListeners.push(listener); }
 export function notifyChoicesChanged(): void { for (const listener of changeListeners) listener(); }
-export function machineProfile(): ProfileId | undefined { return profileProvider(); }
 
 /** The settings Home's older builds write, as last set (a voice engine change waits for a restart, but the choice is made). */
 export function liveSettings(): Record<string, unknown> { const keys = CATEGORY_DEFS.flatMap((def) => def.legacySetting ? [def.legacySetting.key] : []); return Object.fromEntries(keys.map((key) => [key, settingIntent(key)])); }

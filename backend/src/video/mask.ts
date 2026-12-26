@@ -12,7 +12,6 @@ import worker from "./mask_worker.py" with { type: "file" };
 export const MASK_GEN_NAME = "mask-gen";
 export const MASK_GEN_VERSION = MANAGED_RUNTIMES.find((r) => r.name === MASK_GEN_NAME)?.version ?? "2b90b9f";
 export const MASK_MODEL_ID = "sam2.1-hiera-small";
-export const MASK_PEAK_BYTES = 6_000_000_000;
 export function maskRequirementsFileFor(platform = process.platform, arch = process.arch): string | null { return platform === "darwin" && arch === "arm64" ? requirements : null; }
 export function maskGenRoot(): string { return engineTagRoot(MASK_GEN_NAME, MASK_GEN_VERSION); }
 export function maskGenProof(): string { return join(maskGenRoot(), "venv", "lib", "python3.12", "site-packages", "torch", "__init__.py"); }
@@ -30,7 +29,6 @@ export function maskModelPath(): string | null { const model = getModel(MASK_MOD
 export function maskPython(): string { return join(uvVenvPath(maskGenRoot()), "bin", "python"); }
 /** SAM 2 builds its model from a Hydra config NAME relative to the package (`sam2/configs/...`), not from a file path (an absolute path failed on the live Stack: "Cannot find primary config"). */
 export const MASK_CONFIG_NAME = "configs/sam2.1/sam2.1_hiera_s.yaml";
-export function maskConfigPath(): string { return join(maskGenRoot(), "sam2", MASK_CONFIG_NAME); }
 /** The worker script as a real file. In the compiled Stack the embedded asset path is a virtual `/$bunfs/...` path that Python cannot open (found 2026-11-06 on the first live cutout), so it is written under the engine folder first, as the other engines do. */
 export async function materializeMaskWorker(): Promise<string> {
   const root = maskGenRoot();

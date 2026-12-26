@@ -211,4 +211,3 @@ export function realPrepDeps(transcribe: (wav: Uint8Array) => Promise<string>): 
     },
   };
 }
-export const __datasetsForTests = { list: (): string[] => { try { return readdirSync(VOICE_DATASETS_DIR()); } catch { return []; } } };

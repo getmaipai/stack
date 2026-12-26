@@ -73,7 +73,6 @@ export const LTX25_STANDARD_5S_PICTURE_PEAK_BYTES = 27.1 * GB;
 export const LTX25_PEAK_BYTES = Math.max(...LTX25_MEASURED.map((row) => row.peakBytes));
 export const LTX25_DEFAULT_SIZE = "512x256";
 export const LTX25_MAX_SECONDS = Math.max(...LTX25_MEASURED.map((row) => row.maxSeconds));
-export const LTX25_MAX_FRAMES = LTX25_MAX_SECONDS * LTX25_FPS + 1;
 
 /**
  * The one nominal-to-true mapping. The distilled two-stage engine draws stage one at half size and needs that half to be a multiple
@@ -291,8 +290,6 @@ export function ltx25LoraProfile(quality: "ltx25" | "ltx25max"): Ltx25LoraProfil
 export function ltx25LoraAdmitBytes(mode: Ltx25LoraMode, fileBytes: number[]): number {
   return mode === "unfused" ? Math.round(fileBytes.reduce((sum, bytes) => sum + bytes, 0) * LTX25_UNFUSED_ADMIT_FACTOR) : 0;
 }
-/** The environment variable the 0.18.0 runtime reads when it builds a pipeline (`fused` is its default, so it is set explicitly either way). */
-export const LTX25_LORA_MODE_ENV = "LTX2_LORA_MODE";
 /** The two files a LoRA clip checks against: the pack's distilled transformer header (the same name in the q8 and the bf16 pack). */
 export function ltx25PackTransformer(quality: "ltx25" | "ltx25max"): string | null {
   const dir = (quality === "ltx25max" ? ltx25MaxModelPaths() : ltx25ModelPaths())?.modelDir;

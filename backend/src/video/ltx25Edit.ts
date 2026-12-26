@@ -25,7 +25,6 @@ export const LTX25_EDIT_MAX_SOURCE_FRAMES = 10 * LTX25_FPS + 1;
 /** The shortest piece of the clip a retake keeps untouched and regenerates: the first latent frame (frame 0) is never regenerated. */
 export const LTX25_EDIT_RETAKE_MIN_SECONDS = 1;
 export const LTX25_EDIT_RETAKE_MAX_SECONDS = 9;
-export const LTX25_ICLORA_MAX_FRAMES = 241;
 /** IC-LoRA's additive public request shape, implemented by POST /v1/videos/restyle. */
 export interface Ltx25IcLoraRequest { source: string; lora: string; strength?: number; prompt: string; seed?: number; conditioning?: "source" | "edges"; }
 /** The standard video job result view returned by the restyle route. */

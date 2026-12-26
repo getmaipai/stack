@@ -15,15 +15,6 @@ export function governorPeak(request: GovernorRequest): number {
   return peakFor(request).bytes;
 }
 
-/** Why a request vanished from the governor's queue without admission:
- * a pause (the governor clears its queue and records nothing), or a
- * refusal recorded since the wait began; never the stale reason it was
- * queued for. */
-export function governorReasonFor(id: string, since: string): string {
-  if (getRunState() !== "running") return "The Stack is paused.";
-  const refused = getGovernorDecisions().find((decision) => decision.model === id && decision.decision === "Refused" && decision.at >= since);
-  return refused?.reason ?? "The governor dropped the request from its queue.";
-}
 
 /** The governor's own words on why a request is waiting, with the
  * numbers a person can act on. */

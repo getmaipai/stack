@@ -168,4 +168,3 @@ export function transcriptionAvailable(): boolean {
 }
 
 export function validTranscriptionContainer(bytes: Uint8Array): boolean { if (String.fromCharCode(...bytes.subarray(0, 4)) === "RIFF") { try { decodeWave(bytes); return true; } catch { return false; } } if (String.fromCharCode(...bytes.subarray(4, 8)) === "ftyp" || String.fromCharCode(...bytes.subarray(0, 4)) === "fLaC" || String.fromCharCode(...bytes.subarray(0, 4)) === "OggS" || String.fromCharCode(...bytes.subarray(0, 3)) === "ID3") return true; return bytes.length > 4 && bytes[0] === 0xff && (bytes[1]! & 0xe0) === 0xe0 && (bytes[2]! & 0xf0) !== 0xf0; }
-export function __transcriptionHelpersForTests() { return { splitSpeechSpans, validateRange }; }

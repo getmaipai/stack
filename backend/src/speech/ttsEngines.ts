@@ -99,7 +99,6 @@ export function requestedTtsEngine(setting: unknown, tier: GovernorTier | undefi
 const failed = new Map<TtsEngineId, string>();
 export function markTtsEngineFailed(id: TtsEngineId, reason: string): void { if (id !== "pocket") failed.set(id, reason); }
 export function clearTtsEngineFailures(): void { failed.clear(); }
-export function ttsEngineFailure(id: TtsEngineId): string | null { return failed.get(id) ?? null; }
 
 export interface TtsEngineChoice {
   /** The engine in effect. */

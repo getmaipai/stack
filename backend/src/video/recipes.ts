@@ -34,8 +34,4 @@ export function videoRecipeAdapterReady(engine: VideoEngine, level: VideoLevel, 
   return !adapter?.required || exists(`${modelDir}/loras/${adapter.id}.safetensors`);
 }
 
-export function adapterInstalled(id: string, modelDir: string, exists: (path: string) => boolean): boolean {
-  return exists(`${modelDir}/loras/${id}.safetensors`);
-}
 
-export function defaultVideoLevel(quality: VideoQuality): VideoLevel { return levelFallback[quality]; }

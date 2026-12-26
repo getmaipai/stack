@@ -20,9 +20,6 @@ export const POCKET_TTS_VERSION = MANAGED_RUNTIMES.find((runtime) => runtime.nam
  * when a token is set and accepted, the ungated twin otherwise. */
 export const POCKET_TTS_GATED_REPO = "kyutai/pocket-tts";
 export const POCKET_TTS_UNGATED_REPO = "kyutai/pocket-tts-without-voice-cloning";
-/** What the engine holds resident with torch loaded, before the first
- * measurement replaces it (976 MB seen on the p16 laptop). */
-export const POCKET_TTS_ESTIMATED_FOOTPRINT = 1_073_741_824;
 
 /** The hashed requirements file for this platform, compiled with
  * `uv pip compile --generate-hashes` on that platform; a platform with
