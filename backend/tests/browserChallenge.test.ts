@@ -14,4 +14,12 @@ describe("browser challenge detector", () => {
   ])("detects %s without a browser", async (kind, page) => expect(await detectChallenge(page)).toEqual({ kind }));
   test("ignores an ordinary page", async () => expect(await detectChallenge(probe())).toBeNull());
   test("a broken probe is treated as no challenge", async () => expect(await detectChallenge(probe({ innerText: async () => { throw new Error("closed"); } }))).toBeNull());
+  test("probe win clears the timer", async () => {
+    const realSet = globalThis.setTimeout, realClear = globalThis.clearTimeout, made: unknown[] = [], cleared: unknown[] = [];
+    globalThis.setTimeout = ((fn: () => void, ms?: number) => { const id = realSet(fn, ms); made.push(id); return id; }) as unknown as typeof setTimeout;
+    globalThis.clearTimeout = ((id: never) => { cleared.push(id); return realClear(id); }) as typeof clearTimeout;
+    try { expect(await detectChallenge(probe())).toBeNull(); } finally { globalThis.setTimeout = realSet; globalThis.clearTimeout = realClear; }
+    expect(made.length).toBeGreaterThan(0);
+    for (const id of made) expect(cleared).toContain(id);
+  });
 });

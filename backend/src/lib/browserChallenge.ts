@@ -17,6 +17,7 @@ const PROBE_TIMEOUT_MS = 1500;
 
 /** A failed or slow probe is treated as no challenge. */
 export async function detectChallenge(page: ChallengeProbe): Promise<{ kind: string } | null> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
   try {
     const result = await Promise.race([
       (async () => {
@@ -28,8 +29,8 @@ export async function detectChallenge(page: ChallengeProbe): Promise<{ kind: str
         }
         return null;
       })(),
-      new Promise<null>((resolve) => setTimeout(() => resolve(null), PROBE_TIMEOUT_MS)),
+      new Promise<null>((resolve) => { timer = setTimeout(() => resolve(null), PROBE_TIMEOUT_MS); }),
     ]);
     return result;
-  } catch { return null; }
+  } catch { return null; } finally { clearTimeout(timer); }
 }
