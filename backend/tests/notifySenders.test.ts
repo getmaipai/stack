@@ -111,3 +111,22 @@ test("email: a rejected login says what to fix; testNotifier says Test from the 
   expect(await testNotifier(notifier({ kind: "webhook", config: { url: "https://example.com/h" } }), senders, "Test Stack")).toEqual({ ok: true });
   expect(JSON.parse(r.calls[0]!.init.body).title).toBe("Test from Test Stack");
 });
+
+test("email: a notifier with a route is refused and never connects directly", async () => {
+  let connects = 0;
+  const s = sender("email", { smtpConnect: async () => { connects++; return scripted([], []); }, secretOf: () => "pw" });
+  const result = await s.send({ ...emailNotifier, route: "vpn" } as StackNotifier, msg);
+  expect(result).toMatchObject({ ok: false, code: "route_unsupported" });
+  expect(connects).toBe(0);
+});
+
+test("a routed notifier reaches the door under its own purpose and shows the door's reason", async () => {
+  const direct = recorder();
+  const s = sender("webhook", { fetchImpl: direct.fetchImpl, secretOf: () => null });
+  const result = await s.send(notifier({ kind: "webhook", config: { url: "https://example.com/h" }, route: "no-such-route" }), msg);
+  expect(result).toMatchObject({ ok: false, code: "route_down" });
+  expect((result as { why: string }).why).not.toContain("purpose");
+  expect((result as { why: string }).why).toContain("no-such-route");
+  expect((result as { why: string }).why).not.toBe("The network route no-such-route is down. Fix it on the Network page or send direct.");
+  expect(direct.calls.length).toBe(0);
+});

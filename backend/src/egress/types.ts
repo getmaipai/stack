@@ -18,6 +18,7 @@ export const EGRESS_PURPOSES = [
   { id: "lora.browse", label: "LoRA browsing", routable: true },
   { id: "route.test", label: "Route tests", routable: true },
   { id: "browser.session", label: "Browser sessions", routable: true },
+  { id: "notify", label: "Notifications", routable: true },
 ] as const;
 
 export type EgressPurpose = (typeof EGRESS_PURPOSES)[number];

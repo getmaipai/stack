@@ -7,6 +7,7 @@ import net from "node:net";
 import tls from "node:tls";
 import type { StackNotifier } from "@maipai/spec/stack/ts/stack-notifier.js";
 import { egressFetch } from "@/egress/door";
+import { EgressError } from "@/egress/types";
 import type { Message, SendResult, Sender } from "./engine";
 import { getNotifierSecret } from "./store";
 
@@ -65,7 +66,7 @@ export function makeSenders(options: SenderOptions = {}): Sender[] {
           return { response: await viaRoute(notifier.route, url, { ...init, signal }) };
         } catch (error) {
           if ((error as Error)?.name === "TimeoutError") return { error: fail("timeout", `${notifier.name} did not answer in ${Math.round(timeoutMs / 1000)} seconds. Check the address and try the test again.`) };
-          return { error: fail("route_down", `The network route ${notifier.route} is down. Fix it on the Network page or send direct.`) };
+          return { error: fail("route_down", error instanceof EgressError ? error.message : `The network route ${notifier.route} is down. Fix it on the Network page or send direct.`) };
         }
       }
       return { response: await plainFetch(url, { ...init, signal }) };
@@ -132,6 +133,7 @@ export function makeSenders(options: SenderOptions = {}): Sender[] {
   const email: Sender = {
     kind: "email",
     async send(notifier, message) {
+      if (notifier.route !== null) return fail("route_unsupported", "Email cannot use a network route yet, and the Stack will not send it direct. Remove the route from this notifier, or use ntfy or a webhook.");
       const config = notifier.config as { host: string; port: number; from: string; to: string; user: string };
       const password = secretOf(notifier);
       if (password === null) return fail("email_no_password", "This email notifier has no password. Enter the mail account password and save.");

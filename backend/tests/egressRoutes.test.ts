@@ -150,7 +150,7 @@ describe("egress routes over HTTP", () => {
     const res = await get("/purposes");
     expect(res.status).toBe(200);
     const purposes = res.data.purposes as Json[];
-    expect(purposes).toHaveLength(14);
+    expect(purposes).toHaveLength(15);
     expect(purposes[0]).toEqual({ id: "search", label: "Web searches", routable: true });
     expect(purposes.map((purpose) => purpose.id)).toContain("browser.session");
   });
