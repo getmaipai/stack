@@ -18,7 +18,7 @@ import { newestFirst, normaliseFeedUrl, parseFeed, type FeedItem } from "./feed"
 
 export const WATCH_INTERVALS = [30, 60, 360, 1440] as const;
 export const WATCH_TICK_MS = 30_000;
-export const WATCH_MIRROR_MS = 1_000;
+const WATCH_MIRROR_MS = 1_000;
 const DEFAULT_INTERVAL_MIN = 60;
 const DEFAULT_BACKFILL = 1;
 const LATER_POLL_CAP = 10;
