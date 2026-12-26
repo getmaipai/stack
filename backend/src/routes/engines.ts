@@ -66,7 +66,7 @@ enginesRoutes.openapi(gpuHealthRoute, async (c) => { const reason = await metalH
 const restartRequestRoute = createRoute({ method: "post", path: "/self-heal/restart", tags: ["Engines"], summary: "A health check asks for one engine restart", description: "Goes through the self-heal gate, backoff and circuit breaker like a crash and counts as one failure; it never resets the breaker. Answers 200 with accepted false when self-heal is off, the circuit is open or a retry is pending.", request: { body: { content: { "application/json": { schema: z.object({ role: z.string(), reason: z.string().max(200) }) } } } }, responses: { 200: { content: { "application/json": { schema: z.object({ accepted: z.boolean(), why: z.string().nullable() }) } }, description: "The outcome." }, 400: { content: { "application/json": { schema: ErrorSchema } }, description: "Unknown role." } } });
 enginesRoutes.openapi(restartRequestRoute, async (c) => {
   const { role, reason } = c.req.valid("json");
-  if (!(ROLE_IDS as readonly string[]).includes(role)) return c.json({ error: "Unknown role" }, 400);
+  if (!(ROLE_IDS as readonly string[]).includes(role)) return c.json({ error: `Unknown role "${role}". Send one of the role ids listed by GET /stack/v1/roles.` }, 400);
   return c.json(await requestEngineRestart(role as (typeof ROLE_IDS)[number], reason), 200);
 });
 enginesRoutes.openapi(listRoute, async (c) => {
@@ -176,7 +176,7 @@ enginesRoutes.openapi(installRoute, async (c) => {
       .finally(() => { environmentJobs.delete(MLX_AUDIO_NAME); });
     return c.json({ job: job.id, engine: MLX_AUDIO_NAME, staged: false }, 202);
   }
-  if (!ENGINE_BINARIES.some((candidate) => candidate.name === name)) return c.json({ error: `Unknown engine ${name}.` }, 404);
+  if (!ENGINE_BINARIES.some((candidate) => candidate.name === name)) return c.json({ error: `Unknown engine ${name}. Use a name listed by GET /stack/v1/engines.` }, 404);
   if ((name === COMFYUI_NAME || name === VIDEO_GEN_NAME || name === LTX25_GEN_NAME || name === LTX25_MAX_GEN_NAME || name === MUSIC_GEN_NAME) && !staged) {
     // The source archive (a pinned engine build, checksummed), then the
     // environment on top of it, one job; a second request joins it. The
@@ -234,7 +234,7 @@ function unchosenChatEngine(name: string, options: { stoppable?: boolean } = {})
 }
 for (const action of ["start", "stop", "restart"] as const) enginesRoutes.openapi(controlRoute(action), async (c) => {
   const { name } = c.req.valid("param");
-  if (!ENGINE_BINARIES.some((pin) => pin.name === name) && !MANAGED_RUNTIMES.some((runtime) => runtime.name === name)) return c.json({ error: "Unknown engine" }, 404);
+  if (!ENGINE_BINARIES.some((pin) => pin.name === name) && !MANAGED_RUNTIMES.some((runtime) => runtime.name === name)) return c.json({ error: `Unknown engine ${name}. Use a name listed by GET /stack/v1/engines.` }, 404);
   if (action === "restart") auditAction("engine.restart", sourceOf(c), remoteOf(c), { engine: name });
   // The picture worker is the picture service's, started by the first picture and stopped after ten idle minutes.
   if (name === IMAGE_GEN_NAME) {
@@ -291,5 +291,5 @@ enginesRoutes.openapi(removeRoute, (c) => {
   if (refusal) return c.json({ error: refusal }, 400);
   // The relationship map: an installed model in use that runs on this engine blocks removing its last build.
   if (currentEngine(name) === tag) { const blocked = liveImpact(name, "delete").blocking; if (blocked.length) return c.json({ error: blocked.map((note) => note.why).join(" ") }, 400); }
-  return removeEngine(name, tag) ? c.json({ ok: true as const }, 200) : c.json({ error: "Unknown build" }, 404);
+  return removeEngine(name, tag) ? c.json({ ok: true as const }, 200) : c.json({ error: `Unknown build ${tag} for engine ${name}. Use a tag listed under that engine by GET /stack/v1/engines.` }, 404);
 });

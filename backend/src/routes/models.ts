@@ -81,10 +81,10 @@ modelsRoutes.openapi(wakewordFileRoute, (c) => {
   const record = listModels().find((model) => model.id === id);
   const manifest = readModelManifest(id);
   const blob = manifest?.blobs.length === 1 ? manifest.blobs[0] : null;
-  if (!pin?.download || !record || !manifest || !blob || !record.verifiedAt || !record.roles.includes("wakeword") || record.engineRequirements.component !== "wakeword_asset" || !manifest.roles.includes("wakeword") || !existsSync(blob.path)) return c.json({ error: "Wakeword asset is not installed" }, 404);
+  if (!pin?.download || !record || !manifest || !blob || !record.verifiedAt || !record.roles.includes("wakeword") || record.engineRequirements.component !== "wakeword_asset" || !manifest.roles.includes("wakeword") || !existsSync(blob.path)) return c.json({ error: "Wakeword asset is not installed. Install it from the wakeword models in GET /stack/v1/models, then ask again." }, 404);
   const expected = pin.download.sha256.toLowerCase();
   const path = resolve(blob.path);
-  if (!path.startsWith(`${resolve(modelsRoot)}${sep}`) || record.sha256?.toLowerCase() !== expected || blob.digest.toLowerCase() !== expected) return c.json({ error: "Wakeword asset provenance is incomplete" }, 404);
+  if (!path.startsWith(`${resolve(modelsRoot)}${sep}`) || record.sha256?.toLowerCase() !== expected || blob.digest.toLowerCase() !== expected) return c.json({ error: "Wakeword asset provenance is incomplete. Download the asset again from GET /stack/v1/models." }, 404);
   const bytes = readFileSync(path);
   const actual = createHash("sha256").update(bytes).digest("hex");
   if (actual !== expected) {
@@ -128,11 +128,11 @@ modelsRoutes.openapi(inspectRoute, async (c) => {
   try { return c.json(await inspectModel(c.req.valid("json")) as unknown as Record<string, unknown>, 200); }
   catch (error) { if (error instanceof InspectRefusal) return c.json({ error: error.message }, 400); throw error; }
 });
-modelsRoutes.openapi(removeRoute, (c) => removeModel(c.req.valid("param").id) ? c.json({ ok: true as const }, 200) : c.json({ error: "Unknown model" }, 404));
+modelsRoutes.openapi(removeRoute, (c) => removeModel(c.req.valid("param").id) ? c.json({ ok: true as const }, 200) : c.json({ error: "Unknown model. Use an id listed by GET /stack/v1/models." }, 404));
 modelsRoutes.openapi(actionRoute, async (c) => {
   const id = c.req.valid("param").id; const { action } = c.req.valid("json");
   const model = listModels().find((entry) => entry.id === id);
-  if (!model) return c.json({ error: "Unknown model" }, 404);
+  if (!model) return c.json({ error: "Unknown model. Use an id listed by GET /stack/v1/models." }, 404);
   const role = model.roles[0];
   try {
     if (action === "pin" || action === "unpin") { pinModel(id, action === "pin"); return c.json({ modelId: id, ok: true }, 200); }
