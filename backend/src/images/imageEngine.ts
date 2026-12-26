@@ -48,7 +48,7 @@ import workerScript from "./mflux_worker.py" with { type: "file" };
 import maskBlendScript from "./mask_blend.py" with { type: "file" };
 
 export const IMAGE_GEN_NAME = "image-gen";
-export const IMAGE_GEN_VERSION = MANAGED_RUNTIMES.find((runtime) => runtime.name === IMAGE_GEN_NAME)?.version ?? "0.23.0";
+export const IMAGE_GEN_VERSION = MANAGED_RUNTIMES.find((runtime) => runtime.name === IMAGE_GEN_NAME)?.version ?? "0.25.0";
 const idleMs = (): number => engineIdleMs("image");
 const deadlineMs = (family: ImageFamilyId | RestoreFamilyId, count: number, cold = false): number => Number(process.env.IMAGE_DEADLINE_MS ?? (((IMAGE_FAMILIES[family as ImageFamilyId] as ImageFamily | undefined)?.deadlineMinutes ?? 2) + (cold ? (IMAGE_FAMILIES[family as ImageFamilyId] as ImageFamily | undefined)?.coldStartMinutes ?? 0 : 0)) * 60_000 * Math.max(1, count));
 

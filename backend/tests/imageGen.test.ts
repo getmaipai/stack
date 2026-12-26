@@ -937,7 +937,7 @@ test("the worker builds ERNIE from mflux 0.23.0's own ModelConfig, never a modul
   const worker = readFileSync(join(import.meta.dir, "../src/images/mflux_worker.py"), "utf8");
   expect(worker).not.toContain("config_resolution");
   expect(worker).toContain("ModelConfig.ernie_image_turbo()");
-  expect(readFileSync(join(import.meta.dir, "../src/images/image-gen.darwin-arm64.requirements.txt"), "utf8")).toContain("mflux==0.23.0");
+  expect(readFileSync(join(import.meta.dir, "../src/images/image-gen.darwin-arm64.requirements.txt"), "utf8")).toContain("mflux==0.25.0");
 });
 
 test("a worker failure writes one image.worker_failed line to the Stack log with the failure's type and frames, and no prompt", async () => {
