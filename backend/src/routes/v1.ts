@@ -127,6 +127,13 @@ function jsonReply<T extends Context>(c: T, body: unknown, status: number, heade
   return c.json(body as never, status as never);
 }
 
+/** An unknown role or model is the caller's 400 with the role list; any other throw is the Stack's own fault, logged and answered 500 with a next step. */
+function unknownRoleOr500<T extends Context>(c: T, error: unknown) {
+  if (error instanceof UnknownRoleError) return jsonReply(c, { error: error.message, roles: ROLE_IDS }, 400, identityHeaders(null));
+  console.error("[v1] unexpected failure in a wire route:", error);
+  return jsonReply(c, { error: "The engine request failed unexpectedly. Try again; if it repeats, check the Stack log." }, 500, identityHeaders(null));
+}
+
 async function reply<T extends Context>(c: T, wire: Wire, body: Record<string, unknown>) {
   const modelField = String(body.model);
   try {
@@ -193,8 +200,7 @@ async function reply<T extends Context>(c: T, wire: Wire, body: Record<string, u
       return jsonReply(c, result.body, result.status, result.headers);
     }
     if (error instanceof UnverifiedModelError) return jsonReply(c, { error: error.message, model: error.modelId, reason: "unverified", missing: error.missing }, 409, identityHeaders(null));
-    const message = error instanceof UnknownRoleError ? error.message : "Unknown role or model.";
-    return jsonReply(c, { error: message, roles: ROLE_IDS }, 400, identityHeaders(null));
+    return unknownRoleOr500(c, error);
   }
 }
 
@@ -231,7 +237,7 @@ async function tokenizeReply<T extends Context>(c: T, body: TokenCountRequest) {
       return jsonReply(c, result.body, result.status, result.headers);
     }
     if (error instanceof UnverifiedModelError) return jsonReply(c, { error: error.message, model: error.modelId, reason: "unverified", missing: error.missing }, 409, identityHeaders(null));
-    return jsonReply(c, { error: error instanceof UnknownRoleError ? error.message : "Unknown role or model.", roles: ROLE_IDS }, 400, identityHeaders(null));
+    return unknownRoleOr500(c, error);
   }
 }
 
@@ -266,7 +272,7 @@ async function codingWireReply<T extends Context>(c: T, wire: CodingWire, body: 
     if (error instanceof CodingRequestError) return jsonReply(c, { error: error.message }, 400, identityHeaders(null));
     if (error instanceof EngineUnavailableError) { const result = noEngineResponse(HEAVY_ROLE, error.reason); return jsonReply(c, result.body, result.status, result.headers); }
     if (error instanceof UnverifiedModelError) return jsonReply(c, { error: error.message, model: error.modelId, reason: "unverified", missing: error.missing }, 409, identityHeaders(null));
-    return jsonReply(c, { error: error instanceof UnknownRoleError ? error.message : "Unknown role or model.", roles: ROLE_IDS }, 400, identityHeaders(null));
+    return unknownRoleOr500(c, error);
   }
 }
 
@@ -504,7 +510,7 @@ v1Routes.openapi(speechRoute, async (c) => {
     if (error instanceof UnverifiedModelError) return jsonReply(c, { error: error.message, model: error.modelId, reason: "unverified", missing: error.missing }, 409, identityHeaders(null));
     if (error instanceof VoiceRefusedError) return jsonReply(c, { error: error.message, reason: error.reason }, error.status, identityHeaders(null));
     if (error instanceof DownloadVerificationError || error instanceof ProvenanceIncompleteError) return jsonReply(c, { error: `The voice could not be fetched: ${error.message}`, reason: "voice-not-pinnable" }, 400, identityHeaders(null));
-    return jsonReply(c, { error: error instanceof UnknownRoleError ? error.message : "Unknown role or model.", roles: ROLE_IDS }, 400, identityHeaders(null));
+    return unknownRoleOr500(c, error);
   }
 });
 /** The cloning weights on disk and loaded: fetched now if they can be
