@@ -685,7 +685,7 @@ test("the pins are exact: revisions, hashes, file lists that add up, MIT, a comp
   expect(text).toContain("mlx-whisper==0.4.3");
   expect(text).toContain("tiktoken==0.12.0");
   expect(text).toContain("--hash=sha256:");
-  expect(text.match(/^[a-z0-9][a-z0-9._-]*==/gim)!.length).toBe(127);
+  expect(text.match(/^[a-z0-9][a-z0-9._-]*==/gim)!.length).toBe(125);
   expect(musicRequirementsFileFor("linux", "x64")).toBeNull();
   const tier = (id: string) => PROFILE_TIERS.find((candidate) => candidate.id === id)!;
   expect(tier("p64").onDemand).toContain("music");
