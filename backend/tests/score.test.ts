@@ -14,6 +14,7 @@ import { dataDir } from "@/lib/paths";
 import { registerScoreJobs, SCORE_JOB_KIND, runScore, stashScore } from "@/score/jobs";
 import { useScoreDepsForTests, SCORE_PEAK_BYTES, type ScoreDeps } from "@/score/scoreGen";
 import type { Job } from "@/lib/jobs";
+import { dropStashedInput } from "@/routes/score";
 
 const GB = 1_073_741_824;
 const scratch = mkdtempSync(join(tmpdir(), "score-test-"));
@@ -74,4 +75,15 @@ test.skipIf(!real)("real Basic Pitch worker transcribes a short offline fixture"
   const make = Bun.spawnSync([process.env.SCORE_FFMPEG!, "-v", "error", "-f", "lavfi", "-i", "sine=frequency=440:duration=1", "-ar", "22050", "-ac", "1", "-y", fixture]); expect(make.exitCode).toBe(0);
   const child = Bun.spawn([process.env.SCORE_GEN_PYTHON!, "-s", new URL("../src/score/score_worker.py", import.meta.url).pathname], { stdin: "pipe", stdout: "pipe", stderr: "pipe", env: { ...process.env, HF_HUB_OFFLINE: "1", HTTPS_PROXY: "http://127.0.0.1:9", HTTP_PROXY: "http://127.0.0.1:9" } });
   child.stdin.write(JSON.stringify({ id: "real-score", input: fixture, output_dir: out, ffmpeg: process.env.SCORE_FFMPEG }) + "\n"); child.stdin.flush(); const output = await new Response(child.stdout).text(); expect(await child.exited).toBe(0); expect(JSON.parse(output).ok).toBe(true); expect(existsSync(join(out, "real-score.mid"))).toBe(true);
+});
+
+test("failed stash delete is logged", async () => {
+  const lines: string[] = [];
+  await dropStashedInput("/x/in.audio", async () => { throw Object.assign(new Error("EACCES: denied"), { code: "EACCES" }); }, (l) => lines.push(l));
+  expect(lines.length).toBe(1);
+  expect(lines[0]).toContain("score.stash_delete.failed");
+  expect(lines[0]).toContain("/x/in.audio");
+  const quiet: string[] = [];
+  await dropStashedInput("/x/gone.audio", async () => { throw Object.assign(new Error("ENOENT"), { code: "ENOENT" }); }, (l) => quiet.push(l));
+  expect(quiet).toEqual([]);
 });

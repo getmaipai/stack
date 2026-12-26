@@ -7,6 +7,7 @@ import { admissionCaller } from "@/lib/admissionCaller";
 import { getJob, hasJobRunner, listJobs, submitJob } from "@/lib/jobs";
 import { getGovernorStatus } from "@/lib/governor";
 import { dataDir } from "@/lib/paths";
+import { logger } from "@/lib/log";
 import { SCORE_JOB_KIND, scoreFailure, stashScore, unstashScore } from "@/score/jobs";
 import { STACK_SCORE_MODEL_BUNDLE } from "@/lib/modelCatalog";
 import { getScoreDeps, readScoreNotes, scoreFile, scoreGenEnvironmentReady, scoreRequirementsFileFor, SCORE_MAX_SECONDS, SCORE_PEAK_BYTES, SCORE_QUEUE_MAX } from "@/score/scoreGen";
@@ -18,6 +19,7 @@ const get = createRoute({ method: "get", path: "/{id}", tags: ["Score"], summary
 const file = createRoute({ method: "get", path: "/{id}/file", tags: ["Score"], summary: "Fetch the MIDI or JSON notes", request: { params: z.object({ id: z.string() }), query: z.object({ kind: z.enum(["midi", "notes"]) }) }, responses: { 200: { content: { "audio/midi": { schema: z.any() }, "application/json": { schema: z.any() } }, description: "The requested score file." }, 404: { content: { "application/json": { schema: ErrorSchema } }, description: "The result expired or does not exist." } } });
 const statusRoute = createRoute({ method: "get", path: "/", tags: ["Score"], summary: "Score engine readiness", responses: { 200: { content: { "application/json": { schema: statusSchema } }, description: "Engine and bundled model state." } } });
 const fail = (c: any, status: number, code: string, error: string, job?: string) => c.json({ error, code, ...(job ? { job } : {}) }, status);
+export const dropStashedInput = async (path: string, remove: (path: string) => Promise<unknown> = (p) => Bun.file(p).delete(), log: (line: string) => void = (l) => logger.appendLine(l)) => { try { await remove(path); } catch (error) { if ((error as NodeJS.ErrnoException)?.code !== "ENOENT") log(JSON.stringify({ event: "score.stash_delete.failed", at: new Date().toISOString(), path, reason: error instanceof Error ? error.message.slice(0, 200) : "unknown" })); } };
 const isScoreId = (id: string) => /^job-[0-9a-f-]{36}$/i.test(id);
 const active = () => listJobs().filter((job) => job.kind === SCORE_JOB_KIND && ["queued", "running", "stalled"].includes(job.state)).length;
 export const scoreV1Routes = apiRouter<AppEnv>();
@@ -43,7 +45,7 @@ scoreV1Routes.openapi(post, async (c) => {
   } else return fail(c, 415, "bad_request", "Send multipart form data with a file field, or JSON with a path on the Stack host.");
   const token = crypto.randomUUID(); stashScore(token, input, owned);
   const submitted = submitJob({ caller: admissionCaller(c), kind: SCORE_JOB_KIND, role: "music", input: { token } });
-  if ("refused" in submitted) { const held = unstashScore(token); if (held?.owned) { try { await Bun.file(held.input).delete(); } catch {} } return fail(c, 503, submitted.code ?? "no_memory", submitted.reason); }
+  if ("refused" in submitted) { const held = unstashScore(token); if (held?.owned) await dropStashedInput(held.input); return fail(c, 503, submitted.code ?? "no_memory", submitted.reason); }
   return c.json({ id: submitted.job.id }, 200);
 });
 scoreV1Routes.openapi(get, (c) => {
