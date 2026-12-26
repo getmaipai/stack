@@ -149,6 +149,9 @@ export async function prepareClips(input: PrepInput, deps: PrepDeps, signal?: Ab
     const result: PrepResult = { dataset: input.id, pieces: pieces.length, reference_seconds: Math.round(referenceSeconds * 10) / 10, reference_text: referenceText, ...advice, isolated, skipped };
     writeFileSync(join(root, "meta.json"), JSON.stringify({ ...result, created: new Date().toISOString() }));
     return result;
+  } catch (error) {
+    rmSync(root, { recursive: true, force: true });
+    throw error;
   } finally {
     rmSync(work, { recursive: true, force: true });
   }

@@ -50,3 +50,9 @@ test("an unreadable recording is counted as skipped and isolation is skipped whe
   const result = await prepareClips({ id, clips: [{ name: "a", bytes: new Uint8Array([1]) }, { name: "b", bytes: new Uint8Array([2]) }], isolate: true, options }, deps);
   expect(result.skipped).toBe(1); expect(result.isolated).toBe(false);
 });
+test("a prepare that fails leaves no dataset folder behind", async () => {
+  const id = "ds-bbbbbbbbbbbbbbbb"; made.push(id);
+  const deps = { ...fakeDeps({ a: "Words one." }), isolate: async () => { throw new Error("isolation broke"); } };
+  await expect(prepareClips({ id, clips: [{ name: "a", bytes: new Uint8Array([1]) }], isolate: true, options }, deps)).rejects.toThrow("isolation broke");
+  expect(existsSync(join(VOICE_DATASETS_DIR(), id))).toBe(false);
+});
