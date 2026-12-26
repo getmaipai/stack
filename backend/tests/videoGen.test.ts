@@ -9,12 +9,12 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { app } from "@/app";
 import { __resetGovernorForTests, __setGovernorTuningForTestsOnly, admit, getGovernorStatus } from "@/lib/governor";
-import { __resetJobsForTests, cancelGeneratorsForMemory, getJob, listJobs } from "@/lib/jobs";
+import { __resetJobsForTests, cancelGeneratorsForMemory, getJob, listJobs, submitJob, waitForJob } from "@/lib/jobs";
 import { __resetChoicesForTests } from "@/lib/choicesStore";
 import { STACK_MODELS, STACK_VIDEO_MODEL, STACK_VIDEO_TOKENIZER } from "@/lib/modelCatalog";
 import { PROFILE_TIERS } from "@/profiles";
 import { ENGINE_BINARIES, MANAGED_RUNTIMES } from "@/lib/engineCatalog";
-import { registerVideoJobs, stashClip, unstashClip } from "@/video/jobs";
+import { registerVideoJobs, stashClip, unstashClip, VIDEO_JOB_KIND } from "@/video/jobs";
 import { importLora, listLoras, LoraError, readLoraHeader, resolveLoras, updateLora, removeLora, licenceClass } from "@/video/loras";
 import { __resetProvenanceForTests, recordGeneratedImage, wasGeneratedHere } from "@/video/provenance";
 import { commitResult, deleteResult, readResult, resultsRoot, sweepResults, workDir, type VideoResultMeta } from "@/video/results";
@@ -125,6 +125,19 @@ test("a clip is made, polled to done, fetched with and without a range, and dele
   // The governor admission is back, and the work folder is gone.
   expect(getGovernorStatus().loaded.map((item) => [item.id, item.kind])).toEqual([["video-worker", "jit"]]);
   expect(existsSync(workDir(body.job))).toBe(false);
+});
+
+test("a job removes the audio file it was given when it ends", async () => {
+  videoGen.useDeps(scripted((request) => okReply(request)));
+  const dir = mkdtempSync(join(tmpdir(), "clip-audio-"));
+  const audio = join(dir, "speech.wav");
+  writeFileSync(audio, "a");
+  stashClip("audio-leak", { prompt: "p", negativePrompt: null, image: null, width: 832, height: 480, frames: 121, seed: 1, loras: [], loraIds: [], audioFile: audio });
+  const submitted = submitJob({ kind: VIDEO_JOB_KIND, role: "video", input: { token: "audio-leak", seed: 1, quality: "quick", lora_ids: [] } });
+  expect("job" in submitted).toBe(true);
+  if ("job" in submitted) await waitForJob(submitted.job.id, 4000);
+  expect(existsSync(audio)).toBe(false);
+  rmSync(dir, { recursive: true, force: true });
 });
 
 test("video quiet-window request fields are accepted and omitted when absent", async () => {

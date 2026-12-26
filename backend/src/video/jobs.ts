@@ -307,6 +307,7 @@ export function registerVideoJobs(): void {
     } finally {
       rmSync(work, { recursive: true, force: true });
       if (clip.voiceFile) rmSync(clip.voiceFile, { force: true });
+      if (clip.audioFile) rmSync(clip.audioFile, { force: true });
     }
   }, { generator: { role: "video", memory: (job) => videoAdmission((job.input ?? {}) as Parameters<typeof videoAdmission>[0]) } });
 }
