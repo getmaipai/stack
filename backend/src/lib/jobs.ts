@@ -273,7 +273,7 @@ function run(job: Job, runner: RegisteredRunner, onSettled: () => void = () => {
   void started
     .then((result) => { if (!controller.signal.aborted) finishJob(job.id, { ok: true, result }); })
     .catch((error) => { if (!controller.signal.aborted) finishJob(job.id, { ok: false, reason: error instanceof Error ? error.message : String(error), ...(error instanceof JobFailure && error.result !== undefined ? { result: error.result } : {}), ...(error instanceof Error && (error as Error & { code?: string }).code === "never_fits" ? { status: "never_fits", result: { code: "never_fits" } } : {}) }); })
-    .finally(() => { controllers.delete(job.id); onSettled(); });
+    .finally(() => { if (controllers.get(job.id) === controller) controllers.delete(job.id); onSettled(); });
 }
 
 /** Runs the next queued job of an idle lane when none is running. The lane

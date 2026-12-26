@@ -1,6 +1,6 @@
 // Pause, resume and stop for downloads: pause aborts the transfer and keeps the job (state paused), resume runs it again on a fresh signal, stop discards the partial files.
 import { beforeEach, expect, test } from "bun:test";
-import { __resetJobsForTests, cancelJob, createJob, finishJob, getJob, isPausableJob, jobSignal, listJobs, pauseJob, registerPausableJob, resumeJob, updateJob } from "@/lib/jobs";
+import { __resetJobsForTests, cancelJob, createJob, finishJob, getJob, isPausableJob, jobSignal, listJobs, pauseJob, registerJobRunner, registerPausableJob, resumeJob, submitJob, updateJob } from "@/lib/jobs";
 
 beforeEach(() => __resetJobsForTests());
 
@@ -46,4 +46,22 @@ test("only registered downloads can be paused", () => {
   const job = createJob({ kind: "engine.install" });
   expect(isPausableJob(job.id)).toBe(false);
   expect(pauseJob(job.id)?.state).toBe("running");
+});
+
+test("cancel after fast resume still aborts", async () => {
+  let rejectOld: (error: Error) => void = () => {};
+  registerJobRunner("dl.race", () => new Promise((_resolve, reject) => { rejectOld = reject; }));
+  const submitted = submitJob({ kind: "dl.race" });
+  if ("refused" in submitted) throw new Error(submitted.reason);
+  const id = submitted.job.id;
+  await Promise.resolve();
+  registerPausableJob(id, { resume: () => {}, discard: () => {} });
+  pauseJob(id);
+  resumeJob(id);
+  const fresh = jobSignal(id)!;
+  rejectOld(new Error("aborted"));
+  await new Promise((resolve) => setTimeout(resolve, 5));
+  expect(jobSignal(id)).toBe(fresh);
+  cancelJob(id);
+  expect(fresh.aborted).toBe(true);
 });
