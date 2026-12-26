@@ -325,7 +325,7 @@ export async function tickFeatureModes(): Promise<void> {
   for (const feature of FEATURES) {
     const st = states.get(feature);
     if (st && st.mode === "max" && st.releases_at !== null && st.releases_at <= now) {
-      await goNormal(feature, st);
+      try { await goNormal(feature, st); } catch { /* goNormal already put the reason on the row; the next feature is still released and the next tick tries again */ }
     }
   }
 }

@@ -226,3 +226,18 @@ test("each feature offers only the levels something applies: chat has no Max, co
   expect(FEATURE_LEVELS.chat).toEqual(["reduced", "standard"]);
   expect(FEATURE_LEVELS.coding).toEqual(["standard", "boost", "max"]);
 });
+
+test("a switcher that fails on the tick does not stop the tick or the next feature's release", async () => {
+  configureFeatureModes({ now: () => clock, switchers: {
+    pictures: { toMax: async () => {}, toNormal: async () => { calls.push("pictures:normal"); throw new Error("Pictures could not return to normal. Try releasing it again."); } },
+    video: { toMax: async () => {}, toNormal: async () => { calls.push("video:normal"); } },
+  } });
+  await setFeatureMode("pictures", "max", { held_by: "person_1" });
+  await setFeatureMode("video", "max", { held_by: "person_2" });
+  clock += 8 * 60 * 60_000;
+  await tickFeatureModes();
+  expect(calls).toContain("video:normal");
+  expect(getFeatureMode("video").mode).toBe("normal");
+  expect(getFeatureMode("pictures").state).toBe("failed");
+  expect(getFeatureMode("pictures").reason).toContain("Pictures could not return to normal");
+});
