@@ -210,8 +210,6 @@ function candidateViews(state: State, def: CategoryDef, pool: PoolEntry[], picka
 
 interface LevelOptions { options: TierRow["options"]; capBytes: number | null; recommended: string | null; peaks: Map<string, number> }
 
-const addedFit = (added: AddedModel, tier: ChoiceTier, state: State): { fits: boolean; refusal: string | null } => addedFits(added, tier, state);
-
 function levelOptions(state: State, def: CategoryDef, pool: PoolEntry[], tier: ChoiceTier): LevelOptions {
   // A level that follows another category offers exactly what that category does (choiceResolver.ts decides the same).
   const source = def.follows?.[tier] ? defOf(def.follows[tier]!) : undefined;
@@ -251,7 +249,7 @@ function levelOptions(state: State, def: CategoryDef, pool: PoolEntry[], tier: C
     const choices = state.partChoices;
     recommended = bound && options.some((option) => option.model === bound && option.fits) ? bound : options.filter((option) => option.fits && !(choices[def.partCategory]?.off ?? []).includes(option.model)).sort((a, b) => (partDef(a.model)?.priority ?? 99) - (partDef(b.model)?.priority ?? 99))[0]?.model ?? null;
   }
-  if (def.id === PRIMARY_ROLE) for (const added of Object.values(state.added)) { const fit = addedFit(added, tier, state); options.push({ model: added.id, fits: fit.fits, refusal: fit.refusal }); if (added.ram_bytes > 0) peaks.set(added.id, added.ram_bytes); }
+  if (def.id === PRIMARY_ROLE) for (const added of Object.values(state.added)) { const fit = addedFits(added, tier, state); options.push({ model: added.id, fits: fit.fits, refusal: fit.refusal }); if (added.ram_bytes > 0) peaks.set(added.id, added.ram_bytes); }
   return { options, capBytes, recommended, peaks };
 }
 
@@ -679,7 +677,7 @@ export async function addModel(input: { source: string; file?: string; tier: Cho
     id, label, category: PRIMARY_ROLE, repo: found.repo, file: found.file, url: found.url, revision: found.revision, sha256: found.sha256, size_bytes: found.sizeBytes, licence: found.licence,
     architecture: found.architecture.name, verified: found.architecture.verified, ram_bytes: Math.round(found.architecture.ramBytes) || 0, added_at: new Date().toISOString(), added_by: source,
   };
-  const fit = addedFit(record, input.tier, state);
+  const fit = addedFits(record, input.tier, state);
   if (!fit.fits) return refuse(409, "does_not_fit", fit.refusal ?? `${label} does not fit ${levelName(input.tier)} on this computer.`);
   const existing = state.added[id];
   const added = { ...readAddedModels(), [id]: existing ?? record };
