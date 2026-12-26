@@ -25,7 +25,7 @@ test("conversion failure and missing component fall back without failing speech"
   __setVoiceConversionForTests({ installed: () => false, convert: async () => converted });
   response = await post({ text: "hello", conversion_url: "http://127.0.0.1/voice.pth" }); expect(response.headers.get("x-maipai-conversion")).toBe("unavailable"); expect((await response.arrayBuffer()).byteLength).toBeGreaterThan(44);
 });
-test("without conversion URL speech retains the original response path", async () => { const response = await post({ text: "hello" }); expect(response.headers.get("x-maipai-conversion")).toBeNull(); expect(response.headers.get("x-maipai-engine")).toBe("stub scripted"); });
+test("without conversion URL speech retains the original response path", async () => { const response = await post({ text: "hello" }); expect(response.headers.get("x-maipai-conversion")).toBeNull(); expect(response.headers.get("x-maipai-engine")).toBe("stub scripted"); await response.arrayBuffer(); }); // an unread reply holds speech as in flight, pausing later picture jobs
 test("voice conversion pack has four pinned files and built-in voices advertise conversion only when installed", () => {
   const pins = componentDefs().find((unit) => unit.id === "voice-conversion")?.pins ?? [];
   expect(pins).toHaveLength(6); expect(pins.every((pin) => pin.download?.sha256.length === 64)).toBe(true);
