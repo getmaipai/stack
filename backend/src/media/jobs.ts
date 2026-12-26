@@ -380,7 +380,7 @@ async function runTranscode(job: Job, signal: AbortSignal, progress: JobProgress
   const plan = transcodePlan(input, { has_video: source.has_video, has_audio: source.has_audio, video_codec: source.video_codec, pix_fmt: source.streams.find((stream) => stream.type === "video" && !stream.cover_art)?.pix_fmt ?? null, height: source.height, audio_codec: source.audio_codec }, tools.ffmpeg!, src, partial);
   const total = source.duration_s ?? 0;
   progress({ status: "converting", percent: 0 });
-  const result = await mediaDeps.run(plan.args, { signal, onStdoutLine: (line) => { const seconds = parseProgressSeconds(line); if (seconds !== null && total > 0) progress({ percent: Math.min(99, Math.round((seconds / total) * 100)), status: "converting" }); } });
+  const result = await mediaDeps.run(plan.args, { signal, onStdoutLine: (line) => { const seconds = parseProgressSeconds(line); if (seconds !== null && total > 0) progress({ percent: Math.min(99, Math.round((seconds / total) * 100)), status: "converting" }); } }).catch((error: unknown) => { rmSync(partial, { force: true }); throw error; });
   if (result.aborted || signal.aborted) { rmSync(partial, { force: true }); throw new Error("Cancelled."); }
   if (result.code !== 0 || !existsSync(partial)) { rmSync(partial, { force: true }); throw fail({ code: "failed", message: "The file could not be converted. Open Details for what the tool said.", detail: result.stderr.trim().split("\n").slice(-6).join("\n").slice(-1200) }); }
   renameSync(partial, final0);

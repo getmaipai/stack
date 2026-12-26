@@ -225,6 +225,14 @@ test("a failed transcode leaves no partial file and says what to do", async () =
   expect(existsSync(join(root, "tc", "bad.mp4.part"))).toBe(false);
 });
 
+test("a transcode whose run throws after writing still removes the partial file", async () => {
+  const file = touch("boom.mkv");
+  script = (argv) => { if (argv[0]!.endsWith("ffprobe")) return { stdout: PROBE_JSON }; writeFileSync(argv[argv.length - 1]!, "half"); throw new Error("spawn failed"); };
+  const job = await run("media.transcode", { path: file, output_dir: join(root, "tc") });
+  expect(job.state).toBe("failed");
+  expect(existsSync(join(root, "tc", "boom.mp4.part"))).toBe(false);
+});
+
 test("an unreadable file is reported as such, not as a crash", async () => {
   const file = touch("notmedia.txt");
   script = () => ({ code: 1, stderr: "Invalid data found when processing input" });
