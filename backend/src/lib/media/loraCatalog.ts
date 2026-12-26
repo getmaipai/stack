@@ -107,9 +107,9 @@ export async function patchCatalog(id: string, patch: CatalogPatch): Promise<Cat
   if (patch.description !== undefined && patch.description.length > 140) throw new LoraError("bad_description", "Keep the description to 140 characters or fewer.", 422);
   if (patch.kind !== undefined && !KINDS.includes(patch.kind)) throw new LoraError("bad_kind", "The kind is style, character, motion or other.", 422);
   const libraryPatch = { name: patch.name, classification: patch.classification, strengthDefault: patch.strengthDefault, triggerWords: patch.triggerWords, sourceUrl: patch.sourceUrl };
-  if (media === "video") await updateVideoLora(id, libraryPatch); else await imageLoras.update(id, libraryPatch);
   if (patch.availabilityWho !== undefined && !WHO.includes(patch.availabilityWho)) throw new LoraError("bad_availability", "Who can use it is admins, adults or people.", 422);
   const homePatch = patch.homePatch ? checkHomePatch(patch.homePatch) : null;
+  if (media === "video") await updateVideoLora(id, libraryPatch); else await imageLoras.update(id, libraryPatch);
   if (patch.description !== undefined || patch.kind !== undefined || patch.availabilityWho !== undefined || homePatch) {
     const all = readAllLoras(); const index = all.findIndex((record) => record.id === id);
     const home = { ...(all[index]!.home ?? {}) } as Record<string, unknown>;

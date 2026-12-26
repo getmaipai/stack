@@ -262,3 +262,10 @@ test("POST /stack/v1/loras/install reaches the LoRA install, not the components 
   expect(refused.status).toBe(403);
   expect(((await refused.json()) as { code: string }).code).toBe("licence_not_accepted");
 });
+
+test("a rejected homePatch changes nothing: the name stays as it was", async () => {
+  const lora = await addPicture("bogus");
+  const before = getCatalog(lora.id)!.name;
+  await expect(patchCatalog(lora.id, { name: "x", homePatch: { bogus: 1 } } as never)).rejects.toMatchObject({ status: 422 });
+  expect(getCatalog(lora.id)!.name).toBe(before);
+});
