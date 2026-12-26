@@ -6,6 +6,7 @@
 // and nothing else.
 import { apiReference } from "@scalar/hono-api-reference";
 import { createRoute, z } from "@hono/zod-openapi";
+import { HTTPException } from "hono/http-exception";
 import { apiRouter } from "@maipai/core/src/openapi";
 import type { AppEnv } from "@/types";
 import packageJson from "../../package.json";
@@ -295,3 +296,9 @@ app.on(["GET", "HEAD"], "/admin/*", (c) => serveAdminUi(c.req.path));
 app.on(["GET", "HEAD"], "/admin", (c) => serveAdminUi(c.req.path));
 
 app.notFound((c) => c.json({ error: "Not found" }, 404));
+// A throw no route caught answers JSON like every other reply (Hono's default is plain text); an HTTPException keeps its own response.
+app.onError((error, c) => {
+  if (error instanceof HTTPException) return error.getResponse();
+  console.error("[stack] unhandled error:", error);
+  return c.json({ error: "The Stack hit an unexpected problem. Try again; if it repeats, check the Stack log.", code: "internal" }, 500);
+});
