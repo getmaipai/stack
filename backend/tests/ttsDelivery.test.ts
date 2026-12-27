@@ -20,6 +20,29 @@ describe("adaptive voice delivery", () => {
     load.v = 0.9;
     expect(g.begin()).toBe("buffered");
   });
+  test("keeps streaming under high load when recent replies keep up", () => {
+    const { g, load } = make();
+    g.finish(0.5, 1); g.finish(0.6, 1); g.finish(0.65, 1);
+    load.v = 1.0;
+    expect(g.begin()).toBe("streaming");
+  });
+  test("high load buffers when there are no samples or replies are slow", () => {
+    const empty = make(); empty.load.v = 1.0;
+    expect(empty.g.begin()).toBe("buffered");
+
+    const slow = make();
+    slow.g.finish(0.8, 1); slow.g.finish(0.9, 1); slow.g.finish(1, 1);
+    slow.load.v = 1.0;
+    expect(slow.g.begin()).toBe("buffered");
+  });
+  test("returns to streaming under high load after calm replies", () => {
+    const { g, load } = make();
+    for (let i = 0; i < 3; i++) g.finish(0.9, 1);
+    expect(g.mode).toBe("buffered");
+    load.v = 1.0;
+    calm(g); calm(g); calm(g); calm(g); calm(g);
+    expect(g.mode).toBe("streaming");
+  });
   test("returns to streaming only after exactly 3 calm replies", () => {
     const { g } = make();
     for (let i = 0; i < 3; i++) g.finish(0.9, 1);

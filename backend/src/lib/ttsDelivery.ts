@@ -2,7 +2,8 @@
 // computer keeps ahead of the speaker, and stutters when it is busy. This
 // watches how fast replies are made (real-time factor, RTF: seconds of work per
 // second of audio, averaged over the last 5 replies) and how busy the processor
-// is (load per core). When either runs high it switches to BUFFERED delivery:
+// is (load per core). High processor load switches to BUFFERED delivery only
+// when recent replies are not keeping up (or there are not enough samples yet):
 // the whole reply is made first, then sent with a short silence in front. It
 // returns to STREAMING only after a run of calm replies, so one slow reply
 // never flips the mode.
@@ -43,7 +44,7 @@ export class DeliveryGovernor {
   begin(): DeliveryMode {
     const config = this.config();
     if (!config.adaptive) { this.switchTo("streaming", "adaptive delivery is off"); return "streaming"; }
-    if (this.current === "streaming" && this.load() >= config.loadHigh) this.switchTo("buffered", `load per core ${this.load().toFixed(2)} is at or above ${config.loadHigh}`);
+    if (this.current === "streaming" && this.load() >= config.loadHigh && !this.keepingUp(config)) this.switchTo("buffered", `load per core ${this.load().toFixed(2)} is at or above ${config.loadHigh}`);
     return this.current;
   }
 
@@ -60,11 +61,15 @@ export class DeliveryGovernor {
     if (this.current === "streaming") {
       this.calm = 0;
       if (this.samples.length >= DELIVERY_MIN_SAMPLES && average >= config.rtfHigh) this.switchTo("buffered", `real-time factor ${average.toFixed(2)} is at or above ${config.rtfHigh}`);
-      else if (load >= config.loadHigh) this.switchTo("buffered", `load per core ${load.toFixed(2)} is at or above ${config.loadHigh}`);
+      else if (load >= config.loadHigh && !this.keepingUp(config)) this.switchTo("buffered", `load per core ${load.toFixed(2)} is at or above ${config.loadHigh}`);
       return;
     }
-    this.calm = rtf < config.rtfLow && load < config.loadLow ? this.calm + 1 : 0;
+    this.calm = rtf < config.rtfLow && (load < config.loadLow || this.keepingUp(config)) ? this.calm + 1 : 0;
     if (this.calm >= config.calmUtterances) this.switchTo("streaming", `${this.calm} calm replies in a row`);
+  }
+
+  private keepingUp(config: DeliveryConfig): boolean {
+    return this.samples.length >= DELIVERY_MIN_SAMPLES && this.rtf! < config.rtfHigh;
   }
 
   private switchTo(mode: DeliveryMode, why: string): void {
