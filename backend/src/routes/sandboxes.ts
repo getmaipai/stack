@@ -24,6 +24,8 @@ const SnapshotBody = z.object({ label: z.string().default("") });
 const snapshotR = createRoute({ method: "post", path: "/{id}/snapshots", tags: ["Sandboxes"], summary: "Snapshot the workspace (copy-on-write)", request: { params: idParamSchema("id"), body: { content: { "application/json": { schema: SnapshotBody } } } }, responses: { 201: { content: { "application/json": { schema: z.object({ id: z.string(), files: z.number() }) } }, description: "The snapshot id and its file count." }, ...errorResponses({ 400: "Bad label.", 404: "No sandbox with this id.", 409: "The sandbox is stopped.", 500: "The copy or the lock check failed.", 503: "The container system is not ready." }) } });
 const restoreR = createRoute({ method: "post", path: "/{id}/snapshots/{snapshot}/restore", tags: ["Sandboxes"], summary: "Restore the workspace from a snapshot", request: { params: z.object({ id: z.string(), snapshot: z.string() }) }, responses: { 200: { content: { "application/json": { schema: z.object({ ok: z.literal(true) }) } }, description: "The workspace contents are the snapshot's." }, ...errorResponses({ 400: "Bad snapshot id.", 404: "No sandbox or snapshot with this id.", 409: "The sandbox is stopped.", 500: "The copy or the lock check failed.", 503: "The container system is not ready." }) } });
 const idParams = { params: idParamSchema("id") };
+const changesR = createRoute({ method: "get", path: "/{id}/snapshots/{snapshot}/changes", tags: ["Sandboxes"], summary: "The files a restore would change; nothing is touched", request: { params: z.object({ id: z.string(), snapshot: z.string() }) }, responses: { 200: { content: { "application/json": { schema: z.object({ files: z.array(z.string()), count: z.number() }) } }, description: "At most 200 file paths, and how many there are." }, ...errorResponses({ 400: "Bad snapshot id.", 404: "No sandbox or snapshot with this id.", 500: "The comparison failed." }) } });
+const eraseR = createRoute({ method: "delete", path: "/{id}/snapshots", tags: ["Sandboxes"], summary: "Erase every snapshot of one session", request: idParams, responses: { 200: { content: { "application/json": { schema: z.object({ ok: z.literal(true) }) } }, description: "No snapshot of this session is left." }, ...errorResponses({ 400: "Bad sandbox id.", 500: "The sandbox service failed." }) } });
 const createR = createRoute({ method: "post", path: "/", tags: ["Sandboxes"], summary: "Start a sandbox machine", request: { body: { content: { "application/json": { schema: CreateBody } } } }, responses: { 201: { content: { "application/json": { schema: Sandbox } }, description: "The machine runs behind its network lock." }, ...createErrors } });
 const listR = createRoute({ method: "get", path: "/", tags: ["Sandboxes"], summary: "List sandboxes", responses: { 200: { content: { "application/json": { schema: z.object({ sandboxes: z.array(Sandbox) }) } }, description: "Every sandbox the Stack knows." } } });
 const RuntimeSchema = z.object({ container_system: z.enum(["running", "stopped"]), image: z.string(), image_built: z.boolean(), network: z.boolean(), detail: z.string(), network_policies: z.array(z.enum(["none", "hosts"])).describe("The network policies this Stack serves; `hosts` means the allowlist egress proxy is built in.") }).openapi("SandboxRuntime");
@@ -82,6 +84,14 @@ sandboxRoutes.openapi(restoreR, async (c) => {
   const { id, snapshot } = c.req.valid("param");
   try { await sandboxService(dataDir).restore(id, snapshot); return c.json({ ok: true as const }, 200); }
   catch (error) { return wire(c, error); }
+});
+
+sandboxRoutes.openapi(changesR, (c) => {
+  const { id, snapshot } = c.req.valid("param");
+  try { return c.json(sandboxService(dataDir).changes(id, snapshot), 200); } catch (error) { return wire(c, error); }
+});
+sandboxRoutes.openapi(eraseR, (c) => {
+  try { sandboxService(dataDir).eraseSnapshots(c.req.valid("param").id); return c.json({ ok: true as const }, 200); } catch (error) { return wire(c, error); }
 });
 
 // Exec streams application/x-ndjson, so it is a plain route (the body is checked here). The abort signal of the request kills the process group.
