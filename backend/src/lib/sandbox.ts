@@ -10,7 +10,7 @@ import { HEAVY_ROLE } from "@/roles";
 import { normalizeAllowlist, startSandboxProxy, type SandboxProxy, type SandboxProxyOptions } from "@/lib/sandboxEgressProxy";
 import { SandboxImage, autoBuildOff, imageNote, sandboxImageSources } from "@/lib/sandboxImages";
 import { spawn } from "node:child_process";
-import { existsSync, mkdirSync, readdirSync, realpathSync, rmSync, statSync } from "@/lib/fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, readlinkSync, realpathSync, rmSync, statSync } from "@/lib/fs";
 import { isAbsolute, join, posix, sep } from "node:path";
 import { randomBytes } from "node:crypto";
 import net from "node:net";
@@ -645,6 +645,44 @@ export class SandboxService {
     const dir = this.snapshotDir(id, snapshot);
     try { mkdirSync(dir, { recursive: true }); await this.copyTree(entry.workspace, dir); return { id: snapshot, files: this.countFiles(dir) }; }
     catch (error) { rmSync(dir, { recursive: true, force: true }); throw error instanceof SandboxError ? error : new SandboxError("snapshot_failed", "The snapshot could not be made. Check the free disk space and try again."); }
+  }
+
+  /** Every file and link under `dir` by its path, links not followed; `.git` is git's own bookkeeping and is left out. */
+  private listTree(dir: string, under = "", found = new Map<string, "file" | "link" | "other">()): Map<string, "file" | "link" | "other"> {
+    for (const e of readdirSync(join(dir, under), { withFileTypes: true })) {
+      const path = under ? `${under}/${e.name}` : e.name;
+      if (e.name === ".git") continue;
+      if (e.isDirectory()) this.listTree(dir, path, found);
+      else found.set(path, e.isFile() ? "file" : e.isSymbolicLink() ? "link" : "other");
+    }
+    return found;
+  }
+
+  /** The files a restore of this snapshot would change (at most 200 named). Read only; nothing in the machine runs. */
+  changes(id: string, snapshot: string): { files: string[]; count: number } {
+    if (!SNAPSHOT_ID.test(snapshot)) throw new SandboxError("invalid_request", "That is not a snapshot id.");
+    const entry = this.need(id);
+    const dir = this.snapshotDir(id, snapshot);
+    if (!existsSync(dir)) throw new SandboxError("not_found", "No snapshot has this id for this sandbox.");
+    try {
+      const now = this.listTree(entry.workspace); const then = this.listTree(dir);
+      const same = (path: string): boolean => {
+        const kind = now.get(path);
+        if (kind !== then.get(path)) return false;
+        const a = join(entry.workspace, path); const b = join(dir, path);
+        if (kind === "link") return readlinkSync(a) === readlinkSync(b);
+        // A pipe or socket is never opened: reading one can wait for ever.
+        return kind !== "file" || (statSync(a).size === statSync(b).size && readFileSync(a).equals(readFileSync(b)));
+      };
+      const files = [...new Set([...now.keys(), ...then.keys()])].filter((path) => !same(path)).sort();
+      return { files: files.slice(0, 200), count: files.length };
+    } catch { throw new SandboxError("snapshot_failed", "The snapshot could not be compared with the folder. Try again."); }
+  }
+
+  /** Removes every snapshot of one session. They are copies kept outside its folder, so removing the machine does not remove them; no machine is needed. */
+  eraseSnapshots(id: string): void {
+    if (!ID_PATTERN.test(id)) throw new SandboxError("invalid_id", "The sandbox id must be 6 to 40 lowercase letters, digits or dashes, starting with a letter or digit.");
+    rmSync(join(this.snapshotRoot(), id), { recursive: true, force: true });
   }
 
   /** Puts the workspace back to a snapshot. The workspace folder itself stays (the machine has it mounted); its contents are replaced. */

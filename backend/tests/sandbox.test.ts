@@ -392,3 +392,33 @@ test("Containerfile pins and verifies the shared Pi agent package and installs N
   // Pi's search tools run these; with no network in the sandbox it cannot fetch them itself.
   expect(text).toContain("ripgrep fd;");
 });
+
+test("the changes a restore would make are listed without touching anything, links are compared and not followed, .git is left out", async () => {
+  const service = make(); setSandboxServiceForTests(service);
+  writeFileSync(join(work, "keep.txt"), "same\n"); writeFileSync(join(work, "edit.txt"), "one\n"); writeFileSync(join(work, "gone.txt"), "g\n");
+  mkdirSync(join(work, ".git")); writeFileSync(join(work, ".git", "HEAD"), "a\n"); symlinkSync("/etc/hosts", join(work, "link"));
+  await service.create({ id: "sess-diff01", workspace: work });
+  const snap = await service.snapshot("sess-diff01", "before");
+  writeFileSync(join(work, "edit.txt"), "two\n"); rmSync(join(work, "gone.txt")); mkdirSync(join(work, "new")); writeFileSync(join(work, "new", "n.txt"), "n\n");
+  writeFileSync(join(work, ".git", "HEAD"), "b\n"); rmSync(join(work, "link")); symlinkSync("/etc/passwd", join(work, "link"));
+  const res = await api(`/sess-diff01/snapshots/${snap.id}/changes`, "GET");
+  expect(res.status).toBe(200);
+  expect(await res.json()).toEqual({ files: ["edit.txt", "gone.txt", "link", "new/n.txt"], count: 4 });
+  expect(readFileSync(join(work, "edit.txt"), "utf8")).toBe("two\n");
+  expect((await api("/sess-diff01/snapshots/snap-unknown-0000/changes", "GET")).status).toBe(404);
+});
+
+test("a session's snapshots can be erased, also after its machine is gone, and no other session's", async () => {
+  const service = make(); setSandboxServiceForTests(service);
+  await service.create({ id: "sess-erase1", workspace: work });
+  const other = join(root, "p2"); mkdirSync(other);
+  await service.create({ id: "sess-erase2", workspace: other });
+  await service.snapshot("sess-erase1", "a"); await service.snapshot("sess-erase2", "b");
+  await service.remove("sess-erase1");
+  expect(existsSync(join(root, ".snapshots", "sess-erase1"))).toBe(true);
+  expect((await api("/sess-erase1/snapshots", "DELETE")).status).toBe(200);
+  expect(existsSync(join(root, ".snapshots", "sess-erase1"))).toBe(false);
+  expect(existsSync(join(root, ".snapshots", "sess-erase2"))).toBe(true);
+  expect((await api("/sess-erase1/snapshots", "DELETE")).status).toBe(200);
+  expect((await api("/..%2F..%2Fx/snapshots", "DELETE")).status).toBe(400);
+});
