@@ -484,6 +484,15 @@ are never copied. Nothing migrates Home until STACK-16.
 
 ## Speech roles
 
+- A speech reply whose audio is never read (checked 2026-12-27): a caller
+  that disconnects does not leave the heavy gate counting it. Bun 1.x
+  `Bun.serve` cancels the response stream both when the client aborts
+  before the response is returned and mid-stream, and `endWithStream`
+  ends the request on cancel. The stall seen in `voiceConversion.test.ts`
+  came from an in-process test that never read or cancelled the body.
+  A caller that stays connected and stops reading is not covered by that
+  check; `STACK_ISOLATION_MAX_AGE_MS` (30 minutes) bounds it.
+
 - [x] **STACK-101a (M): the voice list with metadata.** `GET
   /stack/v1/voices` lists every voice the `tts` role can render
   (presets, community voices the Stack has fetched, cloned voices)
