@@ -12,13 +12,13 @@ RUN set -eu; \
     if [ -n "$missing" ]; then echo "image build failed: these tools are missing after apk add:$missing. Check the package names and the Alpine mirror, then rebuild." >&2; exit 1; fi; \
     find / -xdev -perm /6000 -type f -exec chmod a-s {} + 2>/dev/null || true
 # Verify the pinned commons archive before extracting only the shared code-agent folder.
-ARG CODE_AGENT_URL=https://github.com/getmaipai/commons/archive/d48d96a7e8c280bb5919a75d06ed9754fd73ae69.tar.gz
-ARG CODE_AGENT_SHA256=c643de2f66a3553ffa5e2f5b2104d918dbc9df4271757cb11df2416fc666f64b
+ARG CODE_AGENT_URL=https://github.com/getmaipai/commons/archive/75e304c6a5c5fe56aa2e86969fd76b9c73aabe63.tar.gz
+ARG CODE_AGENT_SHA256=db89cfa0c0a50bcfafc72a0ae3052d3f93b54d1c7dc1431ed4159eabef5352d0
 RUN set -eu; \
     curl -fsSL "$CODE_AGENT_URL" -o /tmp/commons.tar.gz; \
     echo "$CODE_AGENT_SHA256  /tmp/commons.tar.gz" | sha256sum -c -; \
     mkdir -p /opt/maipai-code; \
-    tar -xzf /tmp/commons.tar.gz --strip-components=2 -C /opt/maipai-code commons-d48d96a7e8c280bb5919a75d06ed9754fd73ae69/code-agent; \
+    tar -xzf /tmp/commons.tar.gz --strip-components=2 -C /opt/maipai-code commons-75e304c6a5c5fe56aa2e86969fd76b9c73aabe63/code-agent; \
     rm /tmp/commons.tar.gz; \
     case "$(uname -m)" in \
       aarch64) bunpkg=bun-linux-aarch64-musl; bunsum=e4e2486dc56ca59c4837fcd0b6b158c0bb8981a3a572219cca79b00adc0aca0d2b9971c9a0d1b4432b298a22e70d40e855348663f9eb9f44046d62a1bb441b11 ;; \
