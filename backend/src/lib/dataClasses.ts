@@ -27,7 +27,7 @@ export const DATA_CLASSES: DataClass[] = [
     help: "The Stack's database, its keys and its settings, plus every job result the Stack writes into its own data folder. Nothing else can replace this, so put it on a disk you trust and back up.",
     level: "basic",
     default: { base: "root", subpath: "" },
-    holds: "stack.db, -wal and -shm; keys/; admin-setup-code; declared-folders.json; feature-pins.json; gen-history.json; isolation-paused.json; licence-acceptances.json; lora-source-keys.json; coding/; media/; jobs/; images/; video/; music/; score/; segments/; speech-recorded/; splash/; loras/",
+    holds: "stack.db, -wal and -shm; keys/; admin-setup-code; declared-folders.json; feature-pins.json; gen-history.json; isolation-paused.json; licence-acceptances.json; lora-source-keys.json; coding/; media/; jobs/; images/; video/; music/; score/; segments/; speech-recorded/; splash/; loras/; voice-datasets/; voice-training/",
     size: "MB to a few GB",
     access: "small random writes, fsync on every commit; bursts of writes while a job runs",
     durability: "irreplaceable",
@@ -85,7 +85,7 @@ export const DATA_CLASSES: DataClass[] = [
     help: "The Stack's own record of what it did, its resource history and the scratch space jobs work in. All of it starts empty without costing anything.",
     level: "expert",
     default: { base: "root", subpath: "logs" },
-    holds: "the hub's structured logs, rotated; resource-history/ and resource-history-events.ndjson; tmp/ (per-job working directories); voice-previews/",
+    holds: "the hub's structured logs, rotated; resource-history/ and resource-history-events.ndjson; tmp/ (per-job working directories); voice-previews/; calltimes/",
     size: "up to the rotation cap, plus whatever a running job leaves behind",
     access: "appends and short-lived scratch writes",
     durability: "disposable",
@@ -129,6 +129,8 @@ export const TOP_LEVEL_OWNERS: Record<string, string> = {
   "speech-recorded": "stack-state",
   "splash": "stack-state",
   "loras": "stack-state",
+  "voice-datasets": "stack-state",
+  "voice-training": "stack-state",
   // stack-models: the model tree and the store folder beside it.
   "models": "stack-models",
   "store": "stack-models",
@@ -144,6 +146,7 @@ export const TOP_LEVEL_OWNERS: Record<string, string> = {
   "resource-history-events.ndjson": "stack-logs",
   "tmp": "stack-logs",
   "voice-previews": "stack-logs",
+  "calltimes": "stack-logs",
 };
 
 export function dataClassById(id: string): DataClass {

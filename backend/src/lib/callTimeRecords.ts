@@ -8,7 +8,7 @@
 // characters), otherwise they are written as "other"; the numbers are seconds.
 // Never picture bytes, prompt text, file names, person names, headers or tokens.
 // The file never leaves the machine and is deleted after seven days.
-import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync } from "@/lib/fs";
 import { join } from "node:path";
 
 export type CallOutcome = "ok" | "error" | "cancelled";
