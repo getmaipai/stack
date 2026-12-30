@@ -92,16 +92,23 @@ test("macOS available memory takes the inactive and speculative queues when they
 });
 
 test("Linux reader: a missing /proc/pressure/memory leaves the meminfo reading intact and not degraded", async () => {
-  const realFs = await import("@/lib/fs");
+  // A copy, taken before the mock: the module object itself is live and reads as the stub afterwards, so restoring with it left the stub
+  // calling itself for every later file, an endless loop no test time limit can stop (2026-12-30: the suite ran for 2 hours).
+  const realFs = { ...(await import("@/lib/fs")) };
   const stub = (path: unknown, ...rest: unknown[]) => {
     if (path === "/proc/meminfo") return "MemTotal:       8000000 kB\nMemAvailable:   2000000 kB\n";
     if (path === "/proc/pressure/memory") throw Object.assign(new Error("ENOENT: no such file"), { code: "ENOENT" });
     return (realFs.readFileSync as (...args: unknown[]) => unknown)(path, ...rest);
   };
-  mock.module("@/lib/fs", () => ({ ...realFs, readFileSync: stub }));
-  const { createLinuxMemoryReader } = await import("@/lib/memory/linux");
-  const snapshot = createLinuxMemoryReader().read();
-  mock.module("@/lib/fs", () => realFs);
+  let snapshot;
+  try {
+    mock.module("@/lib/fs", () => ({ ...realFs, readFileSync: stub }));
+    const { createLinuxMemoryReader } = await import("@/lib/memory/linux");
+    snapshot = createLinuxMemoryReader().read();
+  } finally {
+    mock.module("@/lib/fs", () => realFs);
+  }
+  expect((await import("@/lib/fs")).readFileSync).toBe(realFs.readFileSync);
   expect(snapshot.degraded).toBe(false);
   expect(snapshot.pressure).toBe("normal");
   expect(snapshot.freeBytes).toBe(2_000_000 * 1024);
