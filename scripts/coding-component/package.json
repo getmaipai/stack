@@ -1,0 +1,9 @@
+{
+  "name": "maipai-coding-component",
+  "private": true,
+  "dependencies": {
+    "@agentclientprotocol/claude-agent-acp": "0.119.2",
+    "@agentclientprotocol/codex-acp": "2.18.0",
+    "@anthropic-ai/sandbox-runtime": "0.0.84"
+  }
+}
