@@ -2634,6 +2634,29 @@
                       "items": {
                         "type": "object",
                         "properties": {
+                          "effort_levels": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "id": {
+                                  "type": "string"
+                                },
+                                "thinking_budget_tokens": {
+                                  "type": "integer"
+                                },
+                                "reply_tokens": {
+                                  "type": "integer"
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "thinking_budget_tokens",
+                                "reply_tokens"
+                              ]
+                            },
+                            "description": "On the chat and coding entries: the Boost and Max levels a request may ask for with `level`. Absent when there are none."
+                          },
                           "id": {
                             "type": "string"
                           },

@@ -19,6 +19,7 @@ export const SplashEngineSpec = z.object({
   }).strict(),
   tiers: z.array(z.enum(TIER_NAMES)).min(1).refine((t) => new Set(t).size === t.length, "a tier is listed twice"),
   defaults: z.object({ reasoning_effort: z.enum(EFFORTS) }).strict(),
+  effort_levels: z.record(z.enum(["boost", "max"]), z.object({ thinking_budget_tokens: z.number().int().positive(), reasoning_effort: z.enum(EFFORTS) }).strict()),
 }).strict();
 export type SplashEngineSpec = z.infer<typeof SplashEngineSpec>;
 

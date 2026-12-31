@@ -8,5 +8,9 @@
   "tiers": ["p64", "p128"],
   "defaults": {
     "reasoning_effort": "medium"
+  },
+  "effort_levels": {
+    "boost": { "thinking_budget_tokens": 8192, "reasoning_effort": "high" },
+    "max": { "thinking_budget_tokens": 16384, "reasoning_effort": "xhigh" }
   }
 }

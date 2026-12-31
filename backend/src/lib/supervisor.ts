@@ -1,3 +1,4 @@
+import { applyEffortLevel, listedEffortLevels } from "@/lib/effortLevels";
 import { assignmentEnv } from "@/lib/fitAssignment";
 import { beginStallWatch, failStalled, findStalled, stallLimitMs, type StallWatchHandle } from "@/lib/stallWatch";
 import { AsyncLocalStorage } from "node:async_hooks";
@@ -39,7 +40,7 @@ import { CHAT_ENGINE_SETTING, clearChatEngineFailures, FALLBACK_AFTER_FAILURES, 
 import { clearTtsEngineFailures, isHiggs3Engine, isVoxcpm2Engine, markTtsEngineFailed, resolveTtsEngine, TTS_ENGINE_SETTING, TTS_ENGINES, type TtsEngineChoice, type TtsEngineId } from "@/speech/ttsEngines";
 import { HELPER_CONTEXT_TOKENS } from "@/lib/helperTools";
 import { STACK_HELPER_MODEL_ID, higgs3Pack, voxcpm2PackFor, STACK_CHAT_QWEN4_HERETIC_MODEL, SPLASH_LOCAL_CHAT_MODELS, STACK_TTS_CHATTERBOX_MODEL, STACK_TTS_CHATTERBOX_PARTS } from "@/lib/modelCatalog";
-import { clearCodingEngineFailures, codingEngineFailure, CODING_ENGINE_SETTING, markCodingEngineFailed, resolveCodingEngine, splashChatMemoryPlan, splashChatLedgerHeadroomBytes, splashCodingMemoryPlan, splashEnv, splashFitChatWindowTokens, splashFootprintEstimateBytes, splashLanePlan, requestedLanes, CHAT_LANES_SETTING, type SplashLanePlan, type CodingEngineChoice, type SplashFacts } from "@/lib/splash";
+import { clearCodingEngineFailures, codingEngineFailure, CODING_ENGINE_SETTING, markCodingEngineFailed, resolveCodingEngine, splashChatMemoryPlan, splashChatLedgerHeadroomBytes, splashCodingMemoryPlan, splashEnv, SPLASH_EFFORT_LEVELS, splashFitChatWindowTokens, splashFootprintEstimateBytes, splashLanePlan, requestedLanes, CHAT_LANES_SETTING, type SplashLanePlan, type CodingEngineChoice, type SplashFacts } from "@/lib/splash";
 import { layOutSplashCache, SplashLayoutError, splashDirs, splashLocalModelFor, splashPairFor, splashResidentWeightsBytes, splashMeasuredPeakBytes } from "@/lib/splashStore";
 import { TreeSnapshot, treeMemoryBytes } from "@/lib/processTree";
 import { registerOwned, type OwnedHandle } from "@/lib/ownedProcesses";
@@ -344,8 +345,10 @@ export class OpenAIEngineClient implements EngineClient {
 /** Splash answers 404 to a model name it does not serve, and the coding wires carry the role name (`coding`) or whatever a client sent: every request to it is renamed to the one name it serves (the pin's id, `--served-model-name`). */
 /** SPLASH-THINK-NAME-01: the Stack and its wires call the per-request thinking budget `thinking_budget_tokens`; Splash reads `thinking_token_budget` and silently ignored the other name, so the budget the Stack clamped never reached the engine (found 2026-12-02: the engine thought up to its launch default whatever was sent). The rename happens once, here at the final engine boundary, and the old key is dropped. A body without a budget is returned as is. */
 export function splashThinkingWire(body: Record<string, unknown>): Record<string, unknown> {
-  if (body.thinking_budget_tokens === undefined) return body;
-  const { thinking_budget_tokens, ...rest } = body;
+  // PREP-52: no engine takes `level`; the Splash chat client has applied it by now, and every other engine drops it here.
+  const plain = body.level === undefined ? body : (({ level: _level, ...rest }) => rest)(body);
+  if (plain.thinking_budget_tokens === undefined) return plain;
+  const { thinking_budget_tokens, ...rest } = plain;
   return { ...rest, thinking_token_budget: thinking_budget_tokens };
 }
 
@@ -357,10 +360,13 @@ export class ServedNameClient implements EngineClient {
   health(): Promise<boolean> { return this.inner.health(); }
 }
 
+/** A household's own thinking ceiling caps a level; the shipped default (2000) is Standard's and does not. */
+const adminCeilingOf = (value: unknown): number | undefined => (typeof value === "number" && value !== 2000 ? Math.max(0, Math.floor(value)) : undefined);
+
 /** Splash serves an OpenAI shaped chat wire; enforce the pinned Huihui sampling
  * and Splash thinking controls at this final engine boundary. */
 export class SplashChatClient extends ServedNameClient {
-  constructor(inner: EngineClient, servedName: string, private readonly sampling: Record<string, unknown>) { super(inner, servedName); }
+  constructor(inner: EngineClient, servedName: string, private readonly sampling: Record<string, unknown>, private readonly limits: { contextLength?: number | null | undefined } = {}) { super(inner, servedName); }
   private body(body: Record<string, unknown>): Record<string, unknown> {
     const out = { ...body };
     for (const [key, value] of Object.entries(this.sampling)) if (key !== "source") out[key] = value;
@@ -375,9 +381,13 @@ export class SplashChatClient extends ServedNameClient {
     return out;
   }
   /** The default is judged on what the caller sent: `body()` fills a budget, which must not read as the caller asking to think. */
-  private wire(body: Record<string, unknown>): Record<string, unknown> { return this.thinking(this.body(Array.isArray(body.messages) ? defaultThinkingOff(body) : body)); }
-  override request(path: string, body: Record<string, unknown>, signal?: AbortSignal) { return super.request(path, this.wire(body), signal); }
-  override stream(path: string, body: Record<string, unknown>, signal?: AbortSignal) { return super.stream(path, this.wire(body), signal); }
+  private wire(body: Record<string, unknown>, path: string): Record<string, unknown> {
+    // PREP-52: the level goes on after the pinned sampling and the Standard clamp, so it wins over both.
+    const shaped = this.body(Array.isArray(body.messages) ? defaultThinkingOff(body) : body);
+    return this.thinking(applyEffortLevel(shaped, SPLASH_EFFORT_LEVELS, { adminCeiling: adminCeilingOf(this.sampling.thinking_budget_ceiling), contextLength: this.limits.contextLength, path }));
+  }
+  override request(path: string, body: Record<string, unknown>, signal?: AbortSignal) { return super.request(path, this.wire(body, path), signal); }
+  override stream(path: string, body: Record<string, unknown>, signal?: AbortSignal) { return super.stream(path, this.wire(body, path), signal); }
 }
 
 // ---- timeouts and probes --------------------------------------------------
@@ -1472,6 +1482,14 @@ let codingEngineForTests: string | null | undefined;
 export function codingEngineName(): string | null { return codingEngineForTests !== undefined ? codingEngineForTests : engineForRole(HEAVY_ROLE); }
 export function setCodingEngineForTests(engine: string | null | undefined): void { codingEngineForTests = engine; }
 
+/** PREP-52: the Boost and Max levels the chat engine offers now; none unless chat runs on Splash. Coding has them when it rides chat. */
+export function chatEffortLevels(): ReturnType<typeof listedEffortLevels> {
+  if (engineForRole(PRIMARY_ROLE) !== "splash") return [];
+  const running = runtime(PRIMARY_ROLE).process;
+  const ceiling = adminCeilingOf(Number(settingValues()["stack.engines.chat.thinking_budget_ceiling"] ?? 2000));
+  return listedEffortLevels(SPLASH_EFFORT_LEVELS, ceiling, running && !running.retired ? running.contextLength : null);
+}
+
 /** What `GET /v1/models?role=coding` lists: the coding role's one served model, or null when none is bound. The window is the running engine's when loaded and the one the next start asks for otherwise; the ceiling is the live setting. Never starts the engine. */
 export function codingServedModel(): { id: string; context_length: number; thinking_budget_ceiling: number; shares_chat: boolean } | null {
   // CODER-ON-CHAT-01: coding is a lane of the chat process, so the served model is chat's and the window is one lane's.
@@ -1723,7 +1741,7 @@ export function splashLaunchPlan(model: ModelRecord, port: number, contextLength
     // Splash schedules requests itself (its queue is 32 deep); `slots` is the number of coding requests Home should expect to run at once, reported, not enforced.
     ...(lanePlan ? { slots: lanePlan.lanes, contextScope: "per slot" as const, contextNote: lanePlan.note } : { slots: coding.slots, contextScope: "total across slots" as const }), kind: "spawned", imageInput: false, pictureTokensMax: null,
     env, healthPath: "/ready", tree: true,
-    client: (baseUrl) => chatRole ? new SplashChatClient(new OpenAIEngineClient(baseUrl, "/ready", apiKey), model.id, { ...(model.engineRequirements.sampling as Record<string, unknown> ?? {}), thinking_budget_ceiling: thinkingBudget }) : new ServedNameClient(new OpenAIEngineClient(baseUrl, "/ready", apiKey), model.id),
+    client: (baseUrl) => chatRole ? new SplashChatClient(new OpenAIEngineClient(baseUrl, "/ready", apiKey), model.id, { ...(model.engineRequirements.sampling as Record<string, unknown> ?? {}), thinking_budget_ceiling: thinkingBudget }, { contextLength: launchContext }) : new ServedNameClient(new OpenAIEngineClient(baseUrl, "/ready", apiKey), model.id),
     // Splash has no /props: the Stack knows both what it launched and which file it linked.
     identity: { build: `splash-${tag}`, model: modelFileName(model.modelPath!) },
     verifyServed: (baseUrl) => verifySplashServes(baseUrl, model.id, chatRole ? PRIMARY_ROLE : HEAVY_ROLE, apiKey),

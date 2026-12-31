@@ -23,6 +23,7 @@ export const SPLASH_MIN_MACOS: readonly [number, number] = splashSpec().floors.m
 export const SPLASH_TIERS: readonly GovernorTier[] = splashSpec().tiers;
 /** Reasoning effort Splash applies to a request that sets none (the benchmark's setting: 10 of 10 at medium with a 2,000-token budget). */
 export const SPLASH_REASONING_EFFORT: string = splashSpec().defaults.reasoning_effort;
+export const SPLASH_EFFORT_LEVELS = splashSpec().effort_levels as Record<"boost" | "max", { thinking_budget_tokens: number; reasoning_effort: string }>;
 
 /** What the machine says about itself, gathered once at the daemon's start. */
 export interface SplashFacts {

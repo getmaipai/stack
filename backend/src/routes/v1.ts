@@ -13,7 +13,7 @@ import { identityHeaders } from "@/lib/identity";
 import { noEngineResponse, resolveRole, UnknownRoleError, UnverifiedModelError } from "@/lib/router";
 import { ROLE_IDS, ROLES, type RoleId, HEAVY_ROLE, PICTURE_READER_ROLE, PRIMARY_ROLE } from "@/roles";
 import { clampThinking, normalizeStopSequences, CODING_WIRE_PATHS, CodingRequestError, engineServesWire, refuseUnsupportedResponsesFields, wireNotServedMessage, type CodingWire } from "@/lib/codingWire";
-import { codingEngineName, codingLaunchSettings, codingServedModel, EngineUnavailableError, getRoleStatus, requestRole, restartRole, roleHasEngine, roleIsBound, speakRole, speechForm, streamRole, ttsEngineInEffect } from "@/lib/supervisor";
+import { codingEngineName, codingLaunchSettings, chatEffortLevels, codingRidesChat, codingServedModel, EngineUnavailableError, getRoleStatus, requestRole, restartRole, roleHasEngine, roleIsBound, speakRole, speechForm, streamRole, ttsEngineInEffect } from "@/lib/supervisor";
 import { listModels, ProvenanceIncompleteError } from "@/lib/modelStore";
 import { DownloadVerificationError } from "@/lib/download";
 import { POCKET_TTS_GATED_REPO } from "@/speech/pocketTts";
@@ -99,6 +99,7 @@ const UnverifiedModelSchema = z.object({ error: z.string(), model: z.string(), r
  * cloning it needs is unavailable (409); `error` says what to do. */
 const VoiceRefusedSchema = z.object({ error: z.string(), reason: z.enum(["voice-cloning-unavailable", "voice-not-pinnable"]) });
 const ModelsResponseSchema = z.object({ object: z.literal("list"), data: z.array(z.object({
+  effort_levels: z.array(z.object({ id: z.string(), thinking_budget_tokens: z.number().int(), reply_tokens: z.number().int() })).optional().openapi({ description: "On the chat and coding entries: the Boost and Max levels a request may ask for with `level`. Absent when there are none." }),
   id: z.string(), object: z.literal("model"), created: z.number(), owned_by: z.literal("maipai-stack"),
   role: z.string().optional().openapi({ description: "With ?role=coding: the role the model serves." }),
   context_length: z.number().int().optional().openapi({ description: "With ?role=coding: the window in tokens (the running engine's, or the one the next start asks for)." }),
@@ -341,12 +342,19 @@ const RenderFailedSchema = z.object({ error: z.string(), job: z.string(), role: 
 const imagesRoute = createRoute({ method: "post", path: "/images/generations", tags: ["Roles"], summary: "Image generation (the job API with a wait)", request: { body: { content: { "application/json": { schema: ImageRequestSchema } } } }, responses: { ...inferenceResponses, 200: { content: { "application/json": { schema: ImageResponseSchema } }, description: "OpenAI's image shape with the job id: `data` holds one `{ b64_json }` per image once the render finished within timeout_ms." }, 202: { content: { "application/json": { schema: ImageResponseSchema } }, description: "The render is still running past timeout_ms; fetch it by `job` on /stack/v1/jobs/{id}." }, 499: { content: { "application/json": { schema: RenderFailedSchema } }, description: "The render was cancelled." }, 500: { content: { "application/json": { schema: RenderFailedSchema } }, description: "The generator failed the render; the reason is the generator's own, not an outage." } } });
 
 export const v1Routes = apiRouter<AppEnv>();
+/** PREP-52: chat lists its Boost and Max levels, and so does coding while it rides chat. */
+function effortLevelsOf(id: string): { effort_levels?: ReturnType<typeof chatEffortLevels> } {
+  if (id !== "chat" && !(id === HEAVY_ROLE && codingRidesChat())) return {};
+  const levels = chatEffortLevels();
+  return levels.length ? { effort_levels: levels } : {};
+}
+
 v1Routes.openapi(modelsRoute, (c) => {
   const { role } = c.req.valid("query");
-  if (role === undefined) return c.json({ object: "list" as const, data: [...new Set([...ROLE_IDS, ...listModels().map((model) => model.id)])].map((id) => ({ id, object: "model" as const, created: 0, owned_by: "maipai-stack" as const })) }, 200) as never;
+  if (role === undefined) return c.json({ object: "list" as const, data: [...new Set([...ROLE_IDS, ...listModels().map((model) => model.id)])].map((id) => ({ id, object: "model" as const, created: 0, owned_by: "maipai-stack" as const, ...effortLevelsOf(id) })) }, 200) as never;
   if (role !== HEAVY_ROLE) return jsonReply(c, { error: `Only the coding role has a scoped model list; '${role}' is not supported. Leave out ?role to list every role and model.` }, 400, identityHeaders(null)) as never;
   const served = codingServedModel();
-  return c.json({ object: "list" as const, data: served ? [{ id: served.id, object: "model" as const, created: 0, owned_by: "maipai-stack" as const, role: HEAVY_ROLE, context_length: served.context_length, thinking_budget_ceiling: served.thinking_budget_ceiling, shares_chat: served.shares_chat }] : [] }, 200) as never;
+  return c.json({ object: "list" as const, data: served ? [{ id: served.id, object: "model" as const, created: 0, owned_by: "maipai-stack" as const, role: HEAVY_ROLE, ...effortLevelsOf(HEAVY_ROLE), context_length: served.context_length, thinking_budget_ceiling: served.thinking_budget_ceiling, shares_chat: served.shares_chat }] : [] }, 200) as never;
 });
 v1Routes.openapi(messagesRoute, (c) => codingWireReply(c, "messages", c.req.valid("json")) as never);
 v1Routes.openapi(countTokensRoute, (c) => codingWireReply(c, "count_tokens", c.req.valid("json")) as never);

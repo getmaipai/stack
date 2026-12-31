@@ -177,7 +177,8 @@ function withThinkingOff(kwargs: unknown): Record<string, unknown> {
 export function defaultThinkingOff(body: Record<string, unknown>): Record<string, unknown> {
   const kwargs = asObject(body.chat_template_kwargs);
   const budget = body.thinking_budget_tokens;
-  const asked = (kwargs !== null && kwargs.enable_thinking !== undefined)
+  const asked = body.level !== undefined
+    || (kwargs !== null && kwargs.enable_thinking !== undefined)
     || (body.thinking !== undefined && body.thinking !== null)
     || (body.reasoning !== undefined && body.reasoning !== null)
     || (body.reasoning_effort !== undefined && body.reasoning_effort !== null)
