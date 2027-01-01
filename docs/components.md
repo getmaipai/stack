@@ -337,7 +337,7 @@ A library the Stack installs and compiles into its binary; no browser is downloa
 
 ### Media service (`media`)
 
-Tools the media jobs run (probe, fetch, transcode, preview), fetched on the first job that needs them, each pinned by checksum. ffmpeg and ffprobe are one verified archive per platform; fpcalc is one Chromaprint archive per platform; yt-dlp and shazam-signature are hashed PyPI requirements files in uv environments.
+Tools the media jobs run (probe, fetch, transcode, preview), fetched on the first job that needs them, each pinned by checksum. ffmpeg and ffprobe are one verified archive per platform; fpcalc is one Chromaprint archive per platform; the YouTube token provider is a bare binary per platform; yt-dlp and shazam-signature are hashed PyPI requirements files in uv environments.
 
 | Tool | Build | Licence | Source | Why |
 | --- | --- | --- | --- | --- |
@@ -346,6 +346,7 @@ Tools the media jobs run (probe, fetch, transcode, preview), fetched on the firs
 | `ffmpeg` | 8.1.3 (jellyfin-ffmpeg 8.1.3-1) | GPL-3.0-or-later (built with --enable-gpl --enable-version3, no nonfree parts) | github.com/jellyfin/jellyfin-ffmpeg, release v8.1.3-1, portable build per platform, sha256 pinned | Transcode to H.264 and AAC, thumbnails, storyboards and preview clips; the only static build with a clear licence on every platform the Stack runs on. |
 | `ffprobe` | 8.1.3 (jellyfin-ffmpeg 8.1.3-1) | GPL-3.0-or-later (same archive as ffmpeg) | the same archive as ffmpeg | Reads duration, codecs, chapters, tags, embedded date and source URL of a file. |
 | `yt-dlp` | 2026.08.19 | Unlicense (public domain); its default extras: brotli MIT, certifi MPL-2.0, mutagen GPL-2.0-or-later, pycryptodomex BSD-2-Clause, requests Apache-2.0, urllib3 MIT, websockets BSD-3-Clause, yt-dlp-ejs Unlicense | pypi.org, yt-dlp==2026.8.19 with every file hash in the requirements file, in a uv environment | Fetches a link the person chose; FileTube's precedent. |
+| `bgutil token provider` | 0.8.1 | GPL-3.0 | github.com/jim60105/bgutil-ytdlp-pot-provider-rs, release v0.8.1, bare binary per platform, sha256 pinned | Mints video-bound YouTube proof tokens through the selected egress route; downloaded on demand and run as a separate process. |
 
 | ffmpeg and ffprobe archive | Platform | Status |
 | --- | --- | --- |
@@ -360,6 +361,16 @@ Tools the media jobs run (probe, fetch, transcode, preview), fetched on the firs
 | `fpcalc-v1.6.2-darwin-x64` | darwin x64 | pinned, not yet verified |
 | `fpcalc-v1.6.2-linux-x64` | linux x64 | pinned, not yet verified |
 | `fpcalc-v1.6.2-linux-arm64` | linux arm64 | pinned, not yet verified |
+
+| YouTube token provider | Platform | Status |
+| --- | --- | --- |
+
+| YouTube token provider | Platform | Status |
+| --- | --- | --- |
+| `bgutil-pot-v0.8.1-linux-arm64` | linux arm64 | pinned, not yet verified |
+| `bgutil-pot-v0.8.1-linux-x64` | linux x64 | pinned, not yet verified |
+| `bgutil-pot-v0.8.1-darwin-arm64` | darwin arm64 | pinned, not yet verified |
+| `bgutil-pot-v0.8.1-darwin-x64` | darwin x64 | pinned, not yet verified |
 
 | Hashed requirements file | Package | Platform | Status |
 | --- | --- | --- | --- |

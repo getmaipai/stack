@@ -59,6 +59,11 @@ describe('youtube reader', () => {
     expect(JSON.parse(adult.requests[0]!.body!).context.client.clientName).toBe('WEB');
     expect(fake.requests[0]!.headers.has('cookie')).toBe(false); expect(fake.requests[0]!.headers.has('authorization')).toBe(false);
   });
+  test('player token is bound in the player request body', async () => {
+    const fake = fakeFetch(playerFixture);
+    await createYouTubeReader({ fetch: fake.fetcher, mintToken: async (videoId) => `pot:${videoId}` }).video('fixture0001');
+    expect(JSON.parse(fake.requests[0]!.body!).serviceIntegrityDimensions).toEqual({ poToken: 'pot:fixture0001' });
+  });
   test('channel tabs, playlist prefix and comment continuation use one request each', async () => {
     const fake = fakeFetch({ contents: [] }); const reader = createYouTubeReader({ fetch: fake.fetcher });
     await reader.channel('fixture0001', { tab: 'shorts' }); await reader.playlist('playlist0001'); await reader.comments('fixture0001'); await reader.comments('fixture0001', { continuation: 'comment-token' });

@@ -7,17 +7,20 @@ import { StoryboardCache, storyboardLevels } from '@/youtube/storyboard';
 import { makeTranscript, type Transcript } from '@/youtube/transcript';
 import { hlsSubtitlePlaylist } from '@/youtube/hls';
 import { YouTubeReadError } from '@/youtube/errors';
+import { lookupSkips } from '@/youtube/skips';
 
 const ErrorSchema = z.object({ error: z.string(), code: z.string() });
 const VideoBody = z.object({ video: z.string().regex(/^[A-Za-z0-9_-]{11}$/), audience: z.enum(['adult', 'child']), egress: z.string().optional() });
 type Reader = ReturnType<typeof createStackYouTubeReader>;
-type Deps = { readerFactory?: typeof createStackYouTubeReader; cache?: StoryboardCache; fetch?: NonNullable<Parameters<typeof makeTranscript>[3]>['fetch']; transcribe?: NonNullable<Parameters<typeof makeTranscript>[3]>['transcribe']; translate?: NonNullable<Parameters<typeof makeTranscript>[3]>['translate'] };
+type Deps = { readerFactory?: typeof createStackYouTubeReader; cache?: StoryboardCache; fetch?: NonNullable<Parameters<typeof makeTranscript>[3]>['fetch']; transcribe?: NonNullable<Parameters<typeof makeTranscript>[3]>['transcribe']; translate?: NonNullable<Parameters<typeof makeTranscript>[3]>['translate']; fallbackCaptions?: NonNullable<Parameters<typeof makeTranscript>[3]>['fallbackCaptions']; skips?: typeof lookupSkips };
 type ResolvedStoryboard = { video: string; levels: ReturnType<typeof storyboardLevels>; route: string; expiresAt: number };
 
 export const youtubeExtrasRoutes = apiRouter<AppEnv>();
 let readerFactory: typeof createStackYouTubeReader = createStackYouTubeReader;
 let cache = new StoryboardCache();
 let transcriptDeps: Pick<NonNullable<Parameters<typeof makeTranscript>[3]>, 'fetch' | 'transcribe' | 'translate'> = {};
+let fallbackCaptionsDep: NonNullable<Parameters<typeof makeTranscript>[3]>['fallbackCaptions'];
+let skipsLookup: typeof lookupSkips = lookupSkips;
 const resolvedStoryboards = new Map<string, ResolvedStoryboard>();
 const STORYBOARD_ID_TTL = 30 * 60_000;
 const STORYBOARD_ID_LIMIT = 64;
@@ -26,6 +29,8 @@ export function __setYouTubeExtrasForTests(next: Deps | null): void {
   readerFactory = next?.readerFactory ?? createStackYouTubeReader;
   cache = next?.cache ?? new StoryboardCache();
   transcriptDeps = { fetch: next?.fetch, transcribe: next?.transcribe, translate: next?.translate };
+  fallbackCaptionsDep = next?.fallbackCaptions;
+  skipsLookup = next?.skips ?? lookupSkips;
   resolvedStoryboards.clear();
 }
 
@@ -89,7 +94,7 @@ youtubeExtrasRoutes.openapi(transcriptPost, async (c: any) => {
     work = (async () => {
       const reader = readerFactory({ egress: session.route, background: false });
       const video = await reader.video(session.video!, { audience: session.audience });
-      const result = await makeTranscript(session, video.captions, language, { egress: session.route, ...transcriptDeps });
+      const result = await makeTranscript(session, video.captions, language, { egress: session.route, ...transcriptDeps, fallbackCaptions: fallbackCaptionsDep ?? (async () => (await reader.captions?.(session.video!, { audience: session.audience })) ?? []) });
       session.transcripts?.set(key, result);
       session.transcripts?.set(result.language.toLowerCase(), result);
       return result;
@@ -99,6 +104,13 @@ youtubeExtrasRoutes.openapi(transcriptPost, async (c: any) => {
   try { return c.json(await work, 200); }
   catch (error) { return failure(c, error); }
   finally { if (pending.get(key) === work) pending.delete(key); }
+});
+
+const skipsPost = createRoute({ method: 'post', path: '/skips', tags: ['YouTube'], summary: 'Look up optional video skip metadata', request: { body: { content: { 'application/json': { schema: z.object({ video: z.string().regex(/^[A-Za-z0-9_-]{11}$/), opaque_key: z.string().min(1).max(200), sponsorblock: z.boolean().default(false), dearrow: z.boolean().default(false), dislikes: z.boolean().default(false), egress: z.string().optional() }) } } } }, responses: { 200: { description: 'Optional segment, title and dislike metadata' }, 422: { content: { 'application/json': { schema: ErrorSchema } }, description: 'Lookup failed' } } });
+youtubeExtrasRoutes.openapi(skipsPost, async (c: any) => {
+  const body = c.req.valid('json');
+  try { const result = await skipsLookup(body.video, { sponsorblock: body.sponsorblock, dearrow: body.dearrow, dislikes: body.dislikes, egress: body.egress, opaqueKey: body.opaque_key }); return c.json(result, 200); }
+  catch (error) { return failure(c, error); }
 });
 
 const subList = createRoute({ method: 'get', path: '/sessions/{session}/subtitles/{language}.m3u8', tags: ['YouTube'], summary: 'Get subtitle HLS playlist', request: { params: z.object({ session: z.string(), language: z.string() }) }, responses: { 200: { description: 'One segment VOD subtitle playlist' }, 404: { description: 'Transcript has not been made' } } });

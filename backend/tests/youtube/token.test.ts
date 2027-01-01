@@ -1,9 +1,14 @@
-import { describe, expect, test } from "bun:test";
+import { beforeEach, describe, expect, test } from "bun:test";
+import { join } from "node:path";
+import { rmSync } from "@/lib/fs";
+import { dataDir } from "@/lib/paths";
 import { __resetRelayForTests, startRelay } from "@/egress/relay";
 import { addFixtureHost, resetFixtureHosts } from "@/egress/serviceWall/hosts";
 import { resetServiceWallForTests, serviceWall } from "@/egress/serviceWall/wall";
 import { YouTubeTokenProvider, type TokenProcess } from "@/youtube/tokenProvider";
 describe("YouTube token provider", () => {
+ // Stops are saved to disk, so another file in the same run may leave the wall stopped.
+ beforeEach(() => { resetServiceWallForTests(); rmSync(join(dataDir, "service-wall.json"), { force: true }); resetServiceWallForTests(); });
  test("starts on demand, caches, and restarts a dead process", async () => {
   let starts = 0; const procs: Array<{ live: boolean; proc: TokenProcess }> = [];
   const provider = new YouTubeTokenProvider(async () => { starts++; const state = { live: true, proc: null as any }; state.proc = { mint: async (id: string) => `token-${starts}-${id}`, alive: () => state.live, stop: async () => { state.live = false; } }; procs.push(state); return state.proc; }, "direct", "direct");

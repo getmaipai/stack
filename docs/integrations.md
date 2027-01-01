@@ -1511,3 +1511,5 @@ The catalog is generated in [notifications.md](notifications.md). Retries run at
 failure; the sent log records at most 3 attempts per message.
 The service wall can count a TLS tunnel when it opens, but it cannot see the requests, statuses or bodies carried inside that connection. Each CONNECT counts once; block signals inside a tunnel come from the child program's messages.
 
+
+`POST /skips` takes `{ video, opaque_key, sponsorblock?, dearrow?, dislikes?, egress? }`. `opaque_key` is Home's local cache partition key and is never sent upstream or logged. All three switches default to false; with all off the Stack sends no requests. The reply is `{ segments, branding, dislikes }`, with disabled or unavailable services represented by empty/null values. This write uses the same Home-token authentication as the other YouTube POST routes.

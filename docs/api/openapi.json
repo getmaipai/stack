@@ -31667,6 +31667,80 @@
         }
       }
     },
+    "/stack/v1/youtube/skips": {
+      "post": {
+        "tags": [
+          "YouTube"
+        ],
+        "summary": "Look up optional video skip metadata",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "video": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9_-]{11}$"
+                  },
+                  "opaque_key": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  },
+                  "sponsorblock": {
+                    "type": "boolean",
+                    "default": false
+                  },
+                  "dearrow": {
+                    "type": "boolean",
+                    "default": false
+                  },
+                  "dislikes": {
+                    "type": "boolean",
+                    "default": false
+                  },
+                  "egress": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "video",
+                  "opaque_key"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Optional segment, title and dislike metadata"
+          },
+          "422": {
+            "description": "Lookup failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error",
+                    "code"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/stack/v1/youtube/sessions/{session}/subtitles/{language}.m3u8": {
       "get": {
         "tags": [

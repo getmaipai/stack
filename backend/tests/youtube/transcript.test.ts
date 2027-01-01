@@ -7,6 +7,11 @@ import { hlsSubtitlePlaylist } from '@/youtube/hls';
 
 const vtt = 'WEBVTT\n\n00:00:01.000 --> 00:00:02.000\nHallo Welt\n';
 const basicSession = (): RelaySession => ({ id: 's', expiresAt: Date.now() + 10_000, tracks: new Map(), notBefore: 0 });
+const audioSession = (): RelaySession => {
+  const session = basicSession();
+  session.tracks.set('audio', { info: { itag: 2, mimeType: 'audio/mp4', codecs: 'mp4a.40.2', contentLength: 8, url: 'https://x.googlevideo.com/b' }, source: { length: 8, open: () => new Response(new Uint8Array([0, 0, 0, 8, 0x66, 0x74, 0x79, 0x70])).body! } });
+  return session;
+};
 const fetchVtt = (async () => new Response(vtt)) as any;
 
 afterEach(() => { __setYouTubeExtrasForTests(null); resetRelayForTests(); });
@@ -36,6 +41,33 @@ test('translation success labels translated text and keeps source timing', async
   expect(transcript.language).toBe('en');
   expect(transcript.source).toBe('translation');
   expect(transcript.cues[0]?.start_s).toBe(1);
+});
+
+test('caption fetch parse failure retries yt-dlp captions before speech', async () => {
+  let fallbacks = 0; let speech = false;
+  const transcript = await makeTranscript(basicSession(), [{ language: 'de', url: 'https://www.youtube.com/broken' }], undefined, {
+    fetch: (async (_service: string, url: string) => new Response(url.includes('/good') ? vtt : 'not vtt')) as any,
+    fallbackCaptions: async () => { fallbacks++; return [{ language: 'en', url: 'https://www.youtube.com/good' }]; },
+    transcribe: async () => { speech = true; return { language: 'und', cues: [] }; },
+  });
+  expect(fallbacks).toBe(1); expect(speech).toBe(false); expect(transcript).toMatchObject({ language: 'en', source: 'captions' });
+});
+
+test('caption block refuses without calling yt-dlp', async () => {
+  let fallbacks = 0;
+  await expect(makeTranscript(basicSession(), [{ language: 'en', url: 'https://www.youtube.com/captions' }], undefined, { fetch: (async () => new Response('', { status: 429 })) as any, fallbackCaptions: async () => { fallbacks++; return []; } })).rejects.toThrow(/429/);
+  expect(fallbacks).toBe(0);
+});
+
+test('a fallback caption address outside the allowed hosts is never fetched', async () => {
+  const seen: string[] = [];
+  await expect(makeTranscript(basicSession(), [{ language: 'de', url: 'https://www.youtube.com/broken' }], undefined, { fetch: (async (_service: string, url: string) => { seen.push(url); return new Response('not vtt'); }) as any, fallbackCaptions: async () => [{ language: 'en', url: 'https://fixture.invalid/captions' }] })).rejects.toThrow(/unsupported host/);
+  expect(seen).toHaveLength(1);
+});
+
+test('a caption tool that cannot be set up still leaves speech', async () => {
+  const transcript = await makeTranscript(audioSession(), [], undefined, { fallbackCaptions: async () => { throw Object.assign(new Error('tool missing'), { code: 'tool_setup_failed' }); }, transcribe: async () => ({ language: 'en', cues: [] }) });
+  expect(transcript.source).toBe('speech');
 });
 
 test('speech fallback uses the smallest mp4a track and reports its language', async () => {

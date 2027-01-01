@@ -67,6 +67,7 @@ import { retireModels } from "@/lib/retireModels";
 import { sandboxService, startSandboxSweeper } from "@/lib/sandbox";
 import { browserService, startBrowserSweeper } from "@/lib/browserService";
 import { beginStopping } from "@/lib/lifecycle";
+import { stopYouTubeTokenProviders } from "@/youtube/stackReader";
 import { startMemoryWatchdog } from "@/lib/memoryWatchdog";
 import { rebuildStaleEnvironments } from "@/lib/components";
 import { startResourceHistory } from "@/lib/resourceHistory";
@@ -310,6 +311,7 @@ export function stopWarmWorkers(): void {
   for (const stop of [() => stems.stop(), () => align.stop(), () => beats.stop(), () => recordedSpeech.stop(), () => placeService.stop(), () => findObjectsService.stop()]) {
     try { stop(); } catch (error) { logger.appendLine(JSON.stringify({ event: "stack.stop_worker_failed", error: error instanceof Error ? error.message : String(error) })); }
   }
+  void stopYouTubeTokenProviders().catch((error) => logger.appendLine(JSON.stringify({ event: "stack.stop_worker_failed", worker: "youtube-token-provider", error: error instanceof Error ? error.message : String(error) })));
 }
 
 export async function runDaemonCommand(command: string): Promise<void> {

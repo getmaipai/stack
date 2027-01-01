@@ -27,6 +27,8 @@ export const FFMPEG_NAME = "ffmpeg";
 export const FFMPEG_TAG = "v8.1.3-1";
 export const FPCALC_NAME = "fpcalc";
 export const FPCALC_TAG = "v1.6.2";
+export const BGUTIL_POT_NAME = "bgutil-pot";
+export const BGUTIL_POT_TAG = "v0.8.1";
 export const YT_DLP_NAME = "yt-dlp";
 export const YT_DLP_VERSION = "2026.08.19";
 export const SHAZAM_SIGNATURE_NAME = "shazam-signature";
@@ -77,6 +79,20 @@ export const FPCALC_PINS: EngineBinaryPin[] = [
 export function fpcalcPinFor(platform = process.platform, arch = process.arch): EngineBinaryPin | null {
   return FPCALC_PINS.find((pin) => pin.platform === platform && pin.arch === arch) ?? null;
 }
+
+const potRelease = `https://github.com/jim60105/bgutil-ytdlp-pot-provider-rs/releases/download/${BGUTIL_POT_TAG}`;
+function potPin(platform: "darwin" | "linux", arch: "arm64" | "x64", sha256: string, bytes: number): EngineBinaryPin {
+  const asset = `bgutil-pot-${platform === "darwin" ? "macos" : "linux"}-${arch === "x64" ? "x86_64" : "aarch64"}`;
+  const label = `${platform === "darwin" ? "macOS" : "Linux"} ${arch}`;
+  return { id: `${BGUTIL_POT_NAME}-${BGUTIL_POT_TAG}-${platform}-${arch}`, name: BGUTIL_POT_NAME, tag: BGUTIL_POT_TAG, platform, arch, tool: BGUTIL_POT_NAME, requiresNvidia: false, label: `bgutil token provider ${BGUTIL_POT_TAG} (${label})`, docsUrl: "https://github.com/jim60105/bgutil-ytdlp-pot-provider-rs", archive: { label: `bgutil token provider ${BGUTIL_POT_TAG} (${label})`, url: `${potRelease}/${asset}`, sha256, approxBytes: bytes, rawFileName: BGUTIL_POT_NAME }, verified: false };
+}
+export const BGUTIL_POT_PINS: EngineBinaryPin[] = [
+  potPin("linux", "arm64", "4f4a1f681dba45e695e1c14d314517da180a1fd374afd09d634fd80ef6d0284b", 54_147_304),
+  potPin("linux", "x64", "e7c264a574fa2705b6e5dc62283a8a4e80130f27b9d7e9df44e6b09aa6151a87", 50_990_856),
+  potPin("darwin", "arm64", "34b83baf0a557fecaa6d67a8177e53e169c2ccf987182883a4bae289a7176883", 43_353_024),
+  potPin("darwin", "x64", "0391175fa938c7fabbb8b40a40bd43182ef75af97e1dd3fab56eb23b4ac3e113", 46_407_960),
+];
+export function bgutilPotPinFor(platform = process.platform, arch = process.arch): EngineBinaryPin | null { return BGUTIL_POT_PINS.find((pin) => pin.platform === platform && pin.arch === arch) ?? null; }
 export function ytDlpRequirementsFileFor(platform = process.platform, arch = process.arch): string | null {
   if (platform === "darwin" && arch === "arm64") return darwinArm64Requirements;
   if (platform === "linux" && arch === "arm64") return linuxArm64Requirements;
@@ -96,4 +112,5 @@ export const MEDIA_COMPONENTS: MediaComponent[] = [
   { name: "ffmpeg", version: "8.1.3 (jellyfin-ffmpeg 8.1.3-1)", licence: "GPL-3.0-or-later (built with --enable-gpl --enable-version3, no nonfree parts)", source: "github.com/jellyfin/jellyfin-ffmpeg, release v8.1.3-1, portable build per platform, sha256 pinned", why: "Transcode to H.264 and AAC, thumbnails, storyboards and preview clips; the only static build with a clear licence on every platform the Stack runs on." },
   { name: "ffprobe", version: "8.1.3 (jellyfin-ffmpeg 8.1.3-1)", licence: "GPL-3.0-or-later (same archive as ffmpeg)", source: "the same archive as ffmpeg", why: "Reads duration, codecs, chapters, tags, embedded date and source URL of a file." },
   { name: "yt-dlp", version: YT_DLP_VERSION, licence: "Unlicense (public domain); its default extras: brotli MIT, certifi MPL-2.0, mutagen GPL-2.0-or-later, pycryptodomex BSD-2-Clause, requests Apache-2.0, urllib3 MIT, websockets BSD-3-Clause, yt-dlp-ejs Unlicense", source: "pypi.org, yt-dlp==2026.8.19 with every file hash in the requirements file, in a uv environment", why: "Fetches a link the person chose; FileTube's precedent." },
+  { name: "bgutil token provider", version: "0.8.1", licence: "GPL-3.0", source: "github.com/jim60105/bgutil-ytdlp-pot-provider-rs, release v0.8.1, bare binary per platform, sha256 pinned", why: "Mints video-bound YouTube proof tokens through the selected egress route; downloaded on demand and run as a separate process." },
 ];

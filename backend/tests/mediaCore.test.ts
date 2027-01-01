@@ -215,7 +215,7 @@ test("the pins: sha256 and size recorded for every platform, one licence record 
   for (const pin of FFMPEG_PINS) { expect(pin.archive.sha256).toMatch(/^[0-9a-f]{64}$/); expect(pin.archive.url).toContain("jellyfin-ffmpeg"); expect(pin.archive.approxBytes).toBeGreaterThan(1_000_000); }
   expect(ffmpegPinFor("darwin", "arm64")?.verified).toBe(true);
   expect(ffmpegPinFor("win32", "x64")).toBeNull();
-  expect(MEDIA_COMPONENTS.map((component) => component.name)).toEqual(["fpcalc (chromaprint)", "shazam-signature (shazamio-core)", "ffmpeg", "ffprobe", "yt-dlp"]);
+  expect(MEDIA_COMPONENTS.map((component) => component.name)).toEqual(["fpcalc (chromaprint)", "shazam-signature (shazamio-core)", "ffmpeg", "ffprobe", "yt-dlp", "bgutil token provider"]);
   for (const component of MEDIA_COMPONENTS) expect(component.licence.length).toBeGreaterThan(2);
   expect(ytDlpRequirementsFileFor("win32", "x64")).toBeNull();
   expect(ytDlpRequirementsFileFor("darwin", "arm64")).not.toBeNull();

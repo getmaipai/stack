@@ -3,7 +3,7 @@ import { classifyStatus, YouTubeReadError } from './errors.js';
 import { parseChapters, parsePage, parseVideo, parseStoryboard, type Page } from './parsers.js';
 import { parseStreams } from './streams.js';
 
-type Options = { fetch?: ReaderFetch; client?: string; kidsClient?: string };
+type Options = { fetch?: ReaderFetch; client?: string; kidsClient?: string; mintToken?: (videoId: string) => Promise<string> };
 type ReadOptions = { signal?: AbortSignal; audience?: 'adult' | 'child'; continuation?: string; tab?: 'videos' | 'shorts' | 'playlists' | 'live' };
 const channelParams: Record<string, string> = { videos: 'EgZ2aWRlb3PyBgQKAjoA', shorts: 'EgZzaG9ydHPyBgUKA5oBAA==', live: 'EgdzdHJlYW1z8gYECgJ6AA==', playlists: 'EglwbGF5bGlzdHPyBgQKAkIA' };
 
@@ -26,7 +26,8 @@ export function createYouTubeReader(options: Options = {}) {
     let data: unknown;
     try {
       const client = await createClient(wrappedFetch, player && read.audience === 'child' ? kids : regular);
-      const result = await client.actions.execute(endpoint, { ...body, parse: false } as any) as any;
+        const requestBody = { ...body, ...(player && options.mintToken && typeof body.videoId === 'string' ? await options.mintToken(body.videoId).then((poToken) => ({ serviceIntegrityDimensions: { poToken } })).catch(() => ({})) : {}), parse: false };
+        const result = await client.actions.execute(endpoint, requestBody as any) as any;
       data = result.data;
     } catch (error) {
       if (passThrough(error)) throw error;

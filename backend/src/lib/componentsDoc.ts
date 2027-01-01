@@ -6,7 +6,7 @@
 // drift-checked by scripts/check.sh like docs/api/openapi.json.
 import { POCKET_TTS_UNGATED_REPO } from "@/speech/pocketTts";
 import { POCKET_TTS_CLONING_REVISION, POCKET_TTS_CLONING_WEIGHTS, POCKET_TTS_PRESET_VOICES, POCKET_TTS_VOICES_REVISION } from "@/speech/voices";
-import { FFMPEG_PINS, FPCALC_PINS, MEDIA_COMPONENTS } from "@/media/pins";
+import { BGUTIL_POT_PINS, FFMPEG_PINS, FPCALC_PINS, MEDIA_COMPONENTS } from "@/media/pins";
 import { BUNDLED_RUNTIMES, ENGINE_BINARIES, engineRole, MANAGED_RUNTIMES, type BundledRuntime, type EngineBinaryPin, type ManagedRuntime } from "@/lib/engineCatalog";
 import packageJson from "../../package.json";
 import { BROWSER_LIBRARY } from "@/lib/browserEngine";
@@ -225,7 +225,7 @@ export function renderComponentsDoc(catalog: ComponentsCatalog): string {
   // The media service is not a model role: its tools are listed once, with the licence the pin records (MEDIA-STACK-01).
   lines.push("### Media service (`media`)");
   lines.push("");
-  lines.push("Tools the media jobs run (probe, fetch, transcode, preview), fetched on the first job that needs them, each pinned by checksum. ffmpeg and ffprobe are one verified archive per platform; fpcalc is one Chromaprint archive per platform; yt-dlp and shazam-signature are hashed PyPI requirements files in uv environments.");
+  lines.push("Tools the media jobs run (probe, fetch, transcode, preview), fetched on the first job that needs them, each pinned by checksum. ffmpeg and ffprobe are one verified archive per platform; fpcalc is one Chromaprint archive per platform; the YouTube token provider is a bare binary per platform; yt-dlp and shazam-signature are hashed PyPI requirements files in uv environments.");
   lines.push("");
   row("Tool", "Build", "Licence", "Source", "Why"); row("---", "---", "---", "---", "---");
   for (const component of MEDIA_COMPONENTS) row(`\`${component.name}\``, component.version, component.licence, component.source, component.why);
@@ -235,6 +235,11 @@ export function renderComponentsDoc(catalog: ComponentsCatalog): string {
   lines.push("");
   row("fpcalc (Chromaprint) archive", "Platform", "Status"); row("---", "---", "---");
   for (const pin of FPCALC_PINS) row(`\`${pin.id}\``, `${pin.platform} ${pin.arch}`, pin.verified ? "pinned, verified" : "pinned, not yet verified");
+  lines.push("");
+  row("YouTube token provider", "Platform", "Status"); row("---", "---", "---");
+  lines.push("");
+  row("YouTube token provider", "Platform", "Status"); row("---", "---", "---");
+  for (const pin of BGUTIL_POT_PINS) row(`\`${pin.id}\``, `${pin.platform} ${pin.arch}`, pin.verified ? "pinned, verified" : "pinned, not yet verified");
   lines.push("");
   row("Hashed requirements file", "Package", "Platform", "Status"); row("---", "---", "---", "---");
   for (const platform of ["darwin arm64", "darwin x64", "linux arm64", "linux x64"]) row("`backend/src/media/shazamio-core.requirements.txt`", "shazamio-core==2.0.0", platform, "pinned, wheel hashes required");

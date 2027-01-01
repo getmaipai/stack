@@ -10,3 +10,10 @@ describe("skip lookups", () => {
  });
  test("failed lookup is empty", async () => { const result = await lookupSkips("fixture", { sponsorblock: true, send: (async () => { throw new Error("refused"); }) as any }); expect(result.segments).toEqual([]); });
 });
+test("opaque key never appears in outgoing headers", async () => {
+  const seen: Array<{ url: string; headers: Headers }> = [];
+  const secret = "private opaque key";
+  await lookupSkips("abcdefghijk", { opaqueKey: secret, sponsorblock: true, dearrow: true, dislikes: true, send: (async (_service: string, url: string, options: any) => { seen.push({ url, headers: new Headers(options?.headers) }); return new Response("{}"); }) as any });
+  expect(seen).toHaveLength(3);
+  for (const request of seen) { expect(request.url).not.toContain(secret); expect([...request.headers.values()].join(" ")).not.toContain(secret); }
+});

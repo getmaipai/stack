@@ -8,11 +8,44 @@ import { serviceWall } from "@/egress/serviceWall/wall";
 import { createYouTubeReader } from "./reader";
 import { YouTubeReadError } from "./errors";
 import { createYouTubeFallback } from "./fallback";
+import { YouTubeTokenProvider, type TokenProcess } from "./tokenProvider";
+import { bgutilPotPinFor } from "@/media/pins";
+import { ensureEngine, engineBinaryPath } from "@/lib/engineInstall";
+import { registerOwned } from "@/lib/ownedProcesses";
+import { TreeSnapshot } from "@/lib/processTree";
+
+const tokenProviders = new Map<string, YouTubeTokenProvider>();
+let tokenProviderFactory: ((route: string, exit: string) => YouTubeTokenProvider) | undefined;
+function defaultTokenProvider(route: string, exit: string): YouTubeTokenProvider {
+  const pin = bgutilPotPinFor();
+  const spawn = async (env: Record<string, string>): Promise<TokenProcess> => {
+    if (!pin) throw new Error("No pinned YouTube token provider for this platform.");
+    await ensureEngine(pin, () => {}, { activate: false });
+    const portServer = Bun.serve({ port: 0, hostname: "127.0.0.1", fetch: () => new Response("", { status: 404 }) });
+    const port = portServer.port;
+    portServer.stop(true);
+    const child = Bun.spawn([engineBinaryPath(pin), "server", "--host", "127.0.0.1", "--port", String(port)], { stdin: "ignore", stdout: "ignore", stderr: "ignore", env: { ...process.env, ...env } });
+    let alive = true;
+    const tree = new TreeSnapshot(child.pid ?? -1); tree.refresh();
+    const owned = registerOwned("youtube-token-provider", tree);
+    const exited = child.exited.finally(() => { alive = false; });
+    const base = `http://127.0.0.1:${port}`;
+    let ready = false;
+    for (let attempt = 0; attempt < 50 && alive; attempt++) { try { const response = await fetch(`${base}/ping`, { signal: AbortSignal.timeout(300) }); if (response.ok) { ready = true; break; } } catch {} await Bun.sleep(100); }
+    if (!ready) { child.kill(); await exited; owned.finished(); throw new Error("YouTube token provider did not become ready."); }
+    return { alive: () => alive, stop: async () => { if (alive) { await tree.stopAll(2_000); } await exited; owned.finished(); }, mint: async (videoId) => { const response = await fetch(`${base}/get_pot`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ content_binding: videoId, proxy: env.HTTPS_PROXY }), signal: AbortSignal.timeout(10_000) }); if (!response.ok) throw new Error("YouTube token provider mint failed."); const data = await response.json() as { poToken?: string }; return data.poToken ?? ""; } };
+  };
+  return new YouTubeTokenProvider(spawn, route, exit);
+}
+export function __setYouTubeTokenProviderFactoryForTests(factory: ((route: string, exit: string) => YouTubeTokenProvider) | null): void { tokenProviderFactory = factory ?? undefined; for (const provider of tokenProviders.values()) void provider.stop(); tokenProviders.clear(); }
+export async function stopYouTubeTokenProviders(): Promise<void> { const providers = [...tokenProviders.values()]; tokenProviders.clear(); await Promise.all(providers.map((provider) => provider.stop())); }
 
 export function createStackYouTubeReader(options: { egress?: string; background?: boolean; send?: typeof egressFetch } = {}) {
   const chosen = resolveEgress({ ...(options.egress === undefined ? {} : { call: options.egress }), purpose: "youtube", host: "www.youtube.com", ...loadForResolve() }).route;
   const route = chosen === DIRECT ? DIRECT : chosen.name;
   const exit = chosen === DIRECT ? DIRECT : chosen.id;
+  // A caller that injects `send` is a test: never download or start the real program for it.
+  const tokenProvider = options.send && !tokenProviderFactory ? undefined : (tokenProviders.get(exit) ?? (() => { const provider = tokenProviderFactory?.(route, exit) ?? defaultTokenProvider(route, exit); tokenProviders.set(exit, provider); return provider; })());
   const fetcher = (async (input: Request | URL | string, init?: RequestInit) => {
     const request = input instanceof Request ? input : new Request(String(input), init);
     const body = request.method === "GET" || request.method === "HEAD" ? undefined : await request.clone().text();
@@ -26,7 +59,7 @@ export function createStackYouTubeReader(options: { egress?: string; background?
         maxRedirects: 0,
     });
   }) as typeof fetch;
-  const reader = createYouTubeReader({ fetch: fetcher });
+  const reader = createYouTubeReader({ fetch: fetcher, ...(tokenProvider ? { mintToken: (videoId) => tokenProvider.mint(videoId) } : {}) });
   const fallback = createYouTubeFallback({ route, exit, background: options.background ?? true });
   const guarded = async <T>(work: () => Promise<T>): Promise<T> => {
     try { return await work(); } catch (error) {
@@ -37,8 +70,9 @@ export function createStackYouTubeReader(options: { egress?: string; background?
     }
   };
   return Object.assign({
+    captions: (id: string, read?: { audience?: "adult" | "child" }) => guarded(async () => { let poToken: string | undefined; try { poToken = await tokenProvider?.mint(id); } catch {} return fallback.captions(id, { ...read, poToken }); }),
     search: (query: string, read?: Parameters<typeof reader.search>[1]) => guarded(() => fallback.wrap("search", reader.search, (args) => ({ input: args[0], read: args[1] }))(query, read)),
-    video: (id: string, read?: Parameters<typeof reader.video>[1]) => guarded(() => fallback.wrap("video", reader.video, (args) => ({ input: args[0], read: args[1] }))(id, read)),
+    video: (id: string, read?: Parameters<typeof reader.video>[1]) => guarded(async () => { let poToken: string | undefined; try { poToken = await tokenProvider?.mint(id); } catch {} return fallback.wrap("video", reader.video, (args) => ({ input: args[0], read: { ...args[1], poToken } }))(id, read); }),
     streams: (id: string, read?: Parameters<typeof reader.streams>[1]) => guarded(() => reader.streams(id, read)),
     channel: (id: string, read?: Parameters<typeof reader.channel>[1]) => guarded(() => fallback.wrap("channel", reader.channel, (args) => ({ input: args[0], read: args[1] }))(id, read)),
     playlist: (id: string, read?: Parameters<typeof reader.playlist>[1]) => guarded(() => fallback.wrap("playlist", reader.playlist, (args) => ({ input: args[0], read: args[1] }))(id, read)),
