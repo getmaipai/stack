@@ -27,7 +27,7 @@ export const DATA_CLASSES: DataClass[] = [
     help: "The Stack's database, its keys and its settings, plus every job result the Stack writes into its own data folder. Nothing else can replace this, so put it on a disk you trust and back up.",
     level: "basic",
     default: { base: "root", subpath: "" },
-    holds: "stack.db, -wal and -shm; keys/; admin-setup-code; declared-folders.json; feature-pins.json; gen-history.json; isolation-paused.json; licence-acceptances.json; lora-source-keys.json; service-wall.json; coding/; media/; jobs/; images/; video/; music/; score/; segments/; speech-recorded/; splash/; loras/; voice-datasets/; voice-training/",
+    holds: "stack.db, -wal and -shm; keys/; admin-setup-code; declared-folders.json; feature-pins.json; gen-history.json; isolation-paused.json; licence-acceptances.json; lora-source-keys.json; service-wall.json; coding/; media/; jobs/; images/; video/; music/; score/; segments/; speech-recorded/; splash/; loras/; voice-datasets/; voice-training/; youtube/ (live recordings and HEVC segments)",
     size: "MB to a few GB",
     access: "small random writes, fsync on every commit; bursts of writes while a job runs",
     durability: "irreplaceable",
@@ -132,6 +132,7 @@ export const TOP_LEVEL_OWNERS: Record<string, string> = {
   "loras": "stack-state",
   "voice-datasets": "stack-state",
   "voice-training": "stack-state",
+  "youtube": "stack-state",
   // stack-models: the model tree and the store folder beside it.
   "models": "stack-models",
   "store": "stack-models",
