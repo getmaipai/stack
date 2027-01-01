@@ -7,6 +7,7 @@ import { DIRECT } from "@/egress/types";
 import { serviceWall } from "@/egress/serviceWall/wall";
 import { createYouTubeReader } from "./reader";
 import { YouTubeReadError } from "./errors";
+import { createYouTubeFallback } from "./fallback";
 
 export function createStackYouTubeReader(options: { egress?: string; background?: boolean; send?: typeof egressFetch } = {}) {
   const chosen = resolveEgress({ ...(options.egress === undefined ? {} : { call: options.egress }), purpose: "youtube", host: "www.youtube.com", ...loadForResolve() }).route;
@@ -26,6 +27,7 @@ export function createStackYouTubeReader(options: { egress?: string; background?
     });
   }) as typeof fetch;
   const reader = createYouTubeReader({ fetch: fetcher });
+  const fallback = createYouTubeFallback({ route, exit, background: options.background ?? true });
   const guarded = async <T>(work: () => Promise<T>): Promise<T> => {
     try { return await work(); } catch (error) {
       if (error instanceof YouTubeReadError && (error.kind === "bot_check" || error.kind === "sign_in") && serviceWall().stoppedUntil("youtube", exit) === null) {
@@ -35,11 +37,11 @@ export function createStackYouTubeReader(options: { egress?: string; background?
     }
   };
   return Object.assign({
-    search: (query: string, read?: Parameters<typeof reader.search>[1]) => guarded(() => reader.search(query, read)),
-    video: (id: string, read?: Parameters<typeof reader.video>[1]) => guarded(() => reader.video(id, read)),
+    search: (query: string, read?: Parameters<typeof reader.search>[1]) => guarded(() => fallback.wrap("search", reader.search, (args) => ({ input: args[0], read: args[1] }))(query, read)),
+    video: (id: string, read?: Parameters<typeof reader.video>[1]) => guarded(() => fallback.wrap("video", reader.video, (args) => ({ input: args[0], read: args[1] }))(id, read)),
     streams: (id: string, read?: Parameters<typeof reader.streams>[1]) => guarded(() => reader.streams(id, read)),
-    channel: (id: string, read?: Parameters<typeof reader.channel>[1]) => guarded(() => reader.channel(id, read)),
-    playlist: (id: string, read?: Parameters<typeof reader.playlist>[1]) => guarded(() => reader.playlist(id, read)),
+    channel: (id: string, read?: Parameters<typeof reader.channel>[1]) => guarded(() => fallback.wrap("channel", reader.channel, (args) => ({ input: args[0], read: args[1] }))(id, read)),
+    playlist: (id: string, read?: Parameters<typeof reader.playlist>[1]) => guarded(() => fallback.wrap("playlist", reader.playlist, (args) => ({ input: args[0], read: args[1] }))(id, read)),
     comments: (id: string, read?: Parameters<typeof reader.comments>[1]) => guarded(() => reader.comments(id, read)),
     chapters: (id: string, read?: Parameters<typeof reader.chapters>[1]) => guarded(() => reader.chapters(id, read)),
   }, { route });
