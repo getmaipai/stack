@@ -23,7 +23,8 @@ export function classifyPlayerStatus(status: unknown, reason: unknown): YouTubeR
   const r = String(reason || '').toLowerCase();
   if (/not a bot|captcha|unusual traffic/.test(r)) return 'bot_check';
   if (s === 'AGE_CHECK_REQUIRED' || /age.?restrict|age verification|confirm your age/.test(r)) return 'age';
-  if (s === 'LOGIN_REQUIRED') return 'sign_in';
+  if (/private video|this video is private|video is private/.test(r)) return 'gone';
+  if (s === 'LOGIN_REQUIRED') return /confirm you.{0,8}not a bot|not a bot|captcha/.test(r) ? 'bot_check' : /confirm your age|age.?restrict|age verification/.test(r) ? 'age' : 'sign_in';
   if (/unavailable in your country|geo.?restrict|not available in your region/.test(r)) return 'geo';
   if (s === 'LIVE_STREAM_OFFLINE' || /upcoming|offline/.test(r)) return 'live';
   if (s === 'ERROR' || s === 'UNPLAYABLE' || s === 'CONTENT_CHECK_REQUIRED') return 'gone';
