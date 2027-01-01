@@ -22,8 +22,10 @@ import { afterEach, beforeEach } from "bun:test";
 import { GOVERNOR_MEMORY_DEFAULT } from "./governorMemoryDefault";
 import { guardKill } from "./helpers/killGuard";
 import { setMetalProbeForTests } from "../src/lib/hostProbe";
+import { installLiveGuard } from "./liveGuard";
 
 process.kill = guardKill(process.kill.bind(process));
+installLiveGuard();
 
 // A test run never asks the real Metal compiler.
 setMetalProbeForTests(async () => null);

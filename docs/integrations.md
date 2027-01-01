@@ -1478,3 +1478,5 @@ The Stack tells its own admin about itself; it knows no other recipient (Home ke
 an underscore in the key), `stack.notify.quiet_from`, `stack.notify.quiet_to`, `stack.notify.digest_time`, `stack.notify.repeat_critical`.
 The catalog is generated in [notifications.md](notifications.md). Retries run at 30 seconds, 2 minutes and 10 minutes after the first
 failure; the sent log records at most 3 attempts per message.
+The service wall can count a TLS tunnel when it opens, but it cannot see the requests, statuses or bodies carried inside that connection. Each CONNECT counts once; block signals inside a tunnel come from the child program's messages.
+

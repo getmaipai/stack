@@ -42,6 +42,8 @@ export MAIPAI_STANDARDS_DIR="$STANDARDS_DIR"
 # plain `bun install` does not refresh a file: dependency's snapshot in
 # bun's content-addressed store).
 if [ "$MODE" != docs ]; then
+  echo "== no live service calls in tests or scripts"
+  bun run scripts/lint-no-live-hosts.ts
   CORE_TAG="core-v0.1.8"
   SPEC_TAG="spec-v0.1.652"
   COMMONS_DIR="${MAIPAI_COMMONS_DIR:-../commons}"
