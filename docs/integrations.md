@@ -355,6 +355,14 @@ All paths below are under `/stack/v1/youtube`. `POST` needs Home's token; the `G
 
 Gaps: there is no signature-cipher or SABR reader, no PO token, no yt-dlp caption fallback, no I-frame playlist in HLS, the preroll shape is unverified, and the reader has not been tested against the real service. Tests and fixtures use local-only addresses.
 
+## YouTube HEVC rendition (YT-HEVC-01)
+
+`POST /stack/v1/youtube/sessions/{session}/hevc` takes `{ caller, height: 1440 | 2160 }` and answers 201 with `{ id, playlist, duration, height }`. The playlist is a fixed VOD timeline with a 4 second fMP4 segment cadence; read it and its `init.mp4`/numbered segments from the returned Stack path. `DELETE /stack/v1/youtube/hevc/{id}` stops the transcode and removes its files. `404 no_hevc` means the relay has no video above 1080p at or below the requested height, has no finite duration, or this computer lacks its platform hardware HEVC encoder. `404 not_found` means the relay or rendition expired. `429 busy` means two renditions are reserved or this caller already has one. Other tool startup errors are 503 and include the repair action. Capacity is two total, one per opaque caller; an idle rendition is dropped after 90 seconds. The source is read only from this Stack's loopback relay tracks. Gaps: transcoding requires VideoToolbox on macOS or NVENC on Linux; no software fallback or HDR tone mapping is provided.
+
+## YouTube live recording (YT-LIVE-01)
+
+`POST /stack/v1/youtube/recordings` takes `{ video, audience: "adult" | "child", max_height: 360..2160, caller, egress? }` and answers 202 `{ recording }`. `GET /stack/v1/youtube/recordings/{id}` returns `{ id, state, caller, bytes, seconds, error? }`; `POST /stack/v1/youtube/recordings/{id}/stop` requests a graceful stop; `GET /stack/v1/youtube/recordings/{id}/file` serves a finished MP4 and supports one byte range. Every POST needs Home's token. Home checks owner or admin before stop; the Stack only stores the opaque caller. A 400 explains invalid input, 404 `not_found` means the id is unavailable, and 429 `busy` means both recording slots are active. A stop sends SIGINT and escalates to SIGKILL after 30 seconds. Recordings under 15 seconds are discarded. Requests use the pinned yt-dlp and ffmpeg on the media lane through the service-wall relay and resolved egress route. Gaps: recordings are in-memory state and are lost at Stack restart; callers must poll state for completion.
+
 ## The search service (STACK-DDGS-01)
 
 `GET /stack/v1/search` returns `{ ddgs: { state, url, phase, reason, restarts, library } }`. The Stack builds a managed Python 3.12

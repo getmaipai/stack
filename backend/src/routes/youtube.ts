@@ -5,6 +5,7 @@ import { createStackYouTubeReader } from '@/youtube/stackReader';
 import { addSession, getSession, rangeSource, type RangeOptions, type Track } from '@/youtube/relay';
 import { indexTrack, hlsMasterPlaylist, hlsMediaPlaylist } from '@/youtube/hls';
 import { YouTubeReadError } from '@/youtube/errors';
+import { youtubeHevcLiveRoutes } from '@/routes/youtubeHevcLive';
 
 const ErrorSchema = z.object({ error: z.string(), code: z.string() });
 const create = createRoute({
@@ -16,6 +17,7 @@ const create = createRoute({
   },
 });
 export const youtubeRoutes = apiRouter<AppEnv>();
+youtubeRoutes.route('/', youtubeHevcLiveRoutes);
 let readerFactory = createStackYouTubeReader;
 let rangeOptionsForTests: Partial<RangeOptions> = {};
 export function __setYouTubeRouteDepsForTests(next: { readerFactory?: typeof createStackYouTubeReader; rangeOptions?: Partial<RangeOptions> } | null) {
