@@ -71,12 +71,14 @@ export function createStackYouTubeReader(options: { egress?: string; background?
   };
   return Object.assign({
     captions: (id: string, read?: { audience?: "adult" | "child" }) => guarded(async () => { let poToken: string | undefined; try { poToken = await tokenProvider?.mint(id); } catch {} return fallback.captions(id, { ...read, poToken }); }),
-    search: (query: string, read?: Parameters<typeof reader.search>[1]) => guarded(() => fallback.wrap("search", reader.search, (args) => ({ input: args[0], read: args[1] }))(query, read)),
+    // The second method knows neither safety mode nor a result type, so a strict or typed search never falls back to it.
+    search: (query: string, read?: Parameters<typeof reader.search>[1]) => guarded(() => read?.safe === "strict" || (read?.filter && read.filter !== "all") ? reader.search(query, read) : fallback.wrap("search", reader.search, (args) => ({ input: args[0], read: args[1] }))(query, read)),
     video: (id: string, read?: Parameters<typeof reader.video>[1]) => guarded(async () => { let poToken: string | undefined; try { poToken = await tokenProvider?.mint(id); } catch {} return fallback.wrap("video", reader.video, (args) => ({ input: args[0], read: { ...args[1], poToken } }))(id, read); }),
     streams: (id: string, read?: Parameters<typeof reader.streams>[1]) => guarded(() => reader.streams(id, read)),
     channel: (id: string, read?: Parameters<typeof reader.channel>[1]) => guarded(() => fallback.wrap("channel", reader.channel, (args) => ({ input: args[0], read: args[1] }))(id, read)),
     playlist: (id: string, read?: Parameters<typeof reader.playlist>[1]) => guarded(() => fallback.wrap("playlist", reader.playlist, (args) => ({ input: args[0], read: args[1] }))(id, read)),
     comments: (id: string, read?: Parameters<typeof reader.comments>[1]) => guarded(() => reader.comments(id, read)),
+    related: (id: string, read?: Parameters<typeof reader.related>[1]) => guarded(() => reader.related(id, read)),
     chapters: (id: string, read?: Parameters<typeof reader.chapters>[1]) => guarded(() => reader.chapters(id, read)),
     heatmap: (id: string, read?: Parameters<typeof reader.heatmap>[1]) => guarded(() => reader.heatmap(id, read)),
   }, { route });

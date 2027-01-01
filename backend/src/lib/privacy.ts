@@ -242,12 +242,12 @@ export const PRIVACY_ROWS: PrivacyRow[] = [
   },
   {
     id: "youtube-read",
-    what: "Reading YouTube for a person: search, video, channel and playlist pages, with the web fetch tool yt-dlp tried once if a read fails",
-    when: "Only when Home asks for a YouTube read. Reads are spaced out, capped per day, and stopped for 24 hours when YouTube pushes back",
-    carries: "The search words or the video, channel or playlist id; a video id is also sent to Google's token service when minting a bot-check token; no account, cookie or household detail",
+    what: "Reading YouTube for a person: search, video, channel, playlist, comments and related pages, plus on-demand pictures",
+    when: "Only when Home asks for a YouTube read or picture. Reads are spaced out, capped per day, and stopped for 24 hours when YouTube pushes back; pictures are fetched on demand and cached locally",
+    carries: "The search words or the video, channel or playlist id; picture requests use a video id or a channel picture address previously seen in a reply; no account, cookie or household detail",
     receiver: "YouTube (Google), over the network route chosen for it",
     setting: null,
-    hosts: ["www.youtube.com", "youtubei.googleapis.com", "jnn-pa.googleapis.com"],
+    hosts: ["www.youtube.com", "youtubei.googleapis.com", "jnn-pa.googleapis.com", "i.ytimg.com", "yt3.ggpht.com", "yt3.googleusercontent.com"],
   },
   {
     id: "youtube-extras",

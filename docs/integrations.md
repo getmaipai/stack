@@ -1513,3 +1513,16 @@ The service wall can count a TLS tunnel when it opens, but it cannot see the req
 
 
 `POST /skips` takes `{ video, opaque_key, sponsorblock?, dearrow?, dislikes?, egress? }`. `opaque_key` is Home's local cache partition key and is never sent upstream or logged. All three switches default to false; with all off the Stack sends no requests. The reply is `{ segments, branding, dislikes }`, with disabled or unavailable services represented by empty/null values. This write uses the same Home-token authentication as the other YouTube POST routes.
+
+## YouTube browsing (YT-SEARCH-01)
+
+All routes are `POST /stack/v1/youtube/{search|channel|playlist|comments|related|image}` and use the same Home-token write authentication as `/sessions`. Browse bodies accept `audience` (`"adult"|"child"`, default `"child"`), optional opaque `continuation`, and optional named `egress`.
+
+- `/search`: `{ query: string (1..200), filter?: "all"|"video"|"short"|"playlist"|"channel" (default "all"), safe?: "strict"|"off" (default "strict"), audience?, continuation?, egress? }` -> `{ items: Item[], continuation? }`. Filters map to InnerTube params `EgIQAQ==`, `EgIQCQ==`, `EgIQAw==`, and `EgIQAg==` for video, short, playlist and channel. Strict mode asks youtubei.js to enable its safety mode in the request context. The Stack can prove the setting was sent, but cannot prove how YouTube applies it to results.
+- `/channel`: `{ id: "UC" plus 22 characters, tab?: "videos"|"shorts"|"playlists"|"live" (default "videos"), audience?, continuation?, egress? }` -> `{ header: { id?, title?, description?, handle?, has_art: boolean }, items, continuation? }`.
+- `/playlist`: `{ id: string, audience?, continuation?, egress? }` -> `{ items, continuation? }`.
+- `/comments`: `{ video: 11-character video id, audience?, continuation?, egress? }` -> `{ items: [{ id, type: "comment", author?, text? }], continuation? }`. The first request follows the comment-section token once and returns the first comments page.
+- `/related`: `{ video: 11-character video id, audience?, continuation?, egress? }` -> `{ items, continuation? }`; comment rows are removed.
+- `/image`: `{ kind: "video"|"channel", id, egress? }` -> image bytes with the upstream image content type. Video ids resolve to the YouTube `mqdefault.jpg` picture. Channel ids must have an avatar address previously observed in a channel or search reply. Callers cannot supply an address. Fetching is on demand through the `youtube` egress purpose; HTTPS picture hosts are limited to `ytimg.com`, `ggpht.com`, `googleusercontent.com` and `youtube.com`. Pictures are cached below the Stack data directory, limited to 2 MiB each and 256 MiB total with least-recently-used eviction. Unknown pictures return `404 { error, code: "not_found" }`.
+
+A parsed `Item` retains its existing fields and may also contain `channel_id`, `thumbnails`, or `short: true`. YouTube read failures return the reader error code: age, geo, gone, live, refused, sign_in and other non-transient read errors use 422; transient failures use 503. Egress limiter refusals retain their limiter status and code.

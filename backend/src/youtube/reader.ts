@@ -4,7 +4,7 @@ import { parseChapters, parsePage, parseVideo, parseStoryboard, type Page } from
 import { parseStreams } from './streams.js';
 
 type Options = { fetch?: ReaderFetch; client?: string; kidsClient?: string; mintToken?: (videoId: string) => Promise<string> };
-type ReadOptions = { signal?: AbortSignal; audience?: 'adult' | 'child'; continuation?: string; tab?: 'videos' | 'shorts' | 'playlists' | 'live' };
+type ReadOptions = { signal?: AbortSignal; audience?: 'adult' | 'child'; continuation?: string; tab?: 'videos' | 'shorts' | 'playlists' | 'live'; filter?: 'all' | 'video' | 'short' | 'playlist' | 'channel'; safe?: 'strict' | 'off' };
 const channelParams: Record<string, string> = { videos: 'EgZ2aWRlb3PyBgQKAjoA', shorts: 'EgZzaG9ydHPyBgUKA5oBAA==', live: 'EgdzdHJlYW1z8gYECgJ6AA==', playlists: 'EglwbGF5bGlzdHPyBgQKAkIA' };
 
 export function createYouTubeReader(options: Options = {}) {
@@ -25,7 +25,7 @@ export function createYouTubeReader(options: Options = {}) {
     }) as ReaderFetch;
     let data: unknown;
     try {
-      const client = await createClient(wrappedFetch, player && read.audience === 'child' ? kids : regular);
+      const client = await createClient(wrappedFetch, player && read.audience === 'child' ? kids : regular, read.safe === 'strict');
         const requestBody = { ...body, ...(player && options.mintToken && typeof body.videoId === 'string' ? await options.mintToken(body.videoId).then((poToken) => ({ serviceIntegrityDimensions: { poToken } })).catch(() => ({})) : {}), parse: false };
         const result = await client.actions.execute(endpoint, requestBody as any) as any;
       data = result.data;
@@ -54,7 +54,7 @@ export function createYouTubeReader(options: Options = {}) {
     return data;
   };
   return {
-    search: async (query: string, read: ReadOptions = {}): Promise<Page> => parsePage(await call('/search', { query, ...(read.continuation ? { continuation: read.continuation } : {}) }, read)),
+    search: async (query: string, read: ReadOptions = {}): Promise<Page> => { const params: Record<string, string> = { video: 'EgIQAQ==', channel: 'EgIQAg==', playlist: 'EgIQAw==', short: 'EgIQCQ==' }; const selected = read.filter && read.filter !== 'all' ? params[read.filter] : undefined; return parsePage(await call('/search', { query, ...(selected ? { params: selected } : {}), ...(read.continuation ? { continuation: read.continuation } : {}) }, read)); },
     video: async (id: string, read: ReadOptions = {}) => { const parsed = parseVideo(await call('/player', { videoId: id }, read, true)); return { ...parsed, storyboards: parseStoryboard(parsed.storyboardSpec) }; },
     streams: async (id: string, read: ReadOptions = {}) => {
       const raw = await call('/player', { videoId: id }, read, true);
@@ -70,9 +70,10 @@ export function createYouTubeReader(options: Options = {}) {
     playlist: async (id: string, read: ReadOptions = {}): Promise<Page> => parsePage(await call('/browse', read.continuation ? { continuation: read.continuation } : { browseId: id.startsWith('VL') ? id : `VL${id}` }, read)),
     comments: async (id: string, read: ReadOptions = {}): Promise<Page> => {
       const data: any = await call('/next', read.continuation ? { continuation: read.continuation } : { videoId: id }, read);
-      if (!read.continuation) return { items: [], continuation: findCommentContinuation(data) };
+      if (!read.continuation) { const token = findCommentContinuation(data); if (!token) return { items: [] }; const first = await call('/next', { continuation: token }, read); return parsePage(first); }
       return parsePage(data);
     },
+    related: async (id: string, read: ReadOptions = {}): Promise<Page> => parsePage(await call('/next', read.continuation ? { continuation: read.continuation } : { videoId: id }, read)),
     chapters: async (id: string, read: ReadOptions = {}) => parseChapters(await call('/next', { videoId: id }, read))
     ,heatmap: async (id: string, read: ReadOptions = {}) => parseHeatmap(await call('/next', { videoId: id }, read))
   };
