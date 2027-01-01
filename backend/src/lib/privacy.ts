@@ -22,7 +22,7 @@ export const PRIVACY_ROWS: PrivacyRow[] = [
     carries: "The YouTube TV page and its client script are fetched to identify the TV client. Device authorization sends a random device id and YouTube scope; polling and refresh send the caller's codes or token and the scraped client credentials; revocation sends the token in a form body. The Stack does not store tokens or log request or response bodies",
     receiver: "YouTube and Google OAuth endpoints, through the selected YouTube egress route",
     setting: null,
-    hosts: ["www.youtube.com"],
+    hosts: ["www.youtube.com", "gdata.youtube.com"],
   },
   {
     id: "notify-telegram",
