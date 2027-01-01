@@ -9,6 +9,9 @@ is published yet. This file tracks what either picks up.
 
 ## [Unreleased]
 
+### Added
+- Add a read-only, injected-fetch YouTube reader with typed results for video, search, channel, playlist, comments and chapters.
+
 ### Fixed
 - High processor load no longer forces whole-reply speech delivery when recent replies are being made faster than they play.
 - The Higgs voice now sends audio while it is making it and reads a voice recording only once, so a spoken reply starts in about 0.6 seconds (before: 1 to 3.5 seconds, the whole sentence first).

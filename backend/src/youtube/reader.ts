@@ -1,0 +1,114 @@
+import { createClient, DEFAULT_CLIENT, KIDS_CLIENT, type ReaderFetch } from './client.js';
+import { classifyStatus, YouTubeReadError } from './errors.js';
+import { parseChapters, parsePage, parseVideo, parseStoryboard, type Page } from './parsers.js';
+
+type Options = { fetch?: ReaderFetch; client?: string; kidsClient?: string };
+type ReadOptions = { signal?: AbortSignal; audience?: 'adult' | 'child'; continuation?: string; tab?: 'videos' | 'shorts' | 'playlists' | 'live' };
+const channelParams: Record<string, string> = { videos: 'EgZ2aWRlb3PyBgQKAjoA', shorts: 'EgZzaG9ydHPyBgUKA5oBAA==', live: 'EgdzdHJlYW1z8gYECgJ6AA==', playlists: 'EglwbGF5bGlzdHPyBgQKAkIA' };
+
+export function createYouTubeReader(options: Options = {}) {
+  const regular = options.client || DEFAULT_CLIENT; const kids = options.kidsClient || KIDS_CLIENT;
+  const call = async (endpoint: string, body: Record<string, unknown>, read: ReadOptions = {}, player = false) => {
+    if (!options.fetch) throw new YouTubeReadError('refused', 'YouTube reads require an injected fetch');
+    let responseInfo: { status: number; url: string; location?: string } | undefined;
+    let fetchError: unknown;
+    const wrappedFetch = (async (input: Request | URL | string, init?: RequestInit) => {
+      try {
+        const request = input instanceof Request ? input : new Request(String(input), init);
+        const host = new URL(request.url).hostname;
+        if (host !== 'www.youtube.com' && host !== 'youtubei.googleapis.com') throw new YouTubeReadError('refused', `Blocked unexpected YouTube host: ${host}`);
+        const response = await options.fetch!(request, { ...init, signal: read.signal || init?.signal });
+        responseInfo = { status: response.status, url: response.url || request.url, location: response.headers.get('location') || undefined };
+        return response;
+      } catch (error) { fetchError = error; throw error; }
+    }) as ReaderFetch;
+    let data: unknown;
+    try {
+      const client = await createClient(wrappedFetch, player && read.audience === 'child' ? kids : regular);
+      const result = await client.actions.execute(endpoint, { ...body, parse: false } as any) as any;
+      data = result.data;
+    } catch (error) {
+      if (passThrough(error)) throw error;
+      if (fetchError !== undefined) {
+        if (passThrough(fetchError)) throw fetchError;
+        throw new YouTubeReadError('transient', 'Network request failed');
+      }
+      if (responseInfo && /accounts\.google\.com\/.*sign_in/i.test(`${responseInfo.url} ${responseInfo.location || ''}`)) throw new YouTubeReadError('sign_in', 'YouTube redirected to sign in');
+      if (responseInfo) {
+        if (/\/sorry(?:\/|\?|$)/i.test(`${responseInfo.url} ${responseInfo.location || ''}`)) throw new YouTubeReadError('bot_check', 'YouTube returned a sorry block redirect');
+        const kind = classifyStatus(responseInfo.status);
+        if (kind) throw new YouTubeReadError(kind, `Request failed with status ${responseInfo.status}`);
+      }
+      throw new YouTubeReadError('transient', 'YouTube request failed');
+    }
+    if (responseInfo && /accounts\.google\.com\/.*sign_in/i.test(`${responseInfo.url} ${responseInfo.location || ''}`)) throw new YouTubeReadError('sign_in', 'YouTube redirected to sign in');
+    if (responseInfo) {
+      if (/\/sorry(?:\/|\?|$)/i.test(`${responseInfo.url} ${responseInfo.location || ''}`)) throw new YouTubeReadError('bot_check', 'YouTube returned a sorry block redirect');
+      const kind = classifyStatus(responseInfo.status); if (kind) throw new YouTubeReadError(kind, `Request failed with status ${responseInfo.status}`);
+    }
+    if (!data || typeof data !== 'object') throw new YouTubeReadError('transient', 'Unreadable JSON response');
+    const alertKind = findErrorAlert(data);
+    if (alertKind) throw new YouTubeReadError(alertKind, `YouTube returned an error alert: ${alertKind}`);
+    return data;
+  };
+  return {
+    search: async (query: string, read: ReadOptions = {}): Promise<Page> => parsePage(await call('/search', { query, ...(read.continuation ? { continuation: read.continuation } : {}) }, read)),
+    video: async (id: string, read: ReadOptions = {}) => { const parsed = parseVideo(await call('/player', { videoId: id }, read, true)); return { ...parsed, storyboards: parseStoryboard(parsed.storyboardSpec) }; },
+    channel: async (id: string, read: ReadOptions = {}) => {
+      const data: any = await call('/browse', read.continuation ? { continuation: read.continuation } : { browseId: id, params: channelParams[read.tab || 'videos'] }, read);
+      const header = findChannelHeader(data);
+      return { ...parsePage(data), header };
+    },
+    playlist: async (id: string, read: ReadOptions = {}): Promise<Page> => parsePage(await call('/browse', read.continuation ? { continuation: read.continuation } : { browseId: id.startsWith('VL') ? id : `VL${id}` }, read)),
+    comments: async (id: string, read: ReadOptions = {}): Promise<Page> => {
+      const data: any = await call('/next', read.continuation ? { continuation: read.continuation } : { videoId: id }, read);
+      if (!read.continuation) return { items: [], continuation: findCommentContinuation(data) };
+      return parsePage(data);
+    },
+    chapters: async (id: string, read: ReadOptions = {}) => parseChapters(await call('/next', { videoId: id }, read))
+  };
+}
+
+/** The limiter's refusals, our own host refusal and a cancel reach the caller unchanged. */
+function passThrough(error: unknown): boolean {
+  if (error instanceof YouTubeReadError) return true;
+  if (!(error instanceof Error)) return false;
+  const code = (error as Error & { code?: unknown }).code;
+  return error.name === 'AbortError' || error.name === 'EgressError' || (typeof code === 'string' && code.startsWith('service_'));
+}
+
+function findCommentContinuation(raw: unknown): string | undefined {
+  let token: string | undefined;
+  const visit = (v: unknown, inComments: boolean) => {
+    if (token || !v || typeof v !== 'object') return;
+    if (Array.isArray(v)) { v.forEach((child) => visit(child, inComments)); return; }
+    const o = v as Record<string, any>;
+    // Only the comment section's token; the related videos have their own.
+    const section = o.itemSectionRenderer?.sectionIdentifier === 'comment-item-section';
+    if (inComments) token = o.continuationItemRenderer?.continuationEndpoint?.continuationCommand?.token;
+    Object.values(o).forEach((child) => visit(child, inComments || section));
+  };
+  visit(raw, false);
+  return token;
+}
+
+function findErrorAlert(raw: unknown) {
+  let kind: ReturnType<typeof classifyStatus>;
+  const visit = (v: unknown) => {
+    if (kind || !v || typeof v !== 'object') return;
+    if (Array.isArray(v)) { v.forEach(visit); return; }
+    const o = v as Record<string, any>;
+    for (const key of ['alertRenderer', 'alertWithButtonRenderer']) {
+      const alert = o[key];
+      if (alert && String(alert.type).toUpperCase() === 'ERROR') { kind = 'transient'; return; }
+    }
+    Object.values(o).forEach(visit);
+  };
+  visit(raw); return kind;
+}
+
+function findChannelHeader(raw: unknown) {
+  let header: Record<string, unknown> = {};
+  const visit = (v: unknown) => { if (Array.isArray(v)) { v.forEach(visit); return; } if (!v || typeof v !== 'object') return; const o = v as Record<string, any>; for (const key of ['c4TabbedHeaderRenderer', 'pageHeaderRenderer', 'pageHeaderViewModel']) if (o[key]) { const h = o[key]; header = { id: h.channelId || h.pageId, title: h.title || h.pageTitle, description: h.description, avatar: h.avatar?.thumbnails || h.image?.decoratedAvatarViewModel?.avatar?.avatarViewModel?.image?.sources, handle: h.vanityChannelUrl || h.handle }; } Object.values(o).forEach(visit); };
+  visit(raw); return header;
+}
