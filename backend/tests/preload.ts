@@ -118,6 +118,8 @@ const { __setMemoryReaderForTests } = await import("@/lib/memory");
 const { scriptedMemoryReader } = await import("@/lib/memory/scripted");
 __setMemoryReaderForTests(scriptedMemoryReader([GOVERNOR_MEMORY_DEFAULT]));
 await import("@/app");
+const { __disableServiceWallSpacingForTestsOnly } = await import("../src/egress/serviceWall/wall");
+__disableServiceWallSpacingForTestsOnly();
 const { __setGovernorTuningForTestsOnly } = await import("@/lib/governor");
 __setGovernorTuningForTestsOnly({ totalMemoryBytes: GOVERNOR_MEMORY_DEFAULT.totalBytes, freeMemoryBytes: GOVERNOR_MEMORY_DEFAULT.freeBytes });
 

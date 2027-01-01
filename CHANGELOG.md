@@ -10,6 +10,10 @@ is published yet. This file tracks what either picks up.
 ## [Unreleased]
 
 ### Added
+- Add a routed yt-dlp backup for temporary YouTube read failures, optional skip service lookups, and a supervised token provider.
+- Space YouTube API reads by two seconds and ignore harmless sign-in warnings when deciding whether a site asked the Stack to stop.
+
+### Added
 - Connect the YouTube reader to the Stack egress door with a route pinned for each reader and service wall reporting for body-level block signals.
 - Guard tests against live YouTube, skip-service and third-party video front-end requests, and lint tests and scripts for live service calls.
 

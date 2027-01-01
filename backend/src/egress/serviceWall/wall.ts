@@ -8,7 +8,7 @@ import { dataDir } from "@/lib/paths";
 import { log } from "@/lib/log";
 import { egressError } from "../types";
 import { classifyHost, type RequestKind, type ServiceGroup } from "./hosts";
-import { limits } from "./record";
+import { limits, min_interval_ms } from "./record";
 
 export type BlockSignal = "http_429" | "captcha" | "bot_check" | "sign_in_wall" | "http_403_fresh_address" | "three_failures_in_a_row";
 
@@ -17,6 +17,7 @@ const EVERY_EXIT = "*";
 const DAY_MS = 24 * 60 * 60_000;
 const MINUTE_MS = 60_000;
 const FAILURES_TO_STOP = 3;
+let spacingDisabledForTests = false;
 /** A background slot nobody gave back is taken back, so one leak cannot halt every background request. */
 const SLOT_MAX_MS = 15 * MINUTE_MS;
 
@@ -59,15 +60,20 @@ export class ServiceWall {
   private state: State;
   private readonly now: () => number;
   private readonly file: string;
+  private readonly sleep: (ms: number, signal?: AbortSignal) => Promise<void>;
+  private readonly spacing: boolean;
+  private nextApiStart = 0;
   private holder: object | string | null = null;
   private held = 0;
   private generation = 0;
   private timer: ReturnType<typeof setTimeout> | null = null;
   private waiters = new Set<() => void>();
 
-  constructor(options: { file?: string; now?: () => number } = {}) {
+  constructor(options: { file?: string; now?: () => number; sleep?: (ms: number, signal?: AbortSignal) => Promise<void>; spacing?: boolean } = {}) {
     this.file = options.file ?? join(dataDir, "service-wall.json");
     this.now = options.now ?? Date.now;
+    this.sleep = options.sleep ?? ((ms, signal) => new Promise<void>((resolve, reject) => { const timer = setTimeout(resolve, ms); signal?.addEventListener("abort", () => { clearTimeout(timer); reject(signal.reason ?? new Error("Cancelled.")); }, { once: true }); }));
+    this.spacing = options.spacing ?? !spacingDisabledForTests;
     this.state = this.load();
   }
 
@@ -173,6 +179,13 @@ export class ServiceWall {
     this.refuseIfCapped(kind, background);
     const release = background ? await this.slot(input.owner ?? {}, input.owner === undefined, input.signal) : (): void => {};
     try {
+      if (group === "youtube" && kind === "api" && input.purpose !== "browser.session" && this.spacing && min_interval_ms > 0) {
+        const start = Math.max(this.now(), this.nextApiStart);
+        this.nextApiStart = start + min_interval_ms;
+        const delay = start - this.now();
+        if (delay > 0) await this.sleep(delay, input.signal);
+      }
+      if (input.signal?.aborted) throw input.signal.reason ?? new Error("Cancelled.");
       // Again: a stop or the last of the cap may have arrived while this one waited.
       this.refuseIfStopped(group, exit);
       this.refuseIfCapped(kind, background);
@@ -242,3 +255,5 @@ export class ServiceWall {
 let singleton: ServiceWall | null = null;
 export function serviceWall(): ServiceWall { return singleton ??= new ServiceWall(); }
 export function resetServiceWallForTests(): void { singleton = null; }
+/** Test preload only: shared tests skip the production pacing delay. */
+export function __disableServiceWallSpacingForTestsOnly(): void { spacingDisabledForTests = true; singleton = null; }

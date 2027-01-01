@@ -40,6 +40,7 @@ import { startRelay, issueRelayToken } from "@/egress/relay";
 import { detectBeats } from "./beats";
 import { regionEditArgs } from "./regionEdit";
 import { classifyHost, type ServiceGroup } from "@/egress/serviceWall/hosts";
+import { classifyChildBlock } from "./childBlock";
 import { serviceWall, type BlockSignal } from "@/egress/serviceWall/wall";
 
 export const FILE_DOWNLOAD_KIND = "file.download";
@@ -397,15 +398,6 @@ function reportFetchFailure(group: ServiceGroup, exit: string, stderr: string, f
   if (signal) serviceWall().reportBlock(group, exit, signal);
   // Our own refusal is not the service failing.
   else if (!refused && !localError && (failure.code === "network" || failure.code === "failed")) serviceWall().failure(group, exit);
-}
-
-function classifyChildBlock(stderr: string): BlockSignal | null {
-  if (/http error 429|too many requests/i.test(stderr)) return "http_429";
-  if (/captcha|bot check|confirm you.{0,8}not a bot/i.test(stderr)) return "bot_check";
-  if (/sign in to confirm you(?:'|’)re not a bot/i.test(stderr)) return "bot_check";
-  if (/sign in to confirm your age|sign in to confirm your age/i.test(stderr) || /is private|private video/i.test(stderr)) return null;
-  if (/sign in to confirm|login required|please sign in|log in to/i.test(stderr)) return "sign_in_wall";
-  return null;
 }
 
 function isLocalFetchError(stderr: string): boolean {
