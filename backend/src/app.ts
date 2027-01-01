@@ -131,6 +131,7 @@ import { watchesRoutes } from "@/routes/watches";
 import { youtubeRoutes } from "@/routes/youtube";
 import { youtubeExtrasRoutes } from "@/routes/youtubeExtras";
 import { youtubeBrowseRoutes } from "@/routes/youtubeBrowse";
+import { youtubeMusicRoutes } from "@/routes/youtubeMusic";
 import { youtubeAccountRoutes } from "@/routes/youtubeAccount";
 import { youtubeFeedRoutes } from "@/routes/youtubeFeed";
 
@@ -239,6 +240,7 @@ app.route("/stack/v1/watches", watchesRoutes);
 app.route("/stack/v1/youtube", youtubeRoutes);
 app.route("/stack/v1/youtube", youtubeExtrasRoutes);
 app.route("/stack/v1/youtube", youtubeBrowseRoutes);
+app.route("/stack/v1/youtube", youtubeMusicRoutes);
 app.route("/stack/v1/youtube", youtubeAccountRoutes);
 app.route("/stack/v1/youtube", youtubeFeedRoutes);
 app.route("/stack/v1/health", healthRoutes);

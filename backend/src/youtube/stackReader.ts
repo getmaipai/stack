@@ -6,6 +6,7 @@ import { resolveEgress } from "@/egress/resolve";
 import { DIRECT } from "@/egress/types";
 import { serviceWall } from "@/egress/serviceWall/wall";
 import { createYouTubeReader } from "./reader";
+import { createYouTubeMusicClient } from "./music";
 import { YouTubeReadError } from "./errors";
 import { createYouTubeFallback } from "./fallback";
 import { YouTubeTokenProvider, type TokenProcess } from "./tokenProvider";
@@ -60,6 +61,14 @@ export function createStackYouTubeReader(options: { egress?: string; background?
     });
   }) as typeof fetch;
   const reader = createYouTubeReader({ fetch: fetcher, ...(tokenProvider ? { mintToken: (videoId) => tokenProvider.mint(videoId) } : {}) });
+  const musicFetch = (async (input: Request | URL | string, init?: RequestInit) => {
+    const request = input instanceof Request ? input : new Request(String(input), init);
+    const host = new URL(request.url).hostname;
+    if (host !== "music.youtube.com" && host !== "youtubei.googleapis.com") throw new YouTubeReadError("refused", `Blocked unexpected YouTube Music host: ${host}`);
+    const body = request.method === "GET" || request.method === "HEAD" ? undefined : await request.clone().text();
+    return (options.send ?? egressFetch)("youtube", request.url, { egress: route, method: request.method, headers: request.headers, ...(body === undefined ? {} : { body }), signal: request.signal, background: options.background ?? true, maxRedirects: 0 });
+  }) as typeof fetch;
+  const music = createYouTubeMusicClient({ fetch: musicFetch });
   const fallback = createYouTubeFallback({ route, exit, background: options.background ?? true });
   const guarded = async <T>(work: () => Promise<T>): Promise<T> => {
     try { return await work(); } catch (error) {
@@ -81,5 +90,7 @@ export function createStackYouTubeReader(options: { egress?: string; background?
     related: (id: string, read?: Parameters<typeof reader.related>[1]) => guarded(() => reader.related(id, read)),
     chapters: (id: string, read?: Parameters<typeof reader.chapters>[1]) => guarded(() => reader.chapters(id, read)),
     heatmap: (id: string, read?: Parameters<typeof reader.heatmap>[1]) => guarded(() => reader.heatmap(id, read)),
+    musicSearch: (query: string, audience: "adult" | "child" = "child") => guarded(() => music.search(query, audience)),
+    musicRadio: (video: string, continuation?: string, audience: "adult" | "child" = "child") => guarded(() => music.radio(video, continuation, audience)),
   }, { route });
 }

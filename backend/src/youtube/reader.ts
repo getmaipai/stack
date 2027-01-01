@@ -11,17 +11,16 @@ export function createYouTubeReader(options: Options = {}) {
   const regular = options.client || DEFAULT_CLIENT; const kids = options.kidsClient || KIDS_CLIENT;
   const call = async (endpoint: string, body: Record<string, unknown>, read: ReadOptions = {}, player = false) => {
     if (!options.fetch) throw new YouTubeReadError('refused', 'YouTube reads require an injected fetch');
-    let responseInfo: { status: number; url: string; location?: string } | undefined;
-    let fetchError: unknown;
+    const state: RequestState = {};
     const wrappedFetch = (async (input: Request | URL | string, init?: RequestInit) => {
       try {
         const request = input instanceof Request ? input : new Request(String(input), init);
         const host = new URL(request.url).hostname;
         if (host !== 'www.youtube.com' && host !== 'youtubei.googleapis.com') throw new YouTubeReadError('refused', `Blocked unexpected YouTube host: ${host}`);
         const response = await options.fetch!(request, { ...init, signal: read.signal || init?.signal });
-        responseInfo = { status: response.status, url: response.url || request.url, location: response.headers.get('location') || undefined };
+        state.response = { status: response.status, url: response.url || request.url, location: response.headers.get('location') || undefined };
         return response;
-      } catch (error) { fetchError = error; throw error; }
+      } catch (error) { state.fetchError = error; throw error; }
     }) as ReaderFetch;
     let data: unknown;
     try {
@@ -30,24 +29,9 @@ export function createYouTubeReader(options: Options = {}) {
         const result = await client.actions.execute(endpoint, requestBody as any) as any;
       data = result.data;
     } catch (error) {
-      if (passThrough(error)) throw error;
-      if (fetchError !== undefined) {
-        if (passThrough(fetchError)) throw fetchError;
-        throw new YouTubeReadError('transient', 'Network request failed');
-      }
-      if (responseInfo && /accounts\.google\.com\/.*sign_in/i.test(`${responseInfo.url} ${responseInfo.location || ''}`)) throw new YouTubeReadError('sign_in', 'YouTube redirected to sign in');
-      if (responseInfo) {
-        if (/\/sorry(?:\/|\?|$)/i.test(`${responseInfo.url} ${responseInfo.location || ''}`)) throw new YouTubeReadError('bot_check', 'YouTube returned a sorry block redirect');
-        const kind = classifyStatus(responseInfo.status);
-        if (kind) throw new YouTubeReadError(kind, `Request failed with status ${responseInfo.status}`);
-      }
-      throw new YouTubeReadError('transient', 'YouTube request failed');
+      throw classifyRequestError(error, state, 'YouTube');
     }
-    if (responseInfo && /accounts\.google\.com\/.*sign_in/i.test(`${responseInfo.url} ${responseInfo.location || ''}`)) throw new YouTubeReadError('sign_in', 'YouTube redirected to sign in');
-    if (responseInfo) {
-      if (/\/sorry(?:\/|\?|$)/i.test(`${responseInfo.url} ${responseInfo.location || ''}`)) throw new YouTubeReadError('bot_check', 'YouTube returned a sorry block redirect');
-      const kind = classifyStatus(responseInfo.status); if (kind) throw new YouTubeReadError(kind, `Request failed with status ${responseInfo.status}`);
-    }
+    assertRequestResponse(state, 'YouTube');
     if (!data || typeof data !== 'object') throw new YouTubeReadError('transient', 'Unreadable JSON response');
     const alertKind = findErrorAlert(data);
     if (alertKind) throw new YouTubeReadError(alertKind, `YouTube returned an error alert: ${alertKind}`);
@@ -94,11 +78,37 @@ export function parseHeatmap(raw: unknown): Array<{ start_s: number; end_s: numb
 }
 
 /** The limiter's refusals, our own host refusal and a cancel reach the caller unchanged. */
-function passThrough(error: unknown): boolean {
+export function passThrough(error: unknown): boolean {
   if (error instanceof YouTubeReadError) return true;
   if (!(error instanceof Error)) return false;
   const code = (error as Error & { code?: unknown }).code;
   return error.name === 'AbortError' || error.name === 'EgressError' || (typeof code === 'string' && code.startsWith('service_'));
+}
+
+type RequestState = { response?: { status: number; url: string; location?: string }; fetchError?: unknown };
+
+export function classifyRequestError(error: unknown, state: RequestState, service: string): Error {
+  if (passThrough(error)) return error as Error;
+  if (state.fetchError !== undefined) {
+    if (passThrough(state.fetchError)) return state.fetchError as Error;
+    return new YouTubeReadError('transient', 'Network request failed');
+  }
+  try { assertRequestResponse(state, service); } catch (classified) { return classified as Error; }
+  return new YouTubeReadError('transient', `${service} request failed`);
+}
+
+export function assertRequestResponse(state: RequestState, service: string): void {
+  const response = state.response;
+  if (!response) return;
+  if (/accounts\.google\.com\/.*sign_in/i.test(`${response.url} ${response.location || ''}`)) throw new YouTubeReadError('sign_in', `${service} redirected to sign in`);
+  if (/\/sorry(?:\/|\?|$)/i.test(`${response.url} ${response.location || ''}`)) throw new YouTubeReadError('bot_check', `${service} returned a sorry block redirect`);
+  const kind = classifyStatus(response.status);
+  if (kind) throw new YouTubeReadError(kind, `Request failed with status ${response.status}`);
+}
+
+export function assertNoErrorAlert(data: unknown, service: string): void {
+  const alertKind = findErrorAlert(data);
+  if (alertKind) throw new YouTubeReadError(alertKind, `${service} returned an error alert: ${alertKind}`);
 }
 
 function findCommentContinuation(raw: unknown): string | undefined {

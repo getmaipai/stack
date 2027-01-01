@@ -1538,3 +1538,13 @@ All routes are `POST /stack/v1/youtube/{search|channel|playlist|comments|related
 - `/image`: `{ kind: "video"|"channel", id, egress? }` -> image bytes with the upstream image content type. Video ids resolve to the YouTube `mqdefault.jpg` picture. Channel ids must have an avatar address previously observed in a channel or search reply. Callers cannot supply an address. Fetching is on demand through the `youtube` egress purpose; HTTPS picture hosts are limited to `ytimg.com`, `ggpht.com`, `googleusercontent.com` and `youtube.com`. Pictures are cached below the Stack data directory, limited to 2 MiB each and 256 MiB total with least-recently-used eviction. Unknown pictures return `404 { error, code: "not_found" }`.
 
 A parsed `Item` retains its existing fields and may also contain `channel_id`, `thumbnails`, or `short: true`. YouTube read failures return the reader error code: age, geo, gone, live, refused, sign_in and other non-transient read errors use 422; transient failures use 503. Egress limiter refusals retain their limiter status and code.
+
+## YouTube Music (YTM-READ-01)
+
+Call `POST /stack/v1/youtube/music/search` with a song query or
+`POST /stack/v1/youtube/music/radio` with an 11-character video id. Both
+return playable video ids and track metadata; radio also returns a
+continuation token for the next page. Child audience requests enable the
+music safety mode and remove tracks marked explicit. These person-opened
+reads use the shared YouTube egress route and limiter and contact only
+`music.youtube.com` and `youtubei.googleapis.com`.
