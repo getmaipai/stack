@@ -3,6 +3,7 @@
 // binary. The yt-dlp arguments are FileTube's (embed metadata, thumbnail and
 // chapters; subtitles as VTT; one download archive per source; cookies only
 // when Home passes a cookies file the owner configured).
+import { classifyHost } from "@/egress/serviceWall/hosts";
 import { z } from "zod";
 
 const Path = z.string().min(1).max(4096);
@@ -128,13 +129,16 @@ export const FETCH_PRINT_FIELDS = "id,title,uploader,channel,channel_id,duration
 
 /** The yt-dlp command line for a fetch, FileTube's arguments plus the person-paced extras. */
 export function fetchArgs(input: FetchInput, context: FetchContext): string[] {
+  // SERVICE-WALL-01: a covered service gets no retry from the program either.
+  const covered = (() => { try { return classifyHost(new URL(input.url).hostname) !== null; } catch { return false; } })();
   const args = [context.ytDlp, "--ignore-config", "--no-colors", "--newline", "--ffmpeg-location", context.ffmpegDir,
     input.playlist ? "--yes-playlist" : "--no-playlist",
     "--embed-metadata", "--embed-thumbnail", "--embed-chapters",
-    "--no-mtime", "--windows-filenames", "--retries", "3", "--fragment-retries", "3", "--socket-timeout", "30",
+    "--no-mtime", "--windows-filenames", "--retries", covered ? "0" : "3", "--fragment-retries", covered ? "0" : "3", "--socket-timeout", "30",
     "--no-simulate", "--quiet", "--progress", "--progress-template", "download:MPPROG %(progress.downloaded_bytes)s %(progress.total_bytes)s %(progress.total_bytes_estimate)s %(progress.speed)s",
     "--print", `after_move:MPJSON %(.{${FETCH_PRINT_FIELDS}})j`,
     "-o", `${context.outputDir}/%(title).150B [%(id)s].%(ext)s`];
+  if (covered) args.push("--extractor-retries", "0", "--concurrent-fragments", "1");
   if (input.kind === "audio") args.push("-f", "bestaudio[ext=m4a]/bestaudio/best", "-x", "--audio-format", "m4a");
   else args.push("-f", `bv*${HEIGHT_FORMAT(input.quality)}+ba/b${HEIGHT_FORMAT(input.quality)}`, "-S", "vcodec:h264,res,acodec:aac", "--merge-output-format", "mp4");
   if (input.subtitles && input.kind === "video") args.push("--write-subs", "--write-auto-subs", "--sub-langs", "en.*", "--convert-subs", "vtt");

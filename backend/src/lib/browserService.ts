@@ -54,6 +54,8 @@ export interface BrowserStartRequest {
   memoryGb?: number;
   cpus?: number;
   /** Site lists enforced at the relay. */
+  /** False when a person drives the session (serviceWall/). */
+  background?: boolean;
   allowHosts?: string[];
   denyHosts?: string[];
 }
@@ -97,7 +99,7 @@ export class BrowserService {
     }
     const memoryGb = clamp(req.memoryGb, DEFAULT_BROWSER_MEMORY_GB, MIN_BROWSER_MEMORY_GB, MAX_BROWSER_MEMORY_GB);
     const cpus = clamp(req.cpus, DEFAULT_BROWSER_CPUS, MIN_BROWSER_CPUS, MAX_BROWSER_CPUS);
-    const token = issueRelayToken({ purpose: BROWSER_PURPOSE, ...(req.egress === undefined ? {} : { egress: req.egress }), strict: true, ...(req.allowHosts === undefined ? {} : { allowHosts: req.allowHosts }), ...(req.denyHosts === undefined ? {} : { denyHosts: req.denyHosts }) });
+    const token = issueRelayToken({ purpose: BROWSER_PURPOSE, ...(req.egress === undefined ? {} : { egress: req.egress }), strict: true, background: req.background ?? true, ...(req.allowHosts === undefined ? {} : { allowHosts: req.allowHosts }), ...(req.denyHosts === undefined ? {} : { denyHosts: req.denyHosts }) });
     const password = new URL(token.proxyUrl).password;
     let listener: ListenerHandle | undefined;
     try {

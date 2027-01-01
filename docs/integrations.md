@@ -321,6 +321,17 @@ ladder per ticked feature from the tier rows and the catalog's measured sizes, a
 
 The Stack can store HTTP proxy routes and rules, test a route and resolve the route for a request. See the [network routes developer guide](dev/egress.md) for the current API and implementation limits.
 
+## Service wall
+
+Every request to YouTube, its sign-in and token hosts and the three skip services passes one limiter (`backend/src/egress/serviceWall/`), at the egress door and at the relay that child programs use. The numbers come from the `service-wall` spec record.
+
+- A block (429, captcha, bot check, sign-in wall, a 403 on an unexpired address, three failures in a row) stops that service on that route. It is not probed or retried and ends by the clock.
+- Caps are household wide over 24 hours. Background work runs one request at a time and runs out first. Pictures and video have their own caps and are only fetched for what a person opened.
+- `background` defaults to true; only a person's request passes false.
+- `yt-dlp` always goes through the relay, with no retries for a covered address. Code sandboxes and agent browser sessions cannot reach covered hosts.
+- Limit: inside an encrypted tunnel the relay counts one per connection, not one per request, and reads no reply. Blocks there come from the program's error text.
+- An unreadable state file stops everything covered for the block; an unwritable one refuses the request.
+
 ## The search service (STACK-DDGS-01)
 
 `GET /stack/v1/search` returns `{ ddgs: { state, url, phase, reason, restarts, library } }`. The Stack builds a managed Python 3.12

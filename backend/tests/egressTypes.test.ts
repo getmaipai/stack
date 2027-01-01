@@ -17,7 +17,7 @@ import {
 
 const EXPECTED_IDS = [
   "search", "page.fetch", "media.segments", "podcast.episode", "media.fetch",
-  "file.download", "model.download", "engine.download", "engine.environment",
+  "youtube", "file.download", "model.download", "engine.download", "engine.environment",
   "update.check", "lora.install", "lora.browse", "route.test", "browser.session", "notify",
 ];
 

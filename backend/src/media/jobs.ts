@@ -39,6 +39,8 @@ import { loadForResolve } from "@/egress/store";
 import { startRelay, issueRelayToken } from "@/egress/relay";
 import { detectBeats } from "./beats";
 import { regionEditArgs } from "./regionEdit";
+import { classifyHost, type ServiceGroup } from "@/egress/serviceWall/hosts";
+import { serviceWall, type BlockSignal } from "@/egress/serviceWall/wall";
 
 export const FILE_DOWNLOAD_KIND = "file.download";
 export const MEDIA_KINDS = ["media.probe", "media.check", "media.fetch", "media.transcode", "media.preview", "media.companion_clip", "media.edit", "media.tts", "media.mix", "media.verify", "media.rough_cut", "media.setup", ...COMPANION_MAKER_KINDS] as const;
@@ -77,7 +79,7 @@ async function runFileDownload(job: Job, signal: AbortSignal, progress: JobProgr
   const input = FileDownloadInput.parse(job.input ?? {});
   const host = hostKey(input.url);
   if (!host) throw fail({ code: "bad_input", message: "The address is not a web address the Stack can read. Use an http or https address." });
-  const admission = mediaDeps.limiter.admission(host, true);
+  const admission = classifyHost(host) ? { ok: true as const, waitMs: 0 } : mediaDeps.limiter.admission(host, true);
   if (!admission.ok) throw fail({ code: "media_quiet_mode", message: `${host} asked the Stack to slow down. Try again later.` });
   if (admission.waitMs > 0) { progress({ status: "waiting to keep a gentle pace with the site" }); await mediaDeps.sleep(admission.waitMs, signal); cancelled(signal); }
   const folder = resolveWritableDir(input.folder);
@@ -89,7 +91,8 @@ async function runFileDownload(job: Job, signal: AbortSignal, progress: JobProgr
   if (available < 1) throw new EgressError("no_space");
   let handle: number | null = null;
   try {
-    const response = await egressFetch(input.purpose, input.url, { ...(input.egress === undefined ? {} : { egress: input.egress }), signal, ...(fileDownloadAllowPrivateForTests ? { allowPrivate: true } : {}) });
+    // A file a person asked for is not background work.
+    const response = await egressFetch(input.purpose, input.url, { background: false, ...(input.egress === undefined ? {} : { egress: input.egress }), signal, ...(fileDownloadAllowPrivateForTests ? { allowPrivate: true } : {}) });
     if (!response.ok || !response.body) {
       await response.body?.cancel().catch(() => undefined);
       throw new JobFailure("The site did not return a file. Check the address and try again.");
@@ -311,7 +314,12 @@ async function runFetch(job: Job, signal: AbortSignal, progress: JobProgress): P
   if (!host) throw fail({ code: "bad_input", message: "The link is not a web address the Stack can read." });
   const resolved = resolveEgress({ call: input.egress, purpose: input.purpose, host, ...loadForResolve() });
   const route = resolved.route === "direct" ? "direct" : resolved.route.name;
-  const admission = mediaDeps.limiter.admission(host, input.person_initiated);
+  // SERVICE-WALL-01: a covered service answers to the wall alone, not to the 30 minute quiet a person may pass.
+  const covered = classifyHost(new URL(input.url).hostname, input.purpose);
+  const exit = resolved.route === "direct" ? "direct" : resolved.route.id;
+  const stop = covered ? serviceWall().stoppedUntil(covered.group, exit) : null;
+  if (stop !== null) throw fail({ code: "media_quiet_mode", host, quiet: true, quiet_until: new Date(stop).toISOString(), message: `${host} pushed back, so the Stack sends it nothing until ${new Date(stop).toISOString()}.` });
+  const admission = covered ? { ok: true as const, waitMs: 0 } : mediaDeps.limiter.admission(host, input.person_initiated);
   if (!admission.ok) throw fail({ code: "media_quiet_mode", host, quiet: true, quiet_until: new Date(admission.quietUntil).toISOString(), message: `${host} asked the Stack to slow down. Background checks for it rest until ${new Date(admission.quietUntil).toISOString()}.` });
   if (admission.waitMs > 0) { progress({ status: "waiting to keep a gentle pace with the site" }); await mediaDeps.sleep(admission.waitMs, signal); cancelled(signal); }
   let outputDir: string; let cookies: string | null = null;
@@ -327,11 +335,10 @@ async function runFetch(job: Job, signal: AbortSignal, progress: JobProgress): P
   progress({ status: "contacting the site" });
   let relayToken: ReturnType<typeof issueRelayToken> | null = null;
   let args = fetchArgs(input, { ytDlp: tools["yt-dlp"]!, ffmpegDir: dirname(tools.ffmpeg!), outputDir, archiveFile, cookiesFile: cookies });
-  if (route !== "direct") {
-    await startRelay();
-    relayToken = issueRelayToken({ purpose: input.purpose, egress: route });
-    args = [...args.slice(0, -2), "--proxy", relayToken.proxyUrl, ...args.slice(-2)];
-  }
+  // Always through the relay, direct too, so the program cannot reach a covered service around the wall.
+  await startRelay();
+  relayToken = issueRelayToken({ purpose: input.purpose, egress: route, background: !input.person_initiated });
+  args = [...args.slice(0, -2), "--proxy", relayToken.proxyUrl, ...args.slice(-2)];
   let result: RunResult;
   try { result = await mediaDeps.run(args, {
     signal,
@@ -348,14 +355,38 @@ async function runFetch(job: Job, signal: AbortSignal, progress: JobProgress): P
   const ok = result.code === 0 || result.code === 101;
   if (!ok) {
     const failure = classifyFetchFailure(result.stderr);
-    const state = mediaDeps.limiter.record(host, failure.pushback ? "pushback" : "other");
+    const reached = touched(covered, relayToken);
+    const refusal = relayToken?.refusal() ?? null;
+    for (const group of reached) reportFetchFailure(group, exit, result.stderr, failure, refusal !== null);
+    const state = reached.length > 0 ? { quiet: false, quietUntil: null } : mediaDeps.limiter.record(host, failure.pushback ? "pushback" : "other");
     if (items.length === 0) {
       if (!input.output_dir) rmSync(outputDir, { recursive: true, force: true });
-      throw fail({ code: failure.code, message: failure.message, host, quiet: state.quiet, quiet_until: state.quietUntil === null ? null : new Date(state.quietUntil).toISOString(), detail: result.stderr.trim().split("\n").slice(-6).join("\n").slice(-1200) });
+      throw fail({ code: failure.code, message: refusal ?? failure.message, host, quiet: state.quiet, quiet_until: state.quietUntil === null ? null : new Date(state.quietUntil).toISOString(), detail: result.stderr.trim().split("\n").slice(-6).join("\n").slice(-1200) });
     }
     warnings.push(`Some items did not download: ${failure.message}`);
-  } else mediaDeps.limiter.record(host, "success");
+  } else {
+    const reached = touched(covered, relayToken);
+    for (const group of reached) serviceWall().success(group, exit);
+    if (reached.length === 0) mediaDeps.limiter.record(host, "success");
+  }
   return { host, route, output_dir: outputDir, count: items.length, items: items.map((item) => ({ ...item, size_bytes: sizeOf(item.path), ...sidecars(item) })), warnings, elapsed_ms: mediaDeps.now() - started };
+}
+
+/** The covered services a fetch reached: its page's own, and any the relay saw it connect to. */
+function touched(page: { group: ServiceGroup } | null, token: { covered(): ServiceGroup[] } | null): ServiceGroup[] {
+  return [...new Set([...(page ? [page.group] : []), ...(token?.covered() ?? [])])];
+}
+
+/** The wall cannot read inside a tunnel, so a child program's own words say what the service did. */
+function reportFetchFailure(group: ServiceGroup, exit: string, stderr: string, failure: { code: string }, refused: boolean): void {
+  const signal: BlockSignal | null = /http error 429|too many requests/i.test(stderr) ? "http_429"
+    : /captcha/i.test(stderr) ? "captcha"
+    : /not a bot|confirm you.{0,8}not/i.test(stderr) ? "bot_check"
+    : failure.code === "login_wall" ? "sign_in_wall"
+    : !refused && /http error 403/i.test(stderr) ? "http_403_fresh_address" : null;
+  if (signal) serviceWall().reportBlock(group, exit, signal);
+  // Our own refusal is not the service failing.
+  else if (!refused && (failure.code === "network" || failure.code === "failed")) serviceWall().failure(group, exit);
 }
 
 // ---- media.transcode ----

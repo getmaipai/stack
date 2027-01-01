@@ -1,0 +1,7 @@
+// The one loader of the request limits. The numbers are the spec record service-wall.json; nothing else repeats them.
+import wall from "@maipai/spec/vocab/service-wall.json";
+
+export const limits = wall.services.youtube;
+
+// The wall is built for these scopes only; a record that asks for others needs code, not a silent guess.
+if (limits.stop_scope !== "exit" || limits.cap_scope !== "household") throw new Error("The service-wall record asks for a scope this Stack does not have. Update the Stack before using this spec version.");

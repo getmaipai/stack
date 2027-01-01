@@ -27,7 +27,7 @@ export const DATA_CLASSES: DataClass[] = [
     help: "The Stack's database, its keys and its settings, plus every job result the Stack writes into its own data folder. Nothing else can replace this, so put it on a disk you trust and back up.",
     level: "basic",
     default: { base: "root", subpath: "" },
-    holds: "stack.db, -wal and -shm; keys/; admin-setup-code; declared-folders.json; feature-pins.json; gen-history.json; isolation-paused.json; licence-acceptances.json; lora-source-keys.json; coding/; media/; jobs/; images/; video/; music/; score/; segments/; speech-recorded/; splash/; loras/; voice-datasets/; voice-training/",
+    holds: "stack.db, -wal and -shm; keys/; admin-setup-code; declared-folders.json; feature-pins.json; gen-history.json; isolation-paused.json; licence-acceptances.json; lora-source-keys.json; service-wall.json; coding/; media/; jobs/; images/; video/; music/; score/; segments/; speech-recorded/; splash/; loras/; voice-datasets/; voice-training/",
     size: "MB to a few GB",
     access: "small random writes, fsync on every commit; bursts of writes while a job runs",
     durability: "irreplaceable",
@@ -110,6 +110,7 @@ export const TOP_LEVEL_OWNERS: Record<string, string> = {
   // stack-state: the database, the secrets key, the settings files and the
   // folders holding the Stack's own results.
   "stack.db": "stack-state",
+  "service-wall.json": "stack-state",
   "keys": "stack-state",
   "admin-setup-code": "stack-state",
   "declared-folders.json": "stack-state",

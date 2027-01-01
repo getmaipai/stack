@@ -9,6 +9,7 @@ export const EGRESS_PURPOSES = [
   { id: "media.segments", label: "Video and audio from a link", routable: true },
   { id: "podcast.episode", label: "Podcast episodes", routable: true },
   { id: "media.fetch", label: "Video and audio downloads", routable: true },
+  { id: "youtube", label: "YouTube", routable: true },
   { id: "file.download", label: "File downloads", routable: true },
   { id: "model.download", label: "Model and voice files", routable: true },
   { id: "engine.download", label: "Engine files", routable: true },
@@ -165,7 +166,9 @@ export type EgressErrorCode =
   | "redirect_refused"
   | "download_too_large"
   | "no_space"
-  | "invalid_route";
+  | "invalid_route"
+  | "service_stopped"
+  | "service_cap";
 
 const EGRESS_ERROR_STATUS: Record<EgressErrorCode, number> = {
   unknown_route: 422,
@@ -181,6 +184,8 @@ const EGRESS_ERROR_STATUS: Record<EgressErrorCode, number> = {
   download_too_large: 507,
   no_space: 507,
   invalid_route: 422,
+  service_stopped: 429,
+  service_cap: 429,
 };
 
 export interface EgressErrorVars {
@@ -219,6 +224,9 @@ function refusalMessage(code: EgressErrorCode, vars: EgressErrorVars): string {
       return "This computer has too little free space for the file. Free some space and try again.";
     case "invalid_route":
       return NOT_A_WEB_ADDRESS_MESSAGE;
+    case "service_stopped":
+    case "service_cap":
+      return vars.message ?? "The service is temporarily unavailable. Wait before trying again.";
   }
 }
 

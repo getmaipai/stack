@@ -18,6 +18,8 @@ import {
 } from "./store";
 import { DIRECT, EgressError, normalizeHost, type EgressRoute } from "./types";
 import { recordEgress } from "./usage";
+import { onServiceStop, serviceWall, type Ticket } from "./serviceWall/wall";
+import type { ServiceGroup } from "./serviceWall/hosts";
 
 /** The reply header naming the route that carried the call, like the door's. */
 const EGRESS_HEADER = "x-maipai-egress";
@@ -47,6 +49,11 @@ type AnySocket = ClientSocket | PeerSocket;
 
 /** Per-client-connection state held on the listening socket. */
 interface ClientData {
+  /** The wall's ticket for this connection, and whether the program has gone. */
+  ticket?: Ticket;
+  closed?: boolean;
+  /** Plain http: how much of the one forwarded request's body may still pass. A second request never rides along unchecked. */
+  bodyLeft?: number;
   /** Bytes of the request head not parsed yet. */
   chunks: Uint8Array[];
   headDone: boolean;
@@ -89,6 +96,10 @@ interface TokenRecord {
   /** Site lists for a browser session, enforced where the connection leaves. A name matches itself and its subdomains. */
   allowHosts?: string[];
   denyHosts?: string[];
+  background?: boolean;
+  /** What this program reached or was refused, for the one who started it. */
+  covered?: Set<ServiceGroup>;
+  refusal?: string;
 }
 
 /** The punycode form of a name, so an IDN entry and the xn-- host a browser sends compare equal; an unusable name stays as written. */
@@ -212,6 +223,8 @@ function listen(hostname: string, port: number, strictOnly: boolean): Bun.TCPSoc
       },
       close(socket) {
         // The program hung up: the upstream goes with it, however it ends.
+        if (socket.data !== null) { socket.data.closed = true; socket.data.ticket?.release(); }
+        coveredClients.delete(socket);
         if (socket.data !== null && socket.data.peer !== null) destroyQuietly(socket.data.peer);
       },
       error() {},
@@ -350,7 +363,13 @@ async function onData(client: ClientSocket, incoming: Uint8Array): Promise<void>
   if (data === null) return;
   if (data.headDone) {
     // Tunnel or forwarded request: pass the bytes along.
-    if (data.peer !== null) sendTo(data.peer, incoming, "out", client);
+    let bytes = incoming;
+    if (data.bodyLeft !== undefined) {
+      bytes = incoming.subarray(0, data.bodyLeft);
+      data.bodyLeft -= bytes.byteLength;
+      if (bytes.byteLength === 0) return;
+    }
+    if (data.peer !== null) sendTo(data.peer, bytes, "out", client);
     return;
   }
   const size = data.chunks.reduce((sum: number, chunk) => sum + chunk.byteLength, 0) + incoming.byteLength;
@@ -435,6 +454,41 @@ function choosePath(client: ClientSocket, host: string, auth: ClientAuth, token:
   return { kind: "route", route, routeName: route.name };
 }
 
+/** Open connections to covered hosts, so a new stop can end the ones on its route. */
+const coveredClients = new Set<ClientSocket>();
+onServiceStop((group, exit) => {
+  for (const client of [...coveredClients]) {
+    const ticket = client.data.ticket;
+    if (ticket?.group === group && ticket.exit === exit) endQuietly(client);
+  }
+});
+
+/** SERVICE-WALL-01: ask the wall before a covered connection leaves. The ticket rides on the client's socket. False means answered. */
+async function admit(client: ClientSocket, host: string, path: Chosen, token: TokenRecord): Promise<boolean> {
+  try {
+    const ticket = await serviceWall().begin({
+      host,
+      purpose: token.purpose,
+      exit: path.kind === "direct" ? DIRECT : path.route.id,
+      background: token.background ?? true,
+      owner: token,
+    });
+    if (ticket !== null) {
+      (token.covered ??= new Set()).add(ticket.group);
+      client.data.ticket = ticket;
+      coveredClients.add(client);
+      // The program hung up while this one waited for its turn.
+      if (client.data.closed === true) { ticket.release(); return false; }
+    }
+    return true;
+  } catch (error) {
+    if (!(error instanceof EgressError)) throw error;
+    token.refusal = error.message;
+    answer(client, 403, "Forbidden", error.message, path.routeName);
+    return false;
+  }
+}
+
 /**
  * A forwarder that names the route inside the response head. The first block coming back
  * from the upstream gets `x-maipai-egress` inserted, so the program (and our logs) can see
@@ -445,6 +499,7 @@ function injectEgressHeader(
   peer: PeerSocket,
   routeName: string,
   route: EgressRoute | null,
+  onHead?: (status: number, location: string | null) => void,
 ): (chunk: Uint8Array) => void {
   let headText = "";
   let settled = false;
@@ -469,6 +524,7 @@ function injectEgressHeader(
     const headPart = headText.slice(0, cut);
     const tailPart = headText.slice(cut + 4);
     headText = "";
+    onHead?.(Number(/^HTTP\/1\.\d (\d{3})/.exec(headPart)?.[1] ?? "0"), /\r\nlocation:\s*([^\r\n]+)/i.exec(headPart)?.[1] ?? null);
     // A route's proxy refusing the login is our message to tell, not the proxy's:
     // answer 403 in our words and mark the route as needing its login again.
     if (route !== null && /^HTTP\/1\.\d 407/.test(headPart)) {
@@ -674,10 +730,12 @@ async function handleConnect(
   }
   const path = choosePath(client, host, auth, token);
   if (path === null) return;
+  if (!(await admit(client, host, path, token))) return;
   const establish = (): void => {
     const text = `HTTP/1.1 200 Connection Established\r\n${EGRESS_HEADER}: ${path.routeName}\r\n\r\n`;
     countRequest(path.routeName, false);
     client.data.routeName = path.routeName;
+    if (token.strict === true) client.data.ticket?.opened();
     sendTo(client, utf8(text), "out", null);
   };
   // Where the CONNECT goes: the destination itself when direct (it answers like any proxy-
@@ -701,6 +759,7 @@ async function handleConnect(
       noteProxyFailure(path.route.id);
       answer(client, 503, "Service Unavailable", downMessage(path.route.name), path.routeName);
     } else {
+      client.data.ticket?.failed();
       answer(client, 502, "Bad Gateway", NO_ANSWER_MESSAGE, path.routeName);
     }
     return;
@@ -785,6 +844,7 @@ async function handleAbsolute(
   const port = target.port === "" ? 80 : Number(target.port);
   const path = choosePath(client, host, auth, token);
   if (path === null) return;
+  if (!(await admit(client, host, path, token))) return;
 
   // Rebuild the request: proxy headers off, the route's login on. A direct hop speaks
   // origin-form to the server; through a route the absolute address stays, as any proxy
@@ -794,9 +854,11 @@ async function handleAbsolute(
   const lines: string[] = [path.kind === "route" ? absoluteForm : originForm];
   for (const [name, value] of parsed.headers) {
     const lower = name.toLowerCase();
-    if (lower === "proxy-authorization" || lower === "proxy-connection") continue;
+    if (lower === "proxy-authorization" || lower === "proxy-connection" || lower === "connection") continue;
     lines.push(`${canonicalHeaderName(name)}: ${value}`);
   }
+  lines.push("Connection: close");
+  client.data.bodyLeft = Number(parsed.headers.get("content-length")) || 0;
   const extra = path.kind === "route" ? proxyAuthHeader(path.route, auth) : "";
   if (extra !== "") lines.push(extra);
   // Bytes the program pushed right behind the request head started too early for a one-
@@ -808,7 +870,7 @@ async function handleAbsolute(
     client.data.routeName = path.routeName;
     if (peer.data !== null) peer.data.routeName = path.routeName;
     client.data.peer = peer;
-    setForward(peer, injectEgressHeader(client, peer, path.routeName, path.kind === "route" ? path.route : null));
+    setForward(peer, injectEgressHeader(client, peer, path.routeName, path.kind === "route" ? path.route : null, (status, location) => { client.data.ticket?.reply(status, parsed.target, location); }));
     sendTo(peer, request, "out", client);
     countRequest(path.routeName, false);
   };
@@ -828,6 +890,7 @@ async function handleAbsolute(
   if (address === null) return;
   const peer = await openPeer(address, port);
   if (peer === null) {
+    client.data.ticket?.failed();
     answer(client, 502, "Bad Gateway", NO_ANSWER_MESSAGE, path.routeName);
     return;
   }
@@ -842,18 +905,21 @@ export function issueRelayToken(opts: {
   strict?: boolean;
   allowHosts?: string[];
   denyHosts?: string[];
-}): { proxyUrl: string; revoke(): void } {
+  background?: boolean;
+}): { proxyUrl: string; revoke(): void; covered(): ServiceGroup[]; refusal(): string | null } {
   if (running === null) {
     throw new Error("The relay is not running, so no token has an address. Start the relay first.");
   }
   const token = crypto.randomUUID();
-  tokens.set(token, {
+  const record: TokenRecord = {
     purpose: opts.purpose,
     ...(opts.egress === undefined ? {} : { defaultEgress: opts.egress }),
     ...(opts.strict === true ? { strict: true } : {}),
     ...(opts.allowHosts === undefined ? {} : { allowHosts: opts.allowHosts }),
     ...(opts.denyHosts === undefined ? {} : { denyHosts: opts.denyHosts }),
-  });
+    ...(opts.background === undefined ? {} : { background: opts.background }),
+  };
+  tokens.set(token, record);
   // With no explicit route and exactly one configured, that route is what the program
   // will get, so name it in the address.
   const routes = listRoutes();
@@ -864,5 +930,7 @@ export function issueRelayToken(opts: {
     revoke: () => {
       tokens.delete(token);
     },
+    covered: () => [...(record.covered ?? [])],
+    refusal: () => record.refusal ?? null,
   };
 }

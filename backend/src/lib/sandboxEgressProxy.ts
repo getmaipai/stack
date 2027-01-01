@@ -5,6 +5,7 @@
 // address, so a listed name cannot lead into the home network. Only http and https (CONNECT tunnels, never opened up), ports 80 and 443. A redirect
 // is the client's next request and is checked like any other. Logs and counts hold host names and numbers only: never a path, header or body.
 import net from "node:net";
+import { classifyHost } from "@/egress/serviceWall/hosts";
 import { lookup } from "node:dns/promises";
 import { addressIsRefused } from "@/egress/guard";
 import { logger } from "@/lib/log";
@@ -102,6 +103,7 @@ export async function startSandboxProxy(options: SandboxProxyOptions): Promise<S
     const isAddress = host.startsWith("[") || /^[\d.]+$/.test(host) || host.includes(":");
     const logHost = !isAddress && /^[a-z0-9.-]{1,253}$/.test(host) ? host : "address";
     if (isAddress) return { ok: false, status: 403, text: `The sandbox may not reach ${logHost === "address" ? "a network address" : host}. Reach a site by its name, and an adult can allow the name in Settings, Coding, Sites the coding helper may reach.`, reason: "address", logHost };
+    if (classifyHost(host)) return { ok: false, status: 403, text: `The sandbox may not reach ${host}. Code agents never send requests to video or skip services.`, reason: "not_listed", logHost };
     if (!hostAllowed(host, hosts)) return { ok: false, status: 403, text: refusalSentence(host), reason: "not_listed", logHost };
     if (!ALLOWED_PORTS.includes(port)) return { ok: false, status: 403, text: `The sandbox may only use ports 80 and 443 on ${host}.`, reason: "port", logHost };
     let addresses: string[];

@@ -5,6 +5,8 @@
 // privacy", "Honest state"). Bun 1.4.3 honours fetch's `proxy` option for http proxies and
 // refuses socks5, so a route's kind stays `http`.
 import { checkRouteTarget, MAX_REDIRECTS, nextHop } from "./guard";
+import { classifyHost } from "./serviceWall/hosts";
+import { serviceWall, type Ticket } from "./serviceWall/wall";
 import { resolveEgress } from "./resolve";
 import {
   internalLogin,
@@ -32,6 +34,7 @@ export interface EgressFetchOptions {
   headers?: Headers | Record<string, string> | [string, string][];
   body?: string | null;
   signal?: AbortSignal;
+  background?: boolean;
 }
 
 type ChosenRoute = "direct" | EgressRoute;
@@ -74,6 +77,7 @@ async function sendOnce(
   route: ChosenRoute,
   headers: Headers,
   opts: EgressFetchOptions,
+  covered: boolean,
 ): Promise<Response> {
   // A fresh init for every fetch: fetch may consume or mutate the object it is handed.
   const freshInit = (): RequestInit & { proxy?: string } => ({
@@ -100,6 +104,8 @@ async function sendOnce(
   } catch (error) {
     // A cancellation the caller asked for is not the route's fault.
     if (wasAborted()) throw error;
+    // A covered service is never retried.
+    if (covered) { noteProxyFailure(route.id); throw egressError("route_down", { name: route.name }); }
     // Retry once: a pooled connection may have gone stale since the last call. With the
     // proxy answering everything ourselves, a connection error can only be the proxy's.
     try {
@@ -113,6 +119,22 @@ async function sendOnce(
 }
 
 /** Copy the reply so it carries the egress header, and keep its body readable. */
+function releaseWithBody(response: Response, release: () => void): Response {
+  if (response.body === null) { release(); return response; }
+  const reader = response.body.getReader();
+  const body = new ReadableStream<Uint8Array>({
+    async pull(controller) {
+      try {
+        const next = await reader.read();
+        if (next.done) { release(); controller.close(); return; }
+        controller.enqueue(next.value);
+      } catch (error) { release(); controller.error(error); }
+    },
+    async cancel(reason) { release(); await reader.cancel(reason); },
+  });
+  return new Response(body, { status: response.status, headers: response.headers });
+}
+
 async function withEgressHeader(response: Response, name: string): Promise<Response> {
   const headers = new Headers();
   for (const [key, value] of response.headers.entries()) {
@@ -155,15 +177,27 @@ export async function egressFetch(purpose: string, url: string, opts: EgressFetc
         message: "Authorization and Cookie do not go over plain http through a route. Use an https address, or drop the header.",
       });
     }
+    // SERVICE-WALL-01: every hop to a covered service asks the wall first and tells it how the reply went.
+    const ticket: Ticket | null = await serviceWall().begin({
+      host: target.hostname,
+      purpose,
+      exit: route === DIRECT ? DIRECT : route.id,
+      background: opts.background ?? true,
+      ...(opts.signal === undefined ? {} : { signal: opts.signal }),
+    });
+    const covered = ticket !== null || classifyHost(target.hostname, purpose) !== null;
     let response: Response;
     try {
-      response = await sendOnce(current, route, headers, opts);
+      response = await sendOnce(current, route, headers, opts, covered);
     } catch (error) {
+      if (!opts.signal?.aborted && !(error instanceof EgressError)) ticket?.failed();
+      ticket?.release();
       if (error instanceof EgressError && error.code === "route_down") recordEgress({ route: routeName(route), purpose, bytesIn: typeof opts.body === "string" ? new TextEncoder().encode(opts.body).byteLength : 0, failed: true });
       throw error;
     }
     if (route !== DIRECT && response.status === 407) {
       await response.body?.cancel().catch(() => undefined);
+      ticket?.release();
       setRouteState(route.id, "needs_login");
       recordEgress({ route: routeName(route), purpose, bytesIn: typeof opts.body === "string" ? new TextEncoder().encode(opts.body).byteLength : 0, failed: true });
       throw egressError("route_login_refused", { name: routeName(route) });
@@ -171,11 +205,19 @@ export async function egressFetch(purpose: string, url: string, opts: EgressFetc
     const location = response.status >= 301 && response.status <= 308
       ? response.headers.get("location")
       : null;
+    // A captcha or sign-in wall is never followed.
+    if (ticket?.reply(response.status, current, location) && location !== null) {
+      ticket.release();
+      await response.body?.cancel().catch(() => undefined);
+      throw egressError("service_stopped", { message: "The service asked for a person, so the Stack has stopped asking it. Wait a day." });
+    }
     if (location === null) {
       const bytesOut = Number(response.headers.get("content-length")) || 0;
       recordEgress({ route: routeName(route), purpose, bytesIn: typeof opts.body === "string" ? new TextEncoder().encode(opts.body).byteLength : 0, bytesOut });
-      return await withEgressHeader(response, routeName(route));
+      const reply = await withEgressHeader(response, routeName(route));
+      return ticket === null ? reply : releaseWithBody(reply, ticket.release);
     }
+    ticket?.release();
     // A hop: guard it, drop cross-host credentials, and close the redirect's body.
     if (hops >= maxRedirects) {
       await response.body?.cancel().catch(() => undefined);

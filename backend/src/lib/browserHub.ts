@@ -3,6 +3,7 @@
 import { platform } from "node:os";
 import type { Browser, Page } from "puppeteer-core";
 import { startRelay } from "@/egress/relay";
+import { COVERED_HOSTS } from "@/egress/serviceWall/hosts";
 import { settingValues } from "@/settings";
 import { memoryWatchdog } from "@/lib/memoryWatchdog";
 import { dataDir } from "@/lib/paths";
@@ -156,7 +157,7 @@ export interface CreateSession {
 
 /** Rule V1: an agent never opens live video, so these hosts (and their subdomains) are denied on agent sessions. facebook.com/watch is not hostable as a domain, so it is not listed. */
 export const LIVE_VIDEO_DENY_HOSTS: string[] = [
-  "youtube.com", "youtu.be", "youtube-nocookie.com", "googlevideo.com", "ytimg.com",
+  ...COVERED_HOSTS,
   "twitch.tv", "ttvnw.net", "jtvnw.net", "kick.com", "vimeo.com", "vimeocdn.com",
   "dailymotion.com", "dmcdn.net", "tiktok.com", "tiktokcdn.com", "periscope.tv",
   "rumble.com", "odysee.com", "bitchute.com", "invidio.us", "piped.video",
@@ -240,6 +241,7 @@ async function startBrowserSession(req: CreateSession): Promise<{ id: string }> 
   await service.start({
     id: req.id,
     ...(req.egress === undefined ? {} : { egress: req.egress }),
+    background: req.driver === "agent",
     memoryGb: Number(values["stack.browser.memory_gb"] ?? 2),
     ...(req.allow_hosts === undefined ? {} : { allowHosts: req.allow_hosts }),
     // Rule V1: agents never open live video, so the live-video hosts are always denied on top of the caller's list.

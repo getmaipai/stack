@@ -14,6 +14,7 @@ export interface RoutedFetchDefaults {
   egress?: string;
   /** Allow a home-network or loopback destination. */
   allowPrivate?: boolean;
+  background?: boolean;
 }
 
 /** The header set of a `Request` or an `init` as a plain record, so a hand-built `Headers`
@@ -47,10 +48,11 @@ export function routedFetch(purpose: string, defaults: RoutedFetchDefaults = {})
       : { method: request.method, headers: request.headers, body: request.body, signal: request.signal };
     const call: RequestInit = { ...fromRequest, ...(init ?? {}) };
     // The two door option names an `init` may carry besides the `RequestInit` ones.
-    const extra = (init ?? {}) as { egress?: string; allowPrivate?: boolean };
+    const extra = (init ?? {}) as { egress?: string; allowPrivate?: boolean; background?: boolean };
     const options: EgressFetchOptions = {
       ...(extra.egress === undefined ? {} : { egress: extra.egress }),
       ...(extra.allowPrivate === undefined ? {} : { allowPrivate: extra.allowPrivate }),
+      ...(extra.background === undefined ? {} : { background: extra.background }),
       ...(call.method === undefined ? {} : { method: call.method }),
       ...(call.headers === undefined ? {} : { headers: headerRecordOf(call.headers as Headers | Record<string, string> | [string, string][]) }),
       ...(call.body === undefined ? {} : { body: call.body as string | null }),
