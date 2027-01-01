@@ -16,6 +16,15 @@ export type PrivacyRow = z.infer<typeof PrivacyRowSchema>;
 
 export const PRIVACY_ROWS: PrivacyRow[] = [
   {
+    id: "youtube-account-link",
+    what: "Linking or refreshing a YouTube account with TV device authorization, and revoking its token",
+    when: "Only when a caller uses the YouTube account device, poll, refresh or revoke routes",
+    carries: "The YouTube TV page and its client script are fetched to identify the TV client. Device authorization sends a random device id and YouTube scope; polling and refresh send the caller's codes or token and the scraped client credentials; revocation sends the token in a form body. The Stack does not store tokens or log request or response bodies",
+    receiver: "YouTube and Google OAuth endpoints, through the selected YouTube egress route",
+    setting: null,
+    hosts: ["www.youtube.com"],
+  },
+  {
     id: "notify-telegram",
     what: "A message to the admin's own Telegram bot chat",
     when: "Only after the admin adds and keeps on a Telegram notifier, and only for an event the admin left on",
