@@ -90,15 +90,27 @@ export function recognizerKind(dir: string): "moonshine" | "parakeet" {
   return existsSync(join(dir, PARAKEET_FILES.joiner)) ? "parakeet" : "moonshine";
 }
 
+/** The geometric mean of the token probabilities: near 1 for clear speech, well under it for a guess. Absent when the engine gives none. */
+export function textConfidence(logProbs: readonly number[] | undefined): number | undefined {
+  if (!logProbs?.length) return undefined;
+  const mean = logProbs.reduce((sum, value) => sum + value, 0) / logProbs.length;
+  return Number.isFinite(mean) ? Math.min(1, Math.max(0, Math.exp(mean))) : undefined;
+}
+
 function transcriber(recognizer: InstanceType<SherpaModule["OfflineRecognizer"]>): Transcriber & { transcribeTimed(samples: Float32Array, hotwords?: string): Promise<SherpaResult> } {
   let queue: Promise<unknown> = Promise.resolve();
   return {
-    transcribe(samples) {
+    async transcribe(samples) {
+      return (await this.transcribeScored!(samples)).text;
+    },
+    transcribeScored(samples) {
       const run = queue.then(async () => {
         const stream = recognizer.createStream();
         stream.acceptWaveform({ samples, sampleRate: TARGET_SAMPLE_RATE });
         await recognizer.decodeAsync(stream);
-        return recognizer.getResult(stream).text.trim();
+        const result = recognizer.getResult(stream);
+        const confidence = textConfidence(result.ys_log_probs);
+        return { text: result.text.trim(), ...(confidence === undefined ? {} : { confidence }) };
       });
       queue = run.catch(() => {});
       return run;

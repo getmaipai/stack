@@ -4124,6 +4124,11 @@
                       "type": "number",
                       "minimum": 0,
                       "maximum": 1
+                    },
+                    "text_confidence": {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 1
                     }
                   },
                   "required": [

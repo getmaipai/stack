@@ -57,7 +57,7 @@ const TranscriptionFormSchema = z.object({
   timeout_ms: z.coerce.number().int().positive().optional(),
 });
 // PERCEPT-13: `detected_language` is read from the words when the multilingual speech model heard them; absent otherwise.
-const TranscriptionResponseSchema = z.object({ text: z.string(), detected_language: z.enum(["en", "es", "pt", "und"]).optional(), language_confidence: z.number().min(0).max(1).optional() });
+const TranscriptionResponseSchema = z.object({ text: z.string(), detected_language: z.enum(["en", "es", "pt", "und"]).optional(), language_confidence: z.number().min(0).max(1).optional(), text_confidence: z.number().min(0).max(1).optional() });
 const SpeakerEmbeddingResponseSchema = z.object({ model_id: z.string(), dim: z.number().int().positive(), embedding: z.array(z.number()) });
 const SoundEventsResponseSchema = z.object({ events: z.array(z.object({ class: z.string(), score: z.number() })) });
 const VoiceToneResponseSchema = z.object({ cues: z.array(z.object({ cue: z.enum(["laugh", "whisper", "crying", "sigh", "raised_voice"]), score: z.number().min(0).max(1) })), effort: z.enum(["whisper", "raised", "soft", "normal", "unknown"]) });

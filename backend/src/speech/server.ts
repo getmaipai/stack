@@ -111,8 +111,10 @@ export function startSpeechServer(options: SpeechServerOptions) {
         const wav = await wavFromRequest(request);
         if (!wav) return jsonResponse({ error: "Send a 16-bit PCM WAV as the multipart field `file`, or JSON with `audio_base64`." }, 400);
         try {
-          const text = await options.transcriber.transcribe(toRecognizerRate(decodeWave(wav)));
-          return jsonResponse({ text });
+          const samples = toRecognizerRate(decodeWave(wav));
+          const scored = await options.transcriber.transcribeScored?.(samples);
+          if (!scored) return jsonResponse({ text: await options.transcriber.transcribe(samples) });
+          return jsonResponse({ text: scored.text, ...(scored.confidence === undefined ? {} : { text_confidence: scored.confidence }) });
         } catch (error) {
           if (error instanceof WaveFormatError) return jsonResponse({ error: error.message }, 400);
           return jsonResponse({ error: (error as Error).message }, 500);

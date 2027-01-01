@@ -14,6 +14,7 @@ import { serveOptions } from "@/daemon";
 import { __resetHealthForTests } from "@/lib/health";
 import { clearModelsForTests, installCatalogModel, packageDirectoryName, removeModel, upsertModel } from "@/lib/modelStore";
 import { bundledClipBase64, componentModel, probeReplyOk, probeRequest, resetSupervisorForTests, restartRole, scriptedProcess, selectedModel, setSupervisorFactoryForTests, speechWorkerCommand } from "@/lib/supervisor";
+import { textConfidence } from "@/speech/sherpa";
 import { decodeWave, frameToSamples, resampleLinear, rms, toRecognizerRate } from "@/speech/audio";
 import { isLikelySpeech, SttSession, type Transcriber, type VoiceDetector } from "@/speech/session";
 import { SESSION_PATH, SOUND_TAGS_PATH, startSpeechServer, TRANSCRIBE_PATH, TRANSCRIBE_SPANS_PATH, VOICE_DETECTOR_MISSING_TEXT } from "@/speech/server";
@@ -427,4 +428,15 @@ test("speech worker not ready names the next step", async () => {
     expect(response.status).toBe(503);
     expect(await response.json()).toEqual({ error: "The speech worker is not ready. Start speech recognition from Home's Engines page, then try again." });
   }
+});
+
+test("a recognizer that scores its words has the score on the reply, and one that does not sends the words alone", async () => {
+  const scored = startSpeechServer({ port: 0, build: "sherpa-onnx-node-test", modelPath: "/models/parakeet-test", transcriber: { transcribe: async () => SENTENCE, transcribeScored: async () => ({ text: SENTENCE, confidence: 0.42 }) }, detector: energyDetector, speakerEmbedder: () => fixedEmbedding, soundTagger: () => ({ sampleRate: 16_000, compute: () => [] }), session: { silenceTimeoutS: 0.3, partialIntervalS: 60 } });
+  try {
+    const form = new FormData();
+    form.append("file", new Blob([readFileSync(clipPath)], { type: "audio/wav" }), "clip.wav");
+    expect(await (await fetch(`http://127.0.0.1:${scored.port}${TRANSCRIBE_PATH}`, { method: "POST", body: form })).json()).toEqual({ text: SENTENCE, text_confidence: 0.42 });
+    expect(textConfidence([-0.1, -0.5])).toBeCloseTo(Math.exp(-0.3), 5);
+    expect(textConfidence([])).toBeUndefined();
+  } finally { scored.stop(true); }
 });

@@ -17,7 +17,11 @@
 import type { SttWireEvent } from "@maipai/spec/stack/ts/stt-wire-event.js";
 import { rms } from "@/speech/audio";
 
-export interface Transcriber { transcribe(samples: Float32Array): Promise<string>; }
+export interface Transcriber {
+  transcribe(samples: Float32Array): Promise<string>;
+  /** The words with how sure the model is of them (0 to 1), when the engine reports token probabilities. */
+  transcribeScored?(samples: Float32Array): Promise<{ text: string; confidence?: number }>;
+}
 /** Answers whether the room is voiced after this frame; `reset` between
  * utterances so a detector with internal state starts clean. */
 export interface VoiceDetector { push(samples: Float32Array): boolean; reset(): void; }
