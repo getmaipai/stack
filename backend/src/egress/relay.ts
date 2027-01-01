@@ -679,7 +679,8 @@ async function handleHead(client: ClientSocket, headText: string, rest: string):
   if (token === undefined) {
     // Strict (browser) tokens are skipped: a browser session never inherits another
     // session's route or site lists, and nothing inherits a browser's.
-    for (const record of tokens.values()) if (record.strict !== true) token = record;
+    const candidates = [...tokens.values()].filter((record) => record.strict !== true).reverse();
+    token = candidates.find((record) => record.background !== false) ?? candidates[0];
   }
   if (token === undefined) {
     answer(client, 407, "Proxy Authentication Required", TOKEN_MESSAGE, DIRECT);

@@ -339,9 +339,11 @@ async function runFetch(job: Job, signal: AbortSignal, progress: JobProgress): P
   await startRelay();
   relayToken = issueRelayToken({ purpose: input.purpose, egress: route, background: !input.person_initiated });
   args = [...args.slice(0, -2), "--proxy", relayToken.proxyUrl, ...args.slice(-2)];
+  const proxyEnv = { HTTP_PROXY: relayToken.proxyUrl, HTTPS_PROXY: relayToken.proxyUrl, http_proxy: relayToken.proxyUrl, https_proxy: relayToken.proxyUrl, ALL_PROXY: relayToken.proxyUrl, all_proxy: relayToken.proxyUrl, NO_PROXY: "", no_proxy: "" };
   let result: RunResult;
   try { result = await mediaDeps.run(args, {
     signal,
+    env: proxyEnv,
     onStdoutLine: (line) => {
       const download = parseFetchProgress(line);
       if (download) { progress({ completedBytes: download.completedBytes, totalBytes: Math.max(download.totalBytes, download.completedBytes), status: items.length ? `downloading item ${items.length + 1}` : "downloading", ...(download.bytesPerSecond === undefined ? {} : { bytesPerSecond: download.bytesPerSecond }) }); return; }
@@ -350,14 +352,22 @@ async function runFetch(job: Job, signal: AbortSignal, progress: JobProgress): P
     },
   }); } finally { relayToken?.revoke(); }
   if (result.aborted || signal.aborted) throw new Error("Cancelled.");
-  const warnings = result.stderr.split("\n").filter((line) => /^(WARNING|ERROR)/.test(line.trim())).slice(-5).map((line) => line.trim().slice(0, 300));
+  const warningLines = result.stderr.split("\n").map((line) => line.trim()).filter((line) => /^(WARNING|ERROR)/.test(line));
+  const warnings = warningLines.slice(-5).map((line) => line.slice(0, 300));
+  const reached = touched(covered, relayToken);
+  const childBlock = reached.length > 0 ? classifyChildBlock(warningLines.join("\n")) : null;
+  if (childBlock !== null) {
+    for (const group of reached) serviceWall().reportBlock(group, exit, childBlock);
+    if (!input.output_dir) rmSync(outputDir, { recursive: true, force: true });
+    throw fail({ code: childBlock === "sign_in_wall" ? "login_wall" : "rate_limited", message: childBlock === "sign_in_wall" ? "The site asked for a sign in. Add the owner's cookies in Home's media settings, or try again later." : "The site asked the Stack to stop. Wait before trying this service again.", host, quiet: true, quiet_until: new Date(Date.now() + 24 * 60 * 60_000).toISOString(), detail: warningLines.slice(-6).join("\n").slice(-1200) });
+  }
   // 101 is yt-dlp saying max_items was reached, which is how a subscription stops.
   const ok = result.code === 0 || result.code === 101;
   if (!ok) {
     const failure = classifyFetchFailure(result.stderr);
     const reached = touched(covered, relayToken);
     const refusal = relayToken?.refusal() ?? null;
-    for (const group of reached) reportFetchFailure(group, exit, result.stderr, failure, refusal !== null);
+    for (const group of reached) reportFetchFailure(group, exit, warningLines.join("\n"), failure, refusal !== null, isLocalFetchError(result.stderr));
     const state = reached.length > 0 ? { quiet: false, quietUntil: null } : mediaDeps.limiter.record(host, failure.pushback ? "pushback" : "other");
     if (items.length === 0) {
       if (!input.output_dir) rmSync(outputDir, { recursive: true, force: true });
@@ -378,15 +388,25 @@ function touched(page: { group: ServiceGroup } | null, token: { covered(): Servi
 }
 
 /** The wall cannot read inside a tunnel, so a child program's own words say what the service did. */
-function reportFetchFailure(group: ServiceGroup, exit: string, stderr: string, failure: { code: string }, refused: boolean): void {
-  const signal: BlockSignal | null = /http error 429|too many requests/i.test(stderr) ? "http_429"
-    : /captcha/i.test(stderr) ? "captcha"
-    : /not a bot|confirm you.{0,8}not/i.test(stderr) ? "bot_check"
-    : failure.code === "login_wall" ? "sign_in_wall"
-    : !refused && /http error 403/i.test(stderr) ? "http_403_fresh_address" : null;
+function reportFetchFailure(group: ServiceGroup, exit: string, stderr: string, failure: { code: string }, refused: boolean, localError: boolean): void {
+  const signal = classifyChildBlock(stderr) ?? (/http error 429|too many requests/i.test(stderr) ? "http_429"
+    : !refused && /http error 403/i.test(stderr) ? "http_403_fresh_address" : null);
   if (signal) serviceWall().reportBlock(group, exit, signal);
   // Our own refusal is not the service failing.
-  else if (!refused && (failure.code === "network" || failure.code === "failed")) serviceWall().failure(group, exit);
+  else if (!refused && !localError && (failure.code === "network" || failure.code === "failed")) serviceWall().failure(group, exit);
+}
+
+function classifyChildBlock(stderr: string): BlockSignal | null {
+  if (/http error 429|too many requests/i.test(stderr)) return "http_429";
+  if (/captcha|bot check|confirm you.{0,8}not a bot/i.test(stderr)) return "bot_check";
+  if (/sign in to confirm you(?:'|’)re not a bot/i.test(stderr)) return "bot_check";
+  if (/sign in to confirm your age|sign in to confirm your age/i.test(stderr) || /is private|private video/i.test(stderr)) return null;
+  if (/sign in to confirm|login required|please sign in|log in to/i.test(stderr)) return "sign_in_wall";
+  return null;
+}
+
+function isLocalFetchError(stderr: string): boolean {
+  return /no space left|permission denied|read-only file system|postprocessing|ffmpeg.*(?:merge|error)|error.*ffmpeg.*merge/i.test(stderr);
 }
 
 // ---- media.transcode ----

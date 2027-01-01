@@ -16,6 +16,7 @@ import { fetchArgs, FetchInput } from "@/media/commands";
 import { startSandboxProxy } from "@/lib/sandboxEgressProxy";
 import { existsSync, mkdtempSync, rmSync, writeFileSync } from "@/lib/fs";
 import { dataDir } from "@/lib/paths";
+import { classifyPlayerStatus } from "@/youtube/errors";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -28,6 +29,12 @@ let proxy: ReturnType<typeof Bun.serve>;
 const scratch: string[] = [];
 let stopRelay: (() => Promise<void>) | null = null;
 const freshFile = (): string => { const dir = mkdtempSync(join(tmpdir(), "service-wall-")); scratch.push(dir); return join(dir, "wall.json"); };
+
+test("age gates and private videos are not sign-in block signals", () => {
+  expect(classifyPlayerStatus("LOGIN_REQUIRED", "Sign in to confirm your age")).toBe("age");
+  expect(classifyPlayerStatus("LOGIN_REQUIRED", "This video is private")).toBe("gone");
+  expect(classifyPlayerStatus("LOGIN_REQUIRED", "Sign in to confirm you're not a bot")).toBe("bot_check");
+});
 
 function clear(): void {
   db.delete(ruleTable).run();

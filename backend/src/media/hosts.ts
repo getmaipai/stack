@@ -33,6 +33,7 @@ export interface FetchFailure { code: FetchFailureCode; message: string; /** Cou
 /** Reads yt-dlp's stderr and says what kind of failure it was (FileTube's failures.js idea). Only a host pushing back counts toward quiet mode; a removed video or an unsupported link does not. */
 export function classifyFetchFailure(stderr: string): FetchFailure {
   const text = stderr.toLowerCase();
+  if (/sign in to confirm your age|confirm your age|private video|this video is private/.test(text)) return { code: "unavailable", pushback: false, message: "That video is age restricted or private and cannot be fetched here." };
   if (/http error 429|too many requests|rate[- ]limit/.test(text)) return { code: "rate_limited", pushback: true, message: "The site says too many requests were made. The Stack will rest from this site for a while." };
   if (/sign in to confirm|confirm you.{0,8}not a bot|login required|log in to|please sign in|requires? (a )?login|use --cookies|cookies? (are|is) required|this video is only available for registered users/.test(text)) return { code: "login_wall", pushback: true, message: "The site wants a sign in before it will serve this. Add the owner's cookies in Home's media settings, or try again later." };
   if (/unsupported url|no suitable extractor/.test(text)) return { code: "unsupported", pushback: false, message: "The Stack does not know how to fetch from that link. Check that it is the page of one video or a channel." };
