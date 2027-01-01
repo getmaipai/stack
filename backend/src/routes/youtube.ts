@@ -80,9 +80,9 @@ async function serveIndexed(track: Track, init: RequestInit, signal: AbortSignal
   const m = /^bytes=(\d+)-(\d+)$/.exec(new Headers(init.headers).get('range') || ''); if (!m) return new Response(null, { status: 416 });
   const start=Number(m[1]), end=Math.min(Number(m[2]), track.source.length - 1); if (start >= track.source.length || end < start) return new Response(null, { status: 416, headers: { 'Content-Range': `bytes */${track.source.length}` } }); return new Response(track.source.open(start,end,signal), { status: 206, headers: { 'Content-Range': `bytes ${start}-${end}/${track.source.length}` } });
 }
-const hlsMediaRoute = createRoute({ method: 'get', path: '/sessions/{session}/hls/{track}.m3u8', tags: ['YouTube'], summary: 'Get a relayed HLS media playlist', request: { params: z.object({ session: z.string(), track: z.string() }) }, responses: { 200: { description: 'HLS media playlist' }, 404: { content: { 'application/json': { schema: ErrorSchema } }, description: 'Session, track, or supported playlist not found' } } });
+const hlsMediaRoute = createRoute({ method: 'get', path: '/sessions/{session}/hls/{file}', tags: ['YouTube'], summary: 'Get a relayed HLS media playlist', request: { params: z.object({ session: z.string(), file: z.string().openapi({ description: '`{track}.m3u8`' }) }) }, responses: { 200: { description: 'HLS media playlist' }, 404: { content: { 'application/json': { schema: ErrorSchema } }, description: 'Session, track, or supported playlist not found' } } });
 youtubeRoutes.openapi(hlsMediaRoute, async (c) => {
-  const s=getSession(c.req.param('session') ?? ''), id=c.req.param('track') ?? '', t=s?.tracks.get(id); if (!s || !t) return c.json({error:'That HLS track is unavailable. Create a new session.',code:'not_found'},404);
+  const s=getSession(c.req.param('session') ?? ''), id=(c.req.param('file') ?? '').replace(/\.m3u8$/, ''), t=s?.tracks.get(id); if (!s || !t) return c.json({error:'That HLS track is unavailable. Create a new session.',code:'not_found'},404);
   if (!t.hls) {
     const kind = t.info.codecs.includes('avc1') ? 'video' : t.info.codecs.includes('mp4a') ? 'audio' : null;
     if (!kind) return c.json({error:'This track has no supported HLS playlist.',code:'no_hls'},404);

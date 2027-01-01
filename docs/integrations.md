@@ -334,7 +334,7 @@ Every request to YouTube, its sign-in and token hosts and the three skip service
 
 ## YouTube relay (YT-RELAY-01)
 
-All paths below are under `/stack/v1/youtube`. Requests pass through Home's token guard. Session and track ids are opaque. No reply includes an upstream host or signed address.
+All paths below are under `/stack/v1/youtube`. `POST` needs Home's token; the `GET` routes are open on loopback and the unguessable session id is what grants them. Session and track ids are opaque. No reply includes an upstream host or signed address.
 
 `POST /sessions` JSON request: `{ video: string, audience: "adult" | "child", egress?: string }`. `video` is an 11 character id. A 201 reply is `{ session, expires_at, duration?, live: false, tracks }`. Each track has `{ id, kind: "video" | "audio" | "muxed", mime, codecs, width?, height?, fps?, bitrate?, bytes, language?, default? }`. A live item is 422 `{ error, code: "live" }`. Reader errors are 422 with codes `age`, `geo`, `gone`, `live`, `refused`, `sign_in`, or 503 with code `transient`; other failures return 503 with their code. Resolve uses one player request. The expiry is the earliest positive upstream `expire` plus one hour, capped at six hours; if no positive expiry is present, it is six hours. At most 64 sessions are retained.
 

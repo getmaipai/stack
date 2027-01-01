@@ -37,7 +37,6 @@ export function rangeSource(info: YouTubeStreamInfo, options: RangeOptions = {})
     let hops = 0;
     let reader: any;
     let requestAbort: AbortController | undefined;
-    let timedOut = false;
     let refreshedAddress: string | undefined;
     const clearRequest = async () => {
       if (reader) await reader.cancel().catch(() => undefined);
@@ -62,8 +61,7 @@ export function rangeSource(info: YouTubeStreamInfo, options: RangeOptions = {})
               requestAbort = new AbortController();
               const relayAbort = () => requestAbort?.abort();
               combined.addEventListener('abort', relayAbort, { once: true });
-              timedOut = false;
-              const timeout = setTimeout(() => { timedOut = true; requestAbort?.abort(); }, options.connectTimeoutMs ?? 20000);
+              const timeout = setTimeout(() => { requestAbort?.abort(); }, options.connectTimeoutMs ?? 20000);
               let response: Response;
               try {
                 response = await (options.send ?? egressFetch)('youtube', address, {
@@ -79,7 +77,7 @@ export function rangeSource(info: YouTubeStreamInfo, options: RangeOptions = {})
                 requestAbort = undefined;
                 if (combined.aborted) throw new DOMException('Aborted', 'AbortError');
                 if (isEgressError(e)) throw e;
-                if (timedOut || await retryNoBytes(controller)) return;
+                if (await retryNoBytes(controller)) return;
                 continue;
               }
               clearTimeout(timeout);
