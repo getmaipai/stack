@@ -21,9 +21,28 @@ export function readStatus(dir: string): Record<string, unknown> {
   return { installProgress: true, state: "running", step: "", percent: 2, message: "Getting ready." };
 }
 
+/** The words both update screens use: this page, and the app's update card (frontend/src/shell/UpdateOverlay.tsx). */
+export const COPY = {
+  updating: "Updating",
+  failed: "The update did not finish",
+  reloads: "This window reloads by itself when the update is ready.",
+};
+
+// The product's mark, if this folder has one (mark-light.png and mark-dark.png, resized from brand/). Read at start, because
+// the update replaces the tree while the page is being served.
+function markImg(tone: "light" | "dark"): string {
+  try {
+    const png = readFileSync(join(import.meta.dir, `mark-${tone}.png`)).toString("base64");
+    return `<img class="mark ${tone}-only" alt="" src="data:image/png;base64,${png}">`;
+  } catch {
+    return "";
+  }
+}
+const MARK = markImg("light") + markImg("dark");
+
 export function pageHtml(title: string): string {
   const safe = title.replace(/[<>&"]/g, "");
-  return PAGE.replaceAll("__TITLE__", safe);
+  return PAGE.replaceAll("__TITLE__", safe).replace("__MARK__", MARK);
 }
 
 export function handle(req: Request, dir: string, title: string): Response {
@@ -80,30 +99,36 @@ const PAGE = `<!doctype html>
 :root.dark{--background:oklch(0.15 0.004 285);--foreground:oklch(0.96 0.004 285);--card:oklch(0.2 0.004 285);--border:oklch(1 0.004 285 / 0.12);--muted:oklch(0.24 0.004 285);--muted-foreground:oklch(0.74 0.004 285);--primary:rgb(237,237,237);--primary-foreground:oklch(0.15 0 0);--status-ok:rgb(66,215,120);--status-error:#ff4b62;color-scheme:dark}
 *{box-sizing:border-box}
 body{margin:0;min-height:100vh;display:grid;place-items:center;padding:16px;background:var(--background);color:var(--foreground);font:16px/1.5 "Inter Variable",Inter,ui-sans-serif,system-ui,sans-serif}
-main{width:100%;max-width:30rem;background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:28px 24px}
-.eyebrow{font-size:.6875rem;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:var(--muted-foreground)}
-h1{font-size:1.5rem;line-height:1.2;font-weight:500;letter-spacing:-.03em;margin:.5rem 0 .25rem}
-p{margin:.25rem 0;color:var(--muted-foreground)}
-.bar{height:10px;border-radius:99px;background:var(--muted);overflow:hidden;margin:22px 0 6px}
+main{width:100%;max-width:28rem;background:var(--card);border-radius:var(--radius);padding:24px;display:flex;flex-direction:column;gap:24px}
+header{display:flex;flex-direction:column;align-items:center;gap:12px;text-align:center}
+.mark{width:56px;height:56px}
+:root.light .dark-only,:root.dark .light-only{display:none}
+h1{margin:0;font-size:1.25rem;line-height:1.3;font-weight:500;white-space:nowrap}
+p{margin:0}
+.meta{display:flex;justify-content:space-between;align-items:baseline;gap:16px;margin-bottom:8px}
+#pct{color:var(--muted-foreground);font-variant-numeric:tabular-nums}
+.bar{height:4px;border-radius:99px;background:var(--muted);overflow:hidden}
 .bar i{display:block;height:100%;width:2%;background:var(--primary);border-radius:99px;transition:width .8s ease}
-.meta{display:flex;justify-content:space-between;font-size:.8125rem;color:var(--muted-foreground)}
-ol{list-style:none;margin:20px 0 0;padding:0;display:grid;gap:10px}
+ol{list-style:none;margin:0;padding:0;display:grid;gap:8px;font-size:.875rem}
+ol:empty{display:none}
 li{display:flex;gap:10px;align-items:center;color:var(--muted-foreground)}
-li b{width:18px;height:18px;border-radius:50%;border:2px solid var(--border);flex:none;display:grid;place-items:center;font-size:11px;color:#fff;line-height:1}
-li.done{color:var(--foreground)} li.done b{background:var(--status-ok);border-color:var(--status-ok)}
-li.now{color:var(--foreground);font-weight:600} li.now b{border-color:var(--primary);border-top-color:transparent;animation:spin 1s linear infinite}
+li b{width:12px;height:12px;margin:0 2px;border-radius:50%;border:1px solid var(--border);flex:none;display:grid;place-items:center;line-height:1}
+li.done b{border:0;color:var(--status-ok);font-size:13px}
+li.now{color:var(--foreground);font-weight:600} li.now b{border:2px solid var(--primary);border-top-color:transparent;animation:spin 1s linear infinite}
+#foot{text-align:center;font-size:.8125rem;color:var(--muted-foreground)}
+#foot:empty{display:none}
 .fail h1{color:var(--status-error)} .fail .bar i{background:var(--status-error)}
 @keyframes spin{to{transform:rotate(360deg)}}
 @media (prefers-reduced-motion:reduce){li.now b{animation:none}.bar i{transition:none}}
 </style></head><body>
 <main id="m" aria-live="polite">
-<div class="eyebrow" id="eyebrow">Update in progress</div>
-<h1 id="h">Updating __TITLE__</h1>
-<p id="msg">Getting ready.</p>
-<div class="bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" id="pb"><i id="fill"></i></div>
-<div class="meta"><span id="pct">0%</span><span id="time"></span></div>
+<header>__MARK__<h1 id="h">${COPY.updating} __TITLE__</h1></header>
+<div>
+<div class="meta"><p id="msg">Getting ready.</p><span id="pct">0%</span></div>
+<div class="bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-labelledby="h" id="pb"><i id="fill"></i></div>
+</div>
 <ol id="steps"></ol>
-<p style="margin-top:20px;font-size:.875rem" id="foot">This page reloads by itself when the update is ready. Nothing to do.</p>
+<p id="foot">${COPY.reloads}</p>
 </main>
 <script>
 (function(){
@@ -121,11 +146,10 @@ li.now{color:var(--foreground);font-weight:600} li.now b{border-color:var(--prim
     if(s.state==="done")pct=100;
     shown=Math.max(shown,pct);if(s.state==="failed")shown=pct;
     $("fill").style.width=Math.max(2,shown)+"%";$("pct").textContent=Math.round(shown)+"%";$("pb").setAttribute("aria-valuenow",Math.round(shown));
-    if(s.title)$("h").textContent=s.state==="failed"?"The update did not finish":"Updating "+s.title;
+    if(s.title)$("h").textContent=s.state==="failed"?"${COPY.failed}":"${COPY.updating} "+s.title;
     $("msg").textContent=s.message||"";
-    var el=Math.floor((Date.now()-(Number(s.startedAt)||Date.now()))/1000);$("time").textContent=s.startedAt?(Math.floor(el/60)+":"+("0"+el%60).slice(-2)+" so far"):"";
     $("m").className=s.state==="failed"?"fail":"";
-    if(s.state==="failed"){$("eyebrow").textContent="Needs attention";$("foot").textContent=s.hint||"Run the installer again; it picks up where it stopped."}
+    $("foot").textContent=s.state==="failed"?(s.hint||"Run the installer again; it picks up where it stopped."):/reloads by itself/i.test(s.message||"")?"":"${COPY.reloads}";
     if(s.state==="done"){$("msg").textContent="Ready. Opening it now.";setTimeout(function(){location.reload()},900)}
   }
   function tick(){
