@@ -167,12 +167,12 @@ function isEgressError(value: unknown): boolean {
   return value instanceof EgressError || (value instanceof Error && value.name === 'EgressError');
 }
 
-export interface RelaySession { id: string; expiresAt: number; duration?: number; live?: boolean; tracks: Map<string, Track>; notBefore: number }
+export interface RelaySession { id: string; expiresAt: number; duration?: number; live?: boolean; video?: string; audience?: 'adult'|'child'; route?: string; tracks: Map<string, Track>; notBefore: number; transcripts?: Map<string, unknown>; transcriptPending?: Map<string, Promise<unknown>> }
 const sessions = new Map<string, RelaySession>();
 export function addSession(session: Omit<RelaySession, 'id'> & { id?: string }) {
   while (sessions.size >= 64) sessions.delete(sessions.keys().next().value!);
   const id = session.id ?? Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString('base64url');
-  const value = { ...session, id } as RelaySession; sessions.set(id, value); return value;
+  const value = { ...session, id, transcripts: new Map<string, unknown>(), transcriptPending: new Map<string, Promise<unknown>>() } as RelaySession; sessions.set(id, value); return value;
 }
 export function getSession(id: string) { const value = sessions.get(id); if (!value || value.expiresAt <= Date.now()) { sessions.delete(id); return undefined; } return value; }
 export function resetRelayForTests() { sessions.clear(); }

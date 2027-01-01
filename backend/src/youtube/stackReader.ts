@@ -44,5 +44,6 @@ export function createStackYouTubeReader(options: { egress?: string; background?
     playlist: (id: string, read?: Parameters<typeof reader.playlist>[1]) => guarded(() => fallback.wrap("playlist", reader.playlist, (args) => ({ input: args[0], read: args[1] }))(id, read)),
     comments: (id: string, read?: Parameters<typeof reader.comments>[1]) => guarded(() => reader.comments(id, read)),
     chapters: (id: string, read?: Parameters<typeof reader.chapters>[1]) => guarded(() => reader.chapters(id, read)),
+    heatmap: (id: string, read?: Parameters<typeof reader.heatmap>[1]) => guarded(() => reader.heatmap(id, read)),
   }, { route });
 }

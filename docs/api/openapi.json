@@ -30976,6 +30976,262 @@
         }
       }
     },
+    "/stack/v1/youtube/storyboard": {
+      "post": {
+        "tags": [
+          "YouTube"
+        ],
+        "summary": "Resolve storyboard sheets and replay heat",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "video": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9_-]{11}$"
+                  },
+                  "audience": {
+                    "type": "string",
+                    "enum": [
+                      "adult",
+                      "child"
+                    ]
+                  },
+                  "egress": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "video",
+                  "audience"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Storyboard level metadata and replay heat"
+          },
+          "422": {
+            "description": "Video read failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error",
+                    "code"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/stack/v1/youtube/storyboard/{id}/{level}/{sheet}": {
+      "get": {
+        "tags": [
+          "YouTube"
+        ],
+        "summary": "Fetch one storyboard sheet",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "nullable": true,
+              "minimum": 0
+            },
+            "required": false,
+            "name": "level",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "nullable": true,
+              "minimum": 0
+            },
+            "required": false,
+            "name": "sheet",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Storyboard image bytes"
+          },
+          "404": {
+            "description": "Sheet unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error",
+                    "code"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/stack/v1/youtube/sessions/{session}/transcript": {
+      "post": {
+        "tags": [
+          "YouTube"
+        ],
+        "summary": "Create or read a session transcript",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "session",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "language": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Transcript cues"
+          },
+          "404": {
+            "description": "Session missing",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error",
+                    "code"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/stack/v1/youtube/sessions/{session}/subtitles/{language}.m3u8": {
+      "get": {
+        "tags": [
+          "YouTube"
+        ],
+        "summary": "Get subtitle HLS playlist",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "session",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "language",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "One segment VOD subtitle playlist"
+          },
+          "404": {
+            "description": "Transcript has not been made"
+          }
+        }
+      }
+    },
+    "/stack/v1/youtube/sessions/{session}/subtitles/{language}.vtt": {
+      "get": {
+        "tags": [
+          "YouTube"
+        ],
+        "summary": "Get subtitle HLS segment",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "session",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "language",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "WEBVTT subtitle segment"
+          },
+          "404": {
+            "description": "Transcript has not been made"
+          }
+        }
+      }
+    },
     "/stack/v1/health": {
       "get": {
         "tags": [

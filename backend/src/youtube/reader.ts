@@ -73,7 +73,22 @@ export function createYouTubeReader(options: Options = {}) {
       return parsePage(data);
     },
     chapters: async (id: string, read: ReadOptions = {}) => parseChapters(await call('/next', { videoId: id }, read))
+    ,heatmap: async (id: string, read: ReadOptions = {}) => parseHeatmap(await call('/next', { videoId: id }, read))
   };
+}
+
+export function parseHeatmap(raw: unknown): Array<{ start_s: number; end_s: number; value: number }> {
+  const out: Array<{ start_s: number; end_s: number; value: number }> = [];
+  const visit = (v: any): void => {
+    if (!v || typeof v !== 'object') return;
+    if (Array.isArray(v)) { v.forEach(visit); return; }
+    const r = v.heatMarkerRenderer;
+    if (r) { const start = Number(r.timeRangeStartMillis), dur = Number(r.markerDurationMillis), value = Number(r.heatMarkerIntensityScoreNormalized); if ([start,dur,value].every(Number.isFinite)) out.push({ start_s:start/1000,end_s:(start+dur)/1000,value }); }
+    const entities = v.markersList?.markers ?? v.markersListRenderer?.markers ?? v.markersList;
+    if (Array.isArray(entities)) for (const item of entities) { const e = item?.markersListEntity ?? item; const start=Number(e?.startMillis),dur=Number(e?.durationMillis),value=Number(e?.intensityScoreNormalized); if ([start,dur,value].every(Number.isFinite)) out.push({start_s:start/1000,end_s:(start+dur)/1000,value}); }
+    Object.values(v).forEach(visit);
+  };
+  visit(raw); return out;
 }
 
 /** The limiter's refusals, our own host refusal and a cancel reach the caller unchanged. */

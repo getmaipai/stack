@@ -39,7 +39,7 @@ youtubeRoutes.openapi(create, async (c: any) => {
       tracks.set(id, { info: stream, source: rangeSource(stream, { ...rangeOptionsForTests, egress: resolved, notBefore, refresh: async () => (await reader.streams(body.video, { audience: body.audience })).streams.find((s) => s.itag === stream.itag && s.audioTrack?.id === stream.audioTrack?.id)! }) });
       return { id, kind: video && audio ? 'muxed' as const : video ? 'video' as const : 'audio' as const, mime: stream.mimeType, codecs: stream.codecs, ...(stream.width ? { width: stream.width } : {}), ...(stream.height ? { height: stream.height } : {}), ...(stream.fps ? { fps: stream.fps } : {}), ...(stream.bitrate ? { bitrate: stream.bitrate } : {}), bytes: stream.contentLength, ...(stream.language ? { language: stream.language } : {}), ...(stream.audioTrack?.audioIsDefault ? { default: true } : {}) };
     });
-    const session = addSession({ expiresAt, duration: parsed.duration, live: false, tracks, notBefore });
+    const session = addSession({ expiresAt, duration: parsed.duration, live: false, video: body.video, audience: body.audience, route: resolved, tracks, notBefore });
     return c.json({ session: session.id, expires_at: new Date(expiresAt).toISOString(), duration: parsed.duration, live: false, tracks: info }, 201);
   } catch (error) { return failure(c, error); }
 });
@@ -74,7 +74,8 @@ youtubeRoutes.openapi(hlsMasterRoute, async (c) => {
   indexedV.forEach(([id,h]) => { if (h) s.tracks.get(id)!.hls = h; }); indexedA.forEach(([id,h]) => { if (h) s.tracks.get(id)!.hls = h; });
   const vs = indexedV.filter((x): x is readonly [string, NonNullable<typeof x[1]>] => !!x[1]); const as = indexedA.filter((x): x is readonly [string, NonNullable<typeof x[1]>] => !!x[1]);
   if (!vs.length || !as.length) return c.json({ error: 'This video has no supported HLS video and audio pair.', code: 'no_hls' }, 404);
-  return c.text(hlsMasterPlaylist({ videos: vs.map(([id,track]) => ({ track, uri: `hls/${id}.m3u8` })), audio: as.map(([id,track],i) => ({ track, uri: `hls/${id}.m3u8`, name: s.tracks.get(id)!.info.audioTrack?.displayName || `Audio ${i+1}`, language: s.tracks.get(id)!.info.language, isDefault: s.tracks.get(id)!.info.audioTrack?.audioIsDefault })) }), 200, { 'Content-Type': 'application/vnd.apple.mpegurl' });
+  const captions = [...new Map([...((s.transcripts ?? new Map()).values() as Iterable<any>)].map((t: any) => [String(t.language).toLowerCase(), t])).values()].map((t: any) => ({ uri: `subtitles/${encodeURIComponent(t.language)}.m3u8`, name: t.language, language: t.language }));
+  return c.text(hlsMasterPlaylist({ videos: vs.map(([id,track]) => ({ track, uri: `hls/${id}.m3u8` })), audio: as.map(([id,track],i) => ({ track, uri: `hls/${id}.m3u8`, name: s.tracks.get(id)!.info.audioTrack?.displayName || `Audio ${i+1}`, language: s.tracks.get(id)!.info.language, isDefault: s.tracks.get(id)!.info.audioTrack?.audioIsDefault })), captions }), 200, { 'Content-Type': 'application/vnd.apple.mpegurl' });
 });
 async function serveIndexed(track: Track, init: RequestInit, signal: AbortSignal) {
   const m = /^bytes=(\d+)-(\d+)$/.exec(new Headers(init.headers).get('range') || ''); if (!m) return new Response(null, { status: 416 });

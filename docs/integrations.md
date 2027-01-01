@@ -342,7 +342,18 @@ All paths below are under `/stack/v1/youtube`. `POST` needs Home's token; the `G
 
 `GET /sessions/{session}/hls.m3u8` returns 200 and an HLS master playlist, or 404 `{ error, code: "not_found" | "no_hls" }`. `GET /sessions/{session}/hls/{track}.m3u8` returns 200 and a media playlist, or 404 with `not_found` or `no_hls`. Media playlist segment URIs are relative `../tracks/{track}` byte-range requests. When Home gives a playback device a short-lived signed address, Home must rewrite every relative playlist URI through that device address. Home owns age gates and must enforce them before creating a session and before sharing a signed address. Signed addresses must be short lived and scoped to the device.
 
-Gaps: there is no signature-cipher or SABR reader, no PO token, no subtitles or I-frame playlist in HLS, the preroll shape is unverified, and the reader has not been tested against the real service. Tests and fixtures use local-only addresses.
+
+### Storyboards and replay heat (YT-STORYBOARD-01)
+
+`POST /storyboard` takes `{ video, audience, egress? }` with the same Home-token write authentication as `/sessions`. It returns `{ id, duration?, levels, heat }`; each level has `width`, `height`, `count`, `columns`, `rows`, `interval_ms` and `sheets`. `id` is a random 32-byte opaque capability, expires after 30 minutes and is one of at most 64 retained IDs. `sheets` is the ceiling of count divided by the tile capacity. `heat` contains replay ranges `{ start_s, end_s, value }`; unavailable heat data is an empty list, while a block or limiter refusal is returned to the caller. `GET /storyboard/{id}/{level}/{sheet}` returns one image sheet, fetched on demand and cached under the Stack data directory by video, level and sheet (8 MiB per sheet, 256 MiB total by default, least-recently-used eviction). Image addresses are restricted to HTTPS YouTube, ytimg and googlevideo hosts.
+
+### Captions, transcripts and HLS subtitles (YT-TRANSCRIPT-01)
+
+`POST /sessions/{session}/transcript` takes `{ language?: BCP-47 }` and returns `{ language, source: "captions" | "auto_captions" | "translation" | "speech", translated_from?, cues }`. `language` always names the actual cue text. Caption selection prefers exact language, then the same primary language, with uploaded tracks before automatic tracks. With no requested language it chooses an uploaded track first, or the automatic original. When the requested language is unavailable, Stack translation is attempted; failed translation serves the original track under its own language. If there are no caption tracks, speech recognition reads the smallest mp4a audio track from the session (up to 250 MB and 3 hours); an unreported language is `und`, and translation can then apply. Caption text must be WEBVTT. Concurrent identical requests are coalesced and transcript results live only as long as the session. The master HLS playlist lists each transcript language once even when requested-language and source-language keys refer to the same transcript; either URL key serves the matching subtitle playlist and segment.
+
+`GET /sessions/{session}/subtitles/{language}.m3u8` and `.vtt` expose only a transcript already created on that session. The VOD playlist has one relative VTT segment. The master playlist lists generated transcript languages in the `subs` group.
+
+Gaps: there is no signature-cipher or SABR reader, no PO token, no yt-dlp caption fallback, no I-frame playlist in HLS, the preroll shape is unverified, and the reader has not been tested against the real service. Tests and fixtures use local-only addresses.
 
 ## The search service (STACK-DDGS-01)
 
