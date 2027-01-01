@@ -1,5 +1,7 @@
 # Changelog
 
+- YT-SYNC-01 (Stack half): add linked YouTube account list paging and confirmed subscribe, like and Watch Later changes through TVHTML5 InnerTube and the service wall.
+
 All notable changes to MaiPai Stack are recorded here. The format is
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project
 uses [Semantic Versioning](https://semver.org/). Inside Home the Stack
