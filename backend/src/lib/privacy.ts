@@ -25,6 +25,15 @@ export const PRIVACY_ROWS: PrivacyRow[] = [
     hosts: ["www.youtube.com", "gdata.youtube.com", "www.googleapis.com", "oauth.net"],
   },
   {
+    id: "youtube-account-lists",
+    what: "Reading and changing lists and reactions on a linked YouTube account",
+    when: "Only when a caller uses the YouTube account list or push routes",
+    carries: "The linked account access token, requested list or action, item identifiers and continuation token are sent to YouTube's TVHTML5 InnerTube API through the selected YouTube egress route. The Stack does not store tokens or log request or response bodies",
+    receiver: "YouTube, through the selected YouTube egress route",
+    setting: null,
+    hosts: ["www.youtube.com"],
+  },
+  {
     id: "notify-telegram",
     what: "A message to the admin's own Telegram bot chat",
     when: "Only after the admin adds and keeps on a Telegram notifier, and only for an event the admin left on",

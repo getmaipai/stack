@@ -340,6 +340,10 @@ Every request to YouTube, its sign-in and token hosts and the three skip service
 
 A `/@handle` or `/c/NAME` address is 404 `no_feed` and sends nothing, because finding its feed needs a second request: the caller reads it another way and keeps the `/channel/` address after that. A feed YouTube does not have is 422 `gone`. A failed or unreadable reply is 503 `transient`, and a limiter refusal keeps its own code (`service_stopped`, `service_cap`).
 
+## YouTube linked account lists and changes (YT-SYNC-01, Stack half)
+
+All paths below are under `/stack/v1/youtube` and use the linked account's access token from the TV device-code grant. `POST /account/list` takes `{ access_token, list: "subscriptions" | "watch_later" | "liked" | "playlists" | "playlist", playlist_id?, continuation?, background?, egress? }` and returns `{ items: [{ kind: "channel" | "video" | "playlist", id, title, channel_id?, channel_title?, duration_seconds?, set_video_id? }], continuation, complete }`. `complete` is true only for a recognized, fully parsed page with no continuation. An unrecognized or partial response is an error. `POST /account/push` takes `{ access_token, action: "subscribe" | "unsubscribe" | "like" | "unlike" | "watch_later_add" | "watch_later_remove", id, background?, egress? }` and returns `{ ok: true }` only after YouTube confirms the change. Token refusals return 401 `{ error, code: "expired" }`; YouTube requests use the TVHTML5 InnerTube client through the YouTube service wall, with the caller's `background` flag. The Stack does not store or log the access token.
+
 ## YouTube relay (YT-RELAY-01)
 
 All paths below are under `/stack/v1/youtube`. `POST` needs Home's token; the `GET` routes are open on loopback and the unguessable session id is what grants them. Session and track ids are opaque. No reply includes an upstream host or signed address.
