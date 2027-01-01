@@ -132,6 +132,7 @@ import { youtubeRoutes } from "@/routes/youtube";
 import { youtubeExtrasRoutes } from "@/routes/youtubeExtras";
 import { youtubeBrowseRoutes } from "@/routes/youtubeBrowse";
 import { youtubeAccountRoutes } from "@/routes/youtubeAccount";
+import { youtubeFeedRoutes } from "@/routes/youtubeFeed";
 
 /** The websocket handler Bun.serve needs beside `app.fetch` for the
  * speech session; index.ts passes it through. */
@@ -239,6 +240,7 @@ app.route("/stack/v1/youtube", youtubeRoutes);
 app.route("/stack/v1/youtube", youtubeExtrasRoutes);
 app.route("/stack/v1/youtube", youtubeBrowseRoutes);
 app.route("/stack/v1/youtube", youtubeAccountRoutes);
+app.route("/stack/v1/youtube", youtubeFeedRoutes);
 app.route("/stack/v1/health", healthRoutes);
 app.route("/stack/v1/status", statusRoutes);
 app.route("/stack/v1/activity", activityRoutes);

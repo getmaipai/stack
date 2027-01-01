@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<feed xmlns:yt="http://www.youtube.com/xml/schemas/2015" xmlns:media="http://search.yahoo.com/mrss/" xmlns="http://www.w3.org/2005/Atom">
+ <id>yt:channel:aaaaaaaaaaaaaaaaaaaaaa</id>
+ <yt:channelId>aaaaaaaaaaaaaaaaaaaaaa</yt:channelId>
+ <title>Sage &amp; Nova&#39;s Workshop</title>
+ <published>2020-01-01T00:00:00+00:00</published>
+ <entry>
+  <yt:videoId>00000000001</yt:videoId>
+  <yt:channelId>UCaaaaaaaaaaaaaaaaaaaaaa</yt:channelId>
+  <title>A &lt;b&gt; tag &amp;amp; a &#x263A;</title>
+  <published>2026-12-30T10:00:00+00:00</published>
+  <media:group><media:title>not this one</media:title></media:group>
+ </entry>
+ <entry>
+  <yt:videoId>00000000002</yt:videoId>
+  <title>1.50</title>
+  <published>soon</published>
+ </entry>
+ <entry><title>no id</title></entry>
+</feed>

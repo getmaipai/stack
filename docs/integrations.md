@@ -332,6 +332,14 @@ Every request to YouTube, its sign-in and token hosts and the three skip service
 - Limit: inside an encrypted tunnel the relay counts one per connection, not one per request, and reads no reply. Blocks there come from the program's error text.
 - An unreadable state file stops everything covered for the block; an unwritable one refuses the request.
 
+## YouTube upload feed (YT-FEED-01)
+
+`POST /stack/v1/youtube/feed` takes `{ channel, background?, egress? }` with Home's token and answers `{ channel_id, channel_title, items: [{ id, title, published }] }`, newest first as the public feed lists them (about 15). `published` is an ISO time or null. Text is decoded once.
+
+`channel` is a `/channel/UC...`, `/user/NAME` or `/playlist?list=...` address, or a bare channel or playlist id. It costs one request to YouTube, through the limiter. Send `background: true` for a scheduled check, so it takes the background slot and cap; left out, it counts as a person's request.
+
+A `/@handle` or `/c/NAME` address is 404 `no_feed` and sends nothing, because finding its feed needs a second request: the caller reads it another way and keeps the `/channel/` address after that. A feed YouTube does not have is 422 `gone`. A failed or unreadable reply is 503 `transient`, and a limiter refusal keeps its own code (`service_stopped`, `service_cap`).
+
 ## YouTube relay (YT-RELAY-01)
 
 All paths below are under `/stack/v1/youtube`. `POST` needs Home's token; the `GET` routes are open on loopback and the unguessable session id is what grants them. Session and track ids are opaque. No reply includes an upstream host or signed address.

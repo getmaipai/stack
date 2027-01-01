@@ -30,6 +30,7 @@
     "@maipai/spec": "file:../../commons-tags/spec-spec-v0.1.652/spec",
     "@scalar/hono-api-reference": "^0.12.0",
     "drizzle-orm": "^0.45.2",
+    "fast-xml-parser": "^5.12.2",
     "hono": "^4.10.7",
     "onnxruntime-web": "1.29.0",
     "playwright-core": "1.65.1",
