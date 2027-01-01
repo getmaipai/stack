@@ -1,5 +1,7 @@
 import net from "node:net";
-import { classifyHost, COVERED_HOSTS, addFixtureHost } from "../src/egress/serviceWall/hosts";
+import { mock } from "bun:test";
+import { lookup as dnsLookup } from "node:dns/promises";
+import { classifyHost, COVERED_HOSTS, GOOGLE_SIGN_IN } from "../src/egress/serviceWall/hosts";
 
 export class LiveServiceRequestError extends Error {
   override readonly name = "LiveServiceRequestError";
@@ -8,17 +10,26 @@ export class LiveServiceRequestError extends Error {
 let originalFetchCalls = 0;
 export function liveGuardOriginalFetchCalls(): number { return originalFetchCalls; }
 
+export function guardedLookup<T extends (...args: any[]) => any>(underlying: T): T {
+  return ((hostname: any, ...args: any[]) => {
+    const host = typeof hostname === "string" ? hostname : String(hostname);
+    if (covered(`https://${host}`)) throw new LiveServiceRequestError(host);
+    return underlying(hostname, ...args);
+  }) as T;
+}
+
 function covered(value: unknown): string | null {
   let url: URL;
   try { url = value instanceof URL ? value : value instanceof Request ? new URL(value.url) : new URL(String(value)); } catch { return null; }
   if (!["http:", "https:"].includes(url.protocol)) return null;
   const host = url.hostname.toLowerCase();
   if (host.endsWith(".invalid")) return null;
-  if (classifyHost(host) || COVERED_HOSTS.some((base) => host === base || host.endsWith(`.${base}`)) || ["accounts.google.com", "oauth2.googleapis.com", "jnn-pa.googleapis.com"].some((base) => host === base || host.endsWith(`.${base}`)) || host.includes("invidious") || host.includes("piped")) return host;
+  if (classifyHost(host) || COVERED_HOSTS.some((base) => host === base || host.endsWith(`.${base}`)) || GOOGLE_SIGN_IN.some((base) => host === base || host.endsWith(`.${base}`)) || host.includes("invidious") || host.includes("piped")) return host;
   return null;
 }
 
 export function installLiveGuard(): void {
+  mock.module("node:dns/promises", () => ({ lookup: guardedLookup(dnsLookup as any) }));
   const originalFetch = globalThis.fetch;
   globalThis.fetch = ((input: any, init?: RequestInit) => {
     const host = covered(input); if (host) throw new LiveServiceRequestError(host);
@@ -27,12 +38,12 @@ export function installLiveGuard(): void {
   }) as typeof fetch;
   const patchNet = (key: "connect" | "createConnection") => {
     const original = (net as any)[key];
-    (net as any)[key] = function (...args: any[]) { const first = args[0]; const host = typeof first === "string" ? null : first?.host; if (host && (classifyHost(host) || /invidious|piped/i.test(host))) throw new LiveServiceRequestError(host); return original.apply(this, args); };
+    (net as any)[key] = function (...args: any[]) { const first = args[0]; const host = typeof first === "string" ? (typeof args[1] === "string" ? args[1] : null) : first?.host; if (host && !host.endsWith(".invalid") && (classifyHost(host) || COVERED_HOSTS.some((base) => host === base || host.endsWith(`.${base}`)) || GOOGLE_SIGN_IN.some((base) => host === base || host.endsWith(`.${base}`)) || /invidious|piped/i.test(host))) throw new LiveServiceRequestError(host); return original.apply(this, args); };
   };
   patchNet("connect"); patchNet("createConnection");
   const bunAny = Bun as any;
   const originalConnect = bunAny.connect;
-  if (originalConnect) bunAny.connect = (options: any) => { const host = options?.hostname ?? options?.host; if (host && (classifyHost(host) || /invidious|piped/i.test(host))) throw new LiveServiceRequestError(host); return originalConnect(options); };
+  if (originalConnect) bunAny.connect = (options: any) => { const host = options?.hostname ?? options?.host; if (host && !host.endsWith(".invalid") && (classifyHost(host) || COVERED_HOSTS.some((base) => host === base || host.endsWith(`.${base}`)) || GOOGLE_SIGN_IN.some((base) => host === base || host.endsWith(`.${base}`)) || /invidious|piped/i.test(host))) throw new LiveServiceRequestError(host); return originalConnect(options); };
   for (const key of ["spawn", "spawnSync"] as const) {
     const original = bunAny[key];
     if (!original) continue;
@@ -42,7 +53,6 @@ export function installLiveGuard(): void {
       return original(argv, ...rest);
     };
   }
-  void addFixtureHost;
 }
 
 function coveredArg(value: unknown): string | null { if (typeof value !== "string") return null; const match = /https?:\/\/[^/\s"'`]+/i.exec(value); return match ? covered(match[0]) : null; }

@@ -358,8 +358,11 @@ async function runFetch(job: Job, signal: AbortSignal, progress: JobProgress): P
   const childBlock = reached.length > 0 ? classifyChildBlock(warningLines.join("\n")) : null;
   if (childBlock !== null) {
     for (const group of reached) serviceWall().reportBlock(group, exit, childBlock);
-    if (!input.output_dir) rmSync(outputDir, { recursive: true, force: true });
-    throw fail({ code: childBlock === "sign_in_wall" ? "login_wall" : "rate_limited", message: childBlock === "sign_in_wall" ? "The site asked for a sign in. Add the owner's cookies in Home's media settings, or try again later." : "The site asked the Stack to stop. Wait before trying this service again.", host, quiet: true, quiet_until: new Date(Date.now() + 24 * 60 * 60_000).toISOString(), detail: warningLines.slice(-6).join("\n").slice(-1200) });
+    if (items.length === 0) {
+      if (!input.output_dir) rmSync(outputDir, { recursive: true, force: true });
+      throw fail({ code: childBlock === "sign_in_wall" ? "login_wall" : "rate_limited", message: childBlock === "sign_in_wall" ? "The site asked for a sign in. Add the owner's cookies in Home's media settings, or try again later." : "The site asked the Stack to stop. Wait before trying this service again.", host, quiet: true, quiet_until: new Date(Date.now() + 24 * 60 * 60_000).toISOString(), detail: warningLines.slice(-6).join("\n").slice(-1200) });
+    }
+    warnings.push(`The site asked the Stack to stop: ${warningLines.slice(-1)[0] ?? childBlock}`);
   }
   // 101 is yt-dlp saying max_items was reached, which is how a subscription stops.
   const ok = result.code === 0 || result.code === 101;
@@ -367,7 +370,7 @@ async function runFetch(job: Job, signal: AbortSignal, progress: JobProgress): P
     const failure = classifyFetchFailure(result.stderr);
     const reached = touched(covered, relayToken);
     const refusal = relayToken?.refusal() ?? null;
-    for (const group of reached) reportFetchFailure(group, exit, warningLines.join("\n"), failure, refusal !== null, isLocalFetchError(result.stderr));
+    for (const group of reached) if (childBlock === null) reportFetchFailure(group, exit, warningLines.join("\n"), failure, refusal !== null, isLocalFetchError(result.stderr));
     const state = reached.length > 0 ? { quiet: false, quietUntil: null } : mediaDeps.limiter.record(host, failure.pushback ? "pushback" : "other");
     if (items.length === 0) {
       if (!input.output_dir) rmSync(outputDir, { recursive: true, force: true });

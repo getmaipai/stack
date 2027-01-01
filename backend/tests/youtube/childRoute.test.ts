@@ -9,6 +9,7 @@ import { egressRoutes, egressRules } from "@/db/schema";
 import { createRoute, putRule, __resetEgressForTests } from "@/egress/store";
 import { relayStats, startRelay, __resetRelayForTests } from "@/egress/relay";
 import { addFixtureHost, resetFixtureHosts } from "@/egress/serviceWall/hosts";
+import { parseFetchedItem } from "@/media/commands";
 import { resetServiceWallForTests } from "@/egress/serviceWall/wall";
 import { serviceWall } from "@/egress/serviceWall/wall";
 import { dataDir } from "@/lib/paths";
@@ -23,6 +24,8 @@ let proxy: ReturnType<typeof Bun.serve>;
 let seen: Array<{ args: string[]; env: Record<string, string> }> = [];
 let stopRelay: (() => Promise<void>) | null = null;
 let response: Partial<RunResult> = {};
+let printedItem = false;
+let lastReply: { status: number; body: string } | null = null;
 const toolbox: MediaToolbox = { installed: () => true, path: async (tool) => `/fake/bin/${tool}` };
 
 beforeEach(async () => {
@@ -36,13 +39,17 @@ beforeEach(async () => {
   putRule({ match: { kind: "host", pattern: host }, route: "second", strict: false });
   seen = [];
   response = {};
+  printedItem = false; lastReply = null;
   const run: Runner = async (args, options) => {
     const env = options?.env ?? {};
     seen.push({ args, env });
     const proxyUrl = args[args.indexOf("--proxy") + 1]!;
-    if (new URL(proxyUrl).username === "dead") return { code: 1, stdout: "", stderr: "ERROR: The route proxy did not answer", aborted: false };
-    try { const reply = await fetch(`http://${host}/video`, { proxy: proxyUrl }); await reply.text(); return { code: 0, stdout: "", stderr: "", aborted: false, ...response }; }
-    catch (error) { return { code: 1, stdout: "", stderr: `ERROR: ${String(error)}`, aborted: false, ...response }; }
+    try {
+      const reply = await fetch(`http://${host}/video`, { proxy: proxyUrl }); const body = await reply.text(); lastReply = { status: reply.status, body };
+      const stdout = printedItem ? 'MPJSON {"id":"clip","title":"Clip","filepath":"/tmp/clip.mp4"}' : "";
+      if (stdout) options?.onStdoutLine?.(stdout);
+      return { code: reply.ok ? 0 : 1, stdout, stderr: reply.ok ? "" : `ERROR: HTTP ${reply.status} ${body}`, aborted: false, ...response };
+    } catch (error) { return { code: 1, stdout: "", stderr: `ERROR: ${String(error)}`, aborted: false, ...response }; }
   };
   setMediaDepsForTests({ toolbox, run, sleep: async () => {} });
   registerMediaJobs();
@@ -84,7 +91,22 @@ test("a dead selected route fails through the relay without a direct child reque
   expect(seen).toHaveLength(1);
   expect(seen[0]!.args[seen[0]!.args.indexOf("--proxy") + 1]).toContain("@127.0.0.1:");
   expect(seen[0]!.env.NO_PROXY).toBe("");
+  expect(lastReply?.status).toBe(503);
+  expect(lastReply?.body).toContain("route");
   expect(relayStats().byRoute.direct?.requests ?? 0).toBe(0);
+});
+
+test("a child block after a downloaded item returns the item and warning without success credit", async () => {
+  printedItem = true;
+  response = { code: 0, stderr: "WARNING: Sign in to confirm you're not a bot" };
+  const job = await run({ url: `https://${host}/video`, person_initiated: true, egress: "first" });
+  expect(job.state).toBe("done");
+  expect(job.result.items).toHaveLength(1);
+  expect(parseFetchedItem('MPJSON {"id":"clip","title":"Clip","filepath":"/tmp/clip.mp4"}')?.id).toBe("clip");
+  expect(job.result.warnings.some((warning: string) => warning.includes("asked the Stack to stop"))).toBe(true);
+  expect(serviceWall().stoppedUntil("youtube", "direct")).toBeNull();
+  const { getRoute } = await import("@/egress/store");
+  expect(serviceWall().stoppedUntil("youtube", getRoute("first").id)).not.toBeNull();
 });
 
 test("covered block warnings stop on exit 0 and local postprocessing errors add no strike", async () => {

@@ -1,7 +1,8 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join } from "node:path";
+import { COVERED_HOSTS, GOOGLE_SIGN_IN } from "../backend/src/egress/serviceWall/hosts";
 
-const hosts = ["youtube.com", "youtu.be", "youtube-nocookie.com", "youtube.googleapis.com", "youtubei.googleapis.com", "googlevideo.com", "ytimg.com", "ggpht.com", "yt3.googleusercontent.com", "sponsor.ajay.app", "dearrow.ajay.app", "dearrow-thumb.ajay.app", "returnyoutubedislikeapi.com", "accounts.google.com", "oauth2.googleapis.com", "jnn-pa.googleapis.com"];
+const hosts = [...COVERED_HOSTS, ...GOOGLE_SIGN_IN];
 const call = /(?:(?<![\w])fetch\s*\(|(?<![\w])egressFetch\s*\(|\bcurl\b|\bwget\b|Bun\.connect\s*\(|\.goto\s*\()/i;
 const childCall = /(?:Bun\.)?spawn(?:Sync)?\s*\([^\n]*\byt-dlp\b|(?:^|\s)yt-dlp\s/;
 export function findLiveCalls(file: string, text: string): Array<{ file: string; line: number; text: string }> {

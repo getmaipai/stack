@@ -7,7 +7,7 @@ export type RequestKind = "api" | "image" | "stream";
 export interface HostMatch { group: ServiceGroup; kind: RequestKind }
 
 /** Google hosts that sign-in and token minting need. A person signing in to Google in the Stack browser is not a YouTube request. */
-const GOOGLE_SIGN_IN = ["accounts.google.com", "oauth2.googleapis.com", "jnn-pa.googleapis.com"];
+export const GOOGLE_SIGN_IN = ["accounts.google.com", "oauth2.googleapis.com", "jnn-pa.googleapis.com"];
 
 const HOSTS: Array<[string, ServiceGroup, RequestKind]> = [
   ...["youtube.com", "youtu.be", "youtube-nocookie.com", "youtube.googleapis.com", "youtubei.googleapis.com", ...GOOGLE_SIGN_IN].map((h): [string, ServiceGroup, RequestKind] => [h, "youtube", "api"]),
