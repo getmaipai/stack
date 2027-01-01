@@ -1,6 +1,6 @@
 import net from "node:net";
 import { mock } from "bun:test";
-import { lookup as dnsLookup } from "node:dns/promises";
+import * as dns from "node:dns/promises";
 import { classifyHost, COVERED_HOSTS, GOOGLE_SIGN_IN } from "../src/egress/serviceWall/hosts";
 
 export class LiveServiceRequestError extends Error {
@@ -29,7 +29,9 @@ function covered(value: unknown): string | null {
 }
 
 export function installLiveGuard(): void {
-  mock.module("node:dns/promises", () => ({ lookup: guardedLookup(dnsLookup as any) }));
+  // Copy first: the mock replaces the live namespace, so reading it inside the factory would recurse.
+  const real = { ...dns };
+  mock.module("node:dns/promises", () => ({ ...real, lookup: guardedLookup(real.lookup as any) }));
   const originalFetch = globalThis.fetch;
   globalThis.fetch = ((input: any, init?: RequestInit) => {
     const host = covered(input); if (host) throw new LiveServiceRequestError(host);
