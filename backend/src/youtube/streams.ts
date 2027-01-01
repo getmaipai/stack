@@ -1,0 +1,43 @@
+import { YouTubeReadError } from './errors.js';
+import { parseVideo } from './parsers.js';
+
+export interface YouTubeStreamInfo {
+  itag: number; mimeType: string; codecs: string; width?: number; height?: number; fps?: number;
+  bitrate?: number; contentLength: number; url: string;
+  audioTrack?: { id?: string; displayName?: string; audioIsDefault?: boolean }; isDrc?: boolean;
+  language?: string;
+}
+
+export function parseStreams(raw: unknown): { streams: YouTubeStreamInfo[]; prerollMs: number } {
+  parseVideo(raw);
+  const root = raw as Record<string, any>;
+  const data = root.streamingData || {};
+  const streams: YouTubeStreamInfo[] = [];
+  for (const f of [...(Array.isArray(data.adaptiveFormats) ? data.adaptiveFormats : []), ...(Array.isArray(data.formats) ? data.formats : [])]) {
+    if (typeof f?.url !== 'string' || !f.url || !/^\d+$/.test(String(f.contentLength ?? ''))) continue;
+    const mimeType = typeof f.mimeType === 'string' ? f.mimeType : '';
+    const codecs = mimeType.match(/codecs="([^"]+)"/)?.[1] || '';
+    streams.push({ itag: Number(f.itag), mimeType: mimeType.split(';')[0] || '', codecs,
+      ...(Number.isFinite(Number(f.width)) ? { width: Number(f.width) } : {}), ...(Number.isFinite(Number(f.height)) ? { height: Number(f.height) } : {}),
+      ...(Number.isFinite(Number(f.fps)) ? { fps: Number(f.fps) } : {}), ...(Number.isFinite(Number(f.bitrate)) ? { bitrate: Number(f.bitrate) } : {}),
+      contentLength: Number(f.contentLength), url: f.url,
+      ...(f.audioTrack ? { audioTrack: { ...(typeof f.audioTrack.id === 'string' ? { id: f.audioTrack.id } : {}), ...(typeof f.audioTrack.displayName === 'string' ? { displayName: f.audioTrack.displayName } : {}), ...(typeof f.audioTrack.audioIsDefault === 'boolean' ? { audioIsDefault: f.audioTrack.audioIsDefault } : {}) }, ...(typeof f.audioTrack.id === 'string' ? { language: f.audioTrack.id } : {}) } : {}),
+      ...(typeof f.isDrc === 'boolean' ? { isDrc: f.isDrc } : {}) });
+  }
+  if (!streams.length) throw new YouTubeReadError('refused', 'This video has no plain address yet. The Stack cannot relay it.');
+  // This ad-slot shape is unverified against the service.
+  let prerollMs = 0;
+  const visit = (value: any) => {
+    if (!value || typeof value !== 'object') return;
+    if (Array.isArray(value)) { value.forEach(visit); return; }
+    const meta = value.adSlotRenderer?.adSlotMetadata;
+    if (meta?.triggerEvent === 'SLOT_TRIGGER_EVENT_BEFORE_CONTENT') {
+      const found: number[] = [];
+      const scan = (x: any) => { if (!x || typeof x !== 'object') return; if (Array.isArray(x)) { x.forEach(scan); return; } for (const [k,v] of Object.entries(x)) { if ((k === 'skipOffsetMilliseconds' || k === 'durationMilliseconds') && Number.isFinite(Number(v))) found.push(Number(v)); scan(v); } };
+      scan(meta); prerollMs = Math.max(prerollMs, ...found);
+    }
+    Object.values(value).forEach(visit);
+  };
+  visit(root.adSlots);
+  return { streams, prerollMs: Math.min(30000, Math.max(0, prerollMs)) };
+}

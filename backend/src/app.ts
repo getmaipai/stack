@@ -128,6 +128,7 @@ import { registerGenerators } from "@/generators";
 import { SESSION_PATH } from "@/speech/server";
 import { segmentsRoutes } from "@/routes/segments";
 import { watchesRoutes } from "@/routes/watches";
+import { youtubeRoutes } from "@/routes/youtube";
 
 /** The websocket handler Bun.serve needs beside `app.fetch` for the
  * speech session; index.ts passes it through. */
@@ -231,6 +232,7 @@ app.route("/stack/v1/jobs/make", jobsMakeRoutes);
 app.route("/stack/v1/jobs", jobsRoutes);
 app.route("/stack/v1/segments", segmentsRoutes);
 app.route("/stack/v1/watches", watchesRoutes);
+app.route("/stack/v1/youtube", youtubeRoutes);
 app.route("/stack/v1/health", healthRoutes);
 app.route("/stack/v1/status", statusRoutes);
 app.route("/stack/v1/activity", activityRoutes);

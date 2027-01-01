@@ -30665,6 +30665,150 @@
         }
       }
     },
+    "/stack/v1/youtube/sessions": {
+      "post": {
+        "tags": [
+          "YouTube"
+        ],
+        "summary": "Create a resumable YouTube relay session",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "video": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9_-]{11}$"
+                  },
+                  "audience": {
+                    "type": "string",
+                    "enum": [
+                      "adult",
+                      "child"
+                    ]
+                  },
+                  "egress": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "video",
+                  "audience"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Session created. Upstream addresses are private to the Stack.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "session": {
+                      "type": "string"
+                    },
+                    "expires_at": {
+                      "type": "string"
+                    },
+                    "duration": {
+                      "type": "number"
+                    },
+                    "live": {
+                      "type": "boolean"
+                    },
+                    "tracks": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "kind": {
+                            "type": "string",
+                            "enum": [
+                              "video",
+                              "audio",
+                              "muxed"
+                            ]
+                          },
+                          "mime": {
+                            "type": "string"
+                          },
+                          "codecs": {
+                            "type": "string"
+                          },
+                          "width": {
+                            "type": "number"
+                          },
+                          "height": {
+                            "type": "number"
+                          },
+                          "fps": {
+                            "type": "number"
+                          },
+                          "bitrate": {
+                            "type": "number"
+                          },
+                          "bytes": {
+                            "type": "number"
+                          },
+                          "language": {
+                            "type": "string"
+                          },
+                          "default": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "kind",
+                          "mime",
+                          "codecs",
+                          "bytes"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "session",
+                    "expires_at",
+                    "live",
+                    "tracks"
+                  ]
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The video cannot be relayed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error",
+                    "code"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/stack/v1/health": {
       "get": {
         "tags": [

@@ -1,0 +1,84 @@
+import { createRoute, z } from '@hono/zod-openapi';
+import { apiRouter } from '@maipai/core/src/openapi';
+import type { AppEnv } from '@/types';
+import { createStackYouTubeReader } from '@/youtube/stackReader';
+import { addSession, getSession, rangeSource, type Track } from '@/youtube/relay';
+import { indexTrack, hlsMasterPlaylist, hlsMediaPlaylist } from '@/youtube/hls';
+import { YouTubeReadError } from '@/youtube/errors';
+
+const ErrorSchema = z.object({ error: z.string(), code: z.string() });
+const create = createRoute({
+  method: 'post', path: '/sessions', tags: ['YouTube'], summary: 'Create a resumable YouTube relay session',
+  request: { body: { content: { 'application/json': { schema: z.object({ video: z.string().regex(/^[A-Za-z0-9_-]{11}$/), audience: z.enum(['adult', 'child']), egress: z.string().optional() }) } } } },
+  responses: {
+    201: { content: { 'application/json': { schema: z.object({ session: z.string(), expires_at: z.string(), duration: z.number().optional(), live: z.boolean(), tracks: z.array(z.object({ id: z.string(), kind: z.enum(['video','audio','muxed']), mime: z.string(), codecs: z.string(), width: z.number().optional(), height: z.number().optional(), fps: z.number().optional(), bitrate: z.number().optional(), bytes: z.number(), language: z.string().optional(), default: z.boolean().optional() })) }) } }, description: 'Session created. Upstream addresses are private to the Stack.' },
+    422: { content: { 'application/json': { schema: ErrorSchema } }, description: 'The video cannot be relayed.' },
+  },
+});
+export const youtubeRoutes = apiRouter<AppEnv>();
+
+youtubeRoutes.openapi(create, async (c: any) => {
+  const body = c.req.valid('json');
+  try {
+    const reader = createStackYouTubeReader({ egress: body.egress, background: false });
+    const [meta, resolved] = await Promise.all([reader.video(body.video, { audience: body.audience }), Promise.resolve(reader.route)]);
+    if (meta.live) return c.json({ error: 'Live video cannot be relayed. Choose a recorded video.', code: 'live' }, 422);
+    const parsed = await reader.streams(body.video, { audience: body.audience });
+    const expire = parsed.streams.map((s) => Number(new URL(s.url).searchParams.get('expire')) * 1000).filter(Number.isFinite);
+    const expiresAt = Math.min(Date.now() + 6 * 3600000, ...(expire.length ? expire.map((t) => t + 3600000) : [Date.now() + 6 * 3600000]));
+    const notBefore = Date.now() + parsed.prerollMs;
+    const tracks = new Map<string, Track>();
+    const info = parsed.streams.map((stream, i) => {
+      const id = String(stream.itag) + (i ? `-${i}` : ''); const audio = stream.mimeType.startsWith('audio/'); const video = stream.mimeType.startsWith('video/');
+      tracks.set(id, { info: stream, source: rangeSource(stream, { egress: resolved, notBefore, refresh: async () => (await reader.streams(body.video, { audience: body.audience })).streams.find((s) => s.itag === stream.itag && s.audioTrack?.id === stream.audioTrack?.id)! }) });
+      return { id, kind: video && audio ? 'muxed' as const : video ? 'video' as const : 'audio' as const, mime: stream.mimeType, codecs: stream.codecs, ...(stream.width ? { width: stream.width } : {}), ...(stream.height ? { height: stream.height } : {}), ...(stream.fps ? { fps: stream.fps } : {}), ...(stream.bitrate ? { bitrate: stream.bitrate } : {}), bytes: stream.contentLength, ...(stream.language ? { language: stream.language } : {}), ...(stream.audioTrack?.audioIsDefault ? { default: true } : {}) };
+    });
+    const session = addSession({ expiresAt, duration: meta.duration, live: false, tracks, notBefore });
+    return c.json({ session: session.id, expires_at: new Date(expiresAt).toISOString(), duration: meta.duration, live: false, tracks: info }, 201);
+  } catch (error) { return failure(c, error); }
+});
+
+function failure(c: any, error: unknown): Response {
+  if (error instanceof YouTubeReadError) return c.json({ error: error.message, code: error.kind }, error.kind === 'transient' ? 503 : 422);
+  const code = typeof (error as any)?.code === 'string' ? (error as any).code : 'youtube_relay_failed';
+  return c.json({ error: error instanceof Error ? error.message : 'The Stack could not start this relay. Try again.', code }, (error as any)?.status || 503);
+}
+function range(value: string | undefined, length: number) {
+  if (!value) return { start: 0, end: length - 1 };
+  const m = /^bytes=(\d*)-(\d*)$/.exec(value.trim()); if (!m) return null;
+  let start: number, end: number;
+  if (!m[1]) { const n = Number(m[2]); if (!n) return null; start = Math.max(0, length - n); end = length - 1; }
+  else { start = Number(m[1]); end = m[2] ? Number(m[2]) : length - 1; }
+  return start >= length || end < start ? null : { start, end: Math.min(end, length - 1) };
+}
+youtubeRoutes.get('/sessions/:session/tracks/:track', (c) => {
+  const session = getSession(c.req.param('session')); const track = session?.tracks.get(c.req.param('track')); if (!track) return c.json({ error: 'That relay session or track has expired. Create a new session.', code: 'not_found' }, 404);
+  const r = range(c.req.header('range'), track.source.length); if (!r) return c.body(null, 416, { 'Content-Range': `bytes */${track.source.length}`, 'Accept-Ranges': 'bytes' });
+  const partial = !!c.req.header('range'); return new Response(track.source.open(r.start, r.end, c.req.raw.signal), { status: partial ? 206 : 200, headers: { 'Content-Type': track.info.mimeType || 'application/octet-stream', 'Content-Length': String(r.end-r.start+1), 'Accept-Ranges': 'bytes', ...(partial ? { 'Content-Range': `bytes ${r.start}-${r.end}/${track.source.length}` } : {}) } });
+});
+youtubeRoutes.get('/sessions/:session/hls.m3u8', async (c) => {
+  const s = getSession(c.req.param('session')); if (!s) return c.json({ error: 'That relay session expired. Create a new one.', code: 'not_found' }, 404);
+  const videos = [...s.tracks.entries()].filter(([,t]) => t.info.codecs.includes('avc1') && (t.info.height ?? 0) <= 1080);
+  const audios = [...s.tracks.entries()].filter(([,t]) => t.info.codecs.includes('mp4a'));
+  if (!videos.length || !audios.length) return c.json({ error: 'This video has no supported HLS video and audio pair.', code: 'no_hls' }, 404);
+  const indexedV = await Promise.all(videos.map(async ([id,t]) => [id, t.hls ?? await indexTrack('local', 'video', { fetch: (_, init) => serveIndexed(t, init, c.req.raw.signal), fps: t.info.fps, bitrate: t.info.bitrate })] as const));
+  const indexedA = await Promise.all(audios.map(async ([id,t]) => [id, t.hls ?? await indexTrack('local', 'audio', { fetch: (_, init) => serveIndexed(t, init, c.req.raw.signal), bitrate: t.info.bitrate })] as const));
+  indexedV.forEach(([id,h]) => { if (h) s.tracks.get(id)!.hls = h; }); indexedA.forEach(([id,h]) => { if (h) s.tracks.get(id)!.hls = h; });
+  const vs = indexedV.filter((x): x is readonly [string, NonNullable<typeof x[1]>] => !!x[1]); const as = indexedA.filter((x): x is readonly [string, NonNullable<typeof x[1]>] => !!x[1]);
+  if (!vs.length || !as.length) return c.json({ error: 'This video has no supported HLS video and audio pair.', code: 'no_hls' }, 404);
+  return c.text(hlsMasterPlaylist({ videos: vs.map(([id,track]) => ({ track, uri: `hls/${id}.m3u8` })), audio: as.map(([id,track],i) => ({ track, uri: `hls/${id}.m3u8`, name: s.tracks.get(id)!.info.audioTrack?.displayName || `Audio ${i+1}`, language: s.tracks.get(id)!.info.language, isDefault: s.tracks.get(id)!.info.audioTrack?.audioIsDefault })) }), 200, { 'Content-Type': 'application/vnd.apple.mpegurl' });
+});
+async function serveIndexed(track: Track, init: RequestInit, signal: AbortSignal) {
+  const m = /^bytes=(\d+)-(\d+)$/.exec(new Headers(init.headers).get('range') || ''); if (!m) return new Response(null, { status: 416 });
+  const start=Number(m[1]), end=Number(m[2]); return new Response(track.source.open(start,end,signal), { status: 206, headers: { 'Content-Range': `bytes ${start}-${end}/${track.source.length}` } });
+}
+youtubeRoutes.get('/sessions/:session/hls/:track.m3u8', async (c) => {
+  const s=getSession(c.req.param('session') ?? ''), id=c.req.param('track') ?? '', t=s?.tracks.get(id); if (!s || !t) return c.json({error:'That HLS track is unavailable. Create a new session.',code:'not_found'},404);
+  if (!t.hls) {
+    const kind = t.info.codecs.includes('avc1') ? 'video' : t.info.codecs.includes('mp4a') ? 'audio' : null;
+    if (!kind) return c.json({error:'This track has no supported HLS playlist.',code:'no_hls'},404);
+    t.hls = (await indexTrack('local', kind, { fetch: (_, init) => serveIndexed(t, init, c.req.raw.signal), fps:t.info.fps, bitrate:t.info.bitrate })) ?? undefined;
+  }
+  if (!t.hls) return c.json({error:'This track has no supported HLS playlist.',code:'no_hls'},404);
+  return c.text(hlsMediaPlaylist(t.hls, `../tracks/${id}`),200,{'Content-Type':'application/vnd.apple.mpegurl'});
+});

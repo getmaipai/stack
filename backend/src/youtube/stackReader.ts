@@ -37,6 +37,7 @@ export function createStackYouTubeReader(options: { egress?: string; background?
   return Object.assign({
     search: (query: string, read?: Parameters<typeof reader.search>[1]) => guarded(() => reader.search(query, read)),
     video: (id: string, read?: Parameters<typeof reader.video>[1]) => guarded(() => reader.video(id, read)),
+    streams: (id: string, read?: Parameters<typeof reader.streams>[1]) => guarded(() => reader.streams(id, read)),
     channel: (id: string, read?: Parameters<typeof reader.channel>[1]) => guarded(() => reader.channel(id, read)),
     playlist: (id: string, read?: Parameters<typeof reader.playlist>[1]) => guarded(() => reader.playlist(id, read)),
     comments: (id: string, read?: Parameters<typeof reader.comments>[1]) => guarded(() => reader.comments(id, read)),

@@ -332,6 +332,16 @@ Every request to YouTube, its sign-in and token hosts and the three skip service
 - Limit: inside an encrypted tunnel the relay counts one per connection, not one per request, and reads no reply. Blocks there come from the program's error text.
 - An unreadable state file stops everything covered for the block; an unwritable one refuses the request.
 
+## YouTube relay (YT-RELAY-01)
+
+`POST /stack/v1/youtube/sessions` takes `{ video, audience, egress? }`. `video` is an 11 character YouTube id and `audience` is required (`adult` or `child`). It returns `{ session, expires_at, duration?, live, tracks }`; each track has an opaque local id, kind, MIME type, codecs, optional dimensions and frame rate, bitrate, byte length, language and default flag. A live video is refused. The reply never contains an upstream address.
+
+Read bytes from `GET /stack/v1/youtube/sessions/{session}/tracks/{track}`. Home may send one `Range: bytes=a-b`, `bytes=a-`, or `bytes=-n` header. The Stack returns 206 with `Content-Range`, `Content-Length`, `Accept-Ranges` and `Content-Type`; without a Range it returns 200 with the whole track. An unsatisfiable range is 416 and an unknown or expired session or track is 404. Byte reads resume through bounded upstream ranges. Sessions last until the earliest stream address expiry plus one hour, capped at six hours, and the Stack keeps at most 64 sessions. Keep and reuse the session id while resuming; create another session after expiry.
+
+For HLS, request `GET /stack/v1/youtube/sessions/{session}/hls.m3u8`, then the relative `hls/{track}.m3u8` playlists. Their segment URIs point to `../tracks/{track}` and use byte ranges. Home must rewrite HLS URIs when signing short lived addresses for playback devices. Home also owns age gates and must enforce them before creating a session or sharing a signed device address. `no_hls` means the Stack could not index a supported AVC video and AAC audio pair.
+
+Current gaps: there is no SABR or signature-cipher reader, no PO token, and the player response shapes have not been tested against the real service. Tests and fixtures use local-only addresses.
+
 ## The search service (STACK-DDGS-01)
 
 `GET /stack/v1/search` returns `{ ddgs: { state, url, phase, reason, restarts, library } }`. The Stack builds a managed Python 3.12

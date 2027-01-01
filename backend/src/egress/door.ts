@@ -35,6 +35,8 @@ export interface EgressFetchOptions {
   body?: string | null;
   signal?: AbortSignal;
   background?: boolean;
+  /** Return a redirect to the caller after the service wall has judged it. */
+  manualRedirect?: boolean;
 }
 
 type ChosenRoute = "direct" | EgressRoute;
@@ -210,6 +212,11 @@ export async function egressFetch(purpose: string, url: string, opts: EgressFetc
       ticket.release();
       await response.body?.cancel().catch(() => undefined);
       throw egressError("service_stopped", { message: "The service asked for a person, so the Stack has stopped asking it. Wait a day." });
+    }
+    if (location !== null && opts.manualRedirect) {
+      ticket?.release();
+      const reply = await withEgressHeader(response, routeName(route));
+      return reply;
     }
     if (location === null) {
       const bytesOut = Number(response.headers.get("content-length")) || 0;
