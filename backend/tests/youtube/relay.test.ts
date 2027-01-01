@@ -16,12 +16,21 @@ test('dropped local upstream response resumes at the next unread byte', async ()
   const send = (async (_purpose: string, _url: string, opts: any) => {
     const value = String(opts.headers.Range); ranges.push(value); const m = /bytes=(\d+)-(\d+)/.exec(value)!; const start = Number(m[1]);
     calls++;
-    const end = calls === 1 ? Math.min(Number(m[2]), start + 3) : Number(m[2]);
-    return new Response(bytes.slice(start, end + 1), { status: 206, headers: { 'Content-Range': `bytes ${start}-${end}/${bytes.length}` } });
+    const end = Number(m[2]);
+    let sent = false;
+    const body = calls === 1 ? new ReadableStream<Uint8Array>({ pull(controller) { if (!sent) { sent = true; controller.enqueue(bytes.slice(start, start + 4)); } else controller.error(new Error('fixture dropped connection')); } }) : new Response(bytes.slice(start, end + 1)).body!;
+    return new Response(body, { status: 206, headers: { 'Content-Range': `bytes ${start}-${end}/${bytes.length}` } });
   }) as any;
   const source = rangeSource(info(), { send, maxRangeBytes: 12, idleTimeoutMs: 100, allowUrl: (url) => url.hostname === 'video.fixture.invalid' });
   const result = new Uint8Array(await new Response(source.open(0, 11)).arrayBuffer());
   expect(new TextDecoder().decode(result)).toBe('hello world!'); expect(ranges).toEqual(['bytes=0-11', 'bytes=4-11']);
+});
+
+test('two empty attempts fail without a third request and end clamps to track length', async () => {
+  let calls = 0;
+  const source = rangeSource(info(), { allowUrl: () => true, send: (async () => { calls++; return new Response(null, { status: 206, headers: { 'Content-Range': 'bytes 0-11/12' } }); }) as any });
+  await expect(new Response(source.open(0, 100)).arrayBuffer()).rejects.toThrow('no bytes twice');
+  expect(calls).toBe(2);
 });
 
 test('sessions use opaque ids and expire', () => {

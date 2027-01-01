@@ -2,7 +2,7 @@ import { createRoute, z } from '@hono/zod-openapi';
 import { apiRouter } from '@maipai/core/src/openapi';
 import type { AppEnv } from '@/types';
 import { createStackYouTubeReader } from '@/youtube/stackReader';
-import { addSession, getSession, rangeSource, type Track } from '@/youtube/relay';
+import { addSession, getSession, rangeSource, type RangeOptions, type Track } from '@/youtube/relay';
 import { indexTrack, hlsMasterPlaylist, hlsMediaPlaylist } from '@/youtube/hls';
 import { YouTubeReadError } from '@/youtube/errors';
 
@@ -16,25 +16,31 @@ const create = createRoute({
   },
 });
 export const youtubeRoutes = apiRouter<AppEnv>();
+let readerFactory = createStackYouTubeReader;
+let rangeOptionsForTests: Partial<RangeOptions> = {};
+export function __setYouTubeRouteDepsForTests(next: { readerFactory?: typeof createStackYouTubeReader; rangeOptions?: Partial<RangeOptions> } | null) {
+  readerFactory = next?.readerFactory ?? createStackYouTubeReader;
+  rangeOptionsForTests = next?.rangeOptions ?? {};
+}
 
 youtubeRoutes.openapi(create, async (c: any) => {
   const body = c.req.valid('json');
   try {
-    const reader = createStackYouTubeReader({ egress: body.egress, background: false });
-    const [meta, resolved] = await Promise.all([reader.video(body.video, { audience: body.audience }), Promise.resolve(reader.route)]);
-    if (meta.live) return c.json({ error: 'Live video cannot be relayed. Choose a recorded video.', code: 'live' }, 422);
+    const reader = readerFactory({ egress: body.egress, background: false });
     const parsed = await reader.streams(body.video, { audience: body.audience });
-    const expire = parsed.streams.map((s) => Number(new URL(s.url).searchParams.get('expire')) * 1000).filter(Number.isFinite);
+    if (parsed.live) return c.json({ error: 'Live video cannot be relayed. Choose a recorded video.', code: 'live' }, 422);
+    const resolved = reader.route;
+    const expire = parsed.streams.map((s) => Number(new URL(s.url).searchParams.get('expire')) * 1000).filter((t) => Number.isFinite(t) && t > 0);
     const expiresAt = Math.min(Date.now() + 6 * 3600000, ...(expire.length ? expire.map((t) => t + 3600000) : [Date.now() + 6 * 3600000]));
     const notBefore = Date.now() + parsed.prerollMs;
     const tracks = new Map<string, Track>();
     const info = parsed.streams.map((stream, i) => {
       const id = String(stream.itag) + (i ? `-${i}` : ''); const audio = stream.mimeType.startsWith('audio/'); const video = stream.mimeType.startsWith('video/');
-      tracks.set(id, { info: stream, source: rangeSource(stream, { egress: resolved, notBefore, refresh: async () => (await reader.streams(body.video, { audience: body.audience })).streams.find((s) => s.itag === stream.itag && s.audioTrack?.id === stream.audioTrack?.id)! }) });
+      tracks.set(id, { info: stream, source: rangeSource(stream, { ...rangeOptionsForTests, egress: resolved, notBefore, refresh: async () => (await reader.streams(body.video, { audience: body.audience })).streams.find((s) => s.itag === stream.itag && s.audioTrack?.id === stream.audioTrack?.id)! }) });
       return { id, kind: video && audio ? 'muxed' as const : video ? 'video' as const : 'audio' as const, mime: stream.mimeType, codecs: stream.codecs, ...(stream.width ? { width: stream.width } : {}), ...(stream.height ? { height: stream.height } : {}), ...(stream.fps ? { fps: stream.fps } : {}), ...(stream.bitrate ? { bitrate: stream.bitrate } : {}), bytes: stream.contentLength, ...(stream.language ? { language: stream.language } : {}), ...(stream.audioTrack?.audioIsDefault ? { default: true } : {}) };
     });
-    const session = addSession({ expiresAt, duration: meta.duration, live: false, tracks, notBefore });
-    return c.json({ session: session.id, expires_at: new Date(expiresAt).toISOString(), duration: meta.duration, live: false, tracks: info }, 201);
+    const session = addSession({ expiresAt, duration: parsed.duration, live: false, tracks, notBefore });
+    return c.json({ session: session.id, expires_at: new Date(expiresAt).toISOString(), duration: parsed.duration, live: false, tracks: info }, 201);
   } catch (error) { return failure(c, error); }
 });
 
@@ -51,12 +57,14 @@ function range(value: string | undefined, length: number) {
   else { start = Number(m[1]); end = m[2] ? Number(m[2]) : length - 1; }
   return start >= length || end < start ? null : { start, end: Math.min(end, length - 1) };
 }
-youtubeRoutes.get('/sessions/:session/tracks/:track', (c) => {
+const trackRoute = createRoute({ method: 'get', path: '/sessions/{session}/tracks/{track}', tags: ['YouTube'], summary: 'Read a relayed track range', request: { params: z.object({ session: z.string(), track: z.string() }), headers: z.object({ range: z.string().optional() }) }, responses: { 200: { description: 'Complete track body' }, 206: { description: 'Requested byte range' }, 404: { content: { 'application/json': { schema: ErrorSchema } }, description: 'Session or track not found' }, 416: { description: 'Range not satisfiable' } } });
+youtubeRoutes.openapi(trackRoute, (c) => {
   const session = getSession(c.req.param('session')); const track = session?.tracks.get(c.req.param('track')); if (!track) return c.json({ error: 'That relay session or track has expired. Create a new session.', code: 'not_found' }, 404);
   const r = range(c.req.header('range'), track.source.length); if (!r) return c.body(null, 416, { 'Content-Range': `bytes */${track.source.length}`, 'Accept-Ranges': 'bytes' });
   const partial = !!c.req.header('range'); return new Response(track.source.open(r.start, r.end, c.req.raw.signal), { status: partial ? 206 : 200, headers: { 'Content-Type': track.info.mimeType || 'application/octet-stream', 'Content-Length': String(r.end-r.start+1), 'Accept-Ranges': 'bytes', ...(partial ? { 'Content-Range': `bytes ${r.start}-${r.end}/${track.source.length}` } : {}) } });
 });
-youtubeRoutes.get('/sessions/:session/hls.m3u8', async (c) => {
+const hlsMasterRoute = createRoute({ method: 'get', path: '/sessions/{session}/hls.m3u8', tags: ['YouTube'], summary: 'Get a relayed HLS master playlist', request: { params: z.object({ session: z.string() }) }, responses: { 200: { description: 'HLS master playlist' }, 404: { content: { 'application/json': { schema: ErrorSchema } }, description: 'Session or supported HLS tracks not found' } } });
+youtubeRoutes.openapi(hlsMasterRoute, async (c) => {
   const s = getSession(c.req.param('session')); if (!s) return c.json({ error: 'That relay session expired. Create a new one.', code: 'not_found' }, 404);
   const videos = [...s.tracks.entries()].filter(([,t]) => t.info.codecs.includes('avc1') && (t.info.height ?? 0) <= 1080);
   const audios = [...s.tracks.entries()].filter(([,t]) => t.info.codecs.includes('mp4a'));
@@ -70,9 +78,10 @@ youtubeRoutes.get('/sessions/:session/hls.m3u8', async (c) => {
 });
 async function serveIndexed(track: Track, init: RequestInit, signal: AbortSignal) {
   const m = /^bytes=(\d+)-(\d+)$/.exec(new Headers(init.headers).get('range') || ''); if (!m) return new Response(null, { status: 416 });
-  const start=Number(m[1]), end=Number(m[2]); return new Response(track.source.open(start,end,signal), { status: 206, headers: { 'Content-Range': `bytes ${start}-${end}/${track.source.length}` } });
+  const start=Number(m[1]), end=Math.min(Number(m[2]), track.source.length - 1); if (start >= track.source.length || end < start) return new Response(null, { status: 416, headers: { 'Content-Range': `bytes */${track.source.length}` } }); return new Response(track.source.open(start,end,signal), { status: 206, headers: { 'Content-Range': `bytes ${start}-${end}/${track.source.length}` } });
 }
-youtubeRoutes.get('/sessions/:session/hls/:track.m3u8', async (c) => {
+const hlsMediaRoute = createRoute({ method: 'get', path: '/sessions/{session}/hls/{track}.m3u8', tags: ['YouTube'], summary: 'Get a relayed HLS media playlist', request: { params: z.object({ session: z.string(), track: z.string() }) }, responses: { 200: { description: 'HLS media playlist' }, 404: { content: { 'application/json': { schema: ErrorSchema } }, description: 'Session, track, or supported playlist not found' } } });
+youtubeRoutes.openapi(hlsMediaRoute, async (c) => {
   const s=getSession(c.req.param('session') ?? ''), id=c.req.param('track') ?? '', t=s?.tracks.get(id); if (!s || !t) return c.json({error:'That HLS track is unavailable. Create a new session.',code:'not_found'},404);
   if (!t.hls) {
     const kind = t.info.codecs.includes('avc1') ? 'video' : t.info.codecs.includes('mp4a') ? 'audio' : null;

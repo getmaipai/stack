@@ -55,7 +55,12 @@ export function createYouTubeReader(options: Options = {}) {
   return {
     search: async (query: string, read: ReadOptions = {}): Promise<Page> => parsePage(await call('/search', { query, ...(read.continuation ? { continuation: read.continuation } : {}) }, read)),
     video: async (id: string, read: ReadOptions = {}) => { const parsed = parseVideo(await call('/player', { videoId: id }, read, true)); return { ...parsed, storyboards: parseStoryboard(parsed.storyboardSpec) }; },
-    streams: async (id: string, read: ReadOptions = {}) => parseStreams(await call('/player', { videoId: id }, read, true)),
+    streams: async (id: string, read: ReadOptions = {}) => {
+      const raw = await call('/player', { videoId: id }, read, true);
+      const video = parseVideo(raw);
+      const parsed = parseStreams(raw);
+      return { ...video, streams: parsed.streams, prerollMs: parsed.prerollMs };
+    },
     channel: async (id: string, read: ReadOptions = {}) => {
       const data: any = await call('/browse', read.continuation ? { continuation: read.continuation } : { browseId: id, params: channelParams[read.tab || 'videos'] }, read);
       const header = findChannelHeader(data);
