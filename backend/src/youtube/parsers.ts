@@ -1,7 +1,7 @@
 import { classifyPlayerStatus, YouTubeReadError } from './errors.js';
 
 export type Item = { id: string; type: 'video' | 'channel' | 'playlist' | 'comment'; title?: string; author?: string; url?: string; text?: string; duration?: string; views?: string; published?: string; subscribers?: string; thumbnails?: string[]; channel_id?: string; short?: true };
-export type Page = { items: Item[]; continuation?: string };
+export type Page = { items: Item[]; continuation?: string; altered?: boolean };
 const obj = (v: unknown): Record<string, any> | undefined => v && typeof v === 'object' && !Array.isArray(v) ? v as Record<string, any> : undefined;
 const text = (v: any): string | undefined => typeof v === 'string' ? v : typeof v?.content === 'string' ? v.content : typeof v?.simpleText === 'string' ? v.simpleText : Array.isArray(v?.runs) ? v.runs.map((r: any) => r?.text || '').join('') : undefined;
 const thumb = (v: any): string[] => Array.isArray(v?.thumbnails) ? v.thumbnails.flatMap((t: any) => typeof t?.url === 'string' ? [t.url] : []) : [];
