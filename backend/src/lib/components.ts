@@ -12,7 +12,7 @@ import { liveImpact } from "@/lib/relationshipsLive";
 import { existsSync, rmSync, unlinkSync } from "@/lib/fs";
 import { lstat, readdir, stat } from "node:fs/promises";
 import { volumeReadyFor } from "@/lib/volumeGuard";
-import { basename, join, resolve, sep } from "node:path";
+import { basename, dirname, join, resolve, sep } from "node:path";
 import { lastUsedOf } from "@/lib/componentUse";
 import roleUnitRows from "@/rows/roleUnits.json";
 import pictureFamilyRows from "@/rows/pictureFamilies.json";
@@ -36,7 +36,9 @@ import { selectEngineBinary } from "@/lib/engineCatalog";
 import { splashDraftPossible } from "@/lib/splash";
 import { ensureEngine, engineDir, engineToolPath } from "@/lib/engineInstall";
 import { ENGINE_READY_MARKER } from "@/lib/engineCatalog";
-import { FFMPEG_NAME, FFMPEG_TAG, FPCALC_NAME, FPCALC_TAG, MEDIA_COMPONENTS, SHAZAM_SIGNATURE_NAME, SHAZAM_SIGNATURE_VERSION, ffmpegPinFor, fpcalcPinFor, shazamSignatureRequirementsFileFor } from "@/media/pins";
+import { FFMPEG_NAME, FFMPEG_TAG, FPCALC_NAME, FPCALC_TAG, MEDIA_COMPONENTS, SHAZAM_SIGNATURE_NAME, SHAZAM_SIGNATURE_VERSION, ffmpegPinFor, fpcalcPinFor, shazamSignatureRequirementsFileFor, BGUTIL_POT_APPROX_BYTES, BGUTIL_POT_NAME, BGUTIL_POT_TAG, YT_DLP_APPROX_BYTES, YT_DLP_NAME, YT_DLP_VERSION, bgutilPotPinFor, ytDlpRequirementsFileFor } from "@/media/pins";
+import { removeEngineManifest } from "@/lib/store/manifests";
+import { defaultToolbox, ytDlpPath } from "@/media/tools";
 import { logger } from "@/lib/log";
 import { ensureUvEnvironment, uvEnvironmentReady, uvVenvPath } from "@/lib/uvEnvironment";
 import { loadedRoleForModel, selectedModel } from "@/lib/supervisor";
@@ -230,6 +232,27 @@ const envFpcalc: EnvDef = {
     await ensureEngine(pin, () => {}, { signal, activate: true });
   },
 };
+// The two YouTube helpers. Each one's root is the folder of every version, so removing the part leaves no older build behind.
+const everyVersion = (name: string, tag: string): string => dirname(engineTagRoot(name, tag));
+const envYtDlp: EnvDef = {
+  name: YT_DLP_NAME, approxBytes: YT_DLP_APPROX_BYTES, root: () => everyVersion(YT_DLP_NAME, YT_DLP_VERSION), ready: () => defaultToolbox.installed("yt-dlp"),
+  build: async (onPhase, signal) => { await defaultToolbox.path("yt-dlp", onPhase, signal); },
+  stop: () => { removeEngineManifest(YT_DLP_NAME, YT_DLP_VERSION); },
+};
+const potReady = (): boolean => { const pin = bgutilPotPinFor(); return !!pin && existsSync(join(engineDir(pin), ENGINE_READY_MARKER)) && existsSync(engineToolPath(pin, BGUTIL_POT_NAME)); };
+const envBgutilPot: EnvDef = {
+  name: BGUTIL_POT_NAME, approxBytes: bgutilPotPinFor()?.archive.approxBytes ?? BGUTIL_POT_APPROX_BYTES, root: () => everyVersion(BGUTIL_POT_NAME, BGUTIL_POT_TAG), ready: potReady, link: engineCurrentPath(BGUTIL_POT_NAME),
+  build: async (onPhase, signal) => {
+    const pin = bgutilPotPinFor();
+    if (!pin) throw new Error(`${partLabel(BGUTIL_POT_NAME)} is not available on ${process.platform} ${process.arch} yet.`);
+    onPhase(partLabel(BGUTIL_POT_NAME));
+    await ensureEngine(pin, () => {}, { signal, activate: true });
+  },
+  stop: () => {
+    void import("@/youtube/stackReader").then((reader) => reader.stopYouTubeTokenProviders());
+    removeEngineManifest(BGUTIL_POT_NAME, BGUTIL_POT_TAG);
+  },
+};
 const shazamSignatureRoot = (): string => engineTagRoot(SHAZAM_SIGNATURE_NAME, SHAZAM_SIGNATURE_VERSION);
 const shazamSignatureSpec = () => { const root = shazamSignatureRoot(); return { name: SHAZAM_SIGNATURE_NAME, version: SHAZAM_SIGNATURE_VERSION, root, requirements: shazamSignatureRequirementsFileFor(), proof: join(uvVenvPath(root), "bin", "python") }; };
 const envShazamSignature: EnvDef = {
@@ -340,6 +363,19 @@ export function componentDefs(): UnitDef[] {
     licenceName: MEDIA_COMPONENTS.find((component) => component.name === "fpcalc (chromaprint)")!.licence,
     platformBlock: () => fpcalcPinFor() ? null : `The song naming tool is not available on ${process.platform} ${process.arch} yet.`,
     usedBy: () => ["Name a song from a recording"], busy: () => null,
+  });
+  units.push({
+    id: YT_DLP_NAME, label: partLabel(YT_DLP_NAME), summary: partDef(YT_DLP_NAME)!.description, ...unitMeta(YT_DLP_NAME), pins: [], envs: [envYtDlp],
+    licenceName: MEDIA_COMPONENTS.find((component) => component.name === "yt-dlp")!.licence,
+    platformBlock: () => ytDlpRequirementsFileFor() ? null : `Fetching from the web is not available on ${process.platform} ${process.arch} yet.`,
+    usedBy: () => ["YouTube", "Saving a video or a song from a link"],
+    busy: () => activeJobFor((kind) => kind.startsWith("media")) ? "A fetch from the web is running right now." : null,
+  });
+  units.push({
+    id: BGUTIL_POT_NAME, label: partLabel(BGUTIL_POT_NAME), summary: partDef(BGUTIL_POT_NAME)!.description, ...unitMeta(BGUTIL_POT_NAME), pins: [], envs: [envBgutilPot],
+    licenceName: MEDIA_COMPONENTS.find((component) => component.name === "bgutil token provider")!.licence,
+    platformBlock: () => bgutilPotPinFor() ? null : `${partLabel(BGUTIL_POT_NAME)} is not available on ${process.platform} ${process.arch} yet.`,
+    usedBy: () => ["YouTube"], busy: () => null,
   });
   units.push({
     id: SHAZAM_SIGNATURE_NAME, label: partLabel(SHAZAM_SIGNATURE_NAME), summary: partDef(SHAZAM_SIGNATURE_NAME)!.description, ...unitMeta(SHAZAM_SIGNATURE_NAME), pins: [], envs: [envShazamSignature],

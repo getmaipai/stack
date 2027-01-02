@@ -45,6 +45,8 @@
   "home": null,
   "judge": null,
   "ffmpeg": null,
+  "yt-dlp": null,
+  "bgutil-pot": null,
   "search": null,
   "face-attributes": "vision",
   "hand-landmarks": "vision",

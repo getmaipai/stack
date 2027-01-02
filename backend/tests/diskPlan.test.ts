@@ -230,7 +230,7 @@ test("every model row of every tier names the feature row it belongs to (null on
   for (const tier of PROFILE_TIERS) for (const row of buildDiskPlan(tier).rows) {
     if (row.kind === "engine") continue;
     expect(row.feature === null || features.has(row.feature as string)).toBe(true);
-    if (!["home", "judge", "ffmpeg", "search"].includes(row.id)) expect(row.feature, row.id).not.toBeNull();
+    if (!["home", "judge", "ffmpeg", "search", "yt-dlp", "bgutil-pot"].includes(row.id)) expect(row.feature, row.id).not.toBeNull();
   }
   expect(buildDiskPlan(PROFILE_TIERS[PROFILE_TIERS.length - 1]!).rows.find((row) => row.id === "video-ltx25")!.feature).toBe("video");
   expect(buildDiskPlan(PROFILE_TIERS[PROFILE_TIERS.length - 1]!).rows.filter((row) => row.minors_only).map((row) => row.id)).toEqual(["video"]);

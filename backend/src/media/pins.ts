@@ -31,6 +31,9 @@ export const BGUTIL_POT_NAME = "bgutil-pot";
 export const BGUTIL_POT_TAG = "v0.8.1";
 export const YT_DLP_NAME = "yt-dlp";
 export const YT_DLP_VERSION = "2026.08.19";
+/** Disk plan sizes: the yt-dlp environment is an estimate, the token maker is its largest pinned binary. */
+export const YT_DLP_APPROX_BYTES = 40_000_000;
+export const BGUTIL_POT_APPROX_BYTES = 54_147_304;
 export const SHAZAM_SIGNATURE_NAME = "shazam-signature";
 export const SHAZAM_SIGNATURE_VERSION = "2.0.0";
 

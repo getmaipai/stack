@@ -12,6 +12,8 @@ is published yet. This file tracks what either picks up.
 ## [Unreleased]
 
 ### Added
+
+- YT-PARTS-01: yt-dlp and the YouTube token maker are listed Stack parts. They are pinned by checksum, part of a fresh install's recommended set, and removable with every older version.
 - Add a routed yt-dlp backup for temporary YouTube read failures, optional skip service lookups, and a supervised token provider.
 - Space YouTube API reads by two seconds and ignore harmless sign-in warnings when deciding whether a site asked the Stack to stop.
 
