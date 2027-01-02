@@ -1,7 +1,9 @@
-export type YouTubeReadErrorKind = 'bot_check' | 'sign_in' | 'age' | 'geo' | 'gone' | 'live' | 'transient' | 'refused';
+export type YouTubeReadErrorKind = 'bot_check' | 'sign_in' | 'age' | 'geo' | 'gone' | 'live' | 'upcoming' | 'members' | 'paid' | 'transient' | 'refused';
 
 export class YouTubeReadError extends Error {
   readonly name = 'YouTubeReadError';
+  /** When a premiere or a scheduled stream starts, if YouTube said. */
+  startsAt?: string;
   constructor(readonly kind: YouTubeReadErrorKind, message: string) { super(message); }
 }
 
@@ -34,7 +36,10 @@ export function classifyPlayerStatus(status: unknown, reason: unknown): YouTubeR
   if (/private video|this video is private|video is private/.test(r)) return 'gone';
   if (s === 'LOGIN_REQUIRED') return /confirm you.{0,8}not a bot|not a bot|captcha/.test(r) ? 'bot_check' : /confirm your age|age.?restrict|age verification/.test(r) ? 'age' : 'sign_in';
   if (/unavailable in your country|geo.?restrict|not available in your region/.test(r)) return 'geo';
-  if (s === 'LIVE_STREAM_OFFLINE' || /upcoming|offline/.test(r)) return 'live';
+  if (/members?.only|channel'?s members|join this channel/.test(r)) return 'members';
+  if (/requires payment|paid content|purchase (this|the) (video|movie)|rent or buy/.test(r)) return 'paid';
+  if (/premier|upcoming|will begin/.test(r)) return 'upcoming';
+  if (s === 'LIVE_STREAM_OFFLINE' || /offline/.test(r)) return 'live';
   if (s === 'ERROR' || s === 'UNPLAYABLE' || s === 'CONTENT_CHECK_REQUIRED') return 'gone';
   return undefined;
 }

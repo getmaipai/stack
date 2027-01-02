@@ -1,7 +1,7 @@
 import { createClient, DEFAULT_CLIENT, KIDS_CLIENT, type ReaderFetch } from './client.js';
 import { classifyStatus, YouTubeReadError } from './errors.js';
 import { parseChapters, parsePage, parseVideo, parseStoryboard, type Page } from './parsers.js';
-import { parseStreams } from './streams.js';
+import { parsePrerollMs, parseStreams } from './streams.js';
 
 type Options = { fetch?: ReaderFetch; client?: string; kidsClient?: string; mintToken?: (videoId: string) => Promise<string> };
 type ReadOptions = { signal?: AbortSignal; audience?: 'adult' | 'child'; continuation?: string; tab?: 'videos' | 'shorts' | 'playlists' | 'live'; filter?: 'all' | 'video' | 'short' | 'playlist' | 'channel'; safe?: 'strict' | 'off' };
@@ -62,6 +62,9 @@ export function createYouTubeReader(options: Options = {}) {
     streams: async (id: string, read: ReadOptions = {}) => {
       const raw = await call('/player', { videoId: id }, read, true);
       const video = parseVideo(raw);
+      // A live stream has no fixed files, only its playlist.
+      const manifest = (raw as any)?.streamingData?.hlsManifestUrl;
+      if (video.live) return { ...video, streams: [], prerollMs: parsePrerollMs(raw), ...(typeof manifest === 'string' && manifest ? { hlsManifestUrl: manifest } : {}) };
       const parsed = parseStreams(raw);
       return { ...video, streams: parsed.streams, prerollMs: parsed.prerollMs };
     },

@@ -31447,6 +31447,22 @@
                         ]
                       }
                     },
+                    "plays": {
+                      "type": "object",
+                      "properties": {
+                        "library": {
+                          "type": "number"
+                        },
+                        "backup": {
+                          "type": "number"
+                        }
+                      },
+                      "required": [
+                        "library",
+                        "backup"
+                      ],
+                      "description": "Plays since start answered by the library alone, and plays that also needed the backup (a second request)."
+                    },
                     "jobs": {
                       "type": "array",
                       "items": {
@@ -31473,6 +31489,7 @@
                   },
                   "required": [
                     "exits",
+                    "plays",
                     "jobs"
                   ]
                 }
@@ -31577,7 +31594,13 @@
                           "language": {
                             "type": "string"
                           },
+                          "label": {
+                            "type": "string"
+                          },
                           "default": {
+                            "type": "boolean"
+                          },
+                          "original": {
                             "type": "boolean"
                           }
                         },
@@ -31612,6 +31635,9 @@
                       "type": "string"
                     },
                     "code": {
+                      "type": "string"
+                    },
+                    "starts_at": {
                       "type": "string"
                     }
                   },
@@ -31677,6 +31703,9 @@
                     },
                     "code": {
                       "type": "string"
+                    },
+                    "starts_at": {
+                      "type": "string"
                     }
                   },
                   "required": [
@@ -31724,6 +31753,9 @@
                       "type": "string"
                     },
                     "code": {
+                      "type": "string"
+                    },
+                    "starts_at": {
                       "type": "string"
                     }
                   },
@@ -31779,6 +31811,9 @@
                       "type": "string"
                     },
                     "code": {
+                      "type": "string"
+                    },
+                    "starts_at": {
                       "type": "string"
                     }
                   },
