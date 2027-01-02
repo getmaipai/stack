@@ -31551,6 +31551,9 @@
                     "duration": {
                       "type": "number"
                     },
+                    "paid_promotion": {
+                      "type": "boolean"
+                    },
                     "live": {
                       "type": "boolean"
                     },

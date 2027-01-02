@@ -18,7 +18,7 @@ const create = createRoute({
   method: 'post', path: '/sessions', tags: ['YouTube'], summary: 'Create a resumable YouTube relay session',
   request: { body: { content: { 'application/json': { schema: z.object({ video: z.string().regex(/^[A-Za-z0-9_-]{11}$/), audience: z.enum(['adult', 'child']), egress: z.string().optional() }) } } } },
   responses: {
-    201: { content: { 'application/json': { schema: z.object({ session: z.string(), expires_at: z.string(), duration: z.number().optional(), live: z.boolean(), starts_in_ms: z.number().optional().openapi({ description: 'Milliseconds until the first byte can be read: the ads before the video, held as a browser would sit through them.' }), tracks: z.array(z.object({ id: z.string(), kind: z.enum(['video','audio','muxed']), mime: z.string(), codecs: z.string(), width: z.number().optional(), height: z.number().optional(), fps: z.number().optional(), bitrate: z.number().optional(), bytes: z.number(), language: z.string().optional(), label: z.string().optional(), default: z.boolean().optional(), original: z.boolean().optional() })) }) } }, description: 'Session created. Upstream addresses are private to the Stack.' },
+    201: { content: { 'application/json': { schema: z.object({ session: z.string(), expires_at: z.string(), duration: z.number().optional(), paid_promotion: z.boolean().optional(), live: z.boolean(), starts_in_ms: z.number().optional().openapi({ description: 'Milliseconds until the first byte can be read: the ads before the video, held as a browser would sit through them.' }), tracks: z.array(z.object({ id: z.string(), kind: z.enum(['video','audio','muxed']), mime: z.string(), codecs: z.string(), width: z.number().optional(), height: z.number().optional(), fps: z.number().optional(), bitrate: z.number().optional(), bytes: z.number(), language: z.string().optional(), label: z.string().optional(), default: z.boolean().optional(), original: z.boolean().optional() })) }) } }, description: 'Session created. Upstream addresses are private to the Stack.' },
     422: { content: { 'application/json': { schema: ErrorSchema } }, description: 'The video cannot be relayed.' },
   },
 });
@@ -61,7 +61,7 @@ youtubeRoutes.openapi(create, async (c: any) => {
       const expiresAt = Date.now() + 6 * 3600000;
       const session = addSession({ expiresAt, live: true, video: body.video, audience: body.audience, route: resolved, tracks: new Map(), notBefore: Date.now() + parsed.prerollMs, liveHls });
       const variants = [...liveHls.variants].map(([id, v]) => ({ id, kind: 'video' as const, mime: 'video/mp2t', codecs: v.codecs, ...(v.width ? { width: v.width, height: v.height } : {}), ...(v.fps ? { fps: v.fps } : {}), ...(v.bitrate ? { bitrate: v.bitrate } : {}), bytes: 0 }));
-      return c.json({ session: session.id, expires_at: new Date(expiresAt).toISOString(), live: true, starts_in_ms: Math.max(0, session.notBefore - Date.now()), tracks: variants }, 201);
+      return c.json({ session: session.id, expires_at: new Date(expiresAt).toISOString(), paid_promotion: parsed.paid_promotion, live: true, starts_in_ms: Math.max(0, session.notBefore - Date.now()), tracks: variants }, 201);
     }
     const expire = parsed.streams.map((s) => Number(new URL(s.url).searchParams.get('expire')) * 1000).filter((t) => Number.isFinite(t) && t > 0);
     const expiresAt = Math.min(Date.now() + 6 * 3600000, ...(expire.length ? expire.map((t) => t + 3600000) : [Date.now() + 6 * 3600000]));
@@ -73,7 +73,7 @@ youtubeRoutes.openapi(create, async (c: any) => {
       return { id, kind: video && audio ? 'muxed' as const : video ? 'video' as const : 'audio' as const, mime: stream.mimeType, codecs: stream.codecs, ...(stream.width ? { width: stream.width } : {}), ...(stream.height ? { height: stream.height } : {}), ...(stream.fps ? { fps: stream.fps } : {}), ...(stream.bitrate ? { bitrate: stream.bitrate } : {}), bytes: stream.contentLength, ...(stream.language ? { language: stream.language } : {}), ...(stream.audioTrack?.displayName ? { label: stream.audioTrack.displayName } : {}), ...(stream.audioTrack?.audioIsDefault ? { default: true } : {}), ...(stream.original ? { original: true } : {}) };
     });
     const session = addSession({ expiresAt, duration: parsed.duration, live: false, video: body.video, audience: body.audience, route: resolved, tracks, notBefore });
-    return c.json({ session: session.id, expires_at: new Date(expiresAt).toISOString(), duration: parsed.duration, live: false, starts_in_ms: Math.max(0, notBefore - Date.now()), tracks: info }, 201);
+    return c.json({ session: session.id, expires_at: new Date(expiresAt).toISOString(), duration: parsed.duration, paid_promotion: parsed.paid_promotion, live: false, starts_in_ms: Math.max(0, notBefore - Date.now()), tracks: info }, 201);
   } catch (error) { return failure(c, error); }
 });
 
