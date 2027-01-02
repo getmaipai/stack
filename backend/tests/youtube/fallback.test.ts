@@ -1,9 +1,29 @@
 import { describe, expect, test } from "bun:test";
 import { createYouTubeFallback } from "@/youtube/fallback";
-import { YouTubeReadError } from "@/youtube/errors";
+import { YouTubeReadError, NoPlainAddressError } from "@/youtube/errors";
 import type { Runner } from "@/media/run";
+import { sanitizeLogText } from "@/lib/log";
 const output = JSON.stringify({ id: "abc", title: "Fixture", uploader: "Channel", duration: 12, thumbnails: [] });
 describe("YouTube fallback", () => {
+ test("log sanitizer removes addresses and proof tokens and caps text", () => {
+  const value = sanitizeLogText("https://user:pass@host.invalid/watch?v=secret po_token=abc123 socks5://name:pw@proxy.invalid:9 " + "x".repeat(400));
+  expect(value).not.toContain("host.invalid"); expect(value).not.toContain("abc123"); expect(value).not.toContain("name:pw"); expect(value.length).toBe(300);
+ });
+ test("streams maps only exact-size https media formats", async () => {
+  const fallback = createYouTubeFallback({ route: "direct", exit: "direct", background: true, toolPath: async () => "/fixture/yt-dlp", startRelay: async () => ({ port: 1, stop: async () => {} }), issueRelayToken: (() => ({ proxyUrl: "http://127.0.0.1:1", revoke: () => {}, refusal: () => null })) as any, runner: async () => ({ code: 0, stderr: "", aborted: false, stdout: JSON.stringify({ id: "fixture0001", duration: 12, formats: [
+   { protocol: "https", url: "https://media.invalid/a", filesize: 100, format_id: "137", ext: "mp4", vcodec: "avc1", acodec: "none", width: 1280, height: 720, fps: 30, tbr: 800 },
+   { protocol: "https", url: "https://media.invalid/b", filesize_approx: 200, format_id: "140", ext: "m4a", vcodec: "none", acodec: "mp4a", language: "en", format_note: "English", language_preference: 1 },
+   { protocol: "m3u8_native", url: "https://media.invalid/c", filesize: 300, format_id: "18", ext: "mp4" },
+   { protocol: "https", url: "https://media.invalid/d", filesize: 400, format_id: "137-drc", ext: "mp4" },
+  ] }) }) });
+  const result = await fallback.streams("fixture0001");
+  expect(result.streams.map((x: any) => x.itag)).toEqual([137]);
+  expect(result.streams[0]).toMatchObject({ mimeType: "video/mp4", codecs: "avc1", contentLength: 100, width: 1280, height: 720, fps: 30, bitrate: 800000 });
+ });
+ test("streams without a usable format throw NoPlainAddressError", async () => {
+  const fallback = createYouTubeFallback({ route: "direct", exit: "direct", background: true, toolPath: async () => "/fixture/yt-dlp", startRelay: async () => ({ port: 1, stop: async () => {} }), issueRelayToken: (() => ({ proxyUrl: "http://127.0.0.1:1", revoke: () => {}, refusal: () => null })) as any, runner: async () => ({ code: 0, stderr: "", aborted: false, stdout: JSON.stringify({ id: "fixture0001", formats: [] }) }) });
+  await expect(fallback.streams("fixture0001")).rejects.toBeInstanceOf(NoPlainAddressError);
+ });
  test("uses yt-dlp once for transient failures with safe flags and maps a video", async () => {
   let calls = 0; let argv: string[] = [];
   const runner: Runner = async (args) => { calls++; argv = args; return { code: 0, stdout: output, stderr: "", aborted: false }; };

@@ -7,16 +7,20 @@ import { DIRECT } from "@/egress/types";
 import { serviceWall } from "@/egress/serviceWall/wall";
 import { createYouTubeReader } from "./reader";
 import { createYouTubeMusicClient } from "./music";
-import { YouTubeReadError } from "./errors";
+import { NoPlainAddressError, YouTubeReadError } from "./errors";
 import { createYouTubeFallback } from "./fallback";
 import { YouTubeTokenProvider, type TokenProcess } from "./tokenProvider";
 import { bgutilPotPinFor } from "@/media/pins";
 import { ensureEngine, engineBinaryPath } from "@/lib/engineInstall";
 import { registerOwned } from "@/lib/ownedProcesses";
 import { TreeSnapshot } from "@/lib/processTree";
+import { log, sanitizeLogText } from "@/lib/log";
+import type { Runner } from "@/media/run";
 
 const tokenProviders = new Map<string, YouTubeTokenProvider>();
 let tokenProviderFactory: ((route: string, exit: string) => YouTubeTokenProvider) | undefined;
+let fallbackOptionsForTests: { runner?: Runner; toolPath?: () => Promise<string> } | undefined;
+export function __setYouTubeFallbackOptionsForTests(next: { runner?: Runner; toolPath?: () => Promise<string> } | null): void { fallbackOptionsForTests = next ?? undefined; }
 function defaultTokenProvider(route: string, exit: string): YouTubeTokenProvider {
   const pin = bgutilPotPinFor();
   const spawn = async (env: Record<string, string>): Promise<TokenProcess> => {
@@ -69,7 +73,7 @@ export function createStackYouTubeReader(options: { egress?: string; background?
     return (options.send ?? egressFetch)("youtube", request.url, { egress: route, method: request.method, headers: request.headers, ...(body === undefined ? {} : { body }), signal: request.signal, background: options.background ?? true, maxRedirects: 0 });
   }) as typeof fetch;
   const music = createYouTubeMusicClient({ fetch: musicFetch });
-  const fallback = createYouTubeFallback({ route, exit, background: options.background ?? true });
+  const fallback = createYouTubeFallback({ route, exit, background: options.background ?? true, ...(fallbackOptionsForTests ?? {}) });
   const guarded = async <T>(work: () => Promise<T>): Promise<T> => {
     try { return await work(); } catch (error) {
       if (error instanceof YouTubeReadError && (error.kind === "bot_check" || error.kind === "sign_in") && serviceWall().stoppedUntil("youtube", exit) === null) {
@@ -83,7 +87,19 @@ export function createStackYouTubeReader(options: { egress?: string; background?
     // The second method knows neither safety mode nor a result type, so a strict or typed search never falls back to it.
     search: (query: string, read?: Parameters<typeof reader.search>[1]) => guarded(() => read?.safe === "strict" || (read?.filter && read.filter !== "all") ? reader.search(query, read) : fallback.wrap("search", reader.search, (args) => ({ input: args[0], read: args[1] }))(query, read)),
     video: (id: string, read?: Parameters<typeof reader.video>[1]) => guarded(async () => { let poToken: string | undefined; try { poToken = await tokenProvider?.mint(id); } catch {} return fallback.wrap("video", reader.video, (args) => ({ input: args[0], read: { ...args[1], poToken } }))(id, read); }),
-    streams: (id: string, read?: Parameters<typeof reader.streams>[1]) => guarded(() => reader.streams(id, read)),
+    streams: (id: string, read?: Parameters<typeof reader.streams>[1]): ReturnType<typeof reader.streams> => guarded(async () => {
+      try { return await reader.streams(id, read); }
+      catch (error) {
+        if (!(error instanceof NoPlainAddressError) && (!(error instanceof YouTubeReadError) || error.kind !== "transient")) throw error;
+        log("youtube streams library failed; trying backup: kind=%s %s %s", error.kind, sanitizeLogText(error.message), error instanceof NoPlainAddressError ? JSON.stringify(error.diagnostics) : "");
+        try { let poToken: string | undefined; try { poToken = await tokenProvider?.mint(id); } catch {} return await fallback.streams(id, { ...read, poToken }); }
+        catch (fallbackError) {
+          const stderr = String((fallbackError as any)?.stderr ?? "").split(/\r?\n/).filter((line) => /^ERROR:/.test(line.trim())).at(-1) ?? "";
+          log("youtube streams backup failed: %s", sanitizeLogText(stderr || (fallbackError instanceof Error ? fallbackError.message : "read failed")));
+          throw fallbackError;
+        }
+      }
+    }),
     channel: (id: string, read?: Parameters<typeof reader.channel>[1]) => guarded(() => fallback.wrap("channel", reader.channel, (args) => ({ input: args[0], read: args[1] }))(id, read)),
     playlist: (id: string, read?: Parameters<typeof reader.playlist>[1]) => guarded(() => fallback.wrap("playlist", reader.playlist, (args) => ({ input: args[0], read: args[1] }))(id, read)),
     comments: (id: string, read?: Parameters<typeof reader.comments>[1]) => guarded(() => reader.comments(id, read)),

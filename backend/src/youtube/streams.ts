@@ -1,4 +1,4 @@
-import { YouTubeReadError } from './errors.js';
+import { NoPlainAddressError } from './errors.js';
 import { parseVideo } from './parsers.js';
 
 export interface YouTubeStreamInfo {
@@ -13,7 +13,8 @@ export function parseStreams(raw: unknown): { streams: YouTubeStreamInfo[]; prer
   const root = raw as Record<string, any>;
   const data = root.streamingData || {};
   const streams: YouTubeStreamInfo[] = [];
-  for (const f of [...(Array.isArray(data.adaptiveFormats) ? data.adaptiveFormats : []), ...(Array.isArray(data.formats) ? data.formats : [])]) {
+  const formats = [...(Array.isArray(data.adaptiveFormats) ? data.adaptiveFormats : []), ...(Array.isArray(data.formats) ? data.formats : [])];
+  for (const f of formats) {
     if (typeof f?.url !== 'string' || !f.url || !/^\d+$/.test(String(f.contentLength ?? ''))) continue;
     const mimeType = typeof f.mimeType === 'string' ? f.mimeType : '';
     const codecs = mimeType.match(/codecs="([^"]+)"/)?.[1] || '';
@@ -24,7 +25,7 @@ export function parseStreams(raw: unknown): { streams: YouTubeStreamInfo[]; prer
       ...(f.audioTrack ? { audioTrack: { ...(typeof f.audioTrack.id === 'string' ? { id: f.audioTrack.id } : {}), ...(typeof f.audioTrack.displayName === 'string' ? { displayName: f.audioTrack.displayName } : {}), ...(typeof f.audioTrack.audioIsDefault === 'boolean' ? { audioIsDefault: f.audioTrack.audioIsDefault } : {}) }, ...(typeof f.audioTrack.id === 'string' ? { language: f.audioTrack.id } : {}) } : {}),
       ...(typeof f.isDrc === 'boolean' ? { isDrc: f.isDrc } : {}) });
   }
-  if (!streams.length) throw new YouTubeReadError('refused', 'This video has no plain address yet. The Stack cannot relay it.');
+  if (!streams.length) throw new NoPlainAddressError({ totalFormats: formats.length, plainUrl: formats.filter((f: any) => typeof f?.url === 'string' && !!f.url).length, ciphered: formats.filter((f: any) => !!(f?.signatureCipher || f?.cipher)).length, serverAbrStreamingUrl: typeof data.serverAbrStreamingUrl === 'string' && !!data.serverAbrStreamingUrl });
   // This ad-slot shape is unverified against the service.
   let prerollMs = 0;
   const visit = (value: any) => {

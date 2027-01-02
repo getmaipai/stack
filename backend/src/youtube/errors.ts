@@ -5,6 +5,14 @@ export class YouTubeReadError extends Error {
   constructor(readonly kind: YouTubeReadErrorKind, message: string) { super(message); }
 }
 
+export class NoPlainAddressError extends YouTubeReadError {
+  readonly diagnostics: { totalFormats: number; plainUrl: number; ciphered: number; serverAbrStreamingUrl: boolean };
+  constructor(diagnostics: { totalFormats: number; plainUrl: number; ciphered: number; serverAbrStreamingUrl: boolean }) {
+    super('refused', 'This video has no plain address yet. The Stack cannot relay it.');
+    this.diagnostics = diagnostics;
+  }
+}
+
 export function isBlock(error: unknown): boolean {
   return error instanceof YouTubeReadError && (error.kind === 'bot_check' || error.kind === 'sign_in');
 }

@@ -46,3 +46,7 @@ export function logHomeModeEvent(event: StackHomeModeLogEvent, reason?: StackHom
 export function log(message: string, ...args: unknown[]): void {
   logger.appendLine(format(message, ...args));
 }
+
+export function sanitizeLogText(value: unknown): string {
+  return String(value).replace(/(?:https?|socks5?):\/\/[^\s"'<>]+/gi, '<url>').replace(/po_token=[^\s;&]+/gi, 'po_token=<redacted>').replace(/([a-z][a-z0-9+.-]*:\/\/)[^/@\s]+:[^/@\s]+@/gi, '$1<credentials>@').slice(0, 300);
+}

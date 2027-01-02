@@ -2,10 +2,26 @@ import { afterEach, expect, test } from "bun:test";
 import { db } from "@/db";
 import { egressRoutes, egressRules } from "@/db/schema";
 import { createRoute, putRule, __resetEgressForTests } from "@/egress/store";
-import { createStackYouTubeReader } from "@/youtube/stackReader";
+import { createStackYouTubeReader, __setYouTubeFallbackOptionsForTests } from "@/youtube/stackReader";
+import { YouTubeReadError } from "@/youtube/errors";
 import { resetServiceWallForTests, serviceWall } from "@/egress/serviceWall/wall";
 
-afterEach(() => { db.delete(egressRules).run(); db.delete(egressRoutes).run(); __resetEgressForTests(); resetServiceWallForTests(); });
+afterEach(() => { __setYouTubeFallbackOptionsForTests(null); db.delete(egressRules).run(); db.delete(egressRoutes).run(); __resetEgressForTests(); resetServiceWallForTests(); });
+
+test("streams falls back once for cipher-only formats", async () => {
+  let calls = 0;
+  __setYouTubeFallbackOptionsForTests({ toolPath: async () => "/fixture/yt-dlp", runner: (async () => { calls++; return { code: 0, stdout: JSON.stringify({ id: "fixture0001", duration: 12, formats: [{ protocol: "https", url: "https://media.invalid/a", filesize: 100, format_id: "137", ext: "mp4", vcodec: "avc1", acodec: "none" }] }), stderr: "", aborted: false }; }) as any });
+  const reader = createStackYouTubeReader({ send: (async () => new Response(JSON.stringify({ playabilityStatus: { status: "OK" }, videoDetails: { videoId: "fixture0001", title: "Fixture", author: "Juniper", lengthSeconds: "12" }, streamingData: { adaptiveFormats: [{ itag: 137, signatureCipher: "s=secret", mimeType: 'video/mp4; codecs="avc1"' }] } }), { status: 200 })) as any });
+  const result = await reader.streams("fixture0001");
+  expect(calls).toBe(1); expect(result.streams[0]?.itag).toBe(137);
+});
+
+test("streams never falls back after a bot check", async () => {
+  let calls = 0;
+  __setYouTubeFallbackOptionsForTests({ toolPath: async () => "/fixture/yt-dlp", runner: (async () => { calls++; throw new Error("must not run"); }) as any });
+  const reader = createStackYouTubeReader({ send: (async () => new Response(JSON.stringify({ playabilityStatus: { status: "LOGIN_REQUIRED", reason: "Sign in to confirm you're not a bot" } }), { status: 200 })) as any });
+  await expect(reader.streams("fixture0001")).rejects.toMatchObject({ kind: "bot_check" }); expect(calls).toBe(0);
+});
 
 test("the Stack reader resolves and exposes one route without contacting a service", () => {
   const proxy = Bun.serve({ hostname: "127.0.0.1", port: 0, fetch: () => new Response("fixture") });
