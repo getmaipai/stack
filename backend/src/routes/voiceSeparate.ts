@@ -7,10 +7,12 @@ import { VOICE_SEPARATE_MAX_BASE64_CHARS, VoiceSeparateError, voiceSeparateServi
 const RequestSchema = z.object({
   audio_base64: z.string().openapi({ description: "Base64 of a 16-bit PCM WAV, or of raw 16 kHz mono s16le PCM; 1 to 15 seconds." }),
   reference_embedding: z.array(z.any()).optional().openapi({ type: "array", items: { type: "number" }, description: "A speaker vector from /v1/audio/speaker-embedding; each stream is scored against it." }),
+  reference_embeddings: z.array(z.array(z.any())).optional().openapi({ type: "array", minItems: 1, maxItems: 8, items: { type: "array", items: { type: "number" } }, description: "1 to 8 such vectors; each score is the highest over them. Not with reference_embedding." }),
 });
 const StreamSchema = z.object({
   audio_base64: z.string().openapi({ description: "16 kHz mono 16-bit WAV." }),
-  score: z.number().nullable().openapi({ description: "Cosine similarity to reference_embedding, or null." }),
+  score: z.number().nullable().openapi({ description: "Cosine similarity to the reference vector (the highest over several), or null." }),
+  share: z.number().openapi({ description: "0 to 1: this stream's part of the input's energy, by a least squares fit of the input as both streams. The two sum to 1." }),
 });
 const ResultSchema = z.object({ model_id: z.string(), sample_rate: z.literal(16000), streams: z.array(StreamSchema).length(2), ms: z.number() });
 const ErrorSchema = z.object({ error: z.string(), code: z.string().optional() });
@@ -21,15 +23,15 @@ const route = createRoute({
   responses: {
     200: { content: { "application/json": { schema: ResultSchema } }, description: "Two separated streams and the worker's time." },
     400: failure("Not readable audio, or a bad reference_embedding."),
-    413: failure("Audio is over 15 seconds."),
+    413: failure("Audio is over 15 seconds, or the body is too large."),
     422: failure("Audio is under 1 second."),
     500: failure("Separation failed."),
     503: failure("Voice separation is not installed, or memory is tight."),
   },
 });
 
-/** The audio string plus room for the JSON around it and a reference vector. */
-const MAX_BODY_BYTES = VOICE_SEPARATE_MAX_BASE64_CHARS + 20_000;
+/** The audio string plus room for the JSON around it and eight reference vectors. */
+const MAX_BODY_BYTES = VOICE_SEPARATE_MAX_BASE64_CHARS + 64_000;
 
 export function createVoiceSeparateRoutes(service: VoiceSeparateService) {
   const routes = apiRouter<AppEnv>();
@@ -37,7 +39,7 @@ export function createVoiceSeparateRoutes(service: VoiceSeparateService) {
   routes.openapi(route, async (c) => {
     const body = c.req.valid("json");
     try {
-      const result = await service.separate(body.audio_base64 ?? "", body.reference_embedding, c.req.raw.signal);
+      const result = await service.separate(body.audio_base64 ?? "", { one: body.reference_embedding, many: body.reference_embeddings }, c.req.raw.signal);
       return c.json(result, 200);
     } catch (error) {
       if (error instanceof VoiceSeparateError) return c.json({ error: error.message, code: error.code }, error.status as never);

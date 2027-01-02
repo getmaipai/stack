@@ -8544,6 +8544,18 @@
                       "type": "number"
                     },
                     "description": "A speaker vector from /v1/audio/speaker-embedding; each stream is scored against it."
+                  },
+                  "reference_embeddings": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 8,
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "number"
+                      }
+                    },
+                    "description": "1 to 8 such vectors; each score is the highest over them. Not with reference_embedding."
                   }
                 },
                 "required": [
@@ -8582,12 +8594,17 @@
                           "score": {
                             "type": "number",
                             "nullable": true,
-                            "description": "Cosine similarity to reference_embedding, or null."
+                            "description": "Cosine similarity to the reference vector (the highest over several), or null."
+                          },
+                          "share": {
+                            "type": "number",
+                            "description": "0 to 1: this stream's part of the input's energy, by a least squares fit of the input as both streams. The two sum to 1."
                           }
                         },
                         "required": [
                           "audio_base64",
-                          "score"
+                          "score",
+                          "share"
                         ]
                       }
                     },
@@ -8627,7 +8644,7 @@
             }
           },
           "413": {
-            "description": "Audio is over 15 seconds.",
+            "description": "Audio is over 15 seconds, or the body is too large.",
             "content": {
               "application/json": {
                 "schema": {

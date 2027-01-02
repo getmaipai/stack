@@ -1,5 +1,6 @@
 // Splits a short clip of overlapping speech into two voices with a warm
-// worker, and scores each voice against a reference speaker embedding.
+// worker, says how much of the clip each voice holds, and scores each voice
+// against reference speaker embeddings.
 // Audio, embeddings and scores stay in memory and are never logged.
 //
 // Until the Voice separation part is installed the route answers 503
@@ -21,6 +22,7 @@ const MIN_SAMPLE_RATE = 8_000;
 const MAX_SAMPLE_RATE = 48_000;
 /** The peak footprint of a 15 second clip on MPS (M5 Max, 2027-01-01); an idle warm worker holds about 0.6 GB. */
 const ESTIMATED_BYTES = 3_700_000_000;
+const MAX_REFERENCES = 8;
 /** The TitaNet small speaker vector's length. */
 const SPEAKER_EMBEDDING_DIM = 192;
 /** Below this level a stream is silence, and a speaker vector of it means nothing. */
@@ -48,7 +50,9 @@ export interface VoiceSeparateDeps {
   embeddingDim: number;
   log(message: string): void;
 }
-export interface SeparatedStream { audio_base64: string; score: number | null }
+export interface SeparatedStream { audio_base64: string; score: number | null; share: number }
+/** The request's speaker vectors: one, or 1 to 8 in `many`. Not both. */
+export interface VoiceReferences { one?: unknown[]; many?: unknown[][] }
 export interface VoiceSeparation { model_id: string; sample_rate: 16000; streams: [SeparatedStream, SeparatedStream]; ms: number }
 
 const badAudio = () => new VoiceSeparateError("bad_audio", "Send audio_base64 containing a 16-bit PCM WAV, or raw 16 kHz mono s16le PCM.", 400);
@@ -102,12 +106,40 @@ function cosine(a: number[], b: number[]): number | null {
   return Math.max(-1, Math.min(1, a.reduce((sum, x, i) => sum + x * b[i]!, 0) / scale));
 }
 
-function checkedReference(reference: unknown[] | undefined, dim: number): number[] | null {
-  if (reference === undefined) return null;
-  if (reference.length !== dim || !reference.every((x) => typeof x === "number" && Number.isFinite(x)) || !(length(reference as number[]) > 0)) {
-    throw new VoiceSeparateError("bad_reference", `reference_embedding must be ${dim} finite numbers, not all zero, as /v1/audio/speaker-embedding returns.`, 400);
+const badReference = (message: string) => new VoiceSeparateError("bad_reference", message, 400);
+
+function checkedReferences({ one, many }: VoiceReferences, dim: number): number[][] {
+  if (one !== undefined && many !== undefined) throw badReference("Send reference_embedding or reference_embeddings, not both.");
+  if (many !== undefined && (many.length < 1 || many.length > MAX_REFERENCES)) throw badReference(`reference_embeddings takes 1 to ${MAX_REFERENCES} vectors.`);
+  const vectors = many ?? (one === undefined ? [] : [one]);
+  for (const vector of vectors) {
+    if (vector.length !== dim || !vector.every((x) => typeof x === "number" && Number.isFinite(x)) || !(length(vector as number[]) > 0)) {
+      throw badReference(`Each reference vector must be ${dim} finite numbers, not all zero, as /v1/audio/speaker-embedding returns.`);
+    }
   }
-  return reference as number[];
+  return vectors as number[][];
+}
+
+const dot = (a: Float32Array, b: Float32Array) => { let sum = 0; for (let i = 0; i < a.length; i++) sum += a[i]! * (b[i] ?? 0); return sum; };
+
+/** How much of the input each stream holds: fit `input = a*first + b*second` by least squares and compare the two parts' energy.
+ * The worker levels both streams, so their own loudness says nothing. Streams that cannot be told apart, or a silent input, split evenly. */
+export function streamShares(input: Float32Array, first: Float32Array, second: Float32Array): [number, number] {
+  const aa = dot(first, first), bb = dot(second, second), ab = dot(first, second), ax = dot(first, input), bx = dot(second, input);
+  const det = aa * bb - ab * ab;
+  let one: number, two: number;
+  if (det > aa * bb * 1e-9) {
+    const a = (ax * bb - bx * ab) / det, b = (bx * aa - ax * ab) / det;
+    one = a * a * aa;
+    two = b * b * bb;
+  } else if (aa > 0 && bb > 0) {
+    return [0.5, 0.5];
+  } else {
+    one = aa > 0 ? ax * ax / aa : 0;
+    two = bb > 0 ? bx * bx / bb : 0;
+  }
+  const total = one + two;
+  return total > 0 ? [one / total, two / total] : [0.5, 0.5];
 }
 
 export class VoiceSeparateService {
@@ -122,14 +154,14 @@ export class VoiceSeparateService {
   constructor(private deps: VoiceSeparateDeps = defaultDeps) {}
 
   /** One clip at a time; input is checked before anything starts. */
-  async separate(audioBase64: string, reference?: unknown[], signal?: AbortSignal): Promise<VoiceSeparation> {
+  async separate(audioBase64: string, reference?: unknown[] | VoiceReferences, signal?: AbortSignal): Promise<VoiceSeparation> {
     const samples = samplesOf(audioBase64);
-    const speaker = checkedReference(reference, this.deps.embeddingDim);
+    const speakers = checkedReferences(Array.isArray(reference) ? { one: reference } : reference ?? {}, this.deps.embeddingDim);
     this.busy++;
     if (this.timer) clearTimeout(this.timer);
     this.timer = null;
     const stops = this.stops;
-    const run = () => this.execute(samples, speaker, stops, signal);
+    const run = () => this.execute(samples, speakers, stops, signal);
     const next = this.chain.then(run, run);
     this.chain = next.catch(() => {});
     try {
@@ -169,7 +201,7 @@ export class VoiceSeparateService {
     if (stops !== this.stops) throw new VoiceSeparateError("failed", "Voice separation was stopped. Try again.", 500);
   }
 
-  private async execute(samples: Float32Array, speaker: number[] | null, stops: number, signal?: AbortSignal): Promise<VoiceSeparation> {
+  private async execute(samples: Float32Array, speakers: number[][], stops: number, signal?: AbortSignal): Promise<VoiceSeparation> {
     if (signal?.aborted) throw new VoiceSeparateError("failed", "Cancelled.", 499);
     this.checkNotStopped(stops);
     const worker = this.worker ?? await this.start(stops, signal);
@@ -180,20 +212,22 @@ export class VoiceSeparateService {
       this.discard();
       throw new VoiceSeparateError("failed", "The two voices could not be separated. Try again.", 500);
     }
+    const shares = streamShares(samples, first, second);
     const streams: [SeparatedStream, SeparatedStream] = [
-      await this.scored(first, speaker, signal),
-      await this.scored(second, speaker, signal),
+      { ...await this.scored(first, speakers, signal), share: shares[0] },
+      { ...await this.scored(second, speakers, signal), share: shares[1] },
     ];
     return { model_id: VOICE_SEPARATE_MODEL_ID, sample_rate: TARGET_SAMPLE_RATE, streams, ms: reply.ms ?? 0 };
   }
 
-  private async scored(samples: Float32Array, speaker: number[] | null, signal?: AbortSignal): Promise<SeparatedStream> {
+  private async scored(samples: Float32Array, speakers: number[][], signal?: AbortSignal): Promise<Omit<SeparatedStream, "share">> {
     const audio_base64 = wavBase64(samples);
     const enough = samples.length >= VOICE_SEPARATE_MIN_SECONDS * TARGET_SAMPLE_RATE && rms(samples) >= SILENCE_RMS;
-    if (!speaker || !enough) return { audio_base64, score: null };
+    if (!speakers.length || !enough) return { audio_base64, score: null };
     // A stream that cannot be embedded has no score; the separated audio is still the answer.
     const vector = await this.deps.embed(audio_base64, signal).catch(() => null);
-    return { audio_base64, score: vector ? cosine(speaker, vector) : null };
+    const scores = vector ? speakers.map((speaker) => cosine(speaker, vector)).filter((score) => score !== null) : [];
+    return { audio_base64, score: scores.length ? Math.max(...scores) : null };
   }
 
   private async start(stops: number, signal?: AbortSignal): Promise<VoiceSeparateWorker> {
