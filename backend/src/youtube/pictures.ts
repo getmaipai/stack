@@ -18,10 +18,10 @@ function remember(kept: Map<string, string>, channel: string, candidates: string
 }
 export class YouTubePictureCache {
   constructor(private readonly root = join(dataDir, 'youtube-pictures'), private readonly send: typeof egressFetch = egressFetch) {}
-  async get(kind: 'video' | 'channel' | 'banner', id: string, route?: string): Promise<{ bytes: Uint8Array; type: string } | null> {
-    const address = kind === 'video' ? (/^[A-Za-z0-9_-]{11}$/.test(id) ? `https://i.ytimg.com/vi/${id}/mqdefault.jpg` : '') : (kind === 'banner' ? banners : avatars).get(id);
+  async get(kind: 'video' | 'channel' | 'banner', id: string, route?: string, frame = false): Promise<{ bytes: Uint8Array; type: string } | null> {
+    const address = kind === 'video' ? (/^[A-Za-z0-9_-]{11}$/.test(id) ? `https://i.ytimg.com/vi/${id}/${frame ? 'mq2' : 'mqdefault'}.jpg` : '') : (kind === 'banner' ? banners : avatars).get(id);
     if (!address) return null;
-    const key = `${kind}-${id}`; const path = join(this.root, `${key}.img`); const meta = `${path}.type`;
+    const key = `${kind}-${id}${frame && kind === 'video' ? '-frame' : ''}`; const path = join(this.root, `${key}.img`); const meta = `${path}.type`;
     try { const bytes = new Uint8Array(await readFile(path)); const type = await readFile(meta, 'utf8'); await writeFile(`${path}.used`, String(Date.now())); return { bytes, type }; } catch {}
     const url = new URL(address); const allowed = ['ytimg.com','ggpht.com','googleusercontent.com','youtube.com'].some((host) => url.hostname === host || url.hostname.endsWith(`.${host}`));
     if (url.protocol !== 'https:' || !allowed) throw new Error('The remembered picture address is not allowed. Request the channel again.');

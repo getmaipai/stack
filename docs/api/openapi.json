@@ -33090,6 +33090,9 @@
                     "minLength": 1,
                     "maxLength": 100
                   },
+                  "frame": {
+                    "type": "boolean"
+                  },
                   "egress": {
                     "type": "string"
                   }
