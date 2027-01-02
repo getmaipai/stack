@@ -107,10 +107,11 @@ describe('range reads', () => {
 
   test('a connect timeout is tried once more', async () => {
     handler = async (start, end, url, request) => {
-      if (seen.length === 1) await Bun.sleep(1000);
+      if (seen.length === 1) await Bun.sleep(4000);
       return whole(start, end, url, request);
     };
-    expect(await read(rangeSource(info(), options({ connectTimeoutMs: 200 })))).toEqual(bytes);
+    // The limit also covers the try that must answer, and reaching a local server can take over 200 ms on a loaded computer.
+    expect(await read(rangeSource(info(), options({ connectTimeoutMs: 1500 })))).toEqual(bytes);
     expect(seen).toHaveLength(2);
   });
 
