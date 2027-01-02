@@ -32366,10 +32366,14 @@
                         },
                         "has_art": {
                           "type": "boolean"
+                        },
+                        "has_banner": {
+                          "type": "boolean"
                         }
                       },
                       "required": [
-                        "has_art"
+                        "has_art",
+                        "has_banner"
                       ]
                     },
                     "items": {
@@ -33023,7 +33027,8 @@
                     "type": "string",
                     "enum": [
                       "video",
-                      "channel"
+                      "channel",
+                      "banner"
                     ]
                   },
                   "id": {

@@ -3,7 +3,7 @@ import { app } from '@/app';
 import { homeViewToken } from '@/lib/adultView';
 import { guardedFetch } from '@/lib/requestGuard';
 import { __setYouTubeBrowseForTests } from '@/routes/youtubeBrowse';
-import { createYouTubeReader } from '@/youtube/reader';
+import { createYouTubeReader, findChannelHeader } from '@/youtube/reader';
 
 const token = homeViewToken();
 const post = (path: string, body: unknown, auth = true) => (guardedFetch((r) => app.fetch(r)) as (r: Request) => Promise<Response>)(new Request(`http://127.0.0.1:8770/stack/v1/youtube${path}`, { method: 'POST', headers: { host: '127.0.0.1:8770', 'content-type': 'application/json', ...(auth ? { 'x-maipai-home-token': token } : {}) }, body: JSON.stringify(body) }));
@@ -42,4 +42,12 @@ test('discover sends the view-count search and drops Shorts', async () => {
   const page = await r.discover('popular');
   expect(page.items.map((i) => i.id)).toEqual(['fixture0001']);
   expect(bodies.some((b) => b.query === 'popular' && b.params === 'CAMSBAgDEAE=')).toBe(true);
+});
+
+test('a channel banner is kept from the header and named by has_banner', async () => {
+  const id = 'UCfixture000000000000001';
+  const found = findChannelHeader({ header: { pageHeaderRenderer: { pageTitle: 'Fernhill', content: { pageHeaderViewModel: { banner: { imageBannerViewModel: { image: { sources: [{ url: 'https://yt3.googleusercontent.com/banner', width: 1060 }] } } } } } } } });
+  expect((found as { banner?: unknown }).banner).toEqual([{ url: 'https://yt3.googleusercontent.com/banner', width: 1060 }]);
+  __setYouTubeBrowseForTests({ readerFactory: (() => ({ route: 'direct', channel: async () => ({ header: { id, title: 'Fernhill', banner: (found as { banner: unknown }).banner }, items: [] }) })) as never });
+  expect(((await (await post('/channel', { id, audience: 'adult' })).json()) as { header: { has_banner: boolean } }).header.has_banner).toBe(true);
 });

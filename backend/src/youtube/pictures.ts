@@ -6,17 +6,20 @@ import { egressFetch } from '@/egress/door';
 const MAX = 2 * 1024 * 1024;
 const CAP = 256 * 1024 * 1024;
 const avatars = new Map<string, string>();
-export function rememberAvatar(channel: string, candidates: string[]): void {
+const banners = new Map<string, string>();
+export const rememberBanner = (channel: string, candidates: string[]): void => remember(banners, channel, candidates);
+export const rememberAvatar = (channel: string, candidates: string[]): void => remember(avatars, channel, candidates);
+function remember(kept: Map<string, string>, channel: string, candidates: string[]): void {
   if (!/^UC[A-Za-z0-9_-]{22}$/.test(channel)) return;
   const valid = candidates.find((value) => { try { const url = new URL(value); return url.protocol === 'https:' && ['ytimg.com','ggpht.com','googleusercontent.com','youtube.com'].some((host) => url.hostname === host || url.hostname.endsWith(`.${host}`)); } catch { return false; } });
   if (!valid) return;
-  avatars.delete(channel); avatars.set(channel, valid);
-  while (avatars.size > 512) avatars.delete(avatars.keys().next().value!);
+  kept.delete(channel); kept.set(channel, valid);
+  while (kept.size > 512) kept.delete(kept.keys().next().value!);
 }
 export class YouTubePictureCache {
   constructor(private readonly root = join(dataDir, 'youtube-pictures'), private readonly send: typeof egressFetch = egressFetch) {}
-  async get(kind: 'video' | 'channel', id: string, route?: string): Promise<{ bytes: Uint8Array; type: string } | null> {
-    const address = kind === 'video' ? (/^[A-Za-z0-9_-]{11}$/.test(id) ? `https://i.ytimg.com/vi/${id}/mqdefault.jpg` : '') : avatars.get(id);
+  async get(kind: 'video' | 'channel' | 'banner', id: string, route?: string): Promise<{ bytes: Uint8Array; type: string } | null> {
+    const address = kind === 'video' ? (/^[A-Za-z0-9_-]{11}$/.test(id) ? `https://i.ytimg.com/vi/${id}/mqdefault.jpg` : '') : (kind === 'banner' ? banners : avatars).get(id);
     if (!address) return null;
     const key = `${kind}-${id}`; const path = join(this.root, `${key}.img`); const meta = `${path}.type`;
     try { const bytes = new Uint8Array(await readFile(path)); const type = await readFile(meta, 'utf8'); await writeFile(`${path}.used`, String(Date.now())); return { bytes, type }; } catch {}
