@@ -4,9 +4,9 @@ import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import { app } from '@/app';
 import { db } from '@/db';
 import { egressRoutes, egressRules } from '@/db/schema';
-import { createRoute, __resetEgressForTests } from '@/egress/store';
+import { createRoute, getRoute, putRule, __resetEgressForTests } from '@/egress/store';
 import { addFixtureHost, resetFixtureHosts } from '@/egress/serviceWall/hosts';
-import { resetServiceWallForTests } from '@/egress/serviceWall/wall';
+import { resetServiceWallForTests, serviceWall } from '@/egress/serviceWall/wall';
 import { homeViewToken } from '@/lib/adultView';
 import { guardedFetch } from '@/lib/requestGuard';
 import { __setYouTubeRouteDepsForTests } from '@/routes/youtube';
@@ -261,5 +261,29 @@ describe('routes', () => {
     const media = await app.request(`${base}/hls/${tracks[0]!.id}.m3u8`);
     expect(media.status).toBe(200);
     expect(await media.text()).toContain(`../tracks/${tracks[0]!.id}`);
+  });
+
+  const open = async () => {
+    const { session, tracks } = (await (await post({ 'x-maipai-home-token': homeViewToken() })).json()) as { session: string; tracks: Array<{ id: string }> };
+    return `/stack/v1/youtube/sessions/${session}/tracks/${tracks[0]!.id}`;
+  };
+
+  test('the lookup exit carries the stream after a rule sends youtube elsewhere', async () => {
+    const track = await open();
+    createRoute({ name: `${routeName}-other`, url: 'http://127.0.0.1:1' });
+    putRule({ match: { kind: 'purpose', purpose: 'youtube' }, route: `${routeName}-other`, strict: false });
+    const full = await app.request(track);
+    expect(new Uint8Array(await full.arrayBuffer())).toEqual(Uint8Array.from(files['/video']!) as never);
+    expect(seen.length).toBeGreaterThan(0);
+  });
+
+  test('a stream on a resting exit stops and is not sent another way', async () => {
+    const track = await open();
+    createRoute({ name: `${routeName}-other`, url: `http://127.0.0.1:${proxy.port}` });
+    serviceWall().reportBlock('youtube', getRoute(routeName).id, 'http_429');
+    const before = seen.length;
+    const reply = await app.request(track);
+    await expect(reply.arrayBuffer().then((b) => { if (reply.ok && b.byteLength === files['/video']!.length) return 'whole'; throw new Error('stopped'); })).rejects.toThrow();
+    expect(seen.length).toBe(before);
   });
 });

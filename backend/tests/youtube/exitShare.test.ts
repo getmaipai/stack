@@ -3,7 +3,7 @@ import { dataDir } from "@/lib/paths";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { createRoute, __resetEgressForTests } from "@/egress/store";
+import { createRoute, getRoute, __resetEgressForTests } from "@/egress/store";
 import { addFixtureHost, resetFixtureHosts } from "@/egress/serviceWall/hosts";
 import { limits } from "@/egress/serviceWall/record";
 import { ServiceWall, resetServiceWallForTests } from "@/egress/serviceWall/wall";
@@ -23,6 +23,9 @@ test("two exits split the cap, the refusal names its cap, and legacy files load"
   const personSave = await wall.begin({ host: "madeup.fixture.invalid", purpose: "youtube.save", exit, background: true, personStarted: true });
   personSave?.release();
   await expect(wall.begin({ host: "madeup.fixture.invalid", purpose: "youtube.check", exit, background: true })).rejects.toThrow("reached the share");
+  const other = await wall.begin({ host: "madeup.fixture.invalid", purpose: "youtube.check", exit: getRoute("one").id, background: true });
+  expect(other).not.toBeNull();
+  other?.release();
   writeFileSync(path, JSON.stringify({ stops: {}, failures: {}, counts: [] }));
   expect(new ServiceWall({ file: path, now: () => now }).health("direct")).toBe(1);
 });
