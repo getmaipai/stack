@@ -1,3 +1,4 @@
+import { classifyFetchFailure } from "@/media/hosts";
 // MEDIA-STACK-01: the media job kinds end to end through the Stack job API,
 // with a fake toolbox and a fake runner (no network, no binary): path
 // validation against the folders Home declares, the quiet-mode refusal, what
@@ -146,6 +147,15 @@ test("a cookies file is passed only from a declared folder", async () => {
   expect(calls[0]![calls[0]!.indexOf("--cookies") + 1]).toBe(cookies);
   const refused = await post("media.fetch", { url: "https://example.com/v/1", cookies_path: join(outside, "c.txt") });
   expect(refused.status).toBe(422);
+});
+
+test("no cookie file is ever sent to YouTube, and a sign in wall does not ask for one", async () => {
+  const cookies = touch("cookies.txt");
+  script = () => ({});
+  const refused = await run("media.fetch", { url: "https://www.youtube.com/watch?v=aaaaaaaaaaa", person_initiated: true, cookies_path: cookies });
+  expect(JSON.stringify(refused)).toContain("never sends a cookie file to YouTube");
+  expect(calls.length).toBe(0);
+  expect(classifyFetchFailure("ERROR: Sign in to confirm you're not a bot").message).not.toMatch(/cookie/i);
 });
 
 test("a 429 four times puts the host in quiet mode: the fifth background fetch is refused, a person's still runs, and the status lists the host", async () => {
