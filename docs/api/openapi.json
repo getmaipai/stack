@@ -31168,6 +31168,111 @@
         }
       }
     },
+    "/stack/v1/youtube/exits": {
+      "get": {
+        "tags": [
+          "YouTube"
+        ],
+        "summary": "YouTube exit health and the exit each job uses now",
+        "responses": {
+          "200": {
+            "description": "Current local YouTube exit status and job rules. Access follows the egress route reads. No request is sent.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "exits": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "kind": {
+                            "type": "string",
+                            "enum": [
+                              "home",
+                              "vpn"
+                            ]
+                          },
+                          "state": {
+                            "type": "string",
+                            "enum": [
+                              "healthy",
+                              "resting"
+                            ]
+                          },
+                          "resting_until": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "today": {
+                            "type": "number"
+                          },
+                          "share_used": {
+                            "type": "number"
+                          },
+                          "health": {
+                            "type": "number"
+                          },
+                          "signal": {
+                            "type": "string",
+                            "nullable": true
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "name",
+                          "kind",
+                          "state",
+                          "resting_until",
+                          "today",
+                          "share_used",
+                          "health",
+                          "signal"
+                        ]
+                      }
+                    },
+                    "jobs": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "job": {
+                            "type": "string"
+                          },
+                          "exit": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "strict": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "job",
+                          "exit",
+                          "strict"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "exits",
+                    "jobs"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/stack/v1/youtube/sessions": {
       "post": {
         "tags": [

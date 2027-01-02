@@ -42,6 +42,7 @@ import { regionEditArgs } from "./regionEdit";
 import { classifyHost, type ServiceGroup } from "@/egress/serviceWall/hosts";
 import { classifyChildBlock } from "./childBlock";
 import { serviceWall, type BlockSignal } from "@/egress/serviceWall/wall";
+import { chooseYouTubeExit } from "@/egress/serviceWall/exits";
 
 export const FILE_DOWNLOAD_KIND = "file.download";
 export const MEDIA_KINDS = ["media.probe", "media.check", "media.fetch", "media.transcode", "media.preview", "media.companion_clip", "media.edit", "media.tts", "media.mix", "media.verify", "media.rough_cut", "media.setup", ...COMPANION_MAKER_KINDS] as const;
@@ -313,10 +314,22 @@ async function runFetch(job: Job, signal: AbortSignal, progress: JobProgress): P
   const input = FetchInput.parse(job.input ?? {});
   const host = hostKey(input.url);
   if (!host) throw fail({ code: "bad_input", message: "The link is not a web address the Stack can read." });
-  const resolved = resolveEgress({ call: input.egress, purpose: input.purpose, host, ...loadForResolve() });
+  const isYoutube = ["youtube.com", "youtu.be", "youtube-nocookie.com", "youtube.googleapis.com", "youtubei.googleapis.com"].some((domain) => host === domain || host.endsWith(`.${domain}`));
+  const purpose = isYoutube ? (input.person_initiated ? "youtube.save" : "youtube.check") : input.purpose;
+  let chosen;
+  try {
+    chosen = isYoutube
+      ? chooseYouTubeExit({ ...(input.egress === undefined ? {} : { call: input.egress }), purpose: purpose as "youtube.save" | "youtube.check", host, background: true }).route
+      : resolveEgress({ call: input.egress, purpose, host, ...loadForResolve() }).route;
+  } catch (error) {
+    if (!isYoutube || !(error instanceof Error)) throw error;
+    const until = new Date(mediaDeps.now() + 24 * 60 * 60_000).toISOString();
+    throw fail({ code: "media_quiet_mode", host, quiet: true, quiet_until: until, message: error.message });
+  }
+  const resolved = { route: chosen };
   const route = resolved.route === "direct" ? "direct" : resolved.route.name;
   // SERVICE-WALL-01: a covered service answers to the wall alone, not to the 30 minute quiet a person may pass.
-  const covered = classifyHost(new URL(input.url).hostname, input.purpose);
+  const covered = classifyHost(new URL(input.url).hostname, purpose);
   const exit = resolved.route === "direct" ? "direct" : resolved.route.id;
   const stop = covered ? serviceWall().stoppedUntil(covered.group, exit) : null;
   if (stop !== null) throw fail({ code: "media_quiet_mode", host, quiet: true, quiet_until: new Date(stop).toISOString(), message: `${host} pushed back, so the Stack sends it nothing until ${new Date(stop).toISOString()}.` });
@@ -338,7 +351,7 @@ async function runFetch(job: Job, signal: AbortSignal, progress: JobProgress): P
   let args = fetchArgs(input, { ytDlp: tools["yt-dlp"]!, ffmpegDir: dirname(tools.ffmpeg!), outputDir, archiveFile, cookiesFile: cookies });
   // Always through the relay, direct too, so the program cannot reach a covered service around the wall.
   await startRelay();
-  relayToken = issueRelayToken({ purpose: input.purpose, egress: route, background: !input.person_initiated });
+  relayToken = issueRelayToken({ purpose, wallPurpose: isYoutube ? purpose : undefined, egress: route, background: true, personStarted: input.person_initiated });
   args = [...args.slice(0, -2), "--proxy", relayToken.proxyUrl, ...args.slice(-2)];
   const proxyEnv = { HTTP_PROXY: relayToken.proxyUrl, HTTPS_PROXY: relayToken.proxyUrl, http_proxy: relayToken.proxyUrl, https_proxy: relayToken.proxyUrl, ALL_PROXY: relayToken.proxyUrl, all_proxy: relayToken.proxyUrl, NO_PROXY: "", no_proxy: "" };
   let result: RunResult;

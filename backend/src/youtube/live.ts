@@ -8,7 +8,6 @@ import { startRelay, issueRelayToken } from "@/egress/relay";
 import { serviceWall } from "@/egress/serviceWall/wall";
 import { idleArgv, spawnRunner } from "@/media/run";
 import { TreeSnapshot, signalAll } from "@/lib/processTree";
-import { resolveEgress } from "@/egress/resolve";
 import { loadForResolve } from "@/egress/store";
 import { DIRECT } from "@/egress/types";
 
@@ -35,8 +34,8 @@ export async function startRecording(input: { video: string; audience: "adult"|"
     const reader = (d.reader ?? createStackYouTubeReader)({ egress: input.egress, background: false });
     const checked = await reader.video(input.video, { audience: input.audience });
     if (checked.live !== true) throw failure("not_live", "This video is not live. Choose a currently live video.");
-    const resolved=resolveEgress({...(input.egress===undefined?{}:{call:input.egress}),purpose:"youtube",host:"www.youtube.com",...loadForResolve()}).route;
-    r.route = resolved===DIRECT?DIRECT:resolved.id;
+    const usedRoute = reader.route;
+    r.route = usedRoute === DIRECT ? DIRECT : (loadForResolve().routes.find((route) => route.name === usedRoute || route.id === usedRoute)?.id ?? usedRoute);
     const [yt, ff] = await Promise.all([d.toolPath ? d.toolPath("yt-dlp") : defaultToolbox.path("yt-dlp", () => {}), d.toolPath ? d.toolPath("ffmpeg") : defaultToolbox.path("ffmpeg", () => {})]); r.ffmpeg=ff;
     await (d.startRelay ?? startRelay)(); r.token = (d.issueToken ?? issueRelayToken)({ purpose: "youtube", egress: reader.route, background: false });
     const cap = input.max_height;

@@ -1528,6 +1528,8 @@ The service wall can count a TLS tunnel when it opens, but it cannot see the req
 
 ## YouTube browsing (YT-SEARCH-01)
 
+YouTube routing uses the shared egress rules with three purposes: `youtube` for a person’s read, `youtube.save` for a save or download, and `youtube.check` for a background channel check. Saves and checks are background work even when a person starts the save. The Stack selects one exit for a job; a relay session keeps that exit for captions, storyboard, ranges and HLS. Person API reads never wait for background pacing. `GET /stack/v1/youtube/exits` reads local exit state and effective purpose rules with the same access as egress route reads; route changes use the ordinary egress rules API.
+
 All routes are `POST /stack/v1/youtube/{search|channel|playlist|comments|related|image}` and use the same Home-token write authentication as `/sessions`. Browse bodies accept `audience` (`"adult"|"child"`, default `"child"`), optional opaque `continuation`, and optional named `egress`.
 
 - `/search`: `{ query: string (1..200), filter?: "all"|"video"|"short"|"playlist"|"channel" (default "all"), safe?: "strict"|"off" (default "strict"), audience?, continuation?, egress? }` -> `{ items: Item[], continuation? }`. Filters map to InnerTube params `EgIQAQ==`, `EgIQCQ==`, `EgIQAw==`, and `EgIQAg==` for video, short, playlist and channel. Strict mode asks youtubei.js to enable its safety mode in the request context. The Stack can prove the setting was sent, but cannot prove how YouTube applies it to results.

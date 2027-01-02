@@ -7,6 +7,10 @@ import { indexTrack, hlsMasterPlaylist, hlsMediaPlaylist } from '@/youtube/hls';
 import { YouTubeReadError } from '@/youtube/errors';
 import { log, sanitizeLogText } from '@/lib/log';
 import { youtubeHevcLiveRoutes } from '@/routes/youtubeHevcLive';
+import { listRoutes, listRules } from '@/egress/store';
+import { serviceWall } from '@/egress/serviceWall/wall';
+import { DIRECT } from '@/egress/types';
+import { chooseYouTubeExit } from '@/egress/serviceWall/exits';
 
 const ErrorSchema = z.object({ error: z.string(), code: z.string() });
 const create = createRoute({
@@ -19,6 +23,23 @@ const create = createRoute({
 });
 export const youtubeRoutes = apiRouter<AppEnv>();
 youtubeRoutes.route('/', youtubeHevcLiveRoutes);
+const exitStatus = createRoute({ method: 'get', path: '/exits', tags: ['YouTube'], summary: 'YouTube exit health and the exit each job uses now', responses: { 200: { content: { 'application/json': { schema: z.object({ exits: z.array(z.object({ id: z.string(), name: z.string(), kind: z.enum(['home','vpn']), state: z.enum(['healthy','resting']), resting_until: z.string().nullable(), today: z.number(), share_used: z.number(), health: z.number(), signal: z.string().nullable() })), jobs: z.array(z.object({ job: z.string(), exit: z.string().nullable(), strict: z.boolean() })) }) } }, description: 'Current local YouTube exit status and job rules. Access follows the egress route reads. No request is sent.' } } });
+youtubeRoutes.openapi(exitStatus, async (c) => {
+  const routes = listRoutes();
+  const stats = serviceWall().exits();
+  const exits = stats.map((stat) => { const route = routes.find((entry) => entry.id === stat.exit); return { id: stat.exit, name: route?.name ?? (stat.exit === DIRECT ? 'direct' : stat.exit), kind: stat.exit === DIRECT ? 'home' as const : 'vpn' as const, state: stat.resting_until === null ? 'healthy' as const : 'resting' as const, resting_until: stat.resting_until === null ? null : new Date(stat.resting_until).toISOString(), today: stat.today, share_used: stat.share_used, health: stat.health, signal: stat.signal }; });
+  // The exit each job would use right now, so a caller can see a move; null when nothing can take it.
+  const jobs = (['youtube', 'youtube.save', 'youtube.check'] as const).map((job) => {
+    try {
+      const chosen = chooseYouTubeExit({ purpose: job, host: 'www.youtube.com', background: job !== 'youtube' });
+      return { job, exit: chosen.route === DIRECT ? DIRECT : chosen.route.name, strict: chosen.strict };
+    } catch {
+      const own = listRules().find((entry) => entry.match.kind === 'purpose' && entry.match.purpose === job);
+      return { job, exit: null, strict: own?.strict ?? false };
+    }
+  });
+  return c.json({ exits, jobs }, 200);
+});
 let readerFactory = createStackYouTubeReader;
 let rangeOptionsForTests: Partial<RangeOptions> = {};
 export function __setYouTubeRouteDepsForTests(next: { readerFactory?: typeof createStackYouTubeReader; rangeOptions?: Partial<RangeOptions> } | null) {

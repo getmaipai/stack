@@ -13,6 +13,8 @@ is published yet. This file tracks what either picks up.
 
 ### Added
 
+- YouTube chooses among home and VPN exits by job purpose, tracks per-exit request share and health, and exposes exit status at `GET /stack/v1/youtube/exits` with the same access as egress route reads. Person reads are never paced; save and channel-check work stays background work.
+
 - YT-PARTS-01: yt-dlp and the YouTube token maker are listed Stack parts. They are pinned by checksum, part of a fresh install's recommended set, and removable with every older version.
 - Add a routed yt-dlp backup for temporary YouTube read failures, optional skip service lookups, and a supervised token provider.
 - Space YouTube API reads by two seconds and ignore harmless sign-in warnings when deciding whether a site asked the Stack to stop.

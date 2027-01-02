@@ -154,7 +154,7 @@ describe("the caps and the saved state", () => {
     const wall = new ServiceWall({ file: freshFile() });
     for (let i = 0; i < limits.daily_cap_background; i += 1) await ask(wall, "yt.fixture.invalid", true);
     expect(await code(ask(wall, "yt.fixture.invalid", true, "other"))).toBe("service_cap");
-    for (let i = limits.daily_cap_background; i < limits.daily_cap_household; i += 1) await ask(wall, i % 2 ? "yt.fixture.invalid" : "skip.fixture.invalid", false);
+    for (let i = limits.daily_cap_background; i < limits.daily_cap_household; i += 1) await ask(wall, i % 2 ? "yt.fixture.invalid" : "skip.fixture.invalid", false, i % 4 < 2 ? "direct" : "other");
     expect(await code(ask(wall, "yt.fixture.invalid", false, "other"))).toBe("service_cap");
     // Pictures and video have their own caps.
     await ask(wall, "img.fixture.invalid", false);

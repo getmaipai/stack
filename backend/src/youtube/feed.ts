@@ -2,6 +2,7 @@
 // counts, spaces and stops it like every other read. Nothing here retries, follows a redirect or looks a name up.
 import { XMLParser } from "fast-xml-parser";
 import { egressFetch } from "@/egress/door";
+import { chooseYouTubeExit } from "@/egress/serviceWall/exits";
 import { classifyStatus, YouTubeReadError } from "./errors";
 
 const MAX_BYTES = 2 * 1024 * 1024;
@@ -71,8 +72,11 @@ async function readCapped(response: Response): Promise<string> {
 
 export async function readFeed(url: string, options: { egress?: string; background: boolean; signal?: AbortSignal; send?: typeof egressFetch }): Promise<Feed> {
   const deadline = AbortSignal.timeout(TIMEOUT_MS);
+  const purpose = options.background ? "youtube.check" : "youtube";
+  const chosen = chooseYouTubeExit({ ...(options.egress === undefined ? {} : { call: options.egress }), purpose, host: new URL(url).hostname, background: options.background }).route;
+  const egress = chosen === "direct" ? "direct" : chosen.name;
   const response = await (options.send ?? egressFetch)("youtube", url, {
-    ...(options.egress === undefined ? {} : { egress: options.egress }),
+    egress,
     background: options.background,
     maxRedirects: 0,
     signal: options.signal ? AbortSignal.any([options.signal, deadline]) : deadline,

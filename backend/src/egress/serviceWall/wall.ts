@@ -8,7 +8,9 @@ import { dataDir } from "@/lib/paths";
 import { log } from "@/lib/log";
 import { egressError } from "../types";
 import { classifyHost, type RequestKind, type ServiceGroup } from "./hosts";
-import { limits, min_interval_ms } from "./record";
+import { exit_share, health_window_hours, limits, min_interval_ms } from "./record";
+import { listRoutes, loadForResolve } from "../store";
+import { DIRECT } from "../types";
 
 export type BlockSignal = "http_429" | "captcha" | "bot_check" | "sign_in_wall" | "http_403_fresh_address" | "three_failures_in_a_row";
 
@@ -21,8 +23,9 @@ let spacingDisabledForTests = false;
 /** A background slot nobody gave back is taken back, so one leak cannot halt every background request. */
 const SLOT_MAX_MS = 15 * MINUTE_MS;
 
-interface Bucket { at: number; kind: RequestKind; background: boolean; n: number }
-interface State { stops: Record<string, number>; failures: Record<string, number>; counts: Bucket[] }
+interface Bucket { at: number; kind: RequestKind; background: boolean; personStarted?: boolean; n: number; exit?: string }
+interface HealthEvent { at: number; exit: string; result: "success" | "failure" | "block"; n?: number }
+interface State { stops: Record<string, number>; failures: Record<string, number>; counts: Bucket[]; health?: HealthEvent[]; signals?: Record<string, string> }
 
 export interface Ticket {
   group: ServiceGroup;
@@ -44,6 +47,8 @@ export interface BeginInput {
   exit: string;
   /** False only for a request a person made. */
   background: boolean;
+  /** Person-started downloads are background paced but may fetch media bytes. */
+  personStarted?: boolean;
   signal?: AbortSignal;
   /** Requests with the same owner share the background slot (one child program's connections). */
   owner?: object | string;
@@ -62,7 +67,9 @@ export class ServiceWall {
   private readonly file: string;
   private readonly sleep: (ms: number, signal?: AbortSignal) => Promise<void>;
   private readonly spacing: boolean;
-  private nextApiStart = 0;
+  private nextBackgroundApiStart = 0;
+  private lastPersonRequest = 0;
+  private backgroundApiQueue: Promise<void> = Promise.resolve();
   private holder: object | string | null = null;
   private held = 0;
   private generation = 0;
@@ -78,15 +85,15 @@ export class ServiceWall {
   }
 
   private load(): State {
-    if (!existsSync(this.file)) return { stops: {}, failures: {}, counts: [] };
+    if (!existsSync(this.file)) return { stops: {}, failures: {}, counts: [], health: [], signals: {} };
     try {
       const parsed = JSON.parse(readFileSync(this.file, "utf8")) as State;
       if (!parsed || typeof parsed.stops !== "object" || typeof parsed.failures !== "object" || !Array.isArray(parsed.counts)) throw new Error("bad shape");
-      return parsed;
+      return { ...parsed, health: Array.isArray(parsed.health) ? parsed.health : [], signals: parsed.signals ?? {} };
     } catch {
       log("service wall: the saved state cannot be read, so every covered service is stopped for a day on every exit");
       const end = this.now() + limits.block_hours * 60 * MINUTE_MS;
-      const state: State = { stops: Object.fromEntries(GROUPS.map((group) => [key(group, EVERY_EXIT), end])), failures: {}, counts: [] };
+      const state: State = { stops: Object.fromEntries(GROUPS.map((group) => [key(group, EVERY_EXIT), end])), failures: {}, counts: [], health: [], signals: {} };
       this.state = state;
       try { this.save(); } catch { /* requests are refused while it cannot be written */ }
       return state;
@@ -110,27 +117,44 @@ export class ServiceWall {
     return end > this.now() ? end : null;
   }
 
-  private refuseIfStopped(group: ServiceGroup, exit: string): void {
-    const end = this.stoppedUntil(group, exit);
-    if (end !== null) throw egressError("service_stopped", { message: `This service pushed back, so the Stack sends it nothing on this route until ${until(end)}. Wait until then.` });
+  private exitName(exit: string): string {
+    return exit === DIRECT ? "the home connection" : listRoutes().find((item) => item.id === exit)?.name ?? exit;
   }
 
-  private refuseIfCapped(kind: RequestKind, background: boolean): void {
-    if (kind !== "api" && background) throw egressError("service_cap", { message: "Pictures and video from this service are only fetched for what a person opens. Open it to load it." });
+  private refusalMessage(group: ServiceGroup, exit: string): string {
+    const end = this.stoppedUntil(group, exit);
+    const name = this.exitName(exit);
+    const alternates = (exit !== DIRECT && this.stoppedUntil(group, DIRECT) === null)
+      || listRoutes().some((item) => !item.paused && item.id !== exit && this.stoppedUntil(group, item.id) === null);
+    return `This service pushed back on ${name} until ${until(end!)}. Wait until then.${alternates ? " Ask again to use another route." : ""}`;
+  }
+  private refuseIfStopped(group: ServiceGroup, exit: string): void {
+    const end = this.stoppedUntil(group, exit);
+    if (end !== null) throw egressError("service_stopped", { message: this.refusalMessage(group, exit) });
+  }
+
+  private refuseIfCapped(kind: RequestKind, background: boolean, exit: string, personStarted = false): void {
+    if (kind !== "api" && background && !personStarted) throw egressError("service_cap", { message: "Pictures and video from this service are only fetched for what a person opens. Open it to load it." });
     const edge = this.now() - DAY_MS;
     this.state.counts = this.state.counts.filter((bucket) => bucket.at > edge);
     const total = (filter: (bucket: Bucket) => boolean): number => this.state.counts.filter(filter).reduce((sum, bucket) => sum + bucket.n, 0);
     const cap = kind === "image" ? limits.daily_cap_images : kind === "stream" ? limits.daily_cap_stream_ranges : limits.daily_cap_household;
-    if (total((b) => b.kind === kind) >= cap || (kind === "api" && background && total((b) => b.kind === "api" && b.background) >= limits.daily_cap_background)) {
-      throw egressError("service_cap", { message: "The household has used today's requests to this service. Try again tomorrow." });
-    }
+    const householdUsed = total((b) => b.kind === kind);
+    const isBackground = background && !personStarted;
+    const backgroundUsed = kind === "api" && isBackground ? total((b) => b.kind === "api" && b.background && !b.personStarted) : 0;
+    const routes = loadForResolve().routes.filter((route) => !route.paused);
+    const share = routes.length + 1 >= 2 ? exit_share : 1;
+    const exitUsed = total((b) => b.kind === kind && b.exit === exit);
+    const exitCap = Math.floor(cap * share);
+    const which = householdUsed >= cap ? `the household cap (${cap})` : backgroundUsed >= limits.daily_cap_background ? `the background cap (${limits.daily_cap_background})` : isBackground && exitUsed >= exitCap ? `the share (${exitCap}) of ${this.exitName(exit)}` : null;
+    if (which !== null) throw egressError("service_cap", { message: `YouTube reached ${which}; nothing was sent through ${this.exitName(exit)}. Try again tomorrow.` });
   }
 
-  private count(kind: RequestKind, background: boolean): void {
+  private count(kind: RequestKind, background: boolean, exit: string, personStarted = false): void {
     // Dated at the end of its minute, so a request never leaves the 24 hour window early.
     const at = (Math.floor(this.now() / MINUTE_MS) + 1) * MINUTE_MS;
-    const bucket = this.state.counts.find((b) => b.at === at && b.kind === kind && b.background === background);
-    if (bucket) bucket.n += 1; else this.state.counts.push({ at, kind, background, n: 1 });
+    const bucket = this.state.counts.find((b) => b.at === at && b.kind === kind && b.background === background && b.personStarted === personStarted && b.exit === exit);
+    if (bucket) bucket.n += 1; else this.state.counts.push({ at, kind, background, personStarted, n: 1, exit });
     this.save();
   }
 
@@ -176,20 +200,33 @@ export class ServiceWall {
     const { group, kind } = match;
     const { exit, background } = input;
     this.refuseIfStopped(group, exit);
-    this.refuseIfCapped(kind, background);
-    const release = background ? await this.slot(input.owner ?? {}, input.owner === undefined, input.signal) : (): void => {};
+    this.refuseIfCapped(kind, background, exit, input.personStarted);
+    const release = background && !input.personStarted ? await this.slot(input.owner ?? {}, input.owner === undefined, input.signal) : (): void => {};
     try {
       if (group === "youtube" && kind === "api" && input.purpose !== "browser.session" && this.spacing && min_interval_ms > 0) {
-        const start = Math.max(this.now(), this.nextApiStart);
-        this.nextApiStart = start + min_interval_ms;
-        const delay = start - this.now();
-        if (delay > 0) await this.sleep(delay, input.signal);
+        if (background && !input.personStarted) {
+          let releasePace!: () => void;
+          const pace = new Promise<void>((resolve) => { releasePace = resolve; });
+          const previous = this.backgroundApiQueue;
+          this.backgroundApiQueue = previous.then(() => pace);
+          await previous;
+          try {
+            while (true) {
+              const start = Math.max(this.now(), this.nextBackgroundApiStart, this.lastPersonRequest + min_interval_ms);
+              const delay = start - this.now();
+              if (delay <= 0) { this.nextBackgroundApiStart = start + min_interval_ms; break; }
+              await this.sleep(delay, input.signal);
+            }
+          } finally { releasePace(); }
+        } else {
+          this.lastPersonRequest = this.now();
+        }
       }
       if (input.signal?.aborted) throw input.signal.reason ?? new Error("Cancelled.");
       // Again: a stop or the last of the cap may have arrived while this one waited.
       this.refuseIfStopped(group, exit);
-      this.refuseIfCapped(kind, background);
-      this.count(kind, background);
+      this.refuseIfCapped(kind, background, exit, input.personStarted);
+      this.count(kind, background, exit, input.personStarted);
     } catch (error) {
       release();
       throw error;
@@ -231,6 +268,8 @@ export class ServiceWall {
   reportBlock(group: ServiceGroup, exit: string, signal: BlockSignal): number {
     const end = this.now() + limits.block_hours * 60 * MINUTE_MS;
     this.state.stops[key(group, exit)] = end;
+    if (group === "youtube") this.state.signals![exit] = signal;
+    if (group === "youtube") this.healthEvent(exit, "block");
     delete this.state.failures[key(group, exit)];
     log(`service wall: ${group} stopped until ${until(end)} (${signal})`);
     this.save();
@@ -241,19 +280,62 @@ export class ServiceWall {
   failure(group: ServiceGroup, exit: string): void {
     const at = key(group, exit);
     this.state.failures[at] = (this.state.failures[at] ?? 0) + 1;
+    if (group === "youtube") this.healthEvent(exit, "failure", true);
     if (this.state.failures[at] >= FAILURES_TO_STOP) this.reportBlock(group, exit, "three_failures_in_a_row");
     else this.save();
   }
 
   success(group: ServiceGroup, exit: string): void {
-    if (this.state.failures[key(group, exit)] === undefined) return;
+    const hadFailures = this.state.failures[key(group, exit)] !== undefined;
+    if (group === "youtube") this.healthEvent(exit, "success", hadFailures);
+    if (!hadFailures) return;
     delete this.state.failures[key(group, exit)];
     this.save();
+  }
+
+  health(exit: string): number {
+    this.pruneHealth();
+    const events = this.state.health!.filter((event) => event.exit === exit);
+    const ok = events.filter((event) => event.result === "success").reduce((sum, event) => sum + (event.n ?? 1), 0);
+    const failed = events.filter((event) => event.result === "failure").reduce((sum, event) => sum + (event.n ?? 1), 0);
+    const blocks = events.filter((event) => event.result === "block").reduce((sum, event) => sum + (event.n ?? 1), 0);
+    return (ok + 1) / (ok + failed + blocks * 5 + 1);
+  }
+
+  signal(exit: string): string | null { return this.state.signals?.[exit] ?? null; }
+
+  private pruneHealth(): void {
+    this.state.health ??= [];
+    const edge = this.now() - health_window_hours * 60 * MINUTE_MS;
+    this.state.health = this.state.health.filter((event) => event.at > edge);
+  }
+
+  private healthEvent(exit: string, result: HealthEvent["result"], persist = true): void {
+    this.pruneHealth();
+    const at = Math.floor(this.now() / 3_600_000) * 3_600_000;
+    const bucket = this.state.health!.find((event) => event.at === at && event.exit === exit && event.result === result);
+    if (bucket) bucket.n = (bucket.n ?? 1) + 1;
+    else this.state.health!.push({ at, exit, result, n: 1 } as HealthEvent);
+    if (persist) this.save();
+  }
+
+  exits(): Array<{ exit: string; resting_until: number | null; today: number; share_used: number; health: number; signal: string | null }> {
+    const routes = listRoutes();
+    const ids = [DIRECT, ...routes.map((route) => route.id)];
+    const edge = this.now() - DAY_MS;
+    this.state.counts = this.state.counts.filter((bucket) => bucket.at > edge);
+    const cap = limits.daily_cap_household;
+    const share = routes.filter((route) => !route.paused).length + 1 >= 2 ? exit_share : 1;
+    return ids.map((exit) => {
+      const today = this.state.counts.filter((bucket) => bucket.exit === exit && bucket.kind === "api").reduce((sum, bucket) => sum + bucket.n, 0);
+      return { exit, resting_until: this.stoppedUntil("youtube", exit), today, share_used: Math.min(1, today / Math.max(1, Math.floor(cap * share))), health: this.health(exit), signal: this.signal(exit) };
+    });
   }
 }
 
 let singleton: ServiceWall | null = null;
 export function serviceWall(): ServiceWall { return singleton ??= new ServiceWall(); }
 export function resetServiceWallForTests(): void { singleton = null; }
+export function __setServiceWallForTests(wall: ServiceWall): void { singleton = wall; }
 /** Test preload only: shared tests skip the production pacing delay. */
 export function __disableServiceWallSpacingForTestsOnly(): void { spacingDisabledForTests = true; singleton = null; }

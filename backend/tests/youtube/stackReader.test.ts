@@ -44,7 +44,7 @@ test("the reader keeps its pinned route and defaults each send to background", a
   putRule({ match: { kind: "host", pattern: "www.youtube.com" }, route: "direct", strict: false });
   await reader.video("fixture0001");
   expect(calls).toHaveLength(2);
-  expect(calls.map((call) => call.purpose)).toEqual(["youtube", "youtube"]);
+  expect(calls.map((call) => call.purpose)).toEqual(["youtube.check", "youtube.check"]);
   expect(calls.map((call) => call.options.egress)).toEqual(["reader-route", "reader-route"]);
   expect(calls.map((call) => call.options.background)).toEqual([true, true]);
   expect(calls.map((call) => call.options.maxRedirects)).toEqual([0, 0]);

@@ -1,3 +1,8 @@
+import { rmSync as dropState } from "node:fs";
+import { join as statePath } from "node:path";
+import { dataDir as stateDir } from "@/lib/paths";
+import { resetServiceWallForTests as freshWall } from "@/egress/serviceWall/wall";
+import { beforeEach as clean } from "bun:test";
 // YT-FEED-01. Hand-written fixtures and fake senders only: nothing here can reach a video service.
 import { afterEach, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
@@ -69,3 +74,6 @@ test("the route answers with the feed, passes background on, and sends nothing f
   expect(await handle.json()).toMatchObject({ code: "no_feed" });
   expect(seen).toEqual([{ url, background: true }, { url, background: false }]);
 });
+
+// The feed read now asks the limiter which exit to use: start each test with no stop left by another file.
+clean(() => { dropState(statePath(stateDir, "service-wall.json"), { force: true }); freshWall(); });

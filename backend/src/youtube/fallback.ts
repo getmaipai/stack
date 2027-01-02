@@ -11,7 +11,7 @@ import { egressError } from "@/egress/types";
 
 type Read = { signal?: AbortSignal; audience?: "adult" | "child"; continuation?: string; tab?: "videos" | "shorts" | "playlists" | "live" };
 type ReadWithToken = Read & { poToken?: string };
-type Options = { route: string; exit: string; background: boolean; runner?: Runner; toolPath?: () => Promise<string>; onStatus?: (s: string) => void; startRelay?: typeof startRelay; issueRelayToken?: typeof issueRelayToken };
+type Options = { route: string; exit: string; background: boolean; purpose?: string; runner?: Runner; toolPath?: () => Promise<string>; onStatus?: (s: string) => void; startRelay?: typeof startRelay; issueRelayToken?: typeof issueRelayToken };
 type AnyFn = (...args: any[]) => Promise<any>;
 export function createYouTubeFallback(options: Options) {
  const runner = options.runner ?? spawnRunner;
@@ -20,7 +20,7 @@ export function createYouTubeFallback(options: Options) {
   if (read.signal?.aborted) throw read.signal.reason ?? new Error("Cancelled.");
   const tool = options.toolPath ? await options.toolPath() : await defaultToolbox.path("yt-dlp", options.onStatus ?? (() => {}), read.signal);
   await (options.startRelay ?? startRelay)();
-  const relay = (options.issueRelayToken ?? issueRelayToken)({ purpose: "youtube", egress: options.route, background: options.background });
+  const relay = (options.issueRelayToken ?? issueRelayToken)({ purpose: options.purpose ?? "youtube", egress: options.route, wallPurpose: options.purpose, background: options.background });
   const proxyEnv = { HTTP_PROXY: relay.proxyUrl, HTTPS_PROXY: relay.proxyUrl, ALL_PROXY: relay.proxyUrl, http_proxy: relay.proxyUrl, https_proxy: relay.proxyUrl, all_proxy: relay.proxyUrl, NO_PROXY: "", no_proxy: "" };
   const tab = read.tab === "live" ? "streams" : read.tab ?? "videos";
   const channelPath = input.startsWith("UC") ? `/channel/${encodeURIComponent(input)}/${tab}` : `/${encodeURIComponent(input)}/${tab}`;

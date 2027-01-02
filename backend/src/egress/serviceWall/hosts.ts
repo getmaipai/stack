@@ -37,7 +37,7 @@ export function classifyHost(host: string, purpose?: string): HostMatch | null {
   if (fixture) return fixture;
   const row = HOSTS.find(([base]) => within(value, base));
   if (row) return { group: row[1], kind: row[2] };
-  return purpose === "youtube" ? { group: "youtube", kind: "api" } : null;
+  return ["youtube", "youtube.save", "youtube.check"].includes(purpose ?? "") ? { group: "youtube", kind: "api" } : null;
 }
 
 export const COVERED_HOSTS: string[] = HOSTS.map(([host]) => host).filter((host) => !GOOGLE_SIGN_IN.includes(host));

@@ -1,10 +1,9 @@
 // Stack-owned YouTube reader. The reader pins one resolved route for its lifetime and
 // sends every library request through the egress door, where the service wall can count it.
 import { egressFetch } from "@/egress/door";
-import { loadForResolve } from "@/egress/store";
-import { resolveEgress } from "@/egress/resolve";
 import { DIRECT } from "@/egress/types";
 import { serviceWall } from "@/egress/serviceWall/wall";
+import { chooseYouTubeExit } from "@/egress/serviceWall/exits";
 import { createYouTubeReader } from "./reader";
 import { createYouTubeMusicClient } from "./music";
 import { NoPlainAddressError, YouTubeReadError } from "./errors";
@@ -46,7 +45,8 @@ export function __setYouTubeTokenProviderFactoryForTests(factory: ((route: strin
 export async function stopYouTubeTokenProviders(): Promise<void> { const providers = [...tokenProviders.values()]; tokenProviders.clear(); await Promise.all(providers.map((provider) => provider.stop())); }
 
 export function createStackYouTubeReader(options: { egress?: string; background?: boolean; send?: typeof egressFetch } = {}) {
-  const chosen = resolveEgress({ ...(options.egress === undefined ? {} : { call: options.egress }), purpose: "youtube", host: "www.youtube.com", ...loadForResolve() }).route;
+  const background = options.background ?? true;
+  const chosen = chooseYouTubeExit({ ...(options.egress === undefined ? {} : { call: options.egress }), purpose: background ? "youtube.check" : "youtube", host: "www.youtube.com", background }).route;
   const route = chosen === DIRECT ? DIRECT : chosen.name;
   const exit = chosen === DIRECT ? DIRECT : chosen.id;
   // A caller that injects `send` is a test: never download or start the real program for it.
@@ -54,13 +54,13 @@ export function createStackYouTubeReader(options: { egress?: string; background?
   const fetcher = (async (input: Request | URL | string, init?: RequestInit) => {
     const request = input instanceof Request ? input : new Request(String(input), init);
     const body = request.method === "GET" || request.method === "HEAD" ? undefined : await request.clone().text();
-    return (options.send ?? egressFetch)("youtube", request.url, {
+    return (options.send ?? egressFetch)(background ? "youtube.check" : "youtube", request.url, {
         egress: route,
         method: request.method,
         headers: request.headers,
         ...(body === undefined ? {} : { body }),
         signal: request.signal,
-        background: options.background ?? true,
+        background,
         maxRedirects: 0,
     });
   }) as typeof fetch;
@@ -70,10 +70,10 @@ export function createStackYouTubeReader(options: { egress?: string; background?
     const host = new URL(request.url).hostname;
     if (host !== "music.youtube.com" && host !== "youtubei.googleapis.com") throw new YouTubeReadError("refused", `Blocked unexpected YouTube Music host: ${host}`);
     const body = request.method === "GET" || request.method === "HEAD" ? undefined : await request.clone().text();
-    return (options.send ?? egressFetch)("youtube", request.url, { egress: route, method: request.method, headers: request.headers, ...(body === undefined ? {} : { body }), signal: request.signal, background: options.background ?? true, maxRedirects: 0 });
+    return (options.send ?? egressFetch)(background ? "youtube.check" : "youtube", request.url, { egress: route, method: request.method, headers: request.headers, ...(body === undefined ? {} : { body }), signal: request.signal, background, maxRedirects: 0 });
   }) as typeof fetch;
   const music = createYouTubeMusicClient({ fetch: musicFetch });
-  const fallback = createYouTubeFallback({ route, exit, background: options.background ?? true, ...(fallbackOptionsForTests ?? {}) });
+  const fallback = createYouTubeFallback({ route, exit, background, purpose: background ? "youtube.check" : "youtube", ...(fallbackOptionsForTests ?? {}) });
   const guarded = async <T>(work: () => Promise<T>): Promise<T> => {
     try { return await work(); } catch (error) {
       if (error instanceof YouTubeReadError && (error.kind === "bot_check" || error.kind === "sign_in") && serviceWall().stoppedUntil("youtube", exit) === null) {

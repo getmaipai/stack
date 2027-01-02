@@ -87,6 +87,7 @@ interface Pump {
 
 interface TokenRecord {
   purpose: string;
+  wallPurpose?: string;
   defaultEgress?: string;
   /**
    * True for a browser session: the password must come back exactly as issued. An unknown
@@ -97,6 +98,7 @@ interface TokenRecord {
   allowHosts?: string[];
   denyHosts?: string[];
   background?: boolean;
+  personStarted?: boolean;
   /** What this program reached or was refused, for the one who started it. */
   covered?: Set<ServiceGroup>;
   refusal?: string;
@@ -468,9 +470,10 @@ async function admit(client: ClientSocket, host: string, path: Chosen, token: To
   try {
     const ticket = await serviceWall().begin({
       host,
-      purpose: token.purpose,
+      purpose: token.wallPurpose ?? token.purpose,
       exit: path.kind === "direct" ? DIRECT : path.route.id,
       background: token.background ?? true,
+      personStarted: token.personStarted ?? false,
       owner: token,
     });
     if (ticket !== null) {
@@ -901,12 +904,14 @@ async function handleAbsolute(
 /** Issue a token for one program the Stack starts. revoke() kills it (the process exited). */
 export function issueRelayToken(opts: {
   purpose: string;
+  wallPurpose?: string;
   egress?: string;
   /** Exact-match identity only, no fallback either way. Used for browser sessions. */
   strict?: boolean;
   allowHosts?: string[];
   denyHosts?: string[];
   background?: boolean;
+  personStarted?: boolean;
 }): { proxyUrl: string; revoke(): void; covered(): ServiceGroup[]; refusal(): string | null } {
   if (running === null) {
     throw new Error("The relay is not running, so no token has an address. Start the relay first.");
@@ -914,11 +919,13 @@ export function issueRelayToken(opts: {
   const token = crypto.randomUUID();
   const record: TokenRecord = {
     purpose: opts.purpose,
+    ...(opts.wallPurpose === undefined ? {} : { wallPurpose: opts.wallPurpose }),
     ...(opts.egress === undefined ? {} : { defaultEgress: opts.egress }),
     ...(opts.strict === true ? { strict: true } : {}),
     ...(opts.allowHosts === undefined ? {} : { allowHosts: opts.allowHosts }),
     ...(opts.denyHosts === undefined ? {} : { denyHosts: opts.denyHosts }),
     ...(opts.background === undefined ? {} : { background: opts.background }),
+    ...(opts.personStarted === undefined ? {} : { personStarted: opts.personStarted }),
   };
   tokens.set(token, record);
   // With no explicit route and exactly one configured, that route is what the program

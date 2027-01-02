@@ -10,6 +10,8 @@ export const EGRESS_PURPOSES = [
   { id: "podcast.episode", label: "Podcast episodes", routable: true },
   { id: "media.fetch", label: "Video and audio downloads", routable: true },
   { id: "youtube", label: "YouTube", routable: true },
+  { id: "youtube.save", label: "YouTube saves and downloads", routable: true },
+  { id: "youtube.check", label: "YouTube channel checks", routable: true },
   { id: "file.download", label: "File downloads", routable: true },
   { id: "model.download", label: "Model and voice files", routable: true },
   { id: "engine.download", label: "Engine files", routable: true },

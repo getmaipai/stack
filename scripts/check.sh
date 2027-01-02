@@ -45,7 +45,7 @@ if [ "$MODE" != docs ]; then
   echo "== no live service calls in tests or scripts"
   bun run scripts/lint-no-live-hosts.ts
   CORE_TAG="core-v0.1.8"
-  SPEC_TAG="spec-v0.1.652"
+  SPEC_TAG="spec-v0.1.661"
   COMMONS_DIR="${MAIPAI_COMMONS_DIR:-../commons}"
   if [ ! -d "$COMMONS_DIR" ]; then
     echo "getmaipai/commons is missing at $COMMONS_DIR (set MAIPAI_COMMONS_DIR); backend imports @maipai/core and @maipai/spec from its workspaces."
