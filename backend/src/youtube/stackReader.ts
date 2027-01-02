@@ -107,6 +107,8 @@ export function createStackYouTubeReader(options: { egress?: string; background?
     chapters: (id: string, read?: Parameters<typeof reader.chapters>[1]) => guarded(() => reader.chapters(id, read)),
     heatmap: (id: string, read?: Parameters<typeof reader.heatmap>[1]) => guarded(() => reader.heatmap(id, read)),
     musicSearch: (query: string, audience: "adult" | "child" = "child") => guarded(() => music.search(query, audience)),
+    musicArtist: (id: string, audience: "adult" | "child" = "child") => guarded(() => music.artist(id, audience)),
+    musicAlbum: (id: string, audience: "adult" | "child" = "child") => guarded(() => music.album(id, audience)),
     musicRadio: (video: string, continuation?: string, audience: "adult" | "child" = "child") => guarded(() => music.radio(video, continuation, audience)),
   }, { route });
 }

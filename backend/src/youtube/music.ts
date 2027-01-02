@@ -10,7 +10,16 @@ export type MusicTrack = {
   duration?: string;
   thumbnails?: string[];
   explicit: boolean;
+  artist_id?: string;
+  album_id?: string;
 };
+
+export type MusicAlbumEntry = { id: string; title: string; year?: string; explicit: boolean };
+export type MusicArtistPage = { name: string; about?: string; songs: MusicTrack[]; albums: MusicAlbumEntry[] };
+export type MusicAlbumPage = { title: string; artist?: string; year?: string; tracks: MusicTrack[] };
+
+export const MUSIC_ARTIST_ID = /^UC[A-Za-z0-9_-]{22}$/;
+export const MUSIC_ALBUM_ID = /^MPREb_[A-Za-z0-9_-]{5,40}$/;
 
 type MusicAudience = 'adult' | 'child';
 type RequestState = { response?: { status: number; url: string; location?: string }; fetchError?: unknown };
@@ -55,6 +64,10 @@ function albumRun(run: any): boolean {
     ?.browseEndpointContextMusicConfig?.pageType === 'MUSIC_PAGE_TYPE_ALBUM';
 }
 
+const joined = (value: any): string | undefined => runs(value).map((run) => run?.text ?? '').join('').trim() || text(value);
+const browseId = (run: any): string => run?.navigationEndpoint?.browseEndpoint?.browseId ?? '';
+const yearOf = (value: any): string | undefined => runs(value).map((run) => run?.text).find((part) => typeof part === 'string' && /^(19|20)\d\d$/.test(part));
+
 function thumbnails(row: any): string[] | undefined {
   const urls = visit(row, 'thumbnail')
     .flatMap((item) => Array.isArray(item?.thumbnails) ? item.thumbnails : [])
@@ -63,33 +76,71 @@ function thumbnails(row: any): string[] | undefined {
   return urls.length ? urls : undefined;
 }
 
-export function parseMusicSearch(raw: unknown): MusicTrack[] {
-  const rows = visit(raw, 'musicResponsiveListItemRenderer');
-  if (!hasSearchContainer(raw)) throw new YouTubeReadError('transient', 'Unrecognized YouTube Music search response');
+/** One song row, as search results, an artist's top songs and an album's track list all draw it. */
+function listTracks(raw: unknown, limit: number): MusicTrack[] {
   const result: MusicTrack[] = [];
   const seen = new Set<string>();
 
-  for (const row of rows) {
+  for (const row of visit(raw, 'musicResponsiveListItemRenderer')) {
     const id = row?.playlistItemData?.videoId ?? visit(row, 'watchEndpoint')[0]?.videoId;
     const title = text(row?.flexColumns?.[0]?.musicResponsiveListItemFlexColumnRenderer?.text);
     if (typeof id !== 'string' || !/^[A-Za-z0-9_-]{11}$/.test(id) || !title || seen.has(id)) continue;
     const byline = runs(row?.flexColumns?.[1]?.musicResponsiveListItemFlexColumnRenderer?.text);
     const artist = typeof byline[0]?.text === 'string' ? byline[0].text : undefined;
-    const album = byline.find(albumRun)?.text;
-    const duration = byline.map((run) => run?.text).find(isDuration);
+    const album = byline.find(albumRun);
+    const duration = [...byline, ...runs(row?.fixedColumns?.[0]?.musicResponsiveListItemFixedColumnRenderer?.text)].map((run) => run?.text).find(isDuration);
+    const artistId = browseId(byline[0]);
     result.push({
       id,
       title,
       ...(artist ? { artist } : {}),
-      ...(typeof album === 'string' ? { album } : {}),
+      ...(typeof album?.text === 'string' ? { album: album.text } : {}),
       ...(duration ? { duration } : {}),
       ...(thumbnails(row) ? { thumbnails: thumbnails(row) } : {}),
       explicit: isExplicit(row),
+      ...(MUSIC_ARTIST_ID.test(artistId) ? { artist_id: artistId } : {}),
+      ...(MUSIC_ALBUM_ID.test(browseId(album)) ? { album_id: browseId(album) } : {}),
     });
     seen.add(id);
-    if (result.length === 25) break;
+    if (result.length === limit) break;
   }
   return result;
+}
+
+export function parseMusicSearch(raw: unknown): MusicTrack[] {
+  if (!hasSearchContainer(raw)) throw new YouTubeReadError('transient', 'Unrecognized YouTube Music search response');
+  return listTracks(raw, 25);
+}
+
+export function parseMusicArtist(raw: unknown): MusicArtistPage {
+  const header = visit(raw, 'musicImmersiveHeaderRenderer')[0] ?? visit(raw, 'musicVisualHeaderRenderer')[0];
+  const name = text(header?.title);
+  if (!name) throw new YouTubeReadError('transient', 'Unrecognized YouTube Music artist response');
+  const about = joined(header?.description) ?? joined(visit(raw, 'musicDescriptionShelfRenderer')[0]?.description);
+  const albums: MusicAlbumEntry[] = [];
+  const seen = new Set<string>();
+  for (const item of visit(raw, 'musicTwoRowItemRenderer')) {
+    const id = item?.navigationEndpoint?.browseEndpoint?.browseId;
+    const title = text(item?.title);
+    if (typeof id !== 'string' || !MUSIC_ALBUM_ID.test(id) || !title || seen.has(id)) continue;
+    seen.add(id);
+    const year = yearOf(item?.subtitle);
+    albums.push({ id, title, ...(year ? { year } : {}), explicit: isExplicit({ badges: item?.subtitleBadges }) });
+    if (albums.length === 40) break;
+  }
+  const songs = listTracks(visit(raw, 'musicShelfRenderer')[0], 25).map((song) => ({ ...song, artist: song.artist ?? name }));
+  return { name, ...(about ? { about: about.slice(0, 1200) } : {}), songs, albums };
+}
+
+export function parseMusicAlbum(raw: unknown): MusicAlbumPage {
+  const header = visit(raw, 'musicResponsiveHeaderRenderer')[0] ?? visit(raw, 'musicDetailHeaderRenderer')[0];
+  const title = text(header?.title);
+  if (!title) throw new YouTubeReadError('transient', 'Unrecognized YouTube Music album response');
+  const artist = text(header?.straplineTextOne) ?? runs(header?.subtitle).find((run) => MUSIC_ARTIST_ID.test(browseId(run)))?.text;
+  const year = yearOf(header?.subtitle);
+  // Album rows leave the artist and album columns empty; both come from the header.
+  const tracks = listTracks(visit(raw, 'musicShelfRenderer')[0], 100).map((track) => ({ ...track, artist: track.artist ?? artist, album: title }));
+  return { title, ...(artist ? { artist } : {}), ...(year ? { year } : {}), tracks };
 }
 
 function hasSearchContainer(raw: unknown): boolean {
@@ -161,6 +212,16 @@ export function createYouTubeMusicClient(options: { fetch?: ReaderFetch } = {}) 
     search: async (query: string, audience: MusicAudience = 'child') => {
       const tracks = parseMusicSearch(await call('/search', { query, params: 'EgWKAQIIAWoMEAMQBBAJEAoQBRAV' }, audience));
       return audience === 'child' ? tracks.filter((track) => !track.explicit) : tracks;
+    },
+    artist: async (id: string, audience: MusicAudience = 'child') => {
+      if (!MUSIC_ARTIST_ID.test(id)) throw new YouTubeReadError('refused', 'Not a YouTube Music artist id');
+      const page = parseMusicArtist(await call('/browse', { browseId: id }, audience));
+      return audience === 'child' ? { ...page, about: undefined, songs: page.songs.filter((song) => !song.explicit), albums: page.albums.filter((album) => !album.explicit) } : page;
+    },
+    album: async (id: string, audience: MusicAudience = 'child') => {
+      if (!MUSIC_ALBUM_ID.test(id)) throw new YouTubeReadError('refused', 'Not a YouTube Music album id');
+      const page = parseMusicAlbum(await call('/browse', { browseId: id }, audience));
+      return audience === 'child' ? { ...page, tracks: page.tracks.filter((track) => !track.explicit) } : page;
     },
     radio: async (videoId: string, continuation?: string, audience: MusicAudience = 'child') => {
       const body = continuation ? { continuation } : {

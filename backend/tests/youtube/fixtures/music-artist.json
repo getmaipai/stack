@@ -1,0 +1,164 @@
+{
+ "header": {
+  "musicImmersiveHeaderRenderer": {
+   "title": {
+    "runs": [
+     {
+      "text": "Mira Vale"
+     }
+    ]
+   },
+   "description": {
+    "runs": [
+     {
+      "text": "A fixture artist."
+     }
+    ]
+   }
+  }
+ },
+ "contents": [
+  {
+   "musicShelfRenderer": {
+    "contents": [
+     {
+      "musicResponsiveListItemRenderer": {
+       "playlistItemData": {
+        "videoId": "JuniperSong"
+       },
+       "flexColumns": [
+        {
+         "musicResponsiveListItemFlexColumnRenderer": {
+          "text": {
+           "runs": [
+            {
+             "text": "Window Light"
+            }
+           ]
+          }
+         }
+        },
+        {
+         "musicResponsiveListItemFlexColumnRenderer": {
+          "text": {
+           "runs": []
+          }
+         }
+        }
+       ]
+      }
+     },
+     {
+      "musicResponsiveListItemRenderer": {
+       "playlistItemData": {
+        "videoId": "WillowSong1"
+       },
+       "flexColumns": [
+        {
+         "musicResponsiveListItemFlexColumnRenderer": {
+          "text": {
+           "runs": [
+            {
+             "text": "Loud One"
+            }
+           ]
+          }
+         }
+        },
+        {
+         "musicResponsiveListItemFlexColumnRenderer": {
+          "text": {
+           "runs": []
+          }
+         }
+        }
+       ],
+       "badges": [
+        {
+         "musicInlineBadgeRenderer": {
+          "icon": {
+           "iconType": "MUSIC_EXPLICIT_BADGE"
+          }
+         }
+        }
+       ]
+      }
+     }
+    ]
+   }
+  },
+  {
+   "musicCarouselShelfRenderer": {
+    "contents": [
+     {
+      "musicTwoRowItemRenderer": {
+       "title": {
+        "runs": [
+         {
+          "text": "Small Seasons"
+         }
+        ]
+       },
+       "subtitle": {
+        "runs": [
+         {
+          "text": "Album"
+         },
+         {
+          "text": " \u2022 "
+         },
+         {
+          "text": "2024"
+         }
+        ]
+       },
+       "navigationEndpoint": {
+        "browseEndpoint": {
+         "browseId": "MPREb_fixture001"
+        }
+       }
+      }
+     },
+     {
+      "musicTwoRowItemRenderer": {
+       "title": {
+        "runs": [
+         {
+          "text": "Loud Record"
+         }
+        ]
+       },
+       "subtitle": {
+        "runs": [
+         {
+          "text": "Album"
+         },
+         {
+          "text": " \u2022 "
+         },
+         {
+          "text": "2023"
+         }
+        ]
+       },
+       "navigationEndpoint": {
+        "browseEndpoint": {
+         "browseId": "MPREb_fixture002"
+        }
+       },
+       "subtitleBadges": [
+        {
+         "musicInlineBadgeRenderer": {
+          "icon": {
+           "iconType": "MUSIC_EXPLICIT_BADGE"
+          }
+         }
+        }
+       ]
+      }
+     }
+    ]
+   }
+  }
+ ]
+}

@@ -1553,3 +1553,11 @@ continuation token for the next page. Child audience requests enable the
 music safety mode and remove tracks marked explicit. These person-opened
 reads use the shared YouTube egress route and limiter and contact only
 `music.youtube.com` and `youtubei.googleapis.com`.
+
+`POST /stack/v1/youtube/music/artist` takes an artist id (`UC...`) and answers
+`name`, `about`, `songs` (the artist's top songs) and `albums` (id, title, year,
+explicit). `POST /stack/v1/youtube/music/album` takes an album id (`MPREb_...`)
+and answers `title`, `artist`, `year` and `tracks`. Search rows carry
+`artist_id` and `album_id` when the reply names them. A child audience gets no
+explicit song or album and no `about` text. Neither read returns a picture or
+playback address.

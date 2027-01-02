@@ -1,0 +1,130 @@
+{
+ "header": {
+  "musicResponsiveHeaderRenderer": {
+   "title": {
+    "runs": [
+     {
+      "text": "Small Seasons"
+     }
+    ]
+   },
+   "straplineTextOne": {
+    "runs": [
+     {
+      "text": "Mira Vale"
+     }
+    ]
+   },
+   "subtitle": {
+    "runs": [
+     {
+      "text": "Album"
+     },
+     {
+      "text": " \u2022 "
+     },
+     {
+      "text": "2024"
+     }
+    ]
+   }
+  }
+ },
+ "contents": [
+  {
+   "musicShelfRenderer": {
+    "contents": [
+     {
+      "musicResponsiveListItemRenderer": {
+       "playlistItemData": {
+        "videoId": "JuniperSong"
+       },
+       "flexColumns": [
+        {
+         "musicResponsiveListItemFlexColumnRenderer": {
+          "text": {
+           "runs": [
+            {
+             "text": "Window Light"
+            }
+           ]
+          }
+         }
+        },
+        {
+         "musicResponsiveListItemFlexColumnRenderer": {
+          "text": {
+           "runs": []
+          }
+         }
+        }
+       ],
+       "fixedColumns": [
+        {
+         "musicResponsiveListItemFixedColumnRenderer": {
+          "text": {
+           "runs": [
+            {
+             "text": "3:42"
+            }
+           ]
+          }
+         }
+        }
+       ]
+      }
+     },
+     {
+      "musicResponsiveListItemRenderer": {
+       "playlistItemData": {
+        "videoId": "WillowSong1"
+       },
+       "flexColumns": [
+        {
+         "musicResponsiveListItemFlexColumnRenderer": {
+          "text": {
+           "runs": [
+            {
+             "text": "Loud One"
+            }
+           ]
+          }
+         }
+        },
+        {
+         "musicResponsiveListItemFlexColumnRenderer": {
+          "text": {
+           "runs": []
+          }
+         }
+        }
+       ],
+       "fixedColumns": [
+        {
+         "musicResponsiveListItemFixedColumnRenderer": {
+          "text": {
+           "runs": [
+            {
+             "text": "2:00"
+            }
+           ]
+          }
+         }
+        }
+       ],
+       "badges": [
+        {
+         "musicInlineBadgeRenderer": {
+          "icon": {
+           "iconType": "MUSIC_EXPLICIT_BADGE"
+          }
+         }
+        }
+       ]
+      }
+     }
+    ]
+   }
+  }
+ ]
+}

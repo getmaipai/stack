@@ -32960,6 +32960,12 @@
                           },
                           "explicit": {
                             "type": "boolean"
+                          },
+                          "artist_id": {
+                            "type": "string"
+                          },
+                          "album_id": {
+                            "type": "string"
                           }
                         },
                         "required": [
@@ -33077,6 +33083,12 @@
                           },
                           "explicit": {
                             "type": "boolean"
+                          },
+                          "artist_id": {
+                            "type": "string"
+                          },
+                          "album_id": {
+                            "type": "string"
                           }
                         },
                         "required": [
@@ -33099,6 +33111,287 @@
           },
           "503": {
             "description": "Radio read failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error",
+                    "code"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/stack/v1/youtube/music/artist": {
+      "post": {
+        "tags": [
+          "YouTube Music"
+        ],
+        "summary": "Read an artist page",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "pattern": "^UC[A-Za-z0-9_-]{22}$"
+                  },
+                  "audience": {
+                    "type": "string",
+                    "enum": [
+                      "adult",
+                      "child"
+                    ],
+                    "default": "child"
+                  },
+                  "egress": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "id"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Artist, top songs and albums",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "name": {
+                      "type": "string"
+                    },
+                    "about": {
+                      "type": "string"
+                    },
+                    "songs": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "title": {
+                            "type": "string"
+                          },
+                          "artist": {
+                            "type": "string"
+                          },
+                          "album": {
+                            "type": "string"
+                          },
+                          "duration": {
+                            "type": "string"
+                          },
+                          "thumbnails": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          },
+                          "explicit": {
+                            "type": "boolean"
+                          },
+                          "artist_id": {
+                            "type": "string"
+                          },
+                          "album_id": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "title",
+                          "explicit"
+                        ]
+                      }
+                    },
+                    "albums": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "title": {
+                            "type": "string"
+                          },
+                          "year": {
+                            "type": "string"
+                          },
+                          "explicit": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "title",
+                          "explicit"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "name",
+                    "songs",
+                    "albums"
+                  ]
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Artist read failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error",
+                    "code"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/stack/v1/youtube/music/album": {
+      "post": {
+        "tags": [
+          "YouTube Music"
+        ],
+        "summary": "Read an album track list",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "pattern": "^MPREb_[A-Za-z0-9_-]{5,40}$"
+                  },
+                  "audience": {
+                    "type": "string",
+                    "enum": [
+                      "adult",
+                      "child"
+                    ],
+                    "default": "child"
+                  },
+                  "egress": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "id"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Album and tracks",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "title": {
+                      "type": "string"
+                    },
+                    "artist": {
+                      "type": "string"
+                    },
+                    "year": {
+                      "type": "string"
+                    },
+                    "tracks": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "title": {
+                            "type": "string"
+                          },
+                          "artist": {
+                            "type": "string"
+                          },
+                          "album": {
+                            "type": "string"
+                          },
+                          "duration": {
+                            "type": "string"
+                          },
+                          "thumbnails": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          },
+                          "explicit": {
+                            "type": "boolean"
+                          },
+                          "artist_id": {
+                            "type": "string"
+                          },
+                          "album_id": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "title",
+                          "explicit"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "title",
+                    "tracks"
+                  ]
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Album read failed",
             "content": {
               "application/json": {
                 "schema": {

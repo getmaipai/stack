@@ -2,6 +2,7 @@ import { createRoute, z } from '@hono/zod-openapi';
 import { apiRouter } from '@maipai/core/src/openapi';
 import type { AppEnv } from '@/types';
 import { failure } from '@/routes/youtubeBrowse';
+import { MUSIC_ALBUM_ID, MUSIC_ARTIST_ID } from '@/youtube/music';
 import { createStackYouTubeReader } from '@/youtube/stackReader';
 
 const ErrorSchema = z.object({ error: z.string(), code: z.string() });
@@ -13,6 +14,8 @@ const Track = z.object({
   duration: z.string().optional(),
   thumbnails: z.array(z.string()).optional(),
   explicit: z.boolean(),
+  artist_id: z.string().optional(),
+  album_id: z.string().optional(),
 });
 
 export const youtubeMusicRoutes = apiRouter<AppEnv>();
@@ -92,6 +95,53 @@ youtubeMusicRoutes.openapi(radio, async (c: any) => {
     const page = await reader.musicRadio(body.video, body.continuation, body.audience);
     const items = body.audience === 'child' ? page.items.filter((item: any) => !item.explicit) : page.items;
     return c.json({ items, ...(page.continuation ? { continuation: page.continuation } : {}) }, 200);
+  } catch (error) {
+    return failure(c, error);
+  }
+});
+
+const browseBody = (id: RegExp) => ({
+  body: { content: { 'application/json': { schema: z.object({ id: z.string().regex(id), audience: z.enum(['adult', 'child']).default('child'), egress: z.string().optional() }) } } },
+});
+const AlbumEntry = z.object({ id: z.string(), title: z.string(), year: z.string().optional(), explicit: z.boolean() });
+
+const artist = createRoute({
+  method: 'post',
+  path: '/music/artist',
+  tags: ['YouTube Music'],
+  summary: 'Read an artist page',
+  request: browseBody(MUSIC_ARTIST_ID),
+  responses: {
+    200: { content: { 'application/json': { schema: z.object({ name: z.string(), about: z.string().optional(), songs: z.array(Track), albums: z.array(AlbumEntry) }) } }, description: 'Artist, top songs and albums' },
+    503: { content: { 'application/json': { schema: ErrorSchema } }, description: 'Artist read failed' },
+  },
+});
+
+youtubeMusicRoutes.openapi(artist, async (c: any) => {
+  const body = c.req.valid('json');
+  try {
+    return c.json(await readerFactory({ egress: body.egress, background: false }).musicArtist(body.id, body.audience), 200);
+  } catch (error) {
+    return failure(c, error);
+  }
+});
+
+const album = createRoute({
+  method: 'post',
+  path: '/music/album',
+  tags: ['YouTube Music'],
+  summary: 'Read an album track list',
+  request: browseBody(MUSIC_ALBUM_ID),
+  responses: {
+    200: { content: { 'application/json': { schema: z.object({ title: z.string(), artist: z.string().optional(), year: z.string().optional(), tracks: z.array(Track) }) } }, description: 'Album and tracks' },
+    503: { content: { 'application/json': { schema: ErrorSchema } }, description: 'Album read failed' },
+  },
+});
+
+youtubeMusicRoutes.openapi(album, async (c: any) => {
+  const body = c.req.valid('json');
+  try {
+    return c.json(await readerFactory({ egress: body.egress, background: false }).musicAlbum(body.id, body.audience), 200);
   } catch (error) {
     return failure(c, error);
   }
