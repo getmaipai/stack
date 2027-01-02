@@ -102,6 +102,8 @@ export function createStackYouTubeReader(options: { egress?: string; background?
     }),
     channel: (id: string, read?: Parameters<typeof reader.channel>[1]) => guarded(() => fallback.wrap("channel", reader.channel, (args) => ({ input: args[0], read: args[1] }))(id, read)),
     playlist: (id: string, read?: Parameters<typeof reader.playlist>[1]) => guarded(() => fallback.wrap("playlist", reader.playlist, (args) => ({ input: args[0], read: args[1] }))(id, read)),
+    suggest: (query: string, read?: Parameters<typeof reader.suggest>[1]) => guarded(() => reader.suggest(query, read)),
+    discover: (kind: "popular" | "trending", read?: Parameters<typeof reader.discover>[1]) => guarded(() => reader.discover(kind, read)),
     comments: (id: string, read?: Parameters<typeof reader.comments>[1]) => guarded(() => reader.comments(id, read)),
     related: (id: string, read?: Parameters<typeof reader.related>[1]) => guarded(() => reader.related(id, read)),
     chapters: (id: string, read?: Parameters<typeof reader.chapters>[1]) => guarded(() => reader.chapters(id, read)),

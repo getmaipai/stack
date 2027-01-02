@@ -39,6 +39,25 @@ export function createYouTubeReader(options: Options = {}) {
   };
   return {
     search: async (query: string, read: ReadOptions = {}): Promise<Page> => { const params: Record<string, string> = { video: 'EgIQAQ==', channel: 'EgIQAg==', playlist: 'EgIQAw==', short: 'EgIQCQ==' }; const selected = read.filter && read.filter !== 'all' ? params[read.filter] : undefined; return parsePage(await call('/search', { query, ...(selected ? { params: selected } : {}), ...(read.continuation ? { continuation: read.continuation } : {}) }, read)); },
+    // What the search box would offer. It goes through the same injected fetch, so the service wall counts and paces it.
+    suggest: async (query: string, read: ReadOptions = {}): Promise<string[]> => {
+      if (!options.fetch) throw new YouTubeReadError('refused', 'YouTube reads require an injected fetch');
+      let data: unknown;
+      try {
+        const response = await options.fetch(`https://suggestqueries-clients6.youtube.com/complete/search?client=firefox&ds=yt&q=${encodeURIComponent(query)}`, { method: 'GET', signal: read.signal });
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        data = await response.json();
+      } catch (error) { throw new YouTubeReadError('transient', `Suggestions could not be read: ${error instanceof Error ? error.message : 'unreadable reply'}`); }
+      const list = Array.isArray(data) && Array.isArray(data[1]) ? data[1] : null;
+      if (!list) throw new YouTubeReadError('transient', 'Unreadable suggestions response');
+      return [...new Set(list.filter((v): v is string => typeof v === 'string').map((v) => v.trim()).filter(Boolean))].slice(0, 8);
+    },
+    // "Popular" is the most viewed of the week, "trending" the most viewed of the day: YouTube no longer has a trending page.
+    discover: async (kind: 'popular' | 'trending', read: ReadOptions = {}): Promise<Page> => {
+      const params = kind === 'popular' ? 'CAMSBAgDEAE=' : 'CAMSBAgCEAE=';
+      const page = parsePage(await call('/search', { query: kind, params }, read));
+      return { items: page.items.filter((item) => item.type === 'video' && item.short !== true) };
+    },
     video: async (id: string, read: ReadOptions = {}) => { const parsed = parseVideo(await call('/player', { videoId: id }, read, true)); return { ...parsed, storyboards: parseStoryboard(parsed.storyboardSpec) }; },
     streams: async (id: string, read: ReadOptions = {}) => {
       const raw = await call('/player', { videoId: id }, read, true);
