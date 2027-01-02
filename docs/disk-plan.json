@@ -6,25 +6,25 @@
   "installer": {
     "p16.required_free_bytes": 49325831560,
     "p16.minimum_required_free_bytes": 12033272637,
-    "p16.everything_required_free_bytes": 75214160749,
+    "p16.everything_required_free_bytes": 75190160749,
     "p16.needed_bytes": 41899166103,
     "p16.home_required_free_bytes": 3176323277,
     "p16.ai_required_free_bytes": 46149508284,
     "p32.required_free_bytes": 52322567868,
     "p32.minimum_required_free_bytes": 15030008945,
-    "p32.everything_required_free_bytes": 89911579963,
+    "p32.everything_required_free_bytes": 89887579963,
     "p32.needed_bytes": 44396446359,
     "p32.home_required_free_bytes": 3176323277,
     "p32.ai_required_free_bytes": 49146244591,
     "p64.required_free_bytes": 171114475132,
     "p64.minimum_required_free_bytes": 37445360338,
-    "p64.everything_required_free_bytes": 289917628984,
+    "p64.everything_required_free_bytes": 289893628984,
     "p64.needed_bytes": 143739618355,
     "p64.home_required_free_bytes": 3176323277,
     "p64.ai_required_free_bytes": 167938151855,
     "p128.required_free_bytes": 221733529923,
     "p128.minimum_required_free_bytes": 89032981518,
-    "p128.everything_required_free_bytes": 670826420525,
+    "p128.everything_required_free_bytes": 670802420525,
     "p128.needed_bytes": 185834371486,
     "p128.home_required_free_bytes": 3176323277,
     "p128.ai_required_free_bytes": 218557206646
@@ -743,7 +743,7 @@
           "need": "required",
           "selectable": false,
           "download_bytes": 140000000,
-          "installed_bytes": 620000000,
+          "installed_bytes": 600000000,
           "peak_temp_bytes": 140000000,
           "model_ids": [],
           "engines": [],
@@ -769,10 +769,10 @@
       },
       "everything": {
         "download_bytes": 46853546858,
-        "installed_bytes": 54542847461,
+        "installed_bytes": 54522847461,
         "peak_temp_bytes": 9762743795,
-        "needed_bytes": 64305591256,
-        "required_free_bytes": 75214160749
+        "needed_bytes": 64285591256,
+        "required_free_bytes": 75190160749
       },
       "measured_on": "2026-10-17",
       "default_selected": [
@@ -1609,7 +1609,7 @@
           "need": "required",
           "selectable": false,
           "download_bytes": 140000000,
-          "installed_bytes": 620000000,
+          "installed_bytes": 600000000,
           "peak_temp_bytes": 140000000,
           "model_ids": [],
           "engines": [],
@@ -1635,10 +1635,10 @@
       },
       "everything": {
         "download_bytes": 58111482280,
-        "installed_bytes": 66377526584,
+        "installed_bytes": 66357526584,
         "peak_temp_bytes": 10258548062,
-        "needed_bytes": 76636074646,
-        "required_free_bytes": 89911579963
+        "needed_bytes": 76616074646,
+        "required_free_bytes": 89887579963
       },
       "measured_on": "2026-10-17",
       "default_selected": [
@@ -2956,7 +2956,7 @@
           "need": "required",
           "selectable": false,
           "download_bytes": 140000000,
-          "installed_bytes": 620000000,
+          "installed_bytes": 600000000,
           "peak_temp_bytes": 140000000,
           "model_ids": [],
           "engines": [],
@@ -2982,10 +2982,10 @@
       },
       "everything": {
         "download_bytes": 218929066277,
-        "installed_bytes": 229853821057,
+        "installed_bytes": 229833821057,
         "peak_temp_bytes": 14093043715,
-        "needed_bytes": 243946864772,
-        "required_free_bytes": 289917628984
+        "needed_bytes": 243926864772,
+        "required_free_bytes": 289893628984
       },
       "measured_on": "2026-10-17",
       "default_selected": [
@@ -4549,7 +4549,7 @@
           "need": "required",
           "selectable": false,
           "download_bytes": 140000000,
-          "installed_bytes": 620000000,
+          "installed_bytes": 600000000,
           "peak_temp_bytes": 140000000,
           "model_ids": [],
           "engines": [],
@@ -4575,10 +4575,10 @@
       },
       "everything": {
         "download_bytes": 534049296915,
-        "installed_bytes": 546583919973,
+        "installed_bytes": 546563919973,
         "peak_temp_bytes": 14925716557,
-        "needed_bytes": 561509636530,
-        "required_free_bytes": 670826420525
+        "needed_bytes": 561489636530,
+        "required_free_bytes": 670802420525
       },
       "measured_on": "2026-10-17",
       "default_selected": [

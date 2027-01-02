@@ -126,7 +126,7 @@
       "basis": "estimate"
     },
     "voice-separate": {
-      "installed_bytes": 620000000,
+      "installed_bytes": 600000000,
       "download_bytes": 140000000,
       "peak_temp_bytes": 140000000,
       "basis": "estimate"

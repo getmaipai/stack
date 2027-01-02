@@ -75,6 +75,10 @@ def run(header, raw):
     with torch.inference_mode():
         outputs = model(torch.from_numpy(padded[None]).to(_device))
         streams = [output[0].float().cpu().numpy() for output in outputs]
+    del outputs
+    # A warm worker should hold the weights, not the last clip's working memory.
+    if _device == "mps":
+        torch.mps.empty_cache()
     parts = []
     for stream in streams:
         scale = float(np.sqrt(np.mean(stream**2)))

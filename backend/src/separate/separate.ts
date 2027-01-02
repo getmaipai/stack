@@ -17,8 +17,8 @@ export const VOICE_SEPARATE_MIN_SECONDS = 1;
 export const VOICE_SEPARATE_MAX_SECONDS = 15;
 /** Far above 15 s of any WAV the decoder accepts; refused before decoding. */
 const MAX_BASE64_CHARS = 16_000_000;
-/** An estimate until the real worker is measured. */
-const ESTIMATED_BYTES = 2_500_000_000;
+/** The peak footprint of a 15 second clip on MPS (M5 Max, 2027-01-01); an idle warm worker holds about 0.6 GB. */
+const ESTIMATED_BYTES = 3_700_000_000;
 /** The TitaNet small speaker vector's length. */
 const SPEAKER_EMBEDDING_DIM = 192;
 /** Below this level a stream is silence, and a speaker vector of it means nothing. */
