@@ -6,6 +6,14 @@ export interface YouTubeStreamInfo {
   bitrate?: number; contentLength: number; url: string;
   audioTrack?: { id?: string; displayName?: string; audioIsDefault?: boolean }; isDrc?: boolean;
   language?: string;
+  /** The uploader's own audio, never an automatic dub. */
+  original?: boolean;
+}
+
+/** YouTube marks the uploader's own track in the address (`xtags`) and often in its name; its default flag can be a dub. */
+export function isOriginalAudio(url: string, displayName: unknown): boolean {
+  if (typeof displayName === 'string' && /\boriginal\b/i.test(displayName)) return true;
+  try { return /(^|:)acont=original(:|$)/.test(new URL(url).searchParams.get('xtags') ?? ''); } catch { return false; }
 }
 
 export function parseStreams(raw: unknown): { streams: YouTubeStreamInfo[]; prerollMs: number } {
@@ -23,9 +31,16 @@ export function parseStreams(raw: unknown): { streams: YouTubeStreamInfo[]; prer
       ...(Number.isFinite(Number(f.fps)) ? { fps: Number(f.fps) } : {}), ...(Number.isFinite(Number(f.bitrate)) ? { bitrate: Number(f.bitrate) } : {}),
       contentLength: Number(f.contentLength), url: f.url,
       ...(f.audioTrack ? { audioTrack: { ...(typeof f.audioTrack.id === 'string' ? { id: f.audioTrack.id } : {}), ...(typeof f.audioTrack.displayName === 'string' ? { displayName: f.audioTrack.displayName } : {}), ...(typeof f.audioTrack.audioIsDefault === 'boolean' ? { audioIsDefault: f.audioTrack.audioIsDefault } : {}) }, ...(typeof f.audioTrack.id === 'string' ? { language: f.audioTrack.id } : {}) } : {}),
+      ...(f.audioTrack && isOriginalAudio(f.url, f.audioTrack.displayName) ? { original: true } : {}),
       ...(typeof f.isDrc === 'boolean' ? { isDrc: f.isDrc } : {}) });
   }
   if (!streams.length) throw new NoPlainAddressError({ totalFormats: formats.length, plainUrl: formats.filter((f: any) => typeof f?.url === 'string' && !!f.url).length, ciphered: formats.filter((f: any) => !!(f?.signatureCipher || f?.cipher)).length, serverAbrStreamingUrl: typeof data.serverAbrStreamingUrl === 'string' && !!data.serverAbrStreamingUrl });
+  return { streams, prerollMs: parsePrerollMs(raw) };
+}
+
+/** The wait YouTube expects before media is asked for (its skippable advertisement slot), capped at 30 s. */
+export function parsePrerollMs(raw: unknown): number {
+  const root = (raw ?? {}) as Record<string, any>;
   // This ad-slot shape is unverified against the service.
   let prerollMs = 0;
   const visit = (value: any) => {
@@ -40,5 +55,5 @@ export function parseStreams(raw: unknown): { streams: YouTubeStreamInfo[]; prer
     Object.values(value).forEach(visit);
   };
   visit(root.adSlots);
-  return { streams, prerollMs: Math.min(30000, Math.max(0, prerollMs)) };
+  return Math.min(30000, Math.max(0, prerollMs));
 }

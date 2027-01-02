@@ -13,6 +13,8 @@ is published yet. This file tracks what either picks up.
 
 ### Added
 
+- YTGAP: YouTube live streams play through the relay (their playlists and parts are read only when asked for, never retried); the uploader's own audio track is marked so an automatic dub is not chosen; members-only, paid and premiere refusals have their own reasons, a premiere with its start time; `/stack/v1/youtube/exits` also counts plays that needed the backup reader.
+
 - YouTube chooses among home and VPN exits by job purpose, tracks per-exit request share and health, and exposes exit status at `GET /stack/v1/youtube/exits` with the same access as egress route reads. Person reads are never paced; save and channel-check work stays background work.
 
 - YT-PARTS-01: yt-dlp and the YouTube token maker are listed Stack parts. They are pinned by checksum, part of a fresh install's recommended set, and removable with every older version.

@@ -2,6 +2,7 @@ import { egressFetch } from '@/egress/door';
 import { YouTubeReadError } from './errors.js';
 import type { YouTubeStreamInfo } from './streams.js';
 import type { HlsTrack } from './hls.js';
+import type { LiveState } from './liveRelay';
 import { EgressError } from '@/egress/types';
 
 export interface TrackSource { readonly length: number; open(start: number, end: number, signal?: AbortSignal): ReadableStream<Uint8Array> }
@@ -12,7 +13,7 @@ export interface RangeOptions {
   allowUrl?: (url: URL) => boolean; notBefore?: number; refresh?: () => Promise<YouTubeStreamInfo>;
 }
 const error = (message: string) => new YouTubeReadError('transient', message);
-const sleepUntil = async (time: number, signal?: AbortSignal) => {
+export const sleepUntil = async (time: number, signal?: AbortSignal) => {
   while (Date.now() < time) await new Promise<void>((resolve, reject) => {
     const timer = setTimeout(resolve, Math.min(1000, time - Date.now()));
     const abort = () => { clearTimeout(timer); reject(new DOMException('Aborted', 'AbortError')); };
@@ -167,7 +168,7 @@ function isEgressError(value: unknown): boolean {
   return value instanceof EgressError || (value instanceof Error && value.name === 'EgressError');
 }
 
-export interface RelaySession { id: string; expiresAt: number; duration?: number; live?: boolean; video?: string; audience?: 'adult'|'child'; route?: string; tracks: Map<string, Track>; notBefore: number; transcripts?: Map<string, unknown>; transcriptPending?: Map<string, Promise<unknown>> }
+export interface RelaySession { id: string; expiresAt: number; duration?: number; live?: boolean; video?: string; audience?: 'adult'|'child'; route?: string; tracks: Map<string, Track>; notBefore: number; liveHls?: LiveState; transcripts?: Map<string, unknown>; transcriptPending?: Map<string, Promise<unknown>> }
 const sessions = new Map<string, RelaySession>();
 export function addSession(session: Omit<RelaySession, 'id'> & { id?: string }) {
   while (sessions.size >= 64) sessions.delete(sessions.keys().next().value!);

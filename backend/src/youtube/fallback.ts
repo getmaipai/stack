@@ -4,7 +4,7 @@ import { spawnRunner, type Runner } from "@/media/run";
 import { NoPlainAddressError, YouTubeReadError } from "./errors";
 import { parsePage, parseStoryboard, type Page } from "./parsers";
 import type { CaptionTrack } from "./transcript";
-import type { YouTubeStreamInfo } from "./streams";
+import { isOriginalAudio, type YouTubeStreamInfo } from "./streams";
 import { classifyChildBlock } from "@/media/childBlock";
 import { serviceWall } from "@/egress/serviceWall/wall";
 import { egressError } from "@/egress/types";
@@ -65,13 +65,16 @@ export function createYouTubeFallback(options: Options) {
 function mapStreams(data: any, id: string) {
  const live = !!data.is_live;
  const out = { id: data.id ?? id, title: data.title, channel: data.uploader, duration: data.duration as number | undefined, live, streams: [] as YouTubeStreamInfo[], prerollMs: 0 };
- if (live) return out;
  const formats: any[] = Array.isArray(data.formats) ? data.formats : [];
+ if (live) {
+  const manifest = formats.find((f) => String(f?.protocol ?? "").startsWith("m3u8") && typeof f.manifest_url === "string")?.manifest_url;
+  return manifest ? { ...out, hlsManifestUrl: manifest as string } : out;
+ }
  const codec = (value: unknown) => (typeof value === "string" && value !== "none" ? value : "");
  out.streams = formats.filter((f) => f?.protocol === "https" && typeof f.url === "string" && !!f.url && Number.isSafeInteger(f.filesize) && ["mp4", "m4a", "webm"].includes(f.ext) && /^\d+(-\d+)?$/.test(String(f.format_id ?? ""))).map((f) => {
   const video = codec(f.vcodec); const audio = codec(f.acodec);
   const language = typeof f.language === "string" ? f.language : undefined;
-  return { itag: parseInt(f.format_id, 10), mimeType: `${video ? "video" : "audio"}/${f.ext === "webm" ? "webm" : "mp4"}`, codecs: [video, audio].filter(Boolean).join(", "), ...(Number.isFinite(f.width) ? { width: f.width } : {}), ...(Number.isFinite(f.height) ? { height: f.height } : {}), ...(Number.isFinite(f.fps) ? { fps: f.fps } : {}), ...(Number.isFinite(f.tbr) ? { bitrate: Math.round(f.tbr * 1000) } : {}), contentLength: f.filesize, url: f.url, ...(language ? { language, audioTrack: { id: language, ...(typeof f.format_note === "string" ? { displayName: f.format_note } : {}), audioIsDefault: Number(f.language_preference) > 0 } } : {}) };
+  return { itag: parseInt(f.format_id, 10), mimeType: `${video ? "video" : "audio"}/${f.ext === "webm" ? "webm" : "mp4"}`, codecs: [video, audio].filter(Boolean).join(", "), ...(Number.isFinite(f.width) ? { width: f.width } : {}), ...(Number.isFinite(f.height) ? { height: f.height } : {}), ...(Number.isFinite(f.fps) ? { fps: f.fps } : {}), ...(Number.isFinite(f.tbr) ? { bitrate: Math.round(f.tbr * 1000) } : {}), contentLength: f.filesize, url: f.url, ...(language ? { language, audioTrack: { id: language, ...(typeof f.format_note === "string" ? { displayName: f.format_note } : {}), audioIsDefault: Number(f.language_preference) > 0 } } : {}), ...(language && (Number(f.language_preference) >= 10 || isOriginalAudio(f.url, f.format_note)) ? { original: true } : {}) };
  });
  if (!out.streams.length) throw new NoPlainAddressError({ totalFormats: formats.length, plainUrl: formats.filter((f) => !!f?.url).length, ciphered: 0, serverAbrStreamingUrl: false });
  const latest = Math.max(0, ...formats.map((f) => Number(f.available_at)).filter(Number.isFinite));

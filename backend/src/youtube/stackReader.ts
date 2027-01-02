@@ -44,6 +44,11 @@ function defaultTokenProvider(route: string, exit: string): YouTubeTokenProvider
 export function __setYouTubeTokenProviderFactoryForTests(factory: ((route: string, exit: string) => YouTubeTokenProvider) | null): void { tokenProviderFactory = factory ?? undefined; for (const provider of tokenProviders.values()) void provider.stop(); tokenProviders.clear(); }
 export async function stopYouTubeTokenProviders(): Promise<void> { const providers = [...tokenProviders.values()]; tokenProviders.clear(); await Promise.all(providers.map((provider) => provider.stop())); }
 
+// How each play was answered since start: the library alone, or the library and then the backup (two requests for one play).
+const playCounts = { library: 0, backup: 0 };
+export const youtubePlayCounts = (): { library: number; backup: number } => ({ ...playCounts });
+export function __resetYouTubePlayCountsForTests(): void { playCounts.library = 0; playCounts.backup = 0; }
+
 export function createStackYouTubeReader(options: { egress?: string; background?: boolean; send?: typeof egressFetch } = {}) {
   const background = options.background ?? true;
   const chosen = chooseYouTubeExit({ ...(options.egress === undefined ? {} : { call: options.egress }), purpose: background ? "youtube.check" : "youtube", host: "www.youtube.com", background }).route;
@@ -88,11 +93,11 @@ export function createStackYouTubeReader(options: { egress?: string; background?
     search: (query: string, read?: Parameters<typeof reader.search>[1]) => guarded(() => read?.safe === "strict" || (read?.filter && read.filter !== "all") ? reader.search(query, read) : fallback.wrap("search", reader.search, (args) => ({ input: args[0], read: args[1] }))(query, read)),
     video: (id: string, read?: Parameters<typeof reader.video>[1]) => guarded(async () => { let poToken: string | undefined; try { poToken = await tokenProvider?.mint(id); } catch {} return fallback.wrap("video", reader.video, (args) => ({ input: args[0], read: { ...args[1], poToken } }))(id, read); }),
     streams: (id: string, read?: Parameters<typeof reader.streams>[1]): ReturnType<typeof reader.streams> => guarded(async () => {
-      try { return await reader.streams(id, read); }
+      try { const found = await reader.streams(id, read); playCounts.library++; return found; }
       catch (error) {
         if (!(error instanceof NoPlainAddressError) && (!(error instanceof YouTubeReadError) || error.kind !== "transient")) throw error;
         log("youtube streams library failed; trying backup: kind=%s %s %s", error.kind, sanitizeLogText(error.message), error instanceof NoPlainAddressError ? JSON.stringify(error.diagnostics) : "");
-        try { let poToken: string | undefined; try { poToken = await tokenProvider?.mint(id); } catch {} return await fallback.streams(id, { ...read, poToken }); }
+        try { let poToken: string | undefined; try { poToken = await tokenProvider?.mint(id); } catch {} const found = await fallback.streams(id, { ...read, poToken }); playCounts.backup++; return found; }
         catch (fallbackError) {
           const stderr = String((fallbackError as any)?.stderr ?? "").split(/\r?\n/).filter((line) => /^ERROR:/.test(line.trim())).at(-1) ?? "";
           log("youtube streams backup failed: %s", sanitizeLogText(stderr || (fallbackError instanceof Error ? fallbackError.message : "read failed")));

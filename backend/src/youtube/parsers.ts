@@ -68,12 +68,21 @@ export function parsePage(raw: unknown): Page {
   visit(root); return { items, continuation };
 }
 
+function scheduledStart(root: any, status: any): string | undefined {
+  const slate = status?.liveStreamability?.liveStreamabilityRenderer?.offlineSlate?.liveStreamOfflineSlateRenderer?.scheduledStartTime;
+  const micro = root.microformat?.playerMicroformatRenderer?.liveBroadcastDetails?.startTimestamp;
+  const at = /^\d+$/.test(String(slate ?? '')) ? Number(slate) * 1000 : Date.parse(String(micro ?? ''));
+  return Number.isFinite(at) && at > 0 ? new Date(at).toISOString() : undefined;
+}
+
 export function parseVideo(raw: unknown) {
   const root = obj(raw); if (!root) throw new YouTubeReadError('transient', 'Unreadable video response');
   const status = obj(root.playabilityStatus); const reason = status?.reason || status?.messages?.join(' ') || status?.status;
   if (status?.status && status.status !== 'OK') {
     const kind = classifyPlayerStatus(status.status, reason) || 'gone';
-    throw new YouTubeReadError(kind, String(reason || status.status));
+    const error = new YouTubeReadError(kind, String(reason || status.status));
+    if (kind === 'upcoming' || kind === 'live') error.startsAt = scheduledStart(root, status);
+    throw error;
   }
   const details = obj(root.videoDetails) || {}; const micro: any = obj(root.microformat)?.playerMicroformatRenderer || {};
   const captions = obj(root.captions)?.playerCaptionsTracklistRenderer?.captionTracks || [];
