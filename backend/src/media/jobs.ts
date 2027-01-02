@@ -220,10 +220,13 @@ type Status = (status: string) => void;
 const statusOf = (progress: JobProgress): Status => (status) => progress({ status });
 const sizeOf = (path: string): number => { try { return statSync(path).size; } catch { return 0; } };
 
-async function toolPaths(names: Array<"ffmpeg" | "ffprobe" | "yt-dlp">, progress: JobProgress, signal: AbortSignal): Promise<Record<string, string>> {
+async function toolPaths(names: Array<"ffmpeg" | "ffprobe" | "yt-dlp" | "node-runtime">, progress: JobProgress, signal: AbortSignal): Promise<Record<string, string>> {
   const out: Record<string, string> = {};
   for (const name of names) {
     try { out[name] = await mediaDeps.toolbox.path(name, statusOf(progress), signal); } catch (error) { throw pathFailure(error) ?? error; }
+  }
+  if (names.includes("yt-dlp") && !out["node-runtime"]) {
+    try { out["node-runtime"] = await mediaDeps.toolbox.path("node-runtime", statusOf(progress), signal); } catch (error) { throw pathFailure(error) ?? error; }
   }
   return out;
 }
@@ -350,7 +353,7 @@ async function runFetch(job: Job, signal: AbortSignal, progress: JobProgress): P
   mediaDeps.limiter.started(host);
   progress({ status: "contacting the site" });
   let relayToken: ReturnType<typeof issueRelayToken> | null = null;
-  let args = fetchArgs(input, { ytDlp: tools["yt-dlp"]!, ffmpegDir: dirname(tools.ffmpeg!), outputDir, archiveFile, cookiesFile: cookies });
+  let args = fetchArgs(input, { ytDlp: tools["yt-dlp"]!, nodeRuntime: tools["node-runtime"]!, ffmpegDir: dirname(tools.ffmpeg!), outputDir, archiveFile, cookiesFile: cookies });
   // Always through the relay, direct too, so the program cannot reach a covered service around the wall.
   await startRelay();
   relayToken = issueRelayToken({ purpose, wallPurpose: isYoutube ? purpose : undefined, egress: route, background: true, personStarted: input.person_initiated });

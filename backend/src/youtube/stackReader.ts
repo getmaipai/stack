@@ -18,8 +18,8 @@ import type { Runner } from "@/media/run";
 
 const tokenProviders = new Map<string, YouTubeTokenProvider>();
 let tokenProviderFactory: ((route: string, exit: string) => YouTubeTokenProvider) | undefined;
-let fallbackOptionsForTests: { runner?: Runner; toolPath?: () => Promise<string> } | undefined;
-export function __setYouTubeFallbackOptionsForTests(next: { runner?: Runner; toolPath?: () => Promise<string> } | null): void { fallbackOptionsForTests = next ?? undefined; }
+let fallbackOptionsForTests: { runner?: Runner; toolPath?: () => Promise<string>; nodePath?: () => Promise<string> } | undefined;
+export function __setYouTubeFallbackOptionsForTests(next: { runner?: Runner; toolPath?: () => Promise<string>; nodePath?: () => Promise<string> } | null): void { fallbackOptionsForTests = next ?? undefined; }
 function defaultTokenProvider(route: string, exit: string): YouTubeTokenProvider {
   const pin = bgutilPotPinFor();
   const spawn = async (env: Record<string, string>): Promise<TokenProcess> => {

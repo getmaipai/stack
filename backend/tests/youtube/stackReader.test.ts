@@ -10,7 +10,7 @@ afterEach(() => { __setYouTubeFallbackOptionsForTests(null); db.delete(egressRul
 
 test("streams falls back once for cipher-only formats", async () => {
   let calls = 0;
-  __setYouTubeFallbackOptionsForTests({ toolPath: async () => "/fixture/yt-dlp", runner: (async () => { calls++; return { code: 0, stdout: JSON.stringify({ id: "fixture0001", duration: 12, formats: [{ protocol: "https", url: "https://media.invalid/a", filesize: 100, format_id: "137", ext: "mp4", vcodec: "avc1", acodec: "none" }] }), stderr: "", aborted: false }; }) as any });
+  __setYouTubeFallbackOptionsForTests({ toolPath: async () => "/fixture/yt-dlp", nodePath: async () => "/fixture/node", runner: (async () => { calls++; return { code: 0, stdout: JSON.stringify({ id: "fixture0001", duration: 12, formats: [{ protocol: "https", url: "https://media.invalid/a", filesize: 100, format_id: "137", ext: "mp4", vcodec: "avc1", acodec: "none" }] }), stderr: "", aborted: false }; }) as any });
   const reader = createStackYouTubeReader({ send: (async () => new Response(JSON.stringify({ playabilityStatus: { status: "OK" }, videoDetails: { videoId: "fixture0001", title: "Fixture", author: "Juniper", lengthSeconds: "12" }, streamingData: { adaptiveFormats: [{ itag: 137, signatureCipher: "s=secret", mimeType: 'video/mp4; codecs="avc1"' }] } }), { status: 200 })) as any });
   const result = await reader.streams("fixture0001");
   expect(calls).toBe(1); expect(result.streams[0]?.itag).toBe(137);
@@ -18,7 +18,7 @@ test("streams falls back once for cipher-only formats", async () => {
 
 test("streams never falls back after a bot check", async () => {
   let calls = 0;
-  __setYouTubeFallbackOptionsForTests({ toolPath: async () => "/fixture/yt-dlp", runner: (async () => { calls++; throw new Error("must not run"); }) as any });
+  __setYouTubeFallbackOptionsForTests({ toolPath: async () => "/fixture/yt-dlp", nodePath: async () => "/fixture/node", runner: (async () => { calls++; throw new Error("must not run"); }) as any });
   const reader = createStackYouTubeReader({ send: (async () => new Response(JSON.stringify({ playabilityStatus: { status: "LOGIN_REQUIRED", reason: "Sign in to confirm you're not a bot" } }), { status: 200 })) as any });
   await expect(reader.streams("fixture0001")).rejects.toMatchObject({ kind: "bot_check" }); expect(calls).toBe(0);
 });

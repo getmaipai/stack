@@ -8,10 +8,11 @@ import { isOriginalAudio, MAX_PREROLL_MS, type YouTubeStreamInfo } from "./strea
 import { classifyChildBlock } from "@/media/childBlock";
 import { serviceWall } from "@/egress/serviceWall/wall";
 import { egressError } from "@/egress/types";
+import { PLAYER_LADDER } from "./client";
 
 type Read = { signal?: AbortSignal; audience?: "adult" | "child"; continuation?: string; tab?: "videos" | "shorts" | "playlists" | "live" };
 type ReadWithToken = Read & { poToken?: string };
-type Options = { route: string; exit: string; background: boolean; purpose?: string; runner?: Runner; toolPath?: () => Promise<string>; onStatus?: (s: string) => void; startRelay?: typeof startRelay; issueRelayToken?: typeof issueRelayToken };
+type Options = { route: string; exit: string; background: boolean; purpose?: string; runner?: Runner; toolPath?: () => Promise<string>; nodePath?: () => Promise<string>; onStatus?: (s: string) => void; startRelay?: typeof startRelay; issueRelayToken?: typeof issueRelayToken };
 type AnyFn = (...args: any[]) => Promise<any>;
 export function createYouTubeFallback(options: Options) {
  const runner = options.runner ?? spawnRunner;
@@ -19,17 +20,22 @@ export function createYouTubeFallback(options: Options) {
   if (read.continuation) throw new YouTubeReadError("transient", "Continuation reads cannot use the web fetch fallback.");
   if (read.signal?.aborted) throw read.signal.reason ?? new Error("Cancelled.");
   const tool = options.toolPath ? await options.toolPath() : await defaultToolbox.path("yt-dlp", options.onStatus ?? (() => {}), read.signal);
+  const node = options.nodePath ? await options.nodePath() : await defaultToolbox.path("node-runtime", options.onStatus ?? (() => {}), read.signal);
+  const single = kind === "video" || kind === "streams";
+  const clients = single || read.audience === "child" ? PLAYER_LADDER.backup[read.audience === "child" ? "child" : "adult"] : null;
+  if (clients && clients.length > 1) serviceWall().charge({ host: "www.youtube.com", purpose: options.purpose ?? "youtube", exit: options.exit, background: options.background }, clients.length - 1);
   await (options.startRelay ?? startRelay)();
   const relay = (options.issueRelayToken ?? issueRelayToken)({ purpose: options.purpose ?? "youtube", egress: options.route, wallPurpose: options.purpose, background: options.background });
   const proxyEnv = { HTTP_PROXY: relay.proxyUrl, HTTPS_PROXY: relay.proxyUrl, ALL_PROXY: relay.proxyUrl, http_proxy: relay.proxyUrl, https_proxy: relay.proxyUrl, all_proxy: relay.proxyUrl, NO_PROXY: "", no_proxy: "" };
   const tab = read.tab === "live" ? "streams" : read.tab ?? "videos";
   const channelPath = input.startsWith("UC") ? `/channel/${encodeURIComponent(input)}/${tab}` : `/${encodeURIComponent(input)}/${tab}`;
   const playlistId = input.replace(/^VL/, "");
-  const single = kind === "video" || kind === "streams";
   const url = kind === "search" ? `ytsearch10:${input}` : single ? `https://www.youtube.com/watch?v=${encodeURIComponent(input)}` : kind === "channel" ? `https://www.youtube.com${channelPath}` : `https://www.youtube.com/playlist?list=${encodeURIComponent(playlistId)}`;
-  const args = [tool, "--ignore-config", "--retries", "0", "--extractor-retries", "0", "--no-cache-dir", "--js-runtimes", "node", "-J"];
+  const args = [tool, "--ignore-config", "--retries", "0", "--extractor-retries", "0", "--no-cache-dir", "--js-runtimes", `node:${node}`, "-J"];
   if (!single) args.push("--flat-playlist");
-  if (read.audience === "child" || (single && read.poToken)) args.push("--extractor-args", `youtube:${[read.audience === "child" ? "player_client=web_embedded" : "", read.poToken ? `po_token=${read.audience === "child" ? "web_embedded" : "web"}.player+${read.poToken}` : ""].filter(Boolean).join(";")}`);
+  if (clients) {
+   args.push("--extractor-args", `youtube:${[`player_client=${clients.join(",")}`, read.poToken ? `po_token=${read.audience === "child" ? "web_embedded" : "web"}.player+${read.poToken}` : ""].filter(Boolean).join(";")}`);
+  }
   args.push("--proxy", relay.proxyUrl, url);
   try {
    const result = await runner(args, { signal: read.signal, env: proxyEnv, collectStdout: true });

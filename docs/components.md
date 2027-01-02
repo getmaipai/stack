@@ -348,6 +348,7 @@ Tools the media jobs run (probe, fetch, transcode, preview), fetched on the firs
 | `ffprobe` | 8.1.3 (jellyfin-ffmpeg 8.1.3-1) | GPL-3.0-or-later (same archive as ffmpeg) | the same archive as ffmpeg | Reads duration, codecs, chapters, tags, embedded date and source URL of a file. |
 | `yt-dlp` | 2026.08.19 | Unlicense (public domain); its default extras: brotli MIT, certifi MPL-2.0, mutagen GPL-2.0-or-later, pycryptodomex BSD-2-Clause, requests Apache-2.0, urllib3 MIT, websockets BSD-3-Clause, yt-dlp-ejs Unlicense | pypi.org, yt-dlp==2026.8.19 with every file hash in the requirements file, in a uv environment | Fetches a link the person chose; FileTube's precedent. |
 | `bgutil token provider` | 0.8.1 | GPL-3.0 | github.com/jim60105/bgutil-ytdlp-pot-provider-rs, release v0.8.1, bare binary per platform, sha256 pinned | Mints video-bound YouTube proof tokens through the selected egress route; downloaded on demand and run as a separate process. |
+| `node-runtime` | v24.24.0 | MIT | nodejs.org, release v24.24.0, archive per platform, sha256 pinned | Runs yt-dlp's JavaScript challenges from the pinned runtime. |
 
 | ffmpeg and ffprobe archive | Platform | Status |
 | --- | --- | --- |
@@ -372,6 +373,12 @@ Tools the media jobs run (probe, fetch, transcode, preview), fetched on the firs
 | `bgutil-pot-v0.8.1-linux-x64` | linux x64 | pinned, not yet verified |
 | `bgutil-pot-v0.8.1-darwin-arm64` | darwin arm64 | pinned, not yet verified |
 | `bgutil-pot-v0.8.1-darwin-x64` | darwin x64 | pinned, not yet verified |
+
+| Pinned JavaScript runtime | Platform | Status |
+| --- | --- | --- |
+| `node-runtime-v24.24.0-darwin-arm64` | darwin arm64 | pinned, not yet verified |
+| `node-runtime-v24.24.0-linux-arm64` | linux arm64 | pinned, not yet verified |
+| `node-runtime-v24.24.0-linux-x64` | linux x64 | pinned, not yet verified |
 
 | Hashed requirements file | Package | Platform | Status |
 | --- | --- | --- | --- |

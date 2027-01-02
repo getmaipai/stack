@@ -4,30 +4,30 @@
   "headroom_warn_bytes": 5368709120,
   "gib_bytes": 1073741824,
   "installer": {
-    "p16.required_free_bytes": 49325831560,
+    "p16.required_free_bytes": 49396075170,
     "p16.minimum_required_free_bytes": 12033272637,
-    "p16.everything_required_free_bytes": 75190160749,
-    "p16.needed_bytes": 41899166103,
+    "p16.everything_required_free_bytes": 75260404358,
+    "p16.needed_bytes": 41957702444,
     "p16.home_required_free_bytes": 3176323277,
-    "p16.ai_required_free_bytes": 46149508284,
-    "p32.required_free_bytes": 52322567868,
+    "p16.ai_required_free_bytes": 46219751893,
+    "p32.required_free_bytes": 52392811477,
     "p32.minimum_required_free_bytes": 15030008945,
-    "p32.everything_required_free_bytes": 89887579963,
-    "p32.needed_bytes": 44396446359,
+    "p32.everything_required_free_bytes": 89957823572,
+    "p32.needed_bytes": 44454982700,
     "p32.home_required_free_bytes": 3176323277,
-    "p32.ai_required_free_bytes": 49146244591,
-    "p64.required_free_bytes": 171114475132,
+    "p32.ai_required_free_bytes": 49216488200,
+    "p64.required_free_bytes": 171184718741,
     "p64.minimum_required_free_bytes": 37445360338,
-    "p64.everything_required_free_bytes": 289893628984,
-    "p64.needed_bytes": 143739618355,
+    "p64.everything_required_free_bytes": 289963872593,
+    "p64.needed_bytes": 143798154696,
     "p64.home_required_free_bytes": 3176323277,
-    "p64.ai_required_free_bytes": 167938151855,
-    "p128.required_free_bytes": 221733529923,
+    "p64.ai_required_free_bytes": 168008395465,
+    "p128.required_free_bytes": 221803773532,
     "p128.minimum_required_free_bytes": 89032981518,
-    "p128.everything_required_free_bytes": 670802420525,
-    "p128.needed_bytes": 185834371486,
+    "p128.everything_required_free_bytes": 670872664134,
+    "p128.needed_bytes": 185892907827,
     "p128.home_required_free_bytes": 3176323277,
-    "p128.ai_required_free_bytes": 218557206646
+    "p128.ai_required_free_bytes": 218627450255
   },
   "tiers": {
     "p16": {
@@ -513,6 +513,23 @@
           "minors_only": false
         },
         {
+          "id": "node-runtime",
+          "label": "JavaScript runtime",
+          "note": "Runs yt-dlp's pinned JavaScript challenges.",
+          "kind": "model",
+          "need": "recommended",
+          "selectable": true,
+          "download_bytes": 58536341,
+          "installed_bytes": 58536341,
+          "peak_temp_bytes": 0,
+          "model_ids": [],
+          "engines": [],
+          "installed": false,
+          "basis": "pins",
+          "feature": null,
+          "minors_only": false
+        },
+        {
           "id": "sponsorsieve",
           "label": "SponsorSieve",
           "note": "Finds ads and sponsor reads in a podcast's words, so they can be skipped when there is no clean copy to compare with.",
@@ -754,11 +771,11 @@
         }
       ],
       "default": {
-        "download_bytes": 34195388623,
-        "installed_bytes": 37133327285,
+        "download_bytes": 34253924964,
+        "installed_bytes": 37191863626,
         "peak_temp_bytes": 4765838818,
-        "needed_bytes": 41899166103,
-        "required_free_bytes": 49325831560
+        "needed_bytes": 41957702444,
+        "required_free_bytes": 49396075170
       },
       "minimum": {
         "download_bytes": 6771787616,
@@ -768,11 +785,11 @@
         "required_free_bytes": 12033272637
       },
       "everything": {
-        "download_bytes": 46853546858,
-        "installed_bytes": 54522847461,
+        "download_bytes": 46912083199,
+        "installed_bytes": 54581383802,
         "peak_temp_bytes": 9762743795,
-        "needed_bytes": 64285591256,
-        "required_free_bytes": 75190160749
+        "needed_bytes": 64344127597,
+        "required_free_bytes": 75260404358
       },
       "measured_on": "2026-10-17",
       "default_selected": [
@@ -787,6 +804,7 @@
         "ffmpeg",
         "yt-dlp",
         "bgutil-pot",
+        "node-runtime",
         "sponsorsieve",
         "search"
       ]
@@ -1345,6 +1363,23 @@
           "minors_only": false
         },
         {
+          "id": "node-runtime",
+          "label": "JavaScript runtime",
+          "note": "Runs yt-dlp's pinned JavaScript challenges.",
+          "kind": "model",
+          "need": "recommended",
+          "selectable": true,
+          "download_bytes": 58536341,
+          "installed_bytes": 58536341,
+          "peak_temp_bytes": 0,
+          "model_ids": [],
+          "engines": [],
+          "installed": false,
+          "basis": "pins",
+          "feature": null,
+          "minors_only": false
+        },
+        {
           "id": "sponsorsieve",
           "label": "SponsorSieve",
           "note": "Finds ads and sponsor reads in a podcast's words, so they can be skipped when there is no clean copy to compare with.",
@@ -1620,11 +1655,11 @@
         }
       ],
       "default": {
-        "download_bytes": 36692668879,
-        "installed_bytes": 39630607541,
+        "download_bytes": 36751205220,
+        "installed_bytes": 39689143882,
         "peak_temp_bytes": 4765838818,
-        "needed_bytes": 44396446359,
-        "required_free_bytes": 52322567868
+        "needed_bytes": 44454982700,
+        "required_free_bytes": 52392811477
       },
       "minimum": {
         "download_bytes": 9269067872,
@@ -1634,11 +1669,11 @@
         "required_free_bytes": 15030008945
       },
       "everything": {
-        "download_bytes": 58111482280,
-        "installed_bytes": 66357526584,
+        "download_bytes": 58170018621,
+        "installed_bytes": 66416062925,
         "peak_temp_bytes": 10258548062,
-        "needed_bytes": 76616074646,
-        "required_free_bytes": 89887579963
+        "needed_bytes": 76674610987,
+        "required_free_bytes": 89957823572
       },
       "measured_on": "2026-10-17",
       "default_selected": [
@@ -1654,6 +1689,7 @@
         "ffmpeg",
         "yt-dlp",
         "bgutil-pot",
+        "node-runtime",
         "sponsorsieve",
         "search"
       ]
@@ -2573,6 +2609,23 @@
           "minors_only": false
         },
         {
+          "id": "node-runtime",
+          "label": "JavaScript runtime",
+          "note": "Runs yt-dlp's pinned JavaScript challenges.",
+          "kind": "model",
+          "need": "recommended",
+          "selectable": true,
+          "download_bytes": 58536341,
+          "installed_bytes": 58536341,
+          "peak_temp_bytes": 0,
+          "model_ids": [],
+          "engines": [],
+          "installed": false,
+          "basis": "pins",
+          "feature": null,
+          "minors_only": false
+        },
+        {
           "id": "sponsorsieve",
           "label": "SponsorSieve",
           "note": "Finds ads and sponsor reads in a podcast's words, so they can be skipped when there is no clean copy to compare with.",
@@ -2967,11 +3020,11 @@
         }
       ],
       "default": {
-        "download_bytes": 133192634746,
-        "installed_bytes": 136874283884,
+        "download_bytes": 133251171087,
+        "installed_bytes": 136932820225,
         "peak_temp_bytes": 6865334471,
-        "needed_bytes": 143739618355,
-        "required_free_bytes": 171114475132
+        "needed_bytes": 143798154696,
+        "required_free_bytes": 171184718741
       },
       "minimum": {
         "download_bytes": 26542381277,
@@ -2981,11 +3034,11 @@
         "required_free_bytes": 37445360338
       },
       "everything": {
-        "download_bytes": 218929066277,
-        "installed_bytes": 229833821057,
+        "download_bytes": 218987602618,
+        "installed_bytes": 229892357398,
         "peak_temp_bytes": 14093043715,
-        "needed_bytes": 243926864772,
-        "required_free_bytes": 289893628984
+        "needed_bytes": 243985401113,
+        "required_free_bytes": 289963872593
       },
       "measured_on": "2026-10-17",
       "default_selected": [
@@ -3007,6 +3060,7 @@
         "ffmpeg",
         "yt-dlp",
         "bgutil-pot",
+        "node-runtime",
         "sponsorsieve",
         "search"
       ]
@@ -4098,6 +4152,23 @@
           "minors_only": false
         },
         {
+          "id": "node-runtime",
+          "label": "JavaScript runtime",
+          "note": "Runs yt-dlp's pinned JavaScript challenges.",
+          "kind": "model",
+          "need": "recommended",
+          "selectable": true,
+          "download_bytes": 58536341,
+          "installed_bytes": 58536341,
+          "peak_temp_bytes": 0,
+          "model_ids": [],
+          "engines": [],
+          "installed": false,
+          "basis": "pins",
+          "feature": null,
+          "minors_only": false
+        },
+        {
           "id": "sponsorsieve",
           "label": "SponsorSieve",
           "note": "Finds ads and sponsor reads in a podcast's words, so they can be skipped when there is no clean copy to compare with.",
@@ -4560,11 +4631,11 @@
         }
       ],
       "default": {
-        "download_bytes": 176067169893,
-        "installed_bytes": 179495792181,
+        "download_bytes": 176125706234,
+        "installed_bytes": 179554328522,
         "peak_temp_bytes": 6338579305,
-        "needed_bytes": 185834371486,
-        "required_free_bytes": 221733529923
+        "needed_bytes": 185892907827,
+        "required_free_bytes": 221803773532
       },
       "minimum": {
         "download_bytes": 69790244318,
@@ -4574,11 +4645,11 @@
         "required_free_bytes": 89032981518
       },
       "everything": {
-        "download_bytes": 534049296915,
-        "installed_bytes": 546563919973,
+        "download_bytes": 534107833256,
+        "installed_bytes": 546622456314,
         "peak_temp_bytes": 14925716557,
-        "needed_bytes": 561489636530,
-        "required_free_bytes": 670802420525
+        "needed_bytes": 561548172871,
+        "required_free_bytes": 670872664134
       },
       "measured_on": "2026-10-17",
       "default_selected": [
@@ -4600,6 +4671,7 @@
         "ffmpeg",
         "yt-dlp",
         "bgutil-pot",
+        "node-runtime",
         "sponsorsieve",
         "search"
       ]

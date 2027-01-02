@@ -8,12 +8,12 @@
 import { existsSync } from "@/lib/fs";
 import { join } from "node:path";
 import { ENGINE_READY_MARKER } from "@/lib/engineCatalog";
-import { engineDir, engineToolPath, ensureEngine } from "@/lib/engineInstall";
+import { engineBinaryPath, engineDir, engineToolPath, ensureEngine } from "@/lib/engineInstall";
 import { engineTagRoot } from "@/lib/store/layout";
 import { ensureUvEnvironment, uvEnvironmentReady, uvVenvPath, type UvEnvironmentSpec } from "@/lib/uvEnvironment";
-import { FFMPEG_NAME, ffmpegPinFor, MEDIA_COMPONENTS, YT_DLP_NAME, YT_DLP_VERSION, ytDlpRequirementsFileFor } from "./pins";
+import { FFMPEG_NAME, ffmpegPinFor, MEDIA_COMPONENTS, NODE_RUNTIME_NAME, NODE_RUNTIME_PINS, nodeRuntimePinFor, YT_DLP_NAME, YT_DLP_VERSION, ytDlpRequirementsFileFor } from "./pins";
 
-export type MediaTool = "ffmpeg" | "ffprobe" | "yt-dlp";
+export type MediaTool = "ffmpeg" | "ffprobe" | "yt-dlp" | "node-runtime";
 
 export class MediaToolError extends Error {
   constructor(readonly code: "tool_unsupported" | "tool_setup_failed", message: string) { super(message); }
@@ -39,6 +39,7 @@ export const defaultToolbox: MediaToolbox = {
   installed(tool) {
     if (override(tool)) return existsSync(override(tool)!);
     if (tool === "yt-dlp") return uvEnvironmentReady({ root: ytDlpRoot(), proof: ytDlpPath(), name: YT_DLP_NAME, version: YT_DLP_VERSION });
+    if (tool === NODE_RUNTIME_NAME) { const pin = nodeRuntimePinFor(); return !!pin && existsSync(join(engineDir(pin), ENGINE_READY_MARKER)) && existsSync(engineBinaryPath(pin)); }
     const pin = ffmpegPinFor();
     return !!pin && existsSync(join(engineDir(pin), ENGINE_READY_MARKER)) && existsSync(engineToolPath(pin, tool));
   },
@@ -47,9 +48,19 @@ export const defaultToolbox: MediaToolbox = {
     if (given) { if (!existsSync(given)) throw new MediaToolError("tool_setup_failed", `The ${tool} program named by this computer's settings (${given}) is not there. Fix the setting or remove it.`); return given; }
     if (tool === "yt-dlp") {
       if (!ytDlpRequirementsFileFor()) throw new MediaToolError("tool_unsupported", `Fetching from the web is not available on ${process.platform} ${process.arch} yet.`);
+      await defaultToolbox.path(NODE_RUNTIME_NAME, onStatus, signal);
       onStatus("setting up the web fetch tool (first time only)");
       try { await ensureUvEnvironment(ytDlpSpec(), (phase) => onStatus(`setting up the web fetch tool: ${phase}`), { signal }); } catch (error) { throw new MediaToolError("tool_setup_failed", `The web fetch tool could not be set up: ${error instanceof Error ? error.message : String(error)}. Check this computer's internet connection and try again.`); }
       return ytDlpPath();
+    }
+    if (tool === NODE_RUNTIME_NAME) {
+      const pin = nodeRuntimePinFor();
+      if (!pin) throw new MediaToolError("tool_unsupported", `The pinned JavaScript runtime is not available on ${process.platform} ${process.arch} yet.`);
+      if (!defaultToolbox.installed(tool)) {
+        onStatus("setting up the pinned JavaScript runtime (first time only)");
+        try { await ensureEngine(pin, () => {}, { signal, activate: true }); } catch (error) { throw new MediaToolError("tool_setup_failed", `The pinned JavaScript runtime could not be set up: ${error instanceof Error ? error.message : String(error)}.`); }
+      }
+      return engineBinaryPath(pin);
     }
     const pin = ffmpegPinFor();
     if (!pin) throw new MediaToolError("tool_unsupported", `Video tools are not available on ${process.platform} ${process.arch} yet.`);
@@ -61,7 +72,7 @@ export const defaultToolbox: MediaToolbox = {
   },
 };
 
-export function mediaToolsStatus(toolbox: MediaToolbox = defaultToolbox): { supported: boolean; tools: Array<{ name: MediaTool; installed: boolean; version: string; licence: string; source: string }>; platform: string } {
+export function mediaToolsStatus(toolbox: MediaToolbox = defaultToolbox): { supported: boolean; tools: Array<{ name: "ffmpeg" | "ffprobe" | "yt-dlp"; installed: boolean; version: string; licence: string; source: string }>; platform: string } {
   const supported = !!ffmpegPinFor() && !!ytDlpRequirementsFileFor() || !!override("ffmpeg");
   const tools = (["ffmpeg", "ffprobe", "yt-dlp"] as const).map((name) => {
     const record = MEDIA_COMPONENTS.find((component) => component.name === name)!;

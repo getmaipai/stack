@@ -8,7 +8,7 @@
 // the installer, the wizard and Settings show cannot drift from the pins.
 // Pure: the install plan route supplies nothing but the tier.
 import { PICTURE_READER_ROLE, PRIMARY_ROLE } from "@/roles";
-import { BGUTIL_POT_APPROX_BYTES, BGUTIL_POT_NAME, YT_DLP_APPROX_BYTES, YT_DLP_NAME } from "@/media/pins";
+import { BGUTIL_POT_APPROX_BYTES, BGUTIL_POT_NAME, NODE_RUNTIME_APPROX_BYTES, NODE_RUNTIME_NAME, YT_DLP_APPROX_BYTES, YT_DLP_NAME } from "@/media/pins";
 import measured from "@/lib/diskPlanMeasured.json";
 import diskRoleRowsJson from "@/rows/diskRoleRows.json";
 import diskModelRowsJson from "@/rows/diskModelRows.json";
@@ -286,7 +286,7 @@ export function buildDiskPlan(tier: ProfileTier, installedIds: Iterable<string> 
   rows.push({ id: "ffmpeg", label: partLabel("ffmpeg"), note: partDef("ffmpeg")!.description, kind: "model", need: "required", selectable: false, download_bytes: ffmpeg.download_bytes, installed_bytes: ffmpeg.installed_bytes, peak_temp_bytes: ffmpeg.peak_temp_bytes, model_ids: [], engines: [], installed: false, basis: ffmpeg.basis });
   rows.push({ id: "shazam-signature", label: partLabel("shazam-signature"), note: partDef("shazam-signature")!.description, kind: "model", need: "optional", selectable: true, download_bytes: 1_700_000, installed_bytes: 1_700_000, peak_temp_bytes: 0, model_ids: [], engines: [], installed: false, basis: "pins" });
   // The two YouTube helpers (media/pins.ts): in a fresh install, and removable.
-  for (const [id, bytes] of [[YT_DLP_NAME, YT_DLP_APPROX_BYTES], [BGUTIL_POT_NAME, BGUTIL_POT_APPROX_BYTES]] as const) {
+  for (const [id, bytes] of [[YT_DLP_NAME, YT_DLP_APPROX_BYTES], [BGUTIL_POT_NAME, BGUTIL_POT_APPROX_BYTES], [NODE_RUNTIME_NAME, NODE_RUNTIME_APPROX_BYTES]] as const) {
     rows.push({ id, label: partLabel(id), note: partDef(id)!.description, kind: "model", need: "recommended", selectable: true, download_bytes: bytes, installed_bytes: bytes, peak_temp_bytes: 0, model_ids: [], engines: [], installed: false, basis: "pins" });
   }
   // The ad finder installs by default beside the speech models but is its own row, so a missing one never changes the speech row.

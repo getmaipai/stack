@@ -90,7 +90,7 @@ test("quiet mode survives a restart", () => {
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 
-const fetchContext = { ytDlp: "/t/yt-dlp", ffmpegDir: "/t", outputDir: "/out", archiveFile: null, cookiesFile: null };
+const fetchContext = { ytDlp: "/t/yt-dlp", nodeRuntime: "/t/node", ffmpegDir: "/t", outputDir: "/out", archiveFile: null, cookiesFile: null };
 
 test("a fetch runs FileTube's yt-dlp arguments: embedded metadata, thumbnail and chapters; subtitles as VTT", () => {
   const args = fetchArgs(FetchInput.parse({ url: "http://127.0.0.1:1/clip.mp4" }), fetchContext);
@@ -215,7 +215,7 @@ test("the pins: sha256 and size recorded for every platform, one licence record 
   for (const pin of FFMPEG_PINS) { expect(pin.archive.sha256).toMatch(/^[0-9a-f]{64}$/); expect(pin.archive.url).toContain("jellyfin-ffmpeg"); expect(pin.archive.approxBytes).toBeGreaterThan(1_000_000); }
   expect(ffmpegPinFor("darwin", "arm64")?.verified).toBe(true);
   expect(ffmpegPinFor("win32", "x64")).toBeNull();
-  expect(MEDIA_COMPONENTS.map((component) => component.name)).toEqual(["fpcalc (chromaprint)", "shazam-signature (shazamio-core)", "ffmpeg", "ffprobe", "yt-dlp", "bgutil token provider"]);
+  expect(MEDIA_COMPONENTS.map((component) => component.name)).toEqual(["fpcalc (chromaprint)", "shazam-signature (shazamio-core)", "ffmpeg", "ffprobe", "yt-dlp", "bgutil token provider", "node-runtime"]);
   for (const component of MEDIA_COMPONENTS) expect(component.licence.length).toBeGreaterThan(2);
   expect(ytDlpRequirementsFileFor("win32", "x64")).toBeNull();
   expect(ytDlpRequirementsFileFor("darwin", "arm64")).not.toBeNull();

@@ -54,6 +54,8 @@ export interface BeginInput {
   owner?: object | string;
 }
 
+export interface ChargeInput { host: string; purpose: string; exit: string; background: boolean; }
+
 const stopListeners = new Set<(group: ServiceGroup, exit: string) => void>();
 /** Called when a stop starts, to close what is already open on that route. */
 export function onServiceStop(listener: (group: ServiceGroup, exit: string) => void): void { stopListeners.add(listener); }
@@ -133,7 +135,7 @@ export class ServiceWall {
     if (end !== null) throw egressError("service_stopped", { message: this.refusalMessage(group, exit) });
   }
 
-  private refuseIfCapped(kind: RequestKind, background: boolean, exit: string, personStarted = false): void {
+  private refuseIfCapped(kind: RequestKind, background: boolean, exit: string, personStarted = false, additional = 1): void {
     if (kind !== "api" && background && !personStarted) throw egressError("service_cap", { message: "Pictures and video from this service are only fetched for what a person opens. Open it to load it." });
     const edge = this.now() - DAY_MS;
     this.state.counts = this.state.counts.filter((bucket) => bucket.at > edge);
@@ -146,7 +148,7 @@ export class ServiceWall {
     const share = routes.length + 1 >= 2 ? exit_share : 1;
     const exitUsed = total((b) => b.kind === kind && b.exit === exit);
     const exitCap = Math.floor(cap * share);
-    const which = householdUsed >= cap ? `the household cap (${cap})` : backgroundUsed >= limits.daily_cap_background ? `the background cap (${limits.daily_cap_background})` : isBackground && exitUsed >= exitCap ? `the share (${exitCap}) of ${this.exitName(exit)}` : null;
+    const which = householdUsed + additional > cap ? `the household cap (${cap})` : isBackground && backgroundUsed + additional > limits.daily_cap_background ? `the background cap (${limits.daily_cap_background})` : isBackground && exitUsed + additional > exitCap ? `the share (${exitCap}) of ${this.exitName(exit)}` : null;
     if (which !== null) throw egressError("service_cap", { message: `YouTube reached ${which}; nothing was sent through ${this.exitName(exit)}. Try again tomorrow.` });
   }
 
@@ -239,6 +241,18 @@ export class ServiceWall {
       failed: () => this.failure(group, exit),
       release,
     };
+  }
+
+  /** Charge extra API work represented inside one child request, without pacing or taking a background slot. */
+  charge(input: ChargeInput, n: number): void {
+    if (!Number.isSafeInteger(n) || n < 0) throw new Error("Request charge must be a non-negative integer.");
+    if (n === 0) return;
+    const match = classifyHost(input.host, input.purpose);
+    if (match === null) return;
+    const { group, kind } = match;
+    this.refuseIfStopped(group, input.exit);
+    this.refuseIfCapped(kind, input.background, input.exit, false, n);
+    for (let i = 0; i < n; i += 1) this.count(kind, input.background, input.exit);
   }
 
   private judge(group: ServiceGroup, exit: string, status: number, url: string, location: string | null): boolean {

@@ -239,7 +239,7 @@ describe("pure checks on real host names (no request is made)", () => {
   });
 
   test("the download program gets no retry for a covered address", () => {
-    const args = fetchArgs(FetchInput.parse({ url: "https://youtube.com/watch?v=x", kind: "video" }), { ytDlp: "yt-dlp", ffmpegDir: ".", outputDir: ".", archiveFile: null, cookiesFile: null });
+    const args = fetchArgs(FetchInput.parse({ url: "https://youtube.com/watch?v=x", kind: "video" }), { ytDlp: "yt-dlp", nodeRuntime: "/pinned/node", ffmpegDir: ".", outputDir: ".", archiveFile: null, cookiesFile: null });
     for (const flag of ["--retries", "--fragment-retries", "--extractor-retries"]) expect(args[args.indexOf(flag) + 1]).toBe("0");
   });
 

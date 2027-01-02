@@ -48,6 +48,7 @@
   "ffmpeg": null,
   "yt-dlp": null,
   "bgutil-pot": null,
+  "node-runtime": null,
   "search": null,
   "face-attributes": "vision",
   "hand-landmarks": "vision",

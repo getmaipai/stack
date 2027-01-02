@@ -124,14 +124,14 @@ export function inputProblem(error: z.ZodError): string {
 
 const HEIGHT_FORMAT = (height: string): string => (height === "best" ? "" : `[height<=${height}]`);
 
-export interface FetchContext { ytDlp: string; ffmpegDir: string; outputDir: string; archiveFile: string | null; cookiesFile: string | null; }
+export interface FetchContext { ytDlp: string; nodeRuntime: string; ffmpegDir: string; outputDir: string; archiveFile: string | null; cookiesFile: string | null; }
 export const FETCH_PRINT_FIELDS = "id,title,uploader,channel,channel_id,duration,upload_date,timestamp,webpage_url,extractor_key,ext,filepath,description,playlist_title,playlist_index,view_count";
 
 /** The yt-dlp command line for a fetch, FileTube's arguments plus the person-paced extras. */
 export function fetchArgs(input: FetchInput, context: FetchContext): string[] {
   // SERVICE-WALL-01: a covered service gets no retry from the program either.
   const covered = (() => { try { return classifyHost(new URL(input.url).hostname) !== null; } catch { return false; } })();
-  const args = [context.ytDlp, "--ignore-config", "--no-colors", "--newline", "--ffmpeg-location", context.ffmpegDir,
+  const args = [context.ytDlp, "--ignore-config", "--js-runtimes", `node:${context.nodeRuntime}`, "--no-colors", "--newline", "--ffmpeg-location", context.ffmpegDir,
     input.playlist ? "--yes-playlist" : "--no-playlist",
     "--embed-metadata", "--embed-thumbnail", "--embed-chapters",
     "--no-mtime", "--windows-filenames", "--retries", covered ? "0" : "3", "--fragment-retries", covered ? "0" : "3", "--socket-timeout", "30",

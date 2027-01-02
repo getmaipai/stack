@@ -13,7 +13,7 @@ import { DIRECT } from "@/egress/types";
 
 type State = "recording" | "stopping" | "finished" | "discarded" | "failed";
 type Child = { pid?: number; kill(signal?: number | string): void; exited: Promise<number>; stderr?: ReadableStream<Uint8Array> };
-export type LiveDeps = { reader?: typeof createStackYouTubeReader; toolPath?: (tool: "ffmpeg" | "yt-dlp") => Promise<string>; spawn?: (argv: string[], env: Record<string,string>) => Child; remux?: (ffmpeg:string,source:string,destination:string,audio?:string)=>Promise<boolean>; startRelay?: typeof startRelay; issueToken?: typeof issueRelayToken; now?: () => number; stopWaitMs?: number };
+export type LiveDeps = { reader?: typeof createStackYouTubeReader; toolPath?: (tool: "ffmpeg" | "yt-dlp") => Promise<string>; nodePath?: () => Promise<string>; spawn?: (argv: string[], env: Record<string,string>) => Child; remux?: (ffmpeg:string,source:string,destination:string,audio?:string)=>Promise<boolean>; startRelay?: typeof startRelay; issueToken?: typeof issueRelayToken; now?: () => number; stopWaitMs?: number };
 type Recording = { id: string; caller: string; video: string; state: State; started: number; bytes: number; file: string; ffmpeg?: string; child?: Child; token?: ReturnType<typeof issueRelayToken>; timer?: ReturnType<typeof setTimeout>; error?: string; route: string };
 const records = new Map<string, Recording>(); const now = (d?: LiveDeps) => (d?.now ?? Date.now)(); const dir = () => join(dataDir, "youtube", "recordings");
 const failure = (code: string, message: string, status = 422) => Object.assign(new Error(message), { code, status });
@@ -36,11 +36,11 @@ export async function startRecording(input: { video: string; audience: "adult"|"
     if (checked.live !== true) throw failure("not_live", "This video is not live. Choose a currently live video.");
     const usedRoute = reader.route;
     r.route = usedRoute === DIRECT ? DIRECT : (loadForResolve().routes.find((route) => route.name === usedRoute || route.id === usedRoute)?.id ?? usedRoute);
-    const [yt, ff] = await Promise.all([d.toolPath ? d.toolPath("yt-dlp") : defaultToolbox.path("yt-dlp", () => {}), d.toolPath ? d.toolPath("ffmpeg") : defaultToolbox.path("ffmpeg", () => {})]); r.ffmpeg=ff;
+    const [yt, node, ff] = await Promise.all([d.toolPath ? d.toolPath("yt-dlp") : defaultToolbox.path("yt-dlp", () => {}), d.nodePath ? d.nodePath() : defaultToolbox.path("node-runtime", () => {}), d.toolPath ? d.toolPath("ffmpeg") : defaultToolbox.path("ffmpeg", () => {})]); r.ffmpeg=ff;
     await (d.startRelay ?? startRelay)(); r.token = (d.issueToken ?? issueRelayToken)({ purpose: "youtube", egress: reader.route, background: false });
     const cap = input.max_height;
     const format = `best[height<=${cap}]/bestvideo[height<=${cap}]+bestaudio`;
-    const argv = [yt, "--ignore-config", "--live-from-start", "--wait-for-video", "30", "--hls-use-mpegts", "-f", format, "--merge-output-format", "mp4", "--ffmpeg-location", ff, "--no-part", "-o", file, "--", `https://www.youtube.com/watch?v=${input.video}`];
+    const argv = [yt, "--ignore-config", "--js-runtimes", `node:${node}`, "--live-from-start", "--wait-for-video", "30", "--hls-use-mpegts", "-f", format, "--merge-output-format", "mp4", "--ffmpeg-location", ff, "--no-part", "-o", file, "--", `https://www.youtube.com/watch?v=${input.video}`];
     const proxyEnv = { HTTP_PROXY: r.token.proxyUrl, HTTPS_PROXY: r.token.proxyUrl, http_proxy: r.token.proxyUrl, https_proxy: r.token.proxyUrl, ALL_PROXY: r.token.proxyUrl, all_proxy: r.token.proxyUrl, NO_PROXY: "", no_proxy: "" };
     const child = (d.spawn ?? defaultSpawn)(idleArgv([...argv.slice(0,-2), "--proxy", r.token.proxyUrl, ...argv.slice(-2)]), proxyEnv); r.child = child;
     void (async () => { const err = await stderrText(child); const covered = r.token?.covered() ?? []; const code = await child.exited.catch(() => -1); r.token?.revoke(); r.token = undefined; try { r.bytes = statSync(file).size; } catch { r.bytes = 0; }

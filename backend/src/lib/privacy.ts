@@ -259,6 +259,15 @@ export const PRIVACY_ROWS: PrivacyRow[] = [
     hosts: ["www.youtube.com", "suggestqueries-clients6.youtube.com", "music.youtube.com", "youtubei.googleapis.com", "jnn-pa.googleapis.com", "i.ytimg.com", "yt3.ggpht.com", "yt3.googleusercontent.com"],
   },
   {
+    id: "youtube-js-runtime",
+    what: "Installing the pinned Node runtime that the web fetch tool runs on",
+    when: "When the web fetch tool is installed or first used",
+    carries: "The exact pinned runtime archive address; no request, video id or household information",
+    receiver: "nodejs.org, straight from this computer",
+    setting: null,
+    hosts: ["nodejs.org"],
+  },
+  {
     id: "youtube-extras",
     what: "Looking up skippable segments, community titles and dislike counts for a video",
     when: "Only for a service Home has switched on, when a person opens a video; all three are off unless switched on",

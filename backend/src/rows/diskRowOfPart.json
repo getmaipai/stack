@@ -11,6 +11,7 @@
   "shazam-signature": "shazam-signature",
   "yt-dlp": "yt-dlp",
   "bgutil-pot": "bgutil-pot",
+  "node-runtime": "node-runtime",
   "sponsorsieve-int8": "sponsorsieve",
   "pocket-tts-english": "voice",
   "chatterbox-turbo-fp16": "voice-better",

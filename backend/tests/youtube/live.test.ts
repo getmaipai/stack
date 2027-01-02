@@ -5,7 +5,7 @@ import { startRecording, recordingState, recordingFile, stopRecording, resetLive
 
 function fakeReader(live=true,route="direct") { return Object.assign({video:async()=>({live})},{route}); }
 function readerDep(live=true) { return (()=>fakeReader(live)) as any; }
-const relayDeps={startRelay:async()=>({port:1,stop:async()=>{}}),issueToken:()=>({proxyUrl:"http://direct:fixture@127.0.0.1:1",revoke(){},covered(){return []},refusal(){return null}})};
+const relayDeps={startRelay:async()=>({port:1,stop:async()=>{}}),issueToken:()=>({proxyUrl:"http://direct:fixture@127.0.0.1:1",revoke(){},covered(){return []},refusal(){return null}}),nodePath:async()=>"/fixture/node"};
 function child(signals:string[], exited:Promise<number>, stderr?:ReadableStream<Uint8Array>) { return {pid:100,kill:(s?:string|number)=>signals.push(String(s)),exited,...(stderr?{stderr}:{})}; }
 const wait=()=>{let resolve!: (n:number)=>void;const promise=new Promise<number>(r=>resolve=r);return {promise,resolve};};
 const TESTDIR=join(process.env.STACK_DATA_DIR??"/tmp","youtube","recordings");

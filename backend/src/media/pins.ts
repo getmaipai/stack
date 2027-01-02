@@ -31,6 +31,9 @@ export const BGUTIL_POT_NAME = "bgutil-pot";
 export const BGUTIL_POT_TAG = "v0.8.1";
 export const YT_DLP_NAME = "yt-dlp";
 export const YT_DLP_VERSION = "2026.08.19";
+export const NODE_RUNTIME_NAME = "node-runtime";
+export const NODE_RUNTIME_VERSION = "v24.24.0";
+export const NODE_RUNTIME_APPROX_BYTES = 58_536_341;
 /** Disk plan sizes: the yt-dlp environment is an estimate, the token maker is its largest pinned binary. */
 export const YT_DLP_APPROX_BYTES = 40_000_000;
 export const BGUTIL_POT_APPROX_BYTES = 54_147_304;
@@ -96,6 +99,16 @@ export const BGUTIL_POT_PINS: EngineBinaryPin[] = [
   potPin("darwin", "x64", "0391175fa938c7fabbb8b40a40bd43182ef75af97e1dd3fab56eb23b4ac3e113", 46_407_960),
 ];
 export function bgutilPotPinFor(platform = process.platform, arch = process.arch): EngineBinaryPin | null { return BGUTIL_POT_PINS.find((pin) => pin.platform === platform && pin.arch === arch) ?? null; }
+function nodeRuntimePin(platform: "darwin" | "linux", arch: "arm64" | "x64", sha256: string, bytes: number): EngineBinaryPin {
+  const label = `${platform === "darwin" ? "macOS" : "Linux"} ${arch}`;
+  return { id: `${NODE_RUNTIME_NAME}-${NODE_RUNTIME_VERSION}-${platform}-${arch}`, name: NODE_RUNTIME_NAME, tag: NODE_RUNTIME_VERSION, platform, arch, tool: "bin/node", requiresNvidia: false, label: `Node.js ${NODE_RUNTIME_VERSION} (${label})`, docsUrl: "https://nodejs.org", archive: { label: `Node.js ${NODE_RUNTIME_VERSION} (${label})`, url: `https://nodejs.org/dist/${NODE_RUNTIME_VERSION}/node-${NODE_RUNTIME_VERSION}-${platform}-${arch}.tar.gz`, sha256, approxBytes: bytes }, verified: false };
+}
+export const NODE_RUNTIME_PINS: EngineBinaryPin[] = [
+  nodeRuntimePin("darwin", "arm64", "a729e07b7a04780eaf657544ab0a6d6c25a64a06f835cbc4caf50d9fe4126e14", 53_188_409),
+  nodeRuntimePin("linux", "arm64", "b6f6681e3560e4d61ffbcd6686e25640624276f4b6b28015647bbeee0fb9a5a8", 58_151_492),
+  nodeRuntimePin("linux", "x64", "dde10a3a9dc4b3a942ecd0aef322dd9ed3ad869eebe7988cfba8101efd6ea937", 58_536_341),
+];
+export function nodeRuntimePinFor(platform = process.platform, arch = process.arch): EngineBinaryPin | null { return NODE_RUNTIME_PINS.find((pin) => pin.platform === platform && pin.arch === arch) ?? null; }
 export function ytDlpRequirementsFileFor(platform = process.platform, arch = process.arch): string | null {
   if (platform === "darwin" && arch === "arm64") return darwinArm64Requirements;
   if (platform === "linux" && arch === "arm64") return linuxArm64Requirements;
@@ -116,4 +129,5 @@ export const MEDIA_COMPONENTS: MediaComponent[] = [
   { name: "ffprobe", version: "8.1.3 (jellyfin-ffmpeg 8.1.3-1)", licence: "GPL-3.0-or-later (same archive as ffmpeg)", source: "the same archive as ffmpeg", why: "Reads duration, codecs, chapters, tags, embedded date and source URL of a file." },
   { name: "yt-dlp", version: YT_DLP_VERSION, licence: "Unlicense (public domain); its default extras: brotli MIT, certifi MPL-2.0, mutagen GPL-2.0-or-later, pycryptodomex BSD-2-Clause, requests Apache-2.0, urllib3 MIT, websockets BSD-3-Clause, yt-dlp-ejs Unlicense", source: "pypi.org, yt-dlp==2026.8.19 with every file hash in the requirements file, in a uv environment", why: "Fetches a link the person chose; FileTube's precedent." },
   { name: "bgutil token provider", version: "0.8.1", licence: "GPL-3.0", source: "github.com/jim60105/bgutil-ytdlp-pot-provider-rs, release v0.8.1, bare binary per platform, sha256 pinned", why: "Mints video-bound YouTube proof tokens through the selected egress route; downloaded on demand and run as a separate process." },
+  { name: "node-runtime", version: NODE_RUNTIME_VERSION, licence: "MIT", source: "nodejs.org, release v24.24.0, archive per platform, sha256 pinned", why: "Runs yt-dlp's JavaScript challenges from the pinned runtime." },
 ];

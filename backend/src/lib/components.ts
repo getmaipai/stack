@@ -36,7 +36,7 @@ import { selectEngineBinary } from "@/lib/engineCatalog";
 import { splashDraftPossible } from "@/lib/splash";
 import { ensureEngine, engineDir, engineToolPath } from "@/lib/engineInstall";
 import { ENGINE_READY_MARKER } from "@/lib/engineCatalog";
-import { FFMPEG_NAME, FFMPEG_TAG, FPCALC_NAME, FPCALC_TAG, MEDIA_COMPONENTS, SHAZAM_SIGNATURE_NAME, SHAZAM_SIGNATURE_VERSION, ffmpegPinFor, fpcalcPinFor, shazamSignatureRequirementsFileFor, BGUTIL_POT_APPROX_BYTES, BGUTIL_POT_NAME, BGUTIL_POT_TAG, YT_DLP_APPROX_BYTES, YT_DLP_NAME, YT_DLP_VERSION, bgutilPotPinFor, ytDlpRequirementsFileFor } from "@/media/pins";
+import { FFMPEG_NAME, FFMPEG_TAG, FPCALC_NAME, FPCALC_TAG, MEDIA_COMPONENTS, NODE_RUNTIME_APPROX_BYTES, NODE_RUNTIME_NAME, NODE_RUNTIME_VERSION, nodeRuntimePinFor, SHAZAM_SIGNATURE_NAME, SHAZAM_SIGNATURE_VERSION, ffmpegPinFor, fpcalcPinFor, shazamSignatureRequirementsFileFor, BGUTIL_POT_APPROX_BYTES, BGUTIL_POT_NAME, BGUTIL_POT_TAG, YT_DLP_APPROX_BYTES, YT_DLP_NAME, YT_DLP_VERSION, bgutilPotPinFor, ytDlpRequirementsFileFor } from "@/media/pins";
 import { removeEngineManifest } from "@/lib/store/manifests";
 import { defaultToolbox, ytDlpPath } from "@/media/tools";
 import { logger } from "@/lib/log";
@@ -256,6 +256,11 @@ const envBgutilPot: EnvDef = {
     removeEngineManifest(BGUTIL_POT_NAME, BGUTIL_POT_TAG);
   },
 };
+const envNodeRuntime: EnvDef = {
+  name: NODE_RUNTIME_NAME, approxBytes: nodeRuntimePinFor()?.archive.approxBytes ?? NODE_RUNTIME_APPROX_BYTES, root: () => everyVersion(NODE_RUNTIME_NAME, NODE_RUNTIME_VERSION), ready: () => defaultToolbox.installed(NODE_RUNTIME_NAME), link: engineCurrentPath(NODE_RUNTIME_NAME),
+  build: async (onPhase, signal) => { await defaultToolbox.path(NODE_RUNTIME_NAME, onPhase, signal); },
+  stop: () => { removeEngineManifest(NODE_RUNTIME_NAME, NODE_RUNTIME_VERSION); },
+};
 const shazamSignatureRoot = (): string => engineTagRoot(SHAZAM_SIGNATURE_NAME, SHAZAM_SIGNATURE_VERSION);
 const shazamSignatureSpec = () => { const root = shazamSignatureRoot(); return { name: SHAZAM_SIGNATURE_NAME, version: SHAZAM_SIGNATURE_VERSION, root, requirements: shazamSignatureRequirementsFileFor(), proof: join(uvVenvPath(root), "bin", "python") }; };
 const envShazamSignature: EnvDef = {
@@ -378,6 +383,12 @@ export function componentDefs(): UnitDef[] {
     id: BGUTIL_POT_NAME, label: partLabel(BGUTIL_POT_NAME), summary: partDef(BGUTIL_POT_NAME)!.description, ...unitMeta(BGUTIL_POT_NAME), pins: [], envs: [envBgutilPot],
     licenceName: MEDIA_COMPONENTS.find((component) => component.name === "bgutil token provider")!.licence,
     platformBlock: () => bgutilPotPinFor() ? null : `${partLabel(BGUTIL_POT_NAME)} is not available on ${process.platform} ${process.arch} yet.`,
+    usedBy: () => ["YouTube"], busy: () => null,
+  });
+  units.push({
+    id: NODE_RUNTIME_NAME, label: partLabel(NODE_RUNTIME_NAME), summary: partDef(NODE_RUNTIME_NAME)!.description, ...unitMeta(NODE_RUNTIME_NAME), pins: [], envs: [envNodeRuntime],
+    licenceName: MEDIA_COMPONENTS.find((component) => component.name === NODE_RUNTIME_NAME)!.licence,
+    platformBlock: () => nodeRuntimePinFor() ? null : `${partLabel(NODE_RUNTIME_NAME)} is not available on ${process.platform} ${process.arch} yet.`,
     usedBy: () => ["YouTube"], busy: () => null,
   });
   units.push({
