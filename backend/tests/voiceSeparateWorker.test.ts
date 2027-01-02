@@ -1,7 +1,8 @@
 import { expect, test } from "bun:test";
-import { readFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { voiceSeparateSpec, voiceSeparateWorkerEnv, voiceSeparateWorkerHandle } from "@/separate/worker";
+import { voiceSeparateCommand, voiceSeparateSpec, voiceSeparateWorkerEnv, voiceSeparateWorkerHandle } from "@/separate/worker";
 
 const SRC = join(import.meta.dir, "..", "src", "separate");
 const join2 = (a: Uint8Array, b: Uint8Array) => { const out = new Uint8Array(a.length + b.length); out.set(a); out.set(b, a.length); return out; };
@@ -64,7 +65,7 @@ test("the worker process gets no secrets or proxies and cannot reach the Hub", (
   try {
     const env = voiceSeparateWorkerEnv();
     for (const name of names) expect(env[name]).toBeUndefined();
-    expect(env).toMatchObject({ HF_HUB_OFFLINE: "1", PYTHONDONTWRITEBYTECODE: "1" });
+    expect(env).toMatchObject({ HF_HUB_OFFLINE: "1" });
   } finally {
     names.forEach((name, i) => { if (before[i] === undefined) delete process.env[name]; else process.env[name] = before[i]; });
   }
@@ -96,4 +97,16 @@ test("the Python worker speaks the same framing, writes only replies to stdout a
   expect(JSON.parse(new TextDecoder().decode(new Uint8Array(out, 8, view.getUint32(0))))).toEqual({ ok: false, code: "failed" });
   expect(err).toBe("");
   expect(await child.exited).toBe(0);
+});
+
+test("the worker's Python writes no bytecode: isolated mode ignores the variable, so the flag says it", async () => {
+  const python = Bun.which("python3");
+  if (!python) return console.warn("skipped: no python3 on this computer");
+  const dir = mkdtempSync(join(tmpdir(), "voice-flags-"));
+  try {
+    const probe = join(dir, "probe.py");
+    writeFileSync(probe, "import sys; print(sys.flags.isolated, int(sys.dont_write_bytecode))");
+    const child = Bun.spawn(voiceSeparateCommand(python, probe), { stdout: "pipe", env: voiceSeparateWorkerEnv() });
+    expect((await new Response(child.stdout).text()).trim()).toBe("1 1");
+  } finally { rmSync(dir, { recursive: true, force: true }); }
 });

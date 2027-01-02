@@ -50,7 +50,7 @@ export function voiceSeparateCheckpoint(): string | null {
 }
 
 export function voiceSeparateWorkerEnv(): Record<string, string> {
-  const env = managedEnv({ PYTHONUNBUFFERED: "1", PYTHONDONTWRITEBYTECODE: "1", HF_HUB_OFFLINE: "1" });
+  const env = managedEnv({ PYTHONUNBUFFERED: "1", HF_HUB_OFFLINE: "1" });
   for (const key of Object.keys(env)) if (/TOKEN|KEY|SECRET|PROXY/i.test(key)) delete env[key];
   return env;
 }
@@ -122,6 +122,9 @@ export function voiceSeparateWorkerHandle(child: Child, model: string): VoiceSep
   };
 }
 
+/** Isolated mode ignores PYTHON* variables, so "no bytecode" has to be the -B flag. */
+export const voiceSeparateCommand = (python: string, script: string): string[] => [python, "-I", "-B", script];
+
 /** The arguments are for a run against an interpreter and checkpoint outside the data folder (tests, measurement). */
 export async function spawnVoiceSeparateWorker(python?: string, checkpoint?: string): Promise<VoiceSeparateWorker> {
   const model = checkpoint ?? voiceSeparateCheckpoint();
@@ -130,6 +133,6 @@ export async function spawnVoiceSeparateWorker(python?: string, checkpoint?: str
   mkdirSync(root, { recursive: true });
   const script = join(root, "separate_worker.py");
   writeFileSync(script, await Bun.file(workerScript).text());
-  const child = Bun.spawn([python ?? uvVenvPython(root), "-I", script], { stdin: "pipe", stdout: "pipe", stderr: "pipe", env: voiceSeparateWorkerEnv() });
+  const child = Bun.spawn(voiceSeparateCommand(python ?? uvVenvPython(root), script), { stdin: "pipe", stdout: "pipe", stderr: "pipe", env: voiceSeparateWorkerEnv() });
   return voiceSeparateWorkerHandle(child, model);
 }

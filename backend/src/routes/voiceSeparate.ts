@@ -1,7 +1,8 @@
 import { createRoute, z } from "@hono/zod-openapi";
+import { bodyLimit } from "hono/body-limit";
 import { apiRouter } from "@maipai/core/src/openapi";
 import type { AppEnv } from "@/types";
-import { VoiceSeparateError, voiceSeparateService, type VoiceSeparateService } from "@/separate/separate";
+import { VOICE_SEPARATE_MAX_BASE64_CHARS, VoiceSeparateError, voiceSeparateService, type VoiceSeparateService } from "@/separate/separate";
 
 const RequestSchema = z.object({
   audio_base64: z.string().openapi({ description: "Base64 of a 16-bit PCM WAV, or of raw 16 kHz mono s16le PCM; 1 to 15 seconds." }),
@@ -27,8 +28,12 @@ const route = createRoute({
   },
 });
 
+/** The audio string plus room for the JSON around it and a reference vector. */
+const MAX_BODY_BYTES = VOICE_SEPARATE_MAX_BASE64_CHARS + 20_000;
+
 export function createVoiceSeparateRoutes(service: VoiceSeparateService) {
   const routes = apiRouter<AppEnv>();
+  routes.use("/audio/separate", bodyLimit({ maxSize: MAX_BODY_BYTES, onError: (c) => c.json({ error: "Audio must be 15 seconds or shorter. Send it as 16 kHz mono and try again.", code: "too_long" }, 413) }));
   routes.openapi(route, async (c) => {
     const body = c.req.valid("json");
     try {

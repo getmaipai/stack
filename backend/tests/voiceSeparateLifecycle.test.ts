@@ -108,3 +108,29 @@ test("a silent or too short stream scores null, as does one the embedder cannot 
     service.stop();
   }
 });
+
+for (const step of ["hold", "spawn"] as const) {
+  test(`stop while the first call waits on ${step} cancels it and leaves no worker`, async () => {
+    let finish!: () => void;
+    const gate = new Promise<void>((done) => { finish = done; });
+    const fake = fakeVoiceSeparate();
+    const original = fake.deps[step] as () => Promise<unknown>;
+    fake.deps[step] = (async () => { await gate; return original(); }) as never;
+    const service = new VoiceSeparateService(fake.deps);
+    const first = service.separate(AUDIO);
+    const queued = service.separate(AUDIO);
+    // Captured, not awaited: `expect().rejects` would block here, before the gate opens.
+    const outcomes = Promise.all([first, queued].map((call) => call.then(() => "answered", (error: { code: string }) => error.code)));
+    await tick();
+    service.stop();
+    finish();
+    expect(await outcomes).toEqual(["failed", "failed"]);
+    expect(fake.spawned).toBe(step === "spawn" ? 1 : 0);
+    expect(fake.killed).toBe(fake.spawned);
+    expect(fake.released).toBe(1);
+    expect(service.stopIfIdle()).toBe(false);
+    // A later call starts afresh.
+    expect((await service.separate(AUDIO)).streams).toHaveLength(2);
+    service.stop();
+  });
+}

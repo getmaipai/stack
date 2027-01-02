@@ -91,3 +91,33 @@ test("audio, embeddings and scores are never logged", async () => {
     expect(all).not.toMatch(/score/i);
   } finally { Object.assign(console, original); }
 });
+
+test("a hostile base64 string is refused at once, not matched in quadratic time", async () => {
+  const service = new VoiceSeparateService(fakeVoiceSeparate().deps);
+  const started = performance.now();
+  await expect(service.separate("A" + " ".repeat(160_000) + "!")).rejects.toMatchObject({ code: "bad_audio" });
+  expect(performance.now() - started).toBeLessThan(100);
+});
+
+test("the request body is capped at about what 15 s of 16 kHz mono WAV needs", async () => {
+  const fake = fakeVoiceSeparate();
+  const routes = createVoiceSeparateRoutes(new VoiceSeparateService(fake.deps));
+  const response = await post(routes, "/audio/separate", { audio_base64: b64(wav(tone(2))), padding: "x".repeat(1_100_000) });
+  expect(response.status).toBe(413);
+  expect(await response.json()).toMatchObject({ code: "too_long" });
+  // The longest accepted clip still fits, with a reference beside it.
+  const full = await post(routes, "/audio/separate", { audio_base64: b64(wav(tone(15))), reference_embedding: [1, 0, 0] });
+  expect(full.status).toBe(200);
+  expect(fake.spawned).toBe(1);
+});
+
+test("a declared sample rate outside 8 to 48 kHz is refused before anything is resampled", async () => {
+  const fake = fakeVoiceSeparate();
+  const service = new VoiceSeparateService(fake.deps);
+  const before = process.memoryUsage().arrayBuffers;
+  for (const rate of [1, 0, 7_999, 48_001]) {
+    await expect(service.separate(b64(wav(tone(0.125), rate)))).rejects.toMatchObject({ code: "bad_audio", status: 400 });
+  }
+  expect(process.memoryUsage().arrayBuffers - before).toBeLessThan(20_000_000);
+  expect(fake.spawned).toBe(0);
+});

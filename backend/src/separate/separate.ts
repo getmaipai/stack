@@ -8,15 +8,17 @@ import { admit, release, touch, setWarmWorkerUnload, type GovernorHandle } from 
 import { log } from "@/lib/log";
 import { requestRole } from "@/lib/supervisor";
 import { ROLE_IDS, ROLES } from "@/roles";
-import { decodeWave, rms, toRecognizerRate, TARGET_SAMPLE_RATE } from "@/speech/audio";
+import { decodeWave, rms, toRecognizerRate, TARGET_SAMPLE_RATE, type DecodedWave } from "@/speech/audio";
 import { SPEAKER_EMBEDDING_PATH } from "@/speech/server";
 import { ensureVoiceSeparateEnvironment, spawnVoiceSeparateWorker, voiceSeparateCheckpoint, voiceSeparateEnvironmentReady, voiceSeparateSupported, VOICE_SEPARATE_MODEL_ID, VOICE_SEPARATE_NAME } from "@/separate/worker";
 
 export const VOICE_SEPARATE_WORKER_ID = VOICE_SEPARATE_NAME;
 export const VOICE_SEPARATE_MIN_SECONDS = 1;
 export const VOICE_SEPARATE_MAX_SECONDS = 15;
-/** Far above 15 s of any WAV the decoder accepts; refused before decoding. */
-const MAX_BASE64_CHARS = 16_000_000;
+/** 15 s of 16 kHz 16-bit mono WAV is 640,060 base64 characters; this leaves a margin. Longer strings are refused unread. */
+export const VOICE_SEPARATE_MAX_BASE64_CHARS = 1_000_000;
+const MIN_SAMPLE_RATE = 8_000;
+const MAX_SAMPLE_RATE = 48_000;
 /** The peak footprint of a 15 second clip on MPS (M5 Max, 2027-01-01); an idle warm worker holds about 0.6 GB. */
 const ESTIMATED_BYTES = 3_700_000_000;
 /** The TitaNet small speaker vector's length. */
@@ -51,22 +53,34 @@ export interface VoiceSeparation { model_id: string; sample_rate: 16000; streams
 
 const badAudio = () => new VoiceSeparateError("bad_audio", "Send audio_base64 containing a 16-bit PCM WAV, or raw 16 kHz mono s16le PCM.", 400);
 
+const tooLong = () => new VoiceSeparateError("too_long", "Audio must be 15 seconds or shorter. Trim the clip and try again.", 413);
+
+function checkDuration(seconds: number): void {
+  if (seconds > VOICE_SEPARATE_MAX_SECONDS) throw tooLong();
+  if (!(seconds >= VOICE_SEPARATE_MIN_SECONDS)) throw new VoiceSeparateError("too_short", "Audio must contain at least one second of speech-length audio.", 422);
+}
+
 function samplesOf(audioBase64: string): Float32Array {
-  if (audioBase64.length > MAX_BASE64_CHARS) throw new VoiceSeparateError("too_long", "Audio must be 15 seconds or shorter. Trim the clip and try again.", 413);
-  if (!audioBase64 || !/^[A-Za-z0-9+/\s]*={0,2}\s*$/.test(audioBase64)) throw badAudio();
-  const bytes = new Uint8Array(Buffer.from(audioBase64, "base64"));
+  if (audioBase64.length > VOICE_SEPARATE_MAX_BASE64_CHARS) throw tooLong();
+  // Whitespace is removed first, so the check is one pass with nothing to backtrack over.
+  const text = audioBase64.replace(/\s+/g, "");
+  if (!text || !/^[A-Za-z0-9+/]*={0,2}$/.test(text)) throw badAudio();
+  const bytes = new Uint8Array(Buffer.from(text, "base64"));
   let samples: Float32Array;
   if (String.fromCharCode(...bytes.subarray(0, 4)) === "RIFF") {
-    try { samples = toRecognizerRate(decodeWave(bytes)); } catch { throw badAudio(); }
+    let wave: DecodedWave;
+    try { wave = decodeWave(bytes); } catch { throw badAudio(); }
+    // The declared rate and the length it implies are checked before resampling, which allocates by them.
+    if (!(wave.sampleRate >= MIN_SAMPLE_RATE && wave.sampleRate <= MAX_SAMPLE_RATE)) throw badAudio();
+    checkDuration(wave.samples.length / wave.sampleRate);
+    samples = toRecognizerRate(wave);
   } else {
     if (bytes.length === 0 || bytes.length % 2) throw badAudio();
     const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
     samples = new Float32Array(bytes.length / 2);
     for (let i = 0; i < samples.length; i++) samples[i] = view.getInt16(i * 2, true) / 32768;
   }
-  const seconds = samples.length / TARGET_SAMPLE_RATE;
-  if (seconds > VOICE_SEPARATE_MAX_SECONDS) throw new VoiceSeparateError("too_long", "Audio must be 15 seconds or shorter. Trim the clip and try again.", 413);
-  if (!(seconds >= VOICE_SEPARATE_MIN_SECONDS)) throw new VoiceSeparateError("too_short", "Audio must contain at least one second of speech-length audio.", 422);
+  checkDuration(samples.length / TARGET_SAMPLE_RATE);
   return samples;
 }
 
@@ -101,6 +115,8 @@ export class VoiceSeparateService {
   private holder: { release(): void } | null = null;
   private timer: ReturnType<typeof setTimeout> | null = null;
   private busy = 0;
+  /** Counts calls to stop(): work started before one must not bring a worker back. */
+  private stops = 0;
   private chain: Promise<unknown> = Promise.resolve();
 
   constructor(private deps: VoiceSeparateDeps = defaultDeps) {}
@@ -112,7 +128,8 @@ export class VoiceSeparateService {
     this.busy++;
     if (this.timer) clearTimeout(this.timer);
     this.timer = null;
-    const run = () => this.execute(samples, speaker, signal);
+    const stops = this.stops;
+    const run = () => this.execute(samples, speaker, stops, signal);
     const next = this.chain.then(run, run);
     this.chain = next.catch(() => {});
     try {
@@ -121,18 +138,24 @@ export class VoiceSeparateService {
       this.busy--;
       if (this.worker && this.busy === 0) {
         touch(VOICE_SEPARATE_WORKER_ID);
-        this.timer = setTimeout(() => { this.deps.log("voice separate worker stopped after being idle"); this.stop(); }, idleMs());
+        this.timer = setTimeout(() => { this.deps.log("voice separate worker stopped after being idle"); this.discard(); }, idleMs());
       }
     }
   }
 
   stopIfIdle(): boolean {
     if (!this.worker || this.busy > 0) return false;
-    this.stop();
+    this.discard();
     return true;
   }
 
+  /** For removal and shutdown: drops the worker and cancels calls still waiting for one. */
   stop(): void {
+    this.stops++;
+    this.discard();
+  }
+
+  private discard(): void {
     if (this.timer) clearTimeout(this.timer);
     this.timer = null;
     const worker = this.worker;
@@ -142,14 +165,19 @@ export class VoiceSeparateService {
     this.holder = null;
   }
 
-  private async execute(samples: Float32Array, speaker: number[] | null, signal?: AbortSignal): Promise<VoiceSeparation> {
+  private checkNotStopped(stops: number): void {
+    if (stops !== this.stops) throw new VoiceSeparateError("failed", "Voice separation was stopped. Try again.", 500);
+  }
+
+  private async execute(samples: Float32Array, speaker: number[] | null, stops: number, signal?: AbortSignal): Promise<VoiceSeparation> {
     if (signal?.aborted) throw new VoiceSeparateError("failed", "Cancelled.", 499);
-    const worker = this.worker ?? await this.start(signal);
+    this.checkNotStopped(stops);
+    const worker = this.worker ?? await this.start(stops, signal);
     let reply: VoiceSeparateReply;
     try { reply = await worker.request(samples); } catch { reply = { ok: false }; }
     const [first, second, extra] = reply.streams ?? [];
     if (!reply.ok || !first || !second || extra) {
-      this.stop();
+      this.discard();
       throw new VoiceSeparateError("failed", "The two voices could not be separated. Try again.", 500);
     }
     const streams: [SeparatedStream, SeparatedStream] = [
@@ -168,19 +196,23 @@ export class VoiceSeparateService {
     return { audio_base64, score: vector ? cosine(speaker, vector) : null };
   }
 
-  private async start(signal?: AbortSignal): Promise<VoiceSeparateWorker> {
+  private async start(stops: number, signal?: AbortSignal): Promise<VoiceSeparateWorker> {
     if (!this.deps.installed()) throw new VoiceSeparateError("not_installed", "Voice separation is not installed on this computer yet.", 503);
     try { await this.deps.ensureEnvironment(); } catch (error) { throw new VoiceSeparateError("setup_failed", `Voice separation could not be set up: ${error instanceof Error ? error.message : String(error)}.`, 503); }
+    this.checkNotStopped(stops);
     const held = await this.deps.hold(signal);
     if (typeof held === "string") throw new VoiceSeparateError("no_memory", `There is not enough free memory for voice separation right now (${held}).`, 503);
     try {
+      this.checkNotStopped(stops);
       const worker = await this.deps.spawn();
+      if (stops !== this.stops) { worker.kill(); this.checkNotStopped(stops); }
       this.worker = worker;
       this.holder = held;
-      void worker.exited.then(() => { if (this.worker === worker) this.stop(); });
+      void worker.exited.then(() => { if (this.worker === worker) this.discard(); });
       return worker;
     } catch (error) {
       held.release();
+      if (error instanceof VoiceSeparateError) throw error;
       throw new VoiceSeparateError("failed", `Voice separation could not start: ${error instanceof Error ? error.message : String(error)}.`, 500);
     }
   }
