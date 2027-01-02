@@ -34578,12 +34578,16 @@
                           "published": {
                             "type": "string",
                             "nullable": true
+                          },
+                          "short": {
+                            "type": "boolean"
                           }
                         },
                         "required": [
                           "id",
                           "title",
-                          "published"
+                          "published",
+                          "short"
                         ]
                       }
                     }
