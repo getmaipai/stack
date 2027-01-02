@@ -61,6 +61,7 @@ import { beats } from "@/beats/beats";
 import { recordedSpeech } from "@/recordedSpeech/recordedSpeech";
 import { placeService } from "@/place/place";
 import { findObjectsService } from "@/find/objects";
+import { voiceSeparateService } from "@/separate/separate";
 import { runSweeps } from "@/lib/sweeps";
 import { startWatchScheduler } from "@/watches/service";
 import { retireModels } from "@/lib/retireModels";
@@ -306,9 +307,9 @@ const service = process.platform === "linux"
   ? { install: installSystemdService, uninstall: uninstallSystemdService, start: startSystemdService, stop: stopSystemdService, status: systemdStatus }
   : { install: installLaunchdService, uninstall: uninstallLaunchdService, start: startLaunchdService, stop: stopLaunchdService, status: launchdStatus };
 
-/** Stops the idle-timer workers (stems, align, beats, recorded speech, place, find) on shutdown; each stop is guarded so one failure never blocks the rest. */
+/** Stops the idle-timer workers (stems, align, beats, recorded speech, place, find, voice separate) on shutdown; each stop is guarded so one failure never blocks the rest. */
 export function stopWarmWorkers(): void {
-  for (const stop of [() => stems.stop(), () => align.stop(), () => beats.stop(), () => recordedSpeech.stop(), () => placeService.stop(), () => findObjectsService.stop()]) {
+  for (const stop of [() => stems.stop(), () => align.stop(), () => beats.stop(), () => recordedSpeech.stop(), () => placeService.stop(), () => findObjectsService.stop(), () => voiceSeparateService.stop()]) {
     try { stop(); } catch (error) { logger.appendLine(JSON.stringify({ event: "stack.stop_worker_failed", error: error instanceof Error ? error.message : String(error) })); }
   }
   void stopYouTubeTokenProviders().catch((error) => logger.appendLine(JSON.stringify({ event: "stack.stop_worker_failed", worker: "youtube-token-provider", error: error instanceof Error ? error.message : String(error) })));

@@ -8521,6 +8521,198 @@
         }
       }
     },
+    "/v1/audio/separate": {
+      "post": {
+        "tags": [
+          "Roles"
+        ],
+        "summary": "Split a short clip into two voices, in memory only",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "audio_base64": {
+                    "type": "string",
+                    "description": "Base64 of a 16-bit PCM WAV, or of raw 16 kHz mono s16le PCM; 1 to 15 seconds."
+                  },
+                  "reference_embedding": {
+                    "type": "array",
+                    "items": {
+                      "type": "number"
+                    },
+                    "description": "A speaker vector from /v1/audio/speaker-embedding; each stream is scored against it."
+                  }
+                },
+                "required": [
+                  "audio_base64"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Two separated streams and the worker's time.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "model_id": {
+                      "type": "string"
+                    },
+                    "sample_rate": {
+                      "type": "number",
+                      "enum": [
+                        16000
+                      ]
+                    },
+                    "streams": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "audio_base64": {
+                            "type": "string",
+                            "description": "16 kHz mono 16-bit WAV."
+                          },
+                          "score": {
+                            "type": "number",
+                            "nullable": true,
+                            "description": "Cosine similarity to reference_embedding, or null."
+                          }
+                        },
+                        "required": [
+                          "audio_base64",
+                          "score"
+                        ]
+                      }
+                    },
+                    "ms": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "model_id",
+                    "sample_rate",
+                    "streams",
+                    "ms"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Not readable audio, or a bad reference_embedding.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Audio is over 15 seconds.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Audio is under 1 second.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Separation failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Voice separation is not installed, or memory is tight.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/images/text/read": {
       "post": {
         "tags": [
