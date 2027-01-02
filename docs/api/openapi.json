@@ -31554,6 +31554,10 @@
                     "live": {
                       "type": "boolean"
                     },
+                    "starts_in_ms": {
+                      "type": "number",
+                      "description": "Milliseconds until the first byte can be read: the ads before the video, held as a browser would sit through them."
+                    },
                     "tracks": {
                       "type": "array",
                       "items": {

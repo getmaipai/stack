@@ -226,6 +226,13 @@ describe('routes', () => {
     });
   });
 
+  test('a held session says how long until its bytes start', async () => {
+    __setYouTubeRouteDepsForTests({ readerFactory: (() => ({ route: routeName, streams: async () => ({ live: false, duration: 4, prerollMs: 20_000, streams: [info({ url: `http://${HOST}/video`, contentLength: 12 })] }) })) as any, rangeOptions: { allowUrl: (url) => url.hostname === HOST } });
+    const reply = await (await post({ 'x-maipai-home-token': homeViewToken() })).json() as { starts_in_ms: number };
+    expect(reply.starts_in_ms).toBeGreaterThan(19_000);
+    expect(reply.starts_in_ms).toBeLessThanOrEqual(20_000);
+  });
+
   test('a session needs the Home token', async () => {
     const request = new Request('http://127.0.0.1:8770/stack/v1/youtube/sessions', { method: 'POST', headers: { host: '127.0.0.1:8770', 'content-type': 'application/json' }, body: '{}' });
     const reply = await guardedFetch((r) => app.fetch(r))(request, null);
