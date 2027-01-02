@@ -31908,6 +31908,15 @@
                           "duration": {
                             "type": "string"
                           },
+                          "views": {
+                            "type": "string"
+                          },
+                          "published": {
+                            "type": "string"
+                          },
+                          "subscribers": {
+                            "type": "string"
+                          },
                           "thumbnails": {
                             "type": "array",
                             "items": {
@@ -32038,6 +32047,9 @@
                         "handle": {
                           "nullable": true
                         },
+                        "subscribers": {
+                          "type": "string"
+                        },
                         "has_art": {
                           "type": "boolean"
                         }
@@ -32076,6 +32088,15 @@
                             "type": "string"
                           },
                           "duration": {
+                            "type": "string"
+                          },
+                          "views": {
+                            "type": "string"
+                          },
+                          "published": {
+                            "type": "string"
+                          },
+                          "subscribers": {
                             "type": "string"
                           },
                           "thumbnails": {
@@ -32195,6 +32216,15 @@
                           "duration": {
                             "type": "string"
                           },
+                          "views": {
+                            "type": "string"
+                          },
+                          "published": {
+                            "type": "string"
+                          },
+                          "subscribers": {
+                            "type": "string"
+                          },
                           "thumbnails": {
                             "type": "array",
                             "items": {
@@ -32310,6 +32340,15 @@
                           "duration": {
                             "type": "string"
                           },
+                          "views": {
+                            "type": "string"
+                          },
+                          "published": {
+                            "type": "string"
+                          },
+                          "subscribers": {
+                            "type": "string"
+                          },
                           "thumbnails": {
                             "type": "array",
                             "items": {
@@ -32423,6 +32462,15 @@
                             "type": "string"
                           },
                           "duration": {
+                            "type": "string"
+                          },
+                          "views": {
+                            "type": "string"
+                          },
+                          "published": {
+                            "type": "string"
+                          },
+                          "subscribers": {
                             "type": "string"
                           },
                           "thumbnails": {
