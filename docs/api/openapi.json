@@ -33007,6 +33007,9 @@
                     },
                     "continuation": {
                       "type": "string"
+                    },
+                    "altered": {
+                      "type": "boolean"
                     }
                   },
                   "required": [
