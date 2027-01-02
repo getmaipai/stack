@@ -24,6 +24,14 @@ describe('youtube reader', () => {
     const raw = { contents: [{ videoRenderer: { videoId: 'fixture0001', title: { simpleText: 'Willow' } } }, { videoRenderer: { title: 'missing id' } }, { unknownVideoRenderer: { videoId: 'ignored' } }, { lockupViewModel: { contentId: 'playlist0001', contentType: 'LOCKUP_CONTENT_TYPE_PLAYLIST', metadata: { lockupMetadataViewModel: { title: { content: 'List' } } } } }, { shortsLockupViewModel: { onTap: { innertubeCommand: { reelWatchEndpoint: { videoId: 'short0001' } } }, overlayMetadata: { primaryText: { content: 'Short' } } } }] };
     expect(parsePage(raw).items.map((item) => item.id)).toEqual(['fixture0001', 'playlist0001', 'short0001']);
   });
+  test('browse fixture keeps counts and dates from video and channel rows', () => {
+    const page = parsePage(searchFixture);
+    expect(page.items.find((item) => item.id === 'fixture0001')).toMatchObject({ views: '1.2M views', published: '3 days ago' });
+    expect(page.items.find((item) => item.id === 'grid000001')).toMatchObject({ views: '8K views', published: '1 week ago' });
+    expect(page.items.find((item) => item.id === 'playlist0001')).toMatchObject({ views: '22K views', published: '2 months ago' });
+    expect(page.items.find((item) => item.id === 'lockup00001')).toMatchObject({ views: '45K views', published: 'yesterday', author: 'Willow', duration: '4:12' });
+    expect(page.items.find((item) => item.type === 'channel')).toMatchObject({ subscribers: '12K subscribers' });
+  });
   test('player and storyboard fixtures preserve optional signals and valid levels', () => {
     const player = parseVideo(playerFixture);
     expect(player.title).toBe('Willow test'); expect(player.category).toBe('Education'); expect(player.publishDate).toBe('2026-12-31');

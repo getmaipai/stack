@@ -1,6 +1,6 @@
 import { classifyPlayerStatus, YouTubeReadError } from './errors.js';
 
-export type Item = { id: string; type: 'video' | 'channel' | 'playlist' | 'comment'; title?: string; author?: string; url?: string; text?: string; duration?: string; thumbnails?: string[]; channel_id?: string; short?: true };
+export type Item = { id: string; type: 'video' | 'channel' | 'playlist' | 'comment'; title?: string; author?: string; url?: string; text?: string; duration?: string; views?: string; published?: string; subscribers?: string; thumbnails?: string[]; channel_id?: string; short?: true };
 export type Page = { items: Item[]; continuation?: string };
 const obj = (v: unknown): Record<string, any> | undefined => v && typeof v === 'object' && !Array.isArray(v) ? v as Record<string, any> : undefined;
 const text = (v: any): string | undefined => typeof v === 'string' ? v : typeof v?.content === 'string' ? v.content : typeof v?.simpleText === 'string' ? v.simpleText : Array.isArray(v?.runs) ? v.runs.map((r: any) => r?.text || '').join('') : undefined;
@@ -15,8 +15,17 @@ function lockupItem(v: any): Item | undefined {
   if (typeof id !== 'string') return;
   const owner = v.rendererContext?.commandContext?.onTap?.innertubeCommand?.browseEndpoint?.browseId;
   const images = v.contentImage?.collectionThumbnailViewModel?.primaryThumbnail?.thumbnailViewModel?.image?.sources;
-  return { id, type, title: text(meta?.title?.content), ...(typeof owner === 'string' && owner.startsWith('UC') ? { channel_id: owner } : {}), ...(Array.isArray(images) ? { thumbnails: images.map((image: any) => image.url).filter((url: any) => typeof url === 'string') } : {}) };
+  const rows = meta?.metadata?.contentMetadataViewModel?.metadataRows ?? meta?.metadataRows ?? [];
+  const rowText = (row: any) => (row?.metadataParts ?? []).map((part: any) => text(part?.text)).filter((value: any): value is string => typeof value === 'string').join('');
+  const metadata = Array.isArray(rows) ? rows.map(rowText).filter((value: any): value is string => typeof value === 'string') : [];
+  const videoRow = metadata.find((value) => /\bviews?\b/i.test(value));
+  const publishedRow = metadata.find((value) => /\b(ago|streamed|premiered|yesterday|today)\b/i.test(value));
+  const author = metadata.find((value) => !/\bviews?\b|\b(ago|streamed|premiered|yesterday|today)\b|\b\d{1,2}:\d{2}\b/i.test(value));
+  const duration = metadata.find((value) => /^\d{1,2}:\d{2}(?::\d{2})?$/.test(value));
+  return { id, type, title: text(meta?.title?.content), ...(type === 'video' && author ? { author } : {}), ...(type === 'video' && duration ? { duration } : {}), ...(videoRow ? { views: videoRow } : {}), ...(publishedRow ? { published: publishedRow } : {}), ...(typeof owner === 'string' && owner.startsWith('UC') ? { channel_id: owner } : {}), ...(Array.isArray(images) ? { thumbnails: images.map((image: any) => image.url).filter((url: any) => typeof url === 'string') } : {}) };
 }
+
+const videoFields = (v: any) => ({ views: text(v.shortViewCountText) ?? text(v.viewCountText), published: text(v.publishedTimeText) });
 
 export function parsePage(raw: unknown): Page {
   const root = obj(raw); if (!root) return { items: [] };
@@ -42,7 +51,7 @@ export function parsePage(raw: unknown): Page {
           const id = v.onTap?.innertubeCommand?.reelWatchEndpoint?.videoId;
           if (typeof id === 'string') add({ id, type: 'video', title: text(v.overlayMetadata?.primaryText?.content), short: true });
         } else if (v && key === 'reelItemRenderer') add({ id: v.videoId, type: 'video', title: text(v.headline || v.title), duration: text(v.lengthText), thumbnails: thumb(v.thumbnail), short: true });
-        else if (v && key === 'playlistVideoRenderer') add({ id: v.videoId, type: 'video', title: text(v.title), author: text(v.shortBylineText), duration: text(v.lengthText), thumbnails: thumb(v.thumbnail), ...(typeof v.shortBylineText?.runs?.[0]?.navigationEndpoint?.browseEndpoint?.browseId === 'string' ? { channel_id: v.shortBylineText.runs[0].navigationEndpoint.browseEndpoint.browseId } : {}) });
+        else if (v && key === 'playlistVideoRenderer') add({ id: v.videoId, type: 'video', title: text(v.title), author: text(v.shortBylineText), duration: text(v.lengthText), ...videoFields(v), thumbnails: thumb(v.thumbnail), ...(typeof v.shortBylineText?.runs?.[0]?.navigationEndpoint?.browseEndpoint?.browseId === 'string' ? { channel_id: v.shortBylineText.runs[0].navigationEndpoint.browseEndpoint.browseId } : {}) });
         else if (v && (key === 'commentRenderer' || key === 'commentViewModel')) {
           const comment = v.comment || v;
           const id = v.commentId || v.comment_id || v.entityKey || v.commentKey;
@@ -50,7 +59,7 @@ export function parsePage(raw: unknown): Page {
         } else if (v) {
           const type = key.toLowerCase().includes('channel') ? 'channel' : key.toLowerCase().includes('playlist') ? 'playlist' : 'video';
           const id = type === 'channel' ? v.channelId : type === 'playlist' ? v.playlistId : v.videoId;
-          if (typeof id === 'string') add({ id, type, title: text(v.title || v.headline), author: text(v.ownerText || v.shortBylineText || v.authorText), duration: text(v.lengthText), thumbnails: thumb(v.thumbnail || v.thumbnailRenderer?.thumbnail), ...(typeof v.ownerText?.runs?.[0]?.navigationEndpoint?.browseEndpoint?.browseId === 'string' ? { channel_id: v.ownerText.runs[0].navigationEndpoint.browseEndpoint.browseId } : {}) });
+          if (typeof id === 'string') add({ id, type, title: text(v.title || v.headline), author: text(v.ownerText || v.shortBylineText || v.authorText), duration: text(v.lengthText), ...(type === 'video' ? videoFields(v) : {}), ...(type === 'channel' ? { subscribers: text(v.subscriberCountText) } : {}), thumbnails: thumb(v.thumbnail || v.thumbnailRenderer?.thumbnail), ...(typeof v.ownerText?.runs?.[0]?.navigationEndpoint?.browseEndpoint?.browseId === 'string' ? { channel_id: v.ownerText.runs[0].navigationEndpoint.browseEndpoint.browseId } : {}) });
         }
       }
       if (Array.isArray(value)) value.forEach(visit); else visit(value);
