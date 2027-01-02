@@ -179,10 +179,10 @@ test('stream parsing drops cipher formats and caps the preroll wait', () => {
   const result = parseStreams({
     playabilityStatus: { status: 'OK' },
     streamingData: { formats: [{ itag: 18, mimeType: 'video/mp4; codecs="avc1.64001f"', contentLength: '12', url: `http://${HOST}/v` }, { itag: 9, signatureCipher: 'x', contentLength: '4' }] },
-    adSlots: [{ adSlotRenderer: { adSlotMetadata: { triggerEvent: 'SLOT_TRIGGER_EVENT_BEFORE_CONTENT', durationMilliseconds: 40000 } } }],
+    adSlots: [{ adSlotRenderer: { adSlotMetadata: { triggerEvent: 'SLOT_TRIGGER_EVENT_BEFORE_CONTENT' }, fulfillmentContent: { fulfilledLayout: { playerBytesAdLayoutRenderer: { renderingContent: { instreamVideoAdRenderer: { playerVars: 'length_seconds=90' } } } } } } }],
   });
   expect(result.streams).toHaveLength(1);
-  expect(result.prerollMs).toBe(30000);
+  expect(result.prerollMs).toBe(60000);
 });
 
 // A fragmented MP4 built by hand (ftyp, moov, sidx, segments), as in hls.test.ts.

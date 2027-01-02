@@ -4,7 +4,7 @@ import { spawnRunner, type Runner } from "@/media/run";
 import { NoPlainAddressError, YouTubeReadError } from "./errors";
 import { parsePage, parseStoryboard, type Page } from "./parsers";
 import type { CaptionTrack } from "./transcript";
-import { isOriginalAudio, type YouTubeStreamInfo } from "./streams";
+import { isOriginalAudio, MAX_PREROLL_MS, type YouTubeStreamInfo } from "./streams";
 import { classifyChildBlock } from "@/media/childBlock";
 import { serviceWall } from "@/egress/serviceWall/wall";
 import { egressError } from "@/egress/types";
@@ -78,7 +78,7 @@ function mapStreams(data: any, id: string) {
  });
  if (!out.streams.length) throw new NoPlainAddressError({ totalFormats: formats.length, plainUrl: formats.filter((f) => !!f?.url).length, ciphered: 0, serverAbrStreamingUrl: false });
  const latest = Math.max(0, ...formats.map((f) => Number(f.available_at)).filter(Number.isFinite));
- out.prerollMs = Math.min(30000, Math.max(0, latest * 1000 - Date.now()));
+ out.prerollMs = Math.min(MAX_PREROLL_MS, Math.max(0, latest * 1000 - Date.now()));
  return out;
 }
 

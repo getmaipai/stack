@@ -16,6 +16,36 @@ export function isOriginalAudio(url: string, displayName: unknown): boolean {
   try { return /(^|:)acont=original(:|$)/.test(new URL(url).searchParams.get('xtags') ?? ''); } catch { return false; }
 }
 
+/** The longest wait the Stack will hold a stream for; under the servers' idle timeouts. */
+export const MAX_PREROLL_MS = 60_000;
+
+/** yt-dlp's `_get_available_at_timestamp`: the stream addresses answer only after the ads before the video would
+ * have played. Every start ad adds its skip offset, or its whole length when it cannot be skipped. */
+export function prerollWaitMs(root: Record<string, any>): number {
+  const list = (value: unknown): any[] => (Array.isArray(value) ? value : []);
+  const renderers: any[] = [];
+  for (const entry of list(root.adPlacements)) {
+    const placement = entry?.adPlacementRenderer;
+    if (placement?.config?.adPlacementConfig?.kind === 'AD_PLACEMENT_KIND_START') renderers.push(placement.renderer);
+  }
+  for (const entry of list(root.adSlots)) {
+    const slot = entry?.adSlotRenderer;
+    if (slot?.adSlotMetadata?.triggerEvent !== 'SLOT_TRIGGER_EVENT_BEFORE_CONTENT') continue;
+    const content = slot.fulfillmentContent?.fulfilledLayout?.playerBytesAdLayoutRenderer?.renderingContent;
+    renderers.push(content, ...list(content?.playerBytesSequentialLayoutRenderer?.sequentialLayouts).map((layout) => layout?.playerBytesAdLayoutRenderer?.renderingContent));
+  }
+  let seconds = 0;
+  for (const renderer of renderers) {
+    const ad = renderer?.instreamVideoAdRenderer;
+    if (!ad) continue;
+    const skip = ad.skipOffsetMilliseconds;
+    const length = new URLSearchParams(typeof ad.playerVars === 'string' ? ad.playerVars : '').getAll('length_seconds').at(-1);
+    const wait = skip !== undefined && skip !== null && Number.isFinite(Number(skip)) ? Number(skip) / 1000 : Number(length);
+    if (Number.isFinite(wait) && wait > 0) seconds += wait;
+  }
+  return Math.min(MAX_PREROLL_MS, Math.round(seconds * 1000));
+}
+
 export function parseStreams(raw: unknown): { streams: YouTubeStreamInfo[]; prerollMs: number } {
   parseVideo(raw);
   const root = raw as Record<string, any>;
@@ -35,25 +65,5 @@ export function parseStreams(raw: unknown): { streams: YouTubeStreamInfo[]; prer
       ...(typeof f.isDrc === 'boolean' ? { isDrc: f.isDrc } : {}) });
   }
   if (!streams.length) throw new NoPlainAddressError({ totalFormats: formats.length, plainUrl: formats.filter((f: any) => typeof f?.url === 'string' && !!f.url).length, ciphered: formats.filter((f: any) => !!(f?.signatureCipher || f?.cipher)).length, serverAbrStreamingUrl: typeof data.serverAbrStreamingUrl === 'string' && !!data.serverAbrStreamingUrl });
-  return { streams, prerollMs: parsePrerollMs(raw) };
-}
-
-/** The wait YouTube expects before media is asked for (its skippable advertisement slot), capped at 30 s. */
-export function parsePrerollMs(raw: unknown): number {
-  const root = (raw ?? {}) as Record<string, any>;
-  // This ad-slot shape is unverified against the service.
-  let prerollMs = 0;
-  const visit = (value: any) => {
-    if (!value || typeof value !== 'object') return;
-    if (Array.isArray(value)) { value.forEach(visit); return; }
-    const meta = value.adSlotRenderer?.adSlotMetadata;
-    if (meta?.triggerEvent === 'SLOT_TRIGGER_EVENT_BEFORE_CONTENT') {
-      const found: number[] = [];
-      const scan = (x: any) => { if (!x || typeof x !== 'object') return; if (Array.isArray(x)) { x.forEach(scan); return; } for (const [k,v] of Object.entries(x)) { if ((k === 'skipOffsetMilliseconds' || k === 'durationMilliseconds') && Number.isFinite(Number(v))) found.push(Number(v)); scan(v); } };
-      scan(meta); prerollMs = Math.max(prerollMs, ...found);
-    }
-    Object.values(value).forEach(visit);
-  };
-  visit(root.adSlots);
-  return Math.min(30000, Math.max(0, prerollMs));
+  return { streams, prerollMs: prerollWaitMs(root) };
 }
