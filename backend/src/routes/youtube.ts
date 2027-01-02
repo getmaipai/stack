@@ -5,6 +5,7 @@ import { createStackYouTubeReader } from '@/youtube/stackReader';
 import { addSession, getSession, rangeSource, type RangeOptions, type Track } from '@/youtube/relay';
 import { indexTrack, hlsMasterPlaylist, hlsMediaPlaylist } from '@/youtube/hls';
 import { YouTubeReadError } from '@/youtube/errors';
+import { log, sanitizeLogText } from '@/lib/log';
 import { youtubeHevcLiveRoutes } from '@/routes/youtubeHevcLive';
 
 const ErrorSchema = z.object({ error: z.string(), code: z.string() });
@@ -47,8 +48,9 @@ youtubeRoutes.openapi(create, async (c: any) => {
 });
 
 function failure(c: any, error: unknown): Response {
-  if (error instanceof YouTubeReadError) return c.json({ error: error.message, code: error.kind }, error.kind === 'transient' ? 503 : 422);
+  if (error instanceof YouTubeReadError) { log('youtube route failed code=%s message=%s', sanitizeLogText(error.kind), sanitizeLogText(error.message)); return c.json({ error: error.message, code: error.kind }, error.kind === 'transient' ? 503 : 422); }
   const code = typeof (error as any)?.code === 'string' ? (error as any).code : 'youtube_relay_failed';
+  log('youtube route failed code=%s message=%s', sanitizeLogText(code), sanitizeLogText(error instanceof Error ? error.message : 'The Stack could not start this relay. Try again.'));
   return c.json({ error: error instanceof Error ? error.message : 'The Stack could not start this relay. Try again.', code }, (error as any)?.status || 503);
 }
 function range(value: string | undefined, length: number) {
