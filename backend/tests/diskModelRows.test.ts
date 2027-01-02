@@ -54,6 +54,7 @@ const VIDEO_H3 = r("video-minimax-h3", "MiniMax H3", "Makes five-second clips wi
 const VIDEO_MASK = r("video-mask", "SAM 2.1 subject masks", "Tracks a selected subject through a clip for cutouts and background removal, and makes still-picture masks.", "optional", ["sam2.1-hiera-small"]);
 const SOUND_EFFECTS = r("sound-effects", "Stable Audio 3 Small-SFX", "Makes short sound effects and ambience from a sentence, up to 47 seconds.", "optional", ["stable-audio-3-small-sfx"]);
 const SCORE = r("score-transcription", "Spotify Basic Pitch", "Turns audio into MIDI and a note list using the bundled model.", "optional");
+const SEPARATE = r("voice-separate", "MossFormer2 separation", "Splits two people talking at once into one stream each.", "optional", ["mossformer2-ss-16k"]);
 const STEMS = r("stems", "HTDemucs", "Separates a song made here into vocals, drums, bass and other.", "recommended", ["htdemucs"]);
 const STEMS_FT = r("stems-ft", "HTDemucs fine-tuned", "Separates songs into four finer stems.", "optional", ["htdemucs_ft"]);
 const STEMS_6S = r("stems-6s", "HTDemucs 6-stem", "Separates songs into six stems, including guitar and piano.", "optional", ["htdemucs_6s"]);
@@ -90,6 +91,7 @@ const ENGINE_ROWS: Record<string, SnapRow> = {
   "sound-effects": r("engine:sound-effects", "Sound effects engine tools", "What making sound effects runs on.", "required"),
   score: r("engine:score", "Score engine tools", "What turning audio into notes runs on.", "required"),
   "swap-composite": r("engine:swap-composite", "Swap composite tools", "What putting a new head into a clip and keeping the rest runs on.", "required"),
+  "voice-separate": r("engine:voice-separate", "Voice separation tools", "What telling two voices apart runs on.", "required"),
   stems: r("engine:stems", "Stem splitting tools", "What separating song stems runs on.", "required"),
   align: r("engine:align", "Lyric timing tools", "What timing a song's words runs on.", "required"),
   "voice-convert": r("engine:voice-convert", "Voice conversion tools", "What converting a singing voice runs on.", "required"),
@@ -99,14 +101,14 @@ const eng = (...keys: string[]): SnapRow[] => keys.map((key) => ENGINE_ROWS[key]
 
 /** What each template's plan holds, row for row, as the code produced it before the model rows became data. */
 const SNAPSHOT: Record<string, SnapRow[]> = {
-  p16: [HOME, CHAT, EMBED, STT_SMALL, VOICE_SMALL, VOICECONV, HANDS, FACES, IMAGE_TOOLS, TOOL_LOOK, SCORE, STEMS, STEMS_FT, STEMS_6S, ALIGN, VOICE_CONVERT, RECORDED_SPEECH, FFMPEG, SHAZAM, YT_DLP, BGUTIL, SPONSORSIEVE, SEARCH,
-    ...eng("python", "hand-landmarks", "face-attributes", "voice", "voice-conversion", "image-tools", "score", "stems", "align", "voice-convert", "recorded-speech")],
-  p32: [HOME, CHAT, JUDGE, EMBED, STT_SMALL, VOICE_SMALL, VOXCPM2_REDUCED, VOICECONV, HANDS, FACES, IMAGE_TOOLS, TOOL_LOOK, SOUND_EFFECTS, SCORE, STEMS, STEMS_FT, STEMS_6S, ALIGN, VOICE_CONVERT, RECORDED_SPEECH, FFMPEG, SHAZAM, YT_DLP, BGUTIL, SPONSORSIEVE, SEARCH,
-    ...eng("python", "hand-landmarks", "face-attributes", "voice", "voice-voxcpm2", "voice-conversion", "image-tools", "sound-effects", "score", "stems", "align", "voice-convert", "recorded-speech")],
-  p64: [HOME, CHAT, JUDGE, EMBED, STT_BIG, VOICE_BIG, VOICE_BETTER, VOXCPM2, VOXCPM2_REDUCED, HIGGS3, VOICECONV, HANDS, FACES, IMAGE_TOOLS, TOOL_LOOK, TALKING_PICTURES, PICTURES, PICTURES_ERNIE, PICTURES_H3, PICTURES_KLEIN3, PICTURES_CLEARER, MUSIC, MUSIC_SONG, MUSIC_TRANSCRIBE, SOUND_EFFECTS, SCORE, STEMS, STEMS_FT, STEMS_6S, ALIGN, VOICE_CONVERT, RECORDED_SPEECH, FFMPEG, SHAZAM, YT_DLP, BGUTIL, SPONSORSIEVE, SEARCH,
-    ...eng("python", "hand-landmarks", "face-attributes", "voice", "voice-better", "voice-voxcpm2", "voice-higgs3", "voice-conversion", "pictures", "pictures-h3", "image-tools", "liveportrait", "music", "song", "sound-effects", "score", "stems", "align", "voice-convert", "recorded-speech")],
-  p128: [HOME, CHAT, SPLASH_QWEN4, VISION, JUDGE, EMBED, STT_BIG, VOICE_BIG, VOICE_BETTER, VOXCPM2, VOXCPM2_REDUCED, HIGGS3, VOICECONV, HANDS, FACES, IMAGE_TOOLS, TOOL_LOOK, TALKING_PICTURES, PICTURES, PICTURES_ERNIE, PICTURES_H3, PICTURES_KLEIN3, PICTURES_ZIMAGE, PICTURES_QWEN, PICTURES_CLEARER, VIDEO, MUSIC, MUSIC_SONG, MUSIC_TRANSCRIBE, MUSIC_BOOST, MUSIC_MAX, VIDEO_LTX25, VIDEO_LTX25_MAX, VIDEO_H3, VIDEO_MASK, SOUND_EFFECTS, SCORE, STEMS, STEMS_FT, STEMS_6S, ALIGN, VOICE_CONVERT, RECORDED_SPEECH, FFMPEG, SHAZAM, YT_DLP, BGUTIL, SPONSORSIEVE, SEARCH,
-    ...eng("python", "hand-landmarks", "face-attributes", "voice", "voice-better", "voice-voxcpm2", "voice-higgs3", "voice-conversion", "pictures", "pictures-h3", "image-tools", "liveportrait", "video", "video-ltx25", "video-ltx25-max", "video-mask", "music", "song", "sound-effects", "score", "swap-composite", "stems", "align", "voice-convert", "recorded-speech")],
+  p16: [HOME, CHAT, EMBED, STT_SMALL, VOICE_SMALL, VOICECONV, HANDS, FACES, IMAGE_TOOLS, TOOL_LOOK, SCORE, STEMS, STEMS_FT, STEMS_6S, ALIGN, VOICE_CONVERT, SEPARATE, RECORDED_SPEECH, FFMPEG, SHAZAM, YT_DLP, BGUTIL, SPONSORSIEVE, SEARCH,
+    ...eng("python", "hand-landmarks", "face-attributes", "voice", "voice-conversion", "image-tools", "score", "stems", "align", "voice-convert", "recorded-speech", "voice-separate")],
+  p32: [HOME, CHAT, JUDGE, EMBED, STT_SMALL, VOICE_SMALL, VOXCPM2_REDUCED, VOICECONV, HANDS, FACES, IMAGE_TOOLS, TOOL_LOOK, SOUND_EFFECTS, SCORE, STEMS, STEMS_FT, STEMS_6S, ALIGN, VOICE_CONVERT, SEPARATE, RECORDED_SPEECH, FFMPEG, SHAZAM, YT_DLP, BGUTIL, SPONSORSIEVE, SEARCH,
+    ...eng("python", "hand-landmarks", "face-attributes", "voice", "voice-voxcpm2", "voice-conversion", "image-tools", "sound-effects", "score", "stems", "align", "voice-convert", "recorded-speech", "voice-separate")],
+  p64: [HOME, CHAT, JUDGE, EMBED, STT_BIG, VOICE_BIG, VOICE_BETTER, VOXCPM2, VOXCPM2_REDUCED, HIGGS3, VOICECONV, HANDS, FACES, IMAGE_TOOLS, TOOL_LOOK, TALKING_PICTURES, PICTURES, PICTURES_ERNIE, PICTURES_H3, PICTURES_KLEIN3, PICTURES_CLEARER, MUSIC, MUSIC_SONG, MUSIC_TRANSCRIBE, SOUND_EFFECTS, SCORE, STEMS, STEMS_FT, STEMS_6S, ALIGN, VOICE_CONVERT, SEPARATE, RECORDED_SPEECH, FFMPEG, SHAZAM, YT_DLP, BGUTIL, SPONSORSIEVE, SEARCH,
+    ...eng("python", "hand-landmarks", "face-attributes", "voice", "voice-better", "voice-voxcpm2", "voice-higgs3", "voice-conversion", "pictures", "pictures-h3", "image-tools", "liveportrait", "music", "song", "sound-effects", "score", "stems", "align", "voice-convert", "recorded-speech", "voice-separate")],
+  p128: [HOME, CHAT, SPLASH_QWEN4, VISION, JUDGE, EMBED, STT_BIG, VOICE_BIG, VOICE_BETTER, VOXCPM2, VOXCPM2_REDUCED, HIGGS3, VOICECONV, HANDS, FACES, IMAGE_TOOLS, TOOL_LOOK, TALKING_PICTURES, PICTURES, PICTURES_ERNIE, PICTURES_H3, PICTURES_KLEIN3, PICTURES_ZIMAGE, PICTURES_QWEN, PICTURES_CLEARER, VIDEO, MUSIC, MUSIC_SONG, MUSIC_TRANSCRIBE, MUSIC_BOOST, MUSIC_MAX, VIDEO_LTX25, VIDEO_LTX25_MAX, VIDEO_H3, VIDEO_MASK, SOUND_EFFECTS, SCORE, STEMS, STEMS_FT, STEMS_6S, ALIGN, VOICE_CONVERT, SEPARATE, RECORDED_SPEECH, FFMPEG, SHAZAM, YT_DLP, BGUTIL, SPONSORSIEVE, SEARCH,
+    ...eng("python", "hand-landmarks", "face-attributes", "voice", "voice-better", "voice-voxcpm2", "voice-higgs3", "voice-conversion", "pictures", "pictures-h3", "image-tools", "liveportrait", "video", "video-ltx25", "video-ltx25-max", "video-mask", "music", "song", "sound-effects", "score", "swap-composite", "stems", "align", "voice-convert", "recorded-speech", "voice-separate")],
 };
 
 // The 128 GB recommended preset is the owner's lineup (2026-11-27): chat is the 35B Huihui with its draft, the voice is VoxCPM2, pictures are FLUX 3 Image Klein.

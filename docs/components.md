@@ -180,6 +180,7 @@ Engines:
 
 | Engine | Version | Platform | Status |
 | --- | --- | --- | --- |
+| `voice-separate` | 0.1.2 | macOS 14 or later on arm64 (the MossFormer2 network from clearvoice 0.1.2 on torch; splits two voices) | an environment the Stack assembles through the pinned uv from a hashed requirements file; updates with the Stack's release |
 | `sherpa-onnx-node` | 1.13.8 | macOS arm64 and x64, Linux arm64 and x64, Windows x64 (upstream's platform packages) | bundled with the Stack; updates with the Stack's release, never the engine index |
 
 | Profile | Stance | Model | Quantization | Size | Measured memory | Licence | Source |
@@ -191,7 +192,7 @@ Engines:
 
 Also pinned, started only when chosen (Home's "load this model"): `parakeet-tdt-0.6b-v3-int8` (int8, 0.45 GB, CC-BY-4.0, k2-fsa/sherpa-onnx @ 1495e91b59d7fc53ddca91f3431758ec99f8fa253fdb0e1e851be0f72b14b0f9).
 
-Installed beside the model, never selected on its own: `silero-vad` (vad, 0.6 MB, MIT, k2-fsa/sherpa-onnx @ 9e2449e1087496d8d4caba907f23e0bd3f78d91fa552479bb9c23ac09cbb1fd6); `pyannote-segmentation-3.0-int8` (diarization-segmentation, 6.6 MB, MIT, k2-fsa/sherpa-onnx @ 24615ee884c897d9d2ba09bb4d30da6bb1b15e685065962db5b02e76e4996488); `titanet-small-en` (diarization-embedding, 38.4 MB, CC-BY-4.0, k2-fsa/sherpa-onnx @ ad4a1802485d8b34c722d2a9d04249662f2ece5d28a7a039063ca22f515a789e); `zipformer-small-audio-tagging-2024-04-15` (sound-tagging, 0.10 GB, Apache-2.0, k2-fsa/sherpa-onnx-zipformer-small-audio-tagging-2024-04-15 @ c24f9d0fdf7d0b8c0c4f9733aa0cac51fda10c95); `smart-turn-v3.2` (endpoint, 8.3 MB, BSD-2-Clause, pipecat-ai/smart-turn-v3 @ f766f81d3cfdf7737ac64aad813d91bbfd56bf93); `sponsorsieve-int8` (ad-detection, 0.14 GB, Apache-2.0, Boazcohen/sponsorsieve @ 9be56f23d866e4a542977495476d9829dbcb81dc).
+Installed beside the model, never selected on its own: `silero-vad` (vad, 0.6 MB, MIT, k2-fsa/sherpa-onnx @ 9e2449e1087496d8d4caba907f23e0bd3f78d91fa552479bb9c23ac09cbb1fd6); `pyannote-segmentation-3.0-int8` (diarization-segmentation, 6.6 MB, MIT, k2-fsa/sherpa-onnx @ 24615ee884c897d9d2ba09bb4d30da6bb1b15e685065962db5b02e76e4996488); `titanet-small-en` (diarization-embedding, 38.4 MB, CC-BY-4.0, k2-fsa/sherpa-onnx @ ad4a1802485d8b34c722d2a9d04249662f2ece5d28a7a039063ca22f515a789e); `zipformer-small-audio-tagging-2024-04-15` (sound-tagging, 0.10 GB, Apache-2.0, k2-fsa/sherpa-onnx-zipformer-small-audio-tagging-2024-04-15 @ c24f9d0fdf7d0b8c0c4f9733aa0cac51fda10c95); `smart-turn-v3.2` (endpoint, 8.3 MB, BSD-2-Clause, pipecat-ai/smart-turn-v3 @ f766f81d3cfdf7737ac64aad813d91bbfd56bf93); `mossformer2-ss-16k` (voice-separate, 0.62 GB, Apache-2.0, alibabasglab/MossFormer2_SS_16K @ 407cb030cd66340918ebb6c8cc63b18f8592cdbe); `sponsorsieve-int8` (ad-detection, 0.14 GB, Apache-2.0, Boazcohen/sponsorsieve @ 9be56f23d866e4a542977495476d9829dbcb81dc).
 
 ### Voice out (`tts`)
 

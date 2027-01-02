@@ -179,12 +179,13 @@ const ENGINE_ROWS: Record<string, () => DiskRow> = {
   "engine:score": () => engineRow("engine:score", "score-gen", "Score engine tools", "What turning audio into notes runs on."),
   "engine:stems": () => engineRow("engine:stems", "stems", "Stem splitting tools", "What separating song stems runs on."),
   "engine:align": () => engineRow("engine:align", "align", "Lyric timing tools", "What timing a song's words runs on."),
+  "engine:voice-separate": () => engineRow("engine:voice-separate", "voice-separate", "Voice separation tools", "What telling two voices apart runs on."),
   "engine:beats": () => engineRow("engine:beats", "beats", "Beat scanner tools", "What detecting beats and sections runs on."),
   "engine:voice-convert": () => engineRow("engine:voice-convert", "voice-convert", "Voice conversion tools", "What converting a singing voice runs on."),
   "engine:recorded-speech": () => engineRow("engine:recorded-speech", "recorded-speech", "Recorded speech tools", "What recorded speech rendering runs on."),
   "engine:chat-mlx": () => engineRow("engine:chat-mlx", "omlx", "Faster chat engine tools (oMLX)", "What the faster chat engine runs on. llama.cpp stays as the fallback."),
 };
-const PYTHON_ENGINES = ["engine:hand-landmarks", "engine:face-attributes", "engine:chat-mlx", "engine:voice", "engine:voice-better", "engine:voice-voxcpm2", "engine:voice-higgs3", "engine:voice-conversion", "engine:pictures", "engine:pictures-h3", "engine:image-tools", "engine:liveportrait", "engine:video", "engine:video-ltx25", "engine:video-ltx25-max", "engine:minimax-h3-video-gen", "engine:video-mask", "engine:music", "engine:song", "engine:sound-effects", "engine:score", "engine:swap-composite", "engine:stems", "engine:align", "engine:beats", "engine:voice-convert", "engine:recorded-speech"];
+const PYTHON_ENGINES = ["engine:hand-landmarks", "engine:face-attributes", "engine:chat-mlx", "engine:voice", "engine:voice-better", "engine:voice-voxcpm2", "engine:voice-higgs3", "engine:voice-conversion", "engine:pictures", "engine:pictures-h3", "engine:image-tools", "engine:liveportrait", "engine:video", "engine:video-ltx25", "engine:video-ltx25-max", "engine:minimax-h3-video-gen", "engine:video-mask", "engine:music", "engine:song", "engine:sound-effects", "engine:score", "engine:swap-composite", "engine:stems", "engine:align", "engine:beats", "engine:voice-convert", "engine:recorded-speech", "engine:voice-separate"];
 
 function totals(rows: DiskRow[], selected: Set<string>, only?: "home" | "ai"): DiskTotals {
   const chosen = rows.filter((row) => selected.has(row.id));
@@ -278,6 +279,7 @@ export function buildDiskPlan(tier: ProfileTier, installedIds: Iterable<string> 
   rows.push(modelRow({ id: "stems-6s", label: partLabel("htdemucs-6s"), note: partDef("htdemucs-6s")!.description, need: "optional", engines: ["engine:stems", "engine:python"] }, [STACK_STEMS_MODELS[2]!]));
   rows.push(modelRow({ id: "align", label: partLabel("mms-fa-align"), note: partDef("mms-fa-align")!.description, need: "optional", engines: ["engine:align", "engine:python"] }, STACK_ALIGN_MODELS));
   rows.push(modelRow({ id: "voice-convert", label: partLabel("soulx-singer-svc"), note: partDef("soulx-singer-svc")!.description, need: "optional", engines: ["engine:voice-convert", "engine:python"] }, STACK_MODELS.filter((pin) => pin.component === "voice-convert")));
+  rows.push(modelRow({ id: "voice-separate", label: partLabel("mossformer2-ss-16k"), note: partDef("mossformer2-ss-16k")!.description, need: "optional", engines: ["engine:voice-separate", "engine:python"] }, STACK_MODELS.filter((pin) => pin.component === "voice-separate")));
   rows.push(modelRow({ id: "recorded-speech", label: partLabel("fish-audio-drama-3-4bit"), note: partDef("fish-audio-drama-3-4bit")!.description, need: "recommended", engines: ["engine:recorded-speech", "engine:python"] }, STACK_RECORDED_SPEECH_MODELS));
   // ffmpeg and ffprobe: one pinned archive (media/pins.ts), required because songs, voice shifting and clips cut with it. No model pins.
   const ffmpeg = table.engines.ffmpeg!;

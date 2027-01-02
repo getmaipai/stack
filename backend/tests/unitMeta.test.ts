@@ -50,6 +50,7 @@ const OTHER_META: Array<{ id: string; group: string; role: string; tiers?: strin
   { id: "mms-fa-align", group: "stems", role: "music" },
   { id: "beats-analysis", group: "stems", role: "music" },
   { id: "soulx-singer-svc", group: "stems", role: "music" },
+  { id: "mossformer2-ss-16k", group: "voice", role: "media" },
   { id: "mossformer2-se-48k", group: "voice", role: "tts" },
   { id: "fish-audio-drama-3-4bit", group: "voice", role: "tts", tiers: ["p64", "p128"] },
 ];

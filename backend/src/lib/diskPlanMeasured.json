@@ -125,6 +125,12 @@
       "peak_temp_bytes": 125000000,
       "basis": "estimate"
     },
+    "voice-separate": {
+      "installed_bytes": 600000000,
+      "download_bytes": 140000000,
+      "peak_temp_bytes": 140000000,
+      "basis": "estimate"
+    },
     "stems": {
       "installed_bytes": 1200000000,
       "download_bytes": 800000000,
@@ -772,6 +778,10 @@
     "mossformer2-se-48k": {
       "download_bytes": 110652628,
       "installed_bytes": 110652628
+    },
+    "mossformer2-ss-16k": {
+      "download_bytes": 670353271,
+      "installed_bytes": 670353271
     },
     "minimax-h3-image": {
       "download_bytes": 20979314802,
