@@ -11,7 +11,7 @@ const CHANNEL_ID = /^UC[A-Za-z0-9_-]{22}$/;
 const PLAYLIST_ID = /^(?:PL|UU|LL|FL|OLAK5uy_)[A-Za-z0-9_-]{10,64}$/;
 const VIDEO_ID = /^[A-Za-z0-9_-]{11}$/;
 
-export interface FeedItem { id: string; title: string; published: string | null }
+export interface FeedItem { id: string; title: string; published: string | null; short: boolean }
 export interface Feed { channel_id: string; channel_title: string; items: FeedItem[] }
 
 /** The feed address for a channel or playlist address or id, or null when it cannot be told without a second request. */
@@ -33,6 +33,7 @@ export function feedUrl(value: string): string | null {
 // htmlEntities also decodes numeric references, in the same single pass.
 const parser = new XMLParser({
   parseTagValue: false, htmlEntities: true, removeNSPrefix: false, ignoreDeclaration: true,
+  ignoreAttributes: false, attributeNamePrefix: "@",
   isArray: (name) => name === "entry",
 });
 
@@ -50,7 +51,9 @@ export function parseFeed(xml: string): Feed {
     const id = text(entry?.["yt:videoId"]);
     if (!VIDEO_ID.test(id)) continue;
     const published = text(entry.published);
-    items.push({ id, title: text(entry.title), published: Number.isFinite(Date.parse(published)) ? published : null });
+    // The feed links a Short under /shorts/; every other upload under /watch.
+    const links = ([] as any[]).concat(entry.link ?? []);
+    items.push({ id, title: text(entry.title), published: Number.isFinite(Date.parse(published)) ? published : null, short: links.some((link) => text(link?.["@href"]).includes("/shorts/")) });
   }
   // The feed's own channel id is sometimes sent without its "UC".
   const raw = text(feed["yt:channelId"]) || text(feed.entry?.[0]?.["yt:channelId"]);

@@ -23,8 +23,8 @@ test("ids, titles and publish times, entities decoded once", () => {
     channel_id: channel,
     channel_title: "Sage & Nova's Workshop",
     items: [
-      { id: "00000000001", title: "A <b> tag &amp; a \u263A", published: "2026-12-30T10:00:00+00:00" },
-      { id: "00000000002", title: "1.50", published: null },
+      { id: "00000000001", title: "A <b> tag &amp; a \u263A", published: "2026-12-30T10:00:00+00:00" , short: false},
+      { id: "00000000002", title: "1.50", published: null , short: false},
     ],
   });
 });
@@ -77,3 +77,9 @@ test("the route answers with the feed, passes background on, and sends nothing f
 
 // The feed read now asks the limiter which exit to use: start each test with no stop left by another file.
 clean(() => { dropState(statePath(stateDir, "service-wall.json"), { force: true }); freshWall(); });
+
+test("an upload linked under /shorts/ is marked as a Short", () => {
+  const entry = (id: string, path: string) => `<entry><yt:videoId>${id}</yt:videoId><title>t</title><link rel="alternate" href="https://www.youtube.com/${path}"/><published>2026-01-01T00:00:00+00:00</published></entry>`;
+  const feed = parseFeed(`<feed xmlns:yt="x"><title>c</title>${entry("aaaaaaaaaaa", "watch?v=aaaaaaaaaaa")}${entry("sssssssssss", "shorts/sssssssssss")}</feed>`);
+  expect(feed.items.map((item) => item.short)).toEqual([false, true]);
+});

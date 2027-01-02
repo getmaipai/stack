@@ -14,7 +14,7 @@ const feed = createRoute({
   method: 'post', path: '/feed', tags: ['YouTube'], summary: "Read a channel's or playlist's public upload feed",
   request: { body: { content: { 'application/json': { schema: z.object({ channel: z.string().min(1).max(500), background: z.boolean().optional(), egress: z.string().optional() }) } } } },
   responses: {
-    200: { content: { 'application/json': { schema: z.object({ channel_id: z.string(), channel_title: z.string(), items: z.array(z.object({ id: z.string(), title: z.string(), published: z.string().nullable() })) }) } }, description: 'The newest uploads the feed lists, in its order' },
+    200: { content: { 'application/json': { schema: z.object({ channel_id: z.string(), channel_title: z.string(), items: z.array(z.object({ id: z.string(), title: z.string(), published: z.string().nullable(), short: z.boolean() })) }) } }, description: 'The newest uploads the feed lists, in its order' },
     404: error('This address has no feed the Stack can read in one request'),
     422: error('The service refused or has nothing there'),
     503: error('Temporarily unavailable, or the request limits refused it'),

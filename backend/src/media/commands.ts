@@ -125,7 +125,7 @@ export function inputProblem(error: z.ZodError): string {
 const HEIGHT_FORMAT = (height: string): string => (height === "best" ? "" : `[height<=${height}]`);
 
 export interface FetchContext { ytDlp: string; ffmpegDir: string; outputDir: string; archiveFile: string | null; cookiesFile: string | null; }
-export const FETCH_PRINT_FIELDS = "id,title,uploader,channel,channel_id,duration,upload_date,timestamp,webpage_url,extractor_key,ext,filepath,description,playlist_title,playlist_index";
+export const FETCH_PRINT_FIELDS = "id,title,uploader,channel,channel_id,duration,upload_date,timestamp,webpage_url,extractor_key,ext,filepath,description,playlist_title,playlist_index,view_count";
 
 /** The yt-dlp command line for a fetch, FileTube's arguments plus the person-paced extras. */
 export function fetchArgs(input: FetchInput, context: FetchContext): string[] {
@@ -168,7 +168,7 @@ export function parseFetchProgress(line: string): { completedBytes: number; tota
   return { completedBytes: completed, totalBytes, ...(Number.isFinite(rate) ? { bytesPerSecond: rate } : {}) };
 }
 
-export interface FetchedItem { id: string; title: string | null; uploader: string | null; channel: string | null; channel_id: string | null; duration_s: number | null; upload_date: string | null; webpage_url: string | null; extractor: string | null; ext: string | null; description: string | null; playlist_title: string | null; playlist_index: number | null; path: string; }
+export interface FetchedItem { id: string; title: string | null; uploader: string | null; channel: string | null; channel_id: string | null; duration_s: number | null; upload_date: string | null; webpage_url: string | null; extractor: string | null; ext: string | null; description: string | null; playlist_title: string | null; playlist_index: number | null; view_count: number | null; path: string; }
 /** Parses the MPJSON line printed after each file is moved into place. */
 export function parseFetchedItem(line: string): FetchedItem | null {
   if (!line.startsWith("MPJSON ")) return null;
@@ -179,7 +179,7 @@ export function parseFetchedItem(line: string): FetchedItem | null {
   const path = text(raw.filepath); const id = text(raw.id);
   if (!path || !id) return null;
   const day = text(raw.upload_date);
-  return { id, title: text(raw.title), uploader: text(raw.uploader), channel: text(raw.channel), channel_id: text(raw.channel_id), duration_s: number(raw.duration), upload_date: day && /^\d{8}$/.test(day) ? `${day.slice(0, 4)}-${day.slice(4, 6)}-${day.slice(6, 8)}` : null, webpage_url: text(raw.webpage_url), extractor: text(raw.extractor_key), ext: text(raw.ext), description: text(raw.description), playlist_title: text(raw.playlist_title), playlist_index: number(raw.playlist_index), path };
+  return { id, title: text(raw.title), uploader: text(raw.uploader), channel: text(raw.channel), channel_id: text(raw.channel_id), duration_s: number(raw.duration), upload_date: day && /^\d{8}$/.test(day) ? `${day.slice(0, 4)}-${day.slice(4, 6)}-${day.slice(6, 8)}` : null, webpage_url: text(raw.webpage_url), extractor: text(raw.extractor_key), ext: text(raw.ext), description: text(raw.description), playlist_title: text(raw.playlist_title), playlist_index: number(raw.playlist_index), view_count: number(raw.view_count), path };
 }
 
 export interface TranscodePlan { video: "copy" | "encode" | "none"; audio: "copy" | "encode" | "none"; args: string[]; output: string; container: "mp4" | "m4a"; }
