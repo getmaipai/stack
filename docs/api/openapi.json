@@ -32255,6 +32255,9 @@
                     },
                     "continuation": {
                       "type": "string"
+                    },
+                    "altered": {
+                      "type": "boolean"
                     }
                   },
                   "required": [
@@ -32567,6 +32570,9 @@
                     },
                     "continuation": {
                       "type": "string"
+                    },
+                    "altered": {
+                      "type": "boolean"
                     }
                   },
                   "required": [
@@ -32691,6 +32697,9 @@
                     },
                     "continuation": {
                       "type": "string"
+                    },
+                    "altered": {
+                      "type": "boolean"
                     }
                   },
                   "required": [
@@ -32815,6 +32824,9 @@
                     },
                     "continuation": {
                       "type": "string"
+                    },
+                    "altered": {
+                      "type": "boolean"
                     }
                   },
                   "required": [
@@ -32999,6 +33011,9 @@
                     },
                     "continuation": {
                       "type": "string"
+                    },
+                    "altered": {
+                      "type": "boolean"
                     }
                   },
                   "required": [

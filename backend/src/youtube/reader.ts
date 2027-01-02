@@ -76,10 +76,35 @@ export function createYouTubeReader(options: Options = {}) {
       if (!read.continuation) { const token = findCommentContinuation(data); if (!token) return { items: [] }; const first = await call('/next', { continuation: token }, read); return parsePage(first); }
       return parsePage(data);
     },
-    related: async (id: string, read: ReadOptions = {}): Promise<Page> => parsePage(await call('/next', read.continuation ? { continuation: read.continuation } : { videoId: id }, read)),
+    related: async (id: string, read: ReadOptions = {}): Promise<Page> => {
+      const data = await call('/next', read.continuation ? { continuation: read.continuation } : { videoId: id }, read);
+      const page = parsePage(data);
+      if (read.continuation || !isWatchPage(data)) return page;
+      return { ...page, altered: hasAlteredDisclosure(data) };
+    },
     chapters: async (id: string, read: ReadOptions = {}) => parseChapters(await call('/next', { videoId: id }, read))
     ,heatmap: async (id: string, read: ReadOptions = {}) => parseHeatmap(await call('/next', { videoId: id }, read))
   };
+}
+
+function isWatchPage(raw: unknown): boolean {
+  const root = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw as Record<string, any> : undefined;
+  return Boolean(root?.contents?.twoColumnWatchNextResults || root?.contents?.singleColumnWatchNextResults);
+}
+
+function hasAlteredDisclosure(raw: unknown): boolean {
+  let found = false;
+  const visit = (value: unknown): void => {
+    if (found || !value || typeof value !== 'object') return;
+    if (Array.isArray(value)) { value.forEach(visit); return; }
+    const node = value as Record<string, any>;
+    // The header's field name is not pinned down, so any text inside the section counts.
+    const section = node.howThisWasMadeSectionViewModel;
+    if (section && JSON.stringify(section).toLowerCase().includes('altered or synthetic')) found = true;
+    Object.values(node).forEach(visit);
+  };
+  visit(raw);
+  return found;
 }
 
 export function parseHeatmap(raw: unknown): Array<{ start_s: number; end_s: number; value: number }> {

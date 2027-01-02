@@ -8,7 +8,7 @@ import { YouTubePictureCache, rememberAvatar, rememberBanner } from '@/youtube/p
 const ErrorSchema = z.object({ error: z.string(), code: z.string() });
 const Base = { audience: z.enum(['adult','child']).default('child'), continuation: z.string().min(1).optional(), egress: z.string().optional() };
 const Item = z.object({ id:z.string(), type:z.enum(['video','channel','playlist','comment']), title:z.string().optional(), author:z.string().optional(), url:z.string().optional(), text:z.string().optional(), duration:z.string().optional(), views:z.string().optional(), published:z.string().optional(), subscribers:z.string().optional(), thumbnails:z.array(z.string()).optional(), channel_id:z.string().optional(), short:z.literal(true).optional() });
-const Page = z.object({ items:z.array(Item), continuation:z.string().optional() });
+const Page = z.object({ items:z.array(Item), continuation:z.string().optional(), altered:z.boolean().optional() });
 type Deps = { readerFactory?: typeof createStackYouTubeReader; pictures?: YouTubePictureCache };
 export const youtubeBrowseRoutes = apiRouter<AppEnv>();
 let readerFactory = createStackYouTubeReader; let pictures = new YouTubePictureCache();
