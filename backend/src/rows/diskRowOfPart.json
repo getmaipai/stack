@@ -25,6 +25,7 @@
   "ace-step-1-5-xl-turbo-bf16": "music-boost",
   "ace-step-1-5-xl-sft-bf16": "music-max",
   "htdemucs": "stems",
+  "mossformer2-ss-16k": "voice-separate",
   "htdemucs_ft": "stems-ft",
   "htdemucs_6s": "stems-6s",
   "mms-fa-align": "align",

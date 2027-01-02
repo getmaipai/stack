@@ -2,17 +2,17 @@
 // worker, and scores each voice against a reference speaker embedding.
 // Audio, embeddings and scores stay in memory and are never logged.
 //
-// No separation worker is installed yet: the default deps say so, and the
-// route answers 503 `not_installed`.
+// Until the Voice separation part is installed the route answers 503
+// `not_installed`. The worker itself is in worker.ts.
 import { admit, release, touch, setWarmWorkerUnload, type GovernorHandle } from "@/lib/governor";
 import { log } from "@/lib/log";
 import { requestRole } from "@/lib/supervisor";
 import { ROLE_IDS, ROLES } from "@/roles";
 import { decodeWave, rms, toRecognizerRate, TARGET_SAMPLE_RATE } from "@/speech/audio";
 import { SPEAKER_EMBEDDING_PATH } from "@/speech/server";
+import { ensureVoiceSeparateEnvironment, spawnVoiceSeparateWorker, voiceSeparateCheckpoint, voiceSeparateEnvironmentReady, voiceSeparateSupported, VOICE_SEPARATE_MODEL_ID, VOICE_SEPARATE_NAME } from "@/separate/worker";
 
-export const VOICE_SEPARATE_WORKER_ID = "voice-separate";
-export const VOICE_SEPARATE_MODEL_ID = "mossformer2-ss-16k";
+export const VOICE_SEPARATE_WORKER_ID = VOICE_SEPARATE_NAME;
 export const VOICE_SEPARATE_MIN_SECONDS = 1;
 export const VOICE_SEPARATE_MAX_SECONDS = 15;
 /** Far above 15 s of any WAV the decoder accepts; refused before decoding. */
@@ -213,10 +213,10 @@ async function embed(wav: string, signal?: AbortSignal): Promise<number[] | null
 }
 
 const defaultDeps: VoiceSeparateDeps = {
-  installed: () => false,
-  ensureEnvironment: async () => {},
+  installed: () => voiceSeparateSupported() && voiceSeparateEnvironmentReady() && voiceSeparateCheckpoint() !== null,
+  ensureEnvironment: () => ensureVoiceSeparateEnvironment(),
   hold: holdMemory,
-  spawn: async () => { throw new Error("no separation worker is installed"); },
+  spawn: spawnVoiceSeparateWorker,
   embed,
   embeddingDim: SPEAKER_EMBEDDING_DIM,
   log,
