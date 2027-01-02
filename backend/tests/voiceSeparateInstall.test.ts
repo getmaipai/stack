@@ -26,7 +26,7 @@ test("one part installs the weights and the environment, through the normal inst
   expect(unit.envs.map((env) => env.name)).toEqual(["voice-separate"]);
   expect(unit.envs[0]!.approxBytes).toBeGreaterThan(0);
   expect(typeof unit.envs[0]!.stop).toBe("function");
-  expect(unitMeta(ID)).toMatchObject({ group: "voice", role: "stt" });
+  expect(unitMeta(ID)).toMatchObject({ group: "voice", role: "media" });
   expect(partDef(ID)?.kind).toBe("model");
   expect(partDef("voice-separate")?.kind).toBe("engine");
   expect(DISK_ROW[ID]).toBe("voice-separate");
