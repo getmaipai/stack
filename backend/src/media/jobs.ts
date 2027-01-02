@@ -315,6 +315,8 @@ async function runFetch(job: Job, signal: AbortSignal, progress: JobProgress): P
   const host = hostKey(input.url);
   if (!host) throw fail({ code: "bad_input", message: "The link is not a web address the Stack can read." });
   const isYoutube = ["youtube.com", "youtu.be", "youtube-nocookie.com", "youtube.googleapis.com", "youtubei.googleapis.com"].some((domain) => host === domain || host.endsWith(`.${domain}`));
+  // No account and no cookie file ever goes to YouTube (owner rule): refuse rather than quietly drop it.
+  if (isYoutube && input.cookies_path) throw fail({ code: "bad_input", message: "The Stack never sends a cookie file to YouTube. Remove the cookie file for this link and try again." });
   const purpose = isYoutube ? (input.person_initiated ? "youtube.save" : "youtube.check") : input.purpose;
   let chosen;
   try {
@@ -374,7 +376,7 @@ async function runFetch(job: Job, signal: AbortSignal, progress: JobProgress): P
     for (const group of reached) serviceWall().reportBlock(group, exit, childBlock);
     if (items.length === 0) {
       if (!input.output_dir) rmSync(outputDir, { recursive: true, force: true });
-      throw fail({ code: childBlock === "sign_in_wall" ? "login_wall" : "rate_limited", message: childBlock === "sign_in_wall" ? "The site asked for a sign in. Add the owner's cookies in Home's media settings, or try again later." : "The site asked the Stack to stop. Wait before trying this service again.", host, quiet: true, quiet_until: new Date(Date.now() + 24 * 60 * 60_000).toISOString(), detail: warningLines.slice(-6).join("\n").slice(-1200) });
+      throw fail({ code: childBlock === "sign_in_wall" ? "login_wall" : "rate_limited", message: childBlock === "sign_in_wall" ? "The site asked for a sign in. The Stack does not sign in for you, so try again later or pick something else." : "The site asked the Stack to stop. Wait before trying this service again.", host, quiet: true, quiet_until: new Date(Date.now() + 24 * 60 * 60_000).toISOString(), detail: warningLines.slice(-6).join("\n").slice(-1200) });
     }
     warnings.push(`The site asked the Stack to stop: ${warningLines.slice(-1)[0] ?? childBlock}`);
   }
