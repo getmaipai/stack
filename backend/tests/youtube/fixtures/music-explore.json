@@ -1,0 +1,44 @@
+{
+ "contents": [
+  {
+   "gridRenderer": {
+    "items": [
+     {
+      "musicNavigationButtonRenderer": {
+       "buttonText": {
+        "runs": [
+         {
+          "text": "Rock"
+         }
+        ]
+       },
+       "clickCommand": {
+        "browseEndpoint": {
+         "browseId": "FEmusic_moods_and_genres_category",
+         "params": "genreRockParams"
+        }
+       }
+      }
+     },
+     {
+      "musicNavigationButtonRenderer": {
+       "buttonText": {
+        "runs": [
+         {
+          "text": "Jazz"
+         }
+        ]
+       },
+       "clickCommand": {
+        "browseEndpoint": {
+         "browseId": "FEmusic_moods_and_genres_category",
+         "params": "genreJazzParams"
+        }
+       }
+      }
+     }
+    ]
+   }
+  }
+ ]
+}

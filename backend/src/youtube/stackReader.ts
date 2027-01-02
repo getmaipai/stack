@@ -110,5 +110,7 @@ export function createStackYouTubeReader(options: { egress?: string; background?
     musicArtist: (id: string, audience: "adult" | "child" = "child") => guarded(() => music.artist(id, audience)),
     musicAlbum: (id: string, audience: "adult" | "child" = "child") => guarded(() => music.album(id, audience)),
     musicRadio: (video: string, continuation?: string, audience: "adult" | "child" = "child") => guarded(() => music.radio(video, continuation, audience)),
+    musicExplore: (audience: "adult" | "child" = "child") => guarded(() => music.explore(audience)),
+    musicGenre: (id: string, audience: "adult" | "child" = "child") => guarded(() => music.genre(id, audience)),
   }, { route });
 }

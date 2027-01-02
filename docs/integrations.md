@@ -1561,3 +1561,11 @@ and answers `title`, `artist`, `year` and `tracks`. Search rows carry
 `artist_id` and `album_id` when the reply names them. A child audience gets no
 explicit song or album and no `about` text. Neither read returns a picture or
 playback address.
+
+`POST /stack/v1/youtube/music/explore` takes `{ audience?, egress? }` and
+returns `{ genres: [{ id, title }], songs }` with charting songs.
+`POST /stack/v1/youtube/music/genre` takes `{ id, audience?, egress? }` and
+returns `{ title, songs }`; genre pages that link to a playlist read that
+playlist's tracks with one additional browse request at most. Child reads
+enable music safety mode and remove explicit tracks. Neither response includes
+a picture or playback address.

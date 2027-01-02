@@ -17,6 +17,9 @@ export type MusicTrack = {
 export type MusicAlbumEntry = { id: string; title: string; year?: string; explicit: boolean };
 export type MusicArtistPage = { name: string; about?: string; songs: MusicTrack[]; albums: MusicAlbumEntry[] };
 export type MusicAlbumPage = { title: string; artist?: string; year?: string; tracks: MusicTrack[] };
+export type MusicGenre = { id: string; title: string };
+export type MusicExplorePage = { genres: MusicGenre[]; songs: MusicTrack[] };
+export type MusicGenrePage = { title: string; songs: MusicTrack[] };
 
 export const MUSIC_ARTIST_ID = /^UC[A-Za-z0-9_-]{22}$/;
 export const MUSIC_ALBUM_ID = /^MPREb_[A-Za-z0-9_-]{5,40}$/;
@@ -170,6 +173,30 @@ export function parseMusicRadio(raw: unknown): { items: MusicTrack[]; continuati
   return { items, ...(typeof continuation === 'string' ? { continuation } : {}) };
 }
 
+const GENRE_ID = /^[A-Za-z0-9_%=-]{1,200}$/;
+
+/** The mood and genre buttons. The params string names one of them. */
+export function parseMusicGenres(raw: unknown): MusicGenre[] {
+  const genres: MusicGenre[] = [];
+  const seen = new Set<string>();
+  for (const button of visit(raw, 'musicNavigationButtonRenderer')) {
+    const id = button?.clickCommand?.browseEndpoint?.params;
+    const title = text(button?.buttonText);
+    if (typeof id !== 'string' || !GENRE_ID.test(id) || !title || seen.has(id)) continue;
+    seen.add(id);
+    genres.push({ id, title });
+  }
+  if (!genres.length) throw new YouTubeReadError('transient', 'Unrecognized YouTube Music genres response');
+  return genres;
+}
+
+/** The first playlist a chart or genre page links to. */
+function firstPlaylist(raw: unknown): string | undefined {
+  return visit(raw, 'musicTwoRowItemRenderer')
+    .map((item) => item?.navigationEndpoint?.browseEndpoint?.browseId)
+    .find((id): id is string => typeof id === 'string' && /^VL[A-Za-z0-9_-]{2,80}$/.test(id));
+}
+
 export function createYouTubeMusicClient(options: { fetch?: ReaderFetch } = {}) {
   const call = async (endpoint: string, body: Record<string, unknown>, audience: MusicAudience) => {
     if (!options.fetch) throw new YouTubeReadError('refused', 'YouTube Music reads require an injected fetch');
@@ -208,6 +235,19 @@ export function createYouTubeMusicClient(options: { fetch?: ReaderFetch } = {}) 
     }
   };
 
+  // A chart or genre page may list playlists only; read the first one, never more.
+  const songsOrFirstPlaylist = async (raw: unknown, audience: MusicAudience) => {
+    let songs = listTracks(raw, 50);
+    if (!songs.length) {
+      const id = firstPlaylist(raw);
+      if (!id) throw new YouTubeReadError('transient', 'Unrecognized YouTube Music chart response');
+      const playlist = await call('/browse', { browseId: id }, audience);
+      if (!visit(playlist, 'musicPlaylistShelfRenderer').length) throw new YouTubeReadError('transient', 'Unrecognized YouTube Music playlist response');
+      songs = listTracks(playlist, 50);
+    }
+    return audience === 'child' ? songs.filter((track) => !track.explicit) : songs;
+  };
+
   return {
     search: async (query: string, audience: MusicAudience = 'child') => {
       const tracks = parseMusicSearch(await call('/search', { query, params: 'EgWKAQIIAWoMEAMQBBAJEAoQBRAV' }, audience));
@@ -235,6 +275,18 @@ export function createYouTubeMusicClient(options: { fetch?: ReaderFetch } = {}) 
       };
       const page = parseMusicRadio(await call('/next', body, audience));
       return audience === 'child' ? { ...page, items: page.items.filter((track) => !track.explicit) } : page;
+    },
+    explore: async (audience: MusicAudience = 'child') => {
+      const genres = parseMusicGenres(await call('/browse', { browseId: 'FEmusic_moods_and_genres' }, audience));
+      const songs = await songsOrFirstPlaylist(await call('/browse', { browseId: 'FEmusic_charts' }, audience), audience);
+      return { genres, songs };
+    },
+    genre: async (id: string, audience: MusicAudience = 'child') => {
+      if (!GENRE_ID.test(id)) throw new YouTubeReadError('refused', 'Not a YouTube Music genre id');
+      const raw = await call('/browse', { browseId: 'FEmusic_moods_and_genres_category', params: id }, audience);
+      const title = text(visit(raw, 'musicHeaderRenderer')[0]?.title);
+      if (!title) throw new YouTubeReadError('transient', 'Unrecognized YouTube Music genre response');
+      return { title, songs: await songsOrFirstPlaylist(raw, audience) };
     },
   };
 }

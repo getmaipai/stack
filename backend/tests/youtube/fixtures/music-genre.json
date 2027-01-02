@@ -1,0 +1,37 @@
+{
+ "header": {
+  "musicHeaderRenderer": {
+   "title": {
+    "runs": [
+     {
+      "text": "Rock"
+     }
+    ]
+   }
+  }
+ },
+ "contents": [
+  {
+   "musicCarouselShelfRenderer": {
+    "contents": [
+     {
+      "musicTwoRowItemRenderer": {
+       "title": {
+        "runs": [
+         {
+          "text": "Fixture mix"
+         }
+        ]
+       },
+       "navigationEndpoint": {
+        "browseEndpoint": {
+         "browseId": "VLPLfixture001"
+        }
+       }
+      }
+     }
+    ]
+   }
+  }
+ ]
+}

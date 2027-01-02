@@ -48,4 +48,32 @@ describe('YouTube Music browse reads', () => {
     expect(f.requests).toHaveLength(0);
     await expect(f.client.album('MPREb_fixture001', 'adult')).rejects.toThrow();
   });
+
+  const queue = (names: string[]) => {
+    const replies = names.map(fixture);
+    const requests: any[] = [];
+    const fetch = (async (input: Request | URL | string, init?: RequestInit) => {
+      const request = input instanceof Request ? input : new Request(String(input), init);
+      requests.push(JSON.parse(await request.clone().text()));
+      return new Response(JSON.stringify(replies.shift()), { headers: { 'content-type': 'application/json' } });
+    }) as typeof globalThis.fetch;
+    return { client: createYouTubeMusicClient({ fetch }), requests };
+  };
+
+  test('explore reads genre buttons, then the charts, following one playlist', async () => {
+    const f = queue(['music-explore', 'music-genre', 'music-playlist']);
+    const page = await f.client.explore('adult');
+    expect(page.genres).toEqual([{ id: 'genreRockParams', title: 'Rock' }, { id: 'genreJazzParams', title: 'Jazz' }]);
+    expect(page.songs.map((song) => song.id)).toEqual(['JuniperSong', 'WillowSong1']);
+    expect(f.requests.map((body) => body.browseId)).toEqual(['FEmusic_moods_and_genres', 'FEmusic_charts', 'VLPLfixture001']);
+  });
+
+  test('a genre reads its first playlist, without explicit songs for a child', async () => {
+    const f = queue(['music-genre', 'music-playlist']);
+    const page = await f.client.genre('genreRockParams');
+    expect(page.title).toBe('Rock');
+    expect(page.songs.map((song) => song.id)).toEqual(['JuniperSong']);
+    expect(f.requests[0]).toMatchObject({ browseId: 'FEmusic_moods_and_genres_category', params: 'genreRockParams' });
+    expect(f.requests).toHaveLength(2);
+  });
 });

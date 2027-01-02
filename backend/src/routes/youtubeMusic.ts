@@ -105,6 +105,34 @@ const browseBody = (id: RegExp) => ({
 });
 const AlbumEntry = z.object({ id: z.string(), title: z.string(), year: z.string().optional(), explicit: z.boolean() });
 
+const explore = createRoute({
+  method: 'post', path: '/music/explore', tags: ['YouTube Music'], summary: 'Explore genres and charting songs',
+  request: { body: { content: { 'application/json': { schema: z.object({ audience: z.enum(['adult', 'child']).default('child'), egress: z.string().optional() }) } } } },
+  responses: {
+    200: { content: { 'application/json': { schema: z.object({ genres: z.array(z.object({ id: z.string(), title: z.string() })), songs: z.array(Track) }) } }, description: 'Genres and charting songs' },
+    503: { content: { 'application/json': { schema: ErrorSchema } }, description: 'Explore read failed' },
+  },
+});
+youtubeMusicRoutes.openapi(explore, async (c: any) => {
+  const body = c.req.valid('json');
+  try { return c.json(await readerFactory({ egress: body.egress, background: false }).musicExplore(body.audience), 200); }
+  catch (error) { return failure(c, error); }
+});
+
+const genre = createRoute({
+  method: 'post', path: '/music/genre', tags: ['YouTube Music'], summary: 'Read songs in a genre',
+  request: { body: { content: { 'application/json': { schema: z.object({ id: z.string().min(1).max(200), audience: z.enum(['adult', 'child']).default('child'), egress: z.string().optional() }) } } } },
+  responses: {
+    200: { content: { 'application/json': { schema: z.object({ title: z.string(), songs: z.array(Track) }) } }, description: 'Genre songs' },
+    503: { content: { 'application/json': { schema: ErrorSchema } }, description: 'Genre read failed' },
+  },
+});
+youtubeMusicRoutes.openapi(genre, async (c: any) => {
+  const body = c.req.valid('json');
+  try { return c.json(await readerFactory({ egress: body.egress, background: false }).musicGenre(body.id, body.audience), 200); }
+  catch (error) { return failure(c, error); }
+});
+
 const artist = createRoute({
   method: 'post',
   path: '/music/artist',

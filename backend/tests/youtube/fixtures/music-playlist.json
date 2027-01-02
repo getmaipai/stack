@@ -1,0 +1,59 @@
+{
+ "contents": [
+  {
+   "musicPlaylistShelfRenderer": {
+    "contents": [
+     {
+      "musicResponsiveListItemRenderer": {
+       "playlistItemData": {
+        "videoId": "JuniperSong"
+       },
+       "flexColumns": [
+        {
+         "musicResponsiveListItemFlexColumnRenderer": {
+          "text": {
+           "runs": [
+            {
+             "text": "Window Light"
+            }
+           ]
+          }
+         }
+        }
+       ]
+      }
+     },
+     {
+      "musicResponsiveListItemRenderer": {
+       "playlistItemData": {
+        "videoId": "WillowSong1"
+       },
+       "flexColumns": [
+        {
+         "musicResponsiveListItemFlexColumnRenderer": {
+          "text": {
+           "runs": [
+            {
+             "text": "Paper Sky"
+            }
+           ]
+          }
+         }
+        }
+       ],
+       "badges": [
+        {
+         "musicInlineBadgeRenderer": {
+          "icon": {
+           "iconType": "MUSIC_EXPLICIT_BADGE"
+          }
+         }
+        }
+       ]
+      }
+     }
+    ]
+   }
+  }
+ ]
+}
